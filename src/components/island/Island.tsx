@@ -8,7 +8,7 @@ import {
   useFloating,
   type VirtualElement,
 } from "@floating-ui/react-dom";
-import { IconArrowLeft } from "@tabler/icons-react";
+import { IconArrowLeft, IconCheck, IconCopy, IconX } from "@tabler/icons-react";
 import { AnimatePresence, motion, MotionConfig, useIsPresent, useReducedMotion } from "motion/react";
 import {
   useCallback,
@@ -20,6 +20,7 @@ import {
   type ReactNode,
   type SyntheticEvent,
 } from "react";
+import { ActionSwapIcon } from "@/components/motion/action-swap";
 import { Loader } from "@/components/motion/loader";
 import { SharedLayoutBg } from "@/components/motion/shared-layout-bg";
 import { TextCascade } from "@/components/motion/text-cascade";
@@ -695,35 +696,39 @@ function RewritesView({
             const active = i === highlight;
             const last = streaming && i === rewrites.length - 1;
             return (
-              <button
-                key={String(i)}
-                type="button"
-                role="option"
-                aria-selected={active}
-                onClick={() => !streaming && onPick(i)}
-                className="flex px-3 py-2.5 rounded-[16px] outline-none w-full text-left"
-              >
-                <span className="flex items-baseline gap-2.5">
-                  <span
-                    className={cn(
-                      "w-3 tabular-nums text-[12px] shrink-0",
-                      TEXT_FADE,
-                      active ? "font-medium text-foreground" : "text-muted-foreground/70",
-                    )}
-                  >
-                    {i + 1}
+              // The copy button sits beside the option, not inside it: a
+              // button can't hold another button.
+              <div key={String(i)} role="none" className="group/row">
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={active}
+                  onClick={() => !streaming && onPick(i)}
+                  className="flex py-2.5 pr-10 pl-3 rounded-[16px] outline-none w-full text-left"
+                >
+                  <span className="flex items-baseline gap-2.5">
+                    <span
+                      className={cn(
+                        "w-3 tabular-nums text-[12px] shrink-0",
+                        TEXT_FADE,
+                        active ? "font-medium text-foreground" : "text-muted-foreground/70",
+                      )}
+                    >
+                      {i + 1}
+                    </span>
+                    <span className="flex-1 min-w-0 text-[14px] break-words leading-[1.5] whitespace-pre-wrap">
+                      {/* Fresh text from an empty box has nothing to compare against. */}
+                      {highlightChanges && !streaming && original.trim() ? (
+                        <Diffed original={original} text={text} />
+                      ) : (
+                        text
+                      )}
+                      {last && <span aria-hidden className="island-caret" />}
+                    </span>
                   </span>
-                  <span className="flex-1 min-w-0 text-[14px] break-words leading-[1.5] whitespace-pre-wrap">
-                    {/* Fresh text from an empty box has nothing to compare against. */}
-                    {highlightChanges && !streaming && original.trim() ? (
-                      <Diffed original={original} text={text} />
-                    ) : (
-                      text
-                    )}
-                    {last && <span aria-hidden className="island-caret" />}
-                  </span>
-                </span>
-              </button>
+                </button>
+                {!streaming && <CopyButton text={text} n={i + 1} />}
+              </div>
             );
           })}
         </SharedLayoutBg>
@@ -751,6 +756,58 @@ function RewritesView({
         </span>
       </div>
     </div>
+  );
+}
+
+/** How long the check (or cross) shows before the copy icon comes back. */
+const COPIED_MS = 1400;
+
+/**
+ * Copies one Rewrite without applying it. It shows on row hover, and its icon
+ * rolls to a check once the clipboard has the text, or a cross if the page
+ * blocked it.
+ */
+function CopyButton({ text, n }: { text: string; n: number }) {
+  const [status, setStatus] = useState<"idle" | "copied" | "failed">("idle");
+  const timer = useRef(0);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const copy = () => {
+    const settle = (next: "copied" | "failed") => {
+      setStatus(next);
+      clearTimeout(timer.current);
+      timer.current = window.setTimeout(() => setStatus("idle"), COPIED_MS);
+    };
+    navigator.clipboard.writeText(text).then(
+      () => settle("copied"),
+      () => settle("failed"),
+    );
+  };
+  return (
+    <button
+      type="button"
+      aria-label={status === "copied" ? "Copied" : status === "failed" ? "Couldn't copy" : `Copy Rewrite ${n}`}
+      onClick={copy}
+      className={cn(
+        "top-[7px] right-2 absolute place-items-center grid rounded-full outline-none size-7",
+        "hover:bg-foreground/[0.07] dark:hover:bg-foreground/[0.11] hover:text-foreground",
+        "group-hover/row:opacity-100 group-hover/row:scale-100 focus-visible:opacity-100 focus-visible:scale-100",
+        "transition-[opacity,scale,color,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]",
+        // The result stays up for its moment even after the pointer leaves.
+        status === "idle" ? "opacity-0 scale-90 text-muted-foreground" : "opacity-100 scale-100",
+        status === "copied" && "text-foreground",
+        status === "failed" && "text-destructive",
+      )}
+    >
+      <ActionSwapIcon value={status} animation="cascade" className="size-4">
+        {status === "copied" ? (
+          <IconCheck size={16} stroke={2} />
+        ) : status === "failed" ? (
+          <IconX size={16} stroke={2} />
+        ) : (
+          <IconCopy size={16} stroke={1.75} />
+        )}
+      </ActionSwapIcon>
+    </button>
   );
 }
 

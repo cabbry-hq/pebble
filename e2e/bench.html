@@ -12,6 +12,24 @@
 <h3>Textarea</h3><textarea id="ta"></textarea>
 <h3>Input</h3><input id="in" type="text">
 <h3>Rich text</h3><div id="ce" contenteditable="true"></div>
+<h3>Editor (ProseMirror-like)</h3><div id="pm" contenteditable="true"></div>
 <input id="pw" type="password" placeholder="password">
 <textarea id="bottom" class="bottom" placeholder="near the bottom edge"></textarea>
+<script>
+  // Like ProseMirror: learns the selection only from selectionchange, and handles paste itself.
+  const pm = document.getElementById("pm");
+  let saved = null;
+  document.addEventListener("selectionchange", () => {
+    const sel = getSelection();
+    if (sel.rangeCount && pm.contains(sel.anchorNode)) saved = sel.getRangeAt(0).cloneRange();
+  });
+  pm.addEventListener("paste", (e) => {
+    e.preventDefault();
+    const text = e.clipboardData.getData("text/plain");
+    const r = saved ?? document.createRange();
+    if (!saved) { r.selectNodeContents(pm); r.collapse(false); }
+    r.deleteContents();
+    r.insertNode(document.createTextNode(text));
+  });
+</script>
 </body></html>

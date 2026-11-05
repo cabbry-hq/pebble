@@ -85,6 +85,9 @@ function insertText(text: string): boolean {
   }
 }
 
+/** Text compared without the whitespace editors add or drop around paragraphs. */
+const squash = (t: string) => t.replace(/\s+/g, " ").trim();
+
 function wordBefore(text: string, caret: number): { start: number; word: string } | null {
   if (caret < text.length && WORD_CHAR.test(text[caret])) return null; // mid-word
   let start = caret;
@@ -239,8 +242,27 @@ class RichTextField implements Field {
     const range = target.range ?? document.createRange();
     if (!target.range) range.selectNodeContents(this.el);
     this.select(range);
-    // Rich editors (ProseMirror, Lexical, Slate, Quill) rebuild paragraphs from
-    // a paste; a plain contenteditable ignores a synthetic one, so fall back to typing.
+    // Editors (ProseMirror, Lexical, Slate) learn about a new selection from the
+    // async selectionchange event. Writing immediately would land at their old
+    // caret (appending instead of replacing), so give them a turn first.
+    setTimeout(() => {
+      this.write(text);
+      if (!target.whole) return;
+      // Then make sure the box holds only the Rewrite; Lexical renders a tick later.
+      setTimeout(() => {
+        if (squash(this.el.innerText) === squash(text)) return;
+        this.el.focus({ preventScroll: true });
+        document.execCommand("selectAll");
+        insertText(text);
+      }, 30);
+    }, 0);
+  }
+
+  /**
+   * Rich editors rebuild paragraphs from a paste; a plain contenteditable
+   * ignores a synthetic one (not cancelled), so fall back to typing it.
+   */
+  private write(text: string) {
     const data = new DataTransfer();
     data.setData("text/plain", text);
     const paste = new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true });

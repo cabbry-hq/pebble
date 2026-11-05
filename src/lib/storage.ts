@@ -89,7 +89,7 @@ export const chargeKey = storage.defineItem<ChargeKey>("local:chargeKey", {
 
 /** How long a Charge takes to fill, in ms. */
 export const chargeMs = storage.defineItem<number>("local:chargeMs", {
-  fallback: 800,
+  fallback: 1000,
 });
 
 /** Hostnames where the extension stays out of the way. */

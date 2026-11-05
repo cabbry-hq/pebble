@@ -6,10 +6,10 @@ import {
   type Hotkey,
 } from "@tanstack/react-hotkeys";
 import { IconArrowBackUp } from "@tabler/icons-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Slider } from "@/components/ui/slider";
+import { InlineSlider } from "@/components/motion/range-slider-inline";
 import * as settings from "@/lib/storage";
 import { KeyCaps } from "@/lib/keys";
 import { useStored } from "@/lib/use-stored";
@@ -41,7 +41,8 @@ function ChargeGroup() {
   const [key, setKey] = useStored(settings.chargeKey);
   const [ms, setMs] = useStored(settings.chargeMs);
   const [draftMs, setDraftMs] = useState<number | null>(null);
-  const shown = draftMs ?? ms ?? 800;
+  const saveTimer = useRef<number | undefined>(undefined);
+  const shown = draftMs ?? ms ?? 1000;
   return (
     <Group
       title="Charge"
@@ -62,23 +63,24 @@ function ChargeGroup() {
         </Select>
       </Row>
       <Row label="Hold for" hint="Long enough that a stray tap never sends a request." stacked>
-        <div className="flex items-center gap-4">
-          <Slider
-            min={400}
-            max={2000}
-            step={50}
-            value={[shown]}
-            onValueChange={(v) => setDraftMs(Array.isArray(v) ? v[0]! : v)}
-            onValueCommitted={(v) => {
-              setMs(Array.isArray(v) ? v[0]! : v);
+        <InlineSlider
+          label="Hold"
+          min={0.4}
+          max={2}
+          step={0.05}
+          value={shown / 1000}
+          format={(v) => `${v.toFixed(2)} s`}
+          formatValueText={(v) => `${v.toFixed(2)} seconds`}
+          onValueChange={(v) => {
+            const next = Math.round(v * 1000);
+            setDraftMs(next);
+            window.clearTimeout(saveTimer.current);
+            saveTimer.current = window.setTimeout(() => {
+              setMs(next);
               setDraftMs(null);
-            }}
-            aria-label="Charge length"
-          />
-          <span className="w-12 shrink-0 text-right text-[13px] text-muted-foreground tabular-nums">
-            {(shown / 1000).toFixed(2)}s
-          </span>
-        </div>
+            }, 250);
+          }}
+        />
       </Row>
     </Group>
   );

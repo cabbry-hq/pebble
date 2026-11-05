@@ -21,6 +21,8 @@ const MESSAGE_MS = 3500;
  * it updates on every keystroke.
  */
 const SETTLE_MS = 280;
+/** How long the Charge key must stay down, alone, before the Charge shows. */
+const ALT_SETTLE_MS = 100;
 
 export interface IslandController {
   state: IslandState;
@@ -94,11 +96,21 @@ export function useIsland(shadowHost: HTMLElement): IslandController {
   const port = useRef<ReturnType<typeof browser.runtime.connect> | null>(null);
   const analyzeSeq = useRef(0);
   const dismissed = useRef<{ word: string; start: number; at: number } | null>(null);
-  const charge = useRef<{ timer: number; started: number; before: IslandState; fired: boolean } | null>(null);
+  /**
+   * A Charge in progress. For its first ALT_SETTLE_MS it is only pending (no
+   * pill yet), so a combination like Alt+Tab or Alt+D can cancel it unseen.
+   */
+  const charge = useRef<{
+    timer: number;
+    show: number | undefined;
+    started: number;
+    before: IslandState;
+    fired: boolean;
+  } | null>(null);
   const messageTimer = useRef<number | undefined>(undefined);
   const prefs = useRef({
     chargeKey: "Alt" as settings.ChargeKey,
-    chargeMs: 800,
+    chargeMs: 1000,
     candidates: true,
     rewrites: true,
     writingMode: "replace" as settings.WritingMode,
@@ -154,7 +166,10 @@ export function useIsland(shadowHost: HTMLElement): IslandController {
   const hide = useCallback(() => {
     stopStream();
     window.clearTimeout(messageTimer.current);
-    if (charge.current) window.clearTimeout(charge.current.timer);
+    if (charge.current) {
+      window.clearTimeout(charge.current.timer);
+      window.clearTimeout(charge.current.show);
+    }
     charge.current = null;
     setState({ kind: "hidden" });
   }, [setState, stopStream]);
@@ -313,10 +328,16 @@ export function useIsland(shadowHost: HTMLElement): IslandController {
       target.current = t;
       restoreSelection.current = null;
     }
+    // The total hold time is unchanged: the fill covers what's left after the settle.
     const ms = prefs.current.chargeMs;
-    charge.current = { timer: window.setTimeout(fireCharge, ms), started: performance.now(), before, fired: false };
-    anchorAtCaret();
-    setState({ kind: "charging", ms });
+    const show = window.setTimeout(() => {
+      const c = charge.current;
+      if (!c || c.fired) return;
+      c.show = undefined;
+      anchorAtCaret();
+      setState({ kind: "charging", ms: Math.max(ms - ALT_SETTLE_MS, 100) });
+    }, ALT_SETTLE_MS);
+    charge.current = { timer: window.setTimeout(fireCharge, ms), show, started: performance.now(), before, fired: false };
     return true;
   }, [anchorAtCaret, fireCharge, setState]);
 
@@ -325,6 +346,11 @@ export function useIsland(shadowHost: HTMLElement): IslandController {
     if (!c || c.fired) return;
     window.clearTimeout(c.timer);
     charge.current = null;
+    if (c.show !== undefined) {
+      // Still pending: nothing was shown, so there's nothing to undo.
+      window.clearTimeout(c.show);
+      return;
+    }
     setState(c.before.kind === "rewrites" || c.before.kind === "candidates" ? c.before : { kind: "hidden" });
   }, [setState]);
 
@@ -407,7 +433,7 @@ export function useIsland(shadowHost: HTMLElement): IslandController {
           altOverRewrites.current = window.setTimeout(() => {
             altOverRewrites.current = undefined;
             if (stateRef.current === s) openComposer(s);
-          }, 100);
+          }, ALT_SETTLE_MS);
           return;
         }
         if (!field.current || focusedEditable() !== field.current.el) return;
@@ -449,6 +475,7 @@ export function useIsland(shadowHost: HTMLElement): IslandController {
       // Released early: open the Composer instead of sending.
       e.preventDefault();
       window.clearTimeout(c.timer);
+      window.clearTimeout(c.show);
       charge.current = null;
       openComposer(c.before);
     };

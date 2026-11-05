@@ -282,6 +282,32 @@ if (want("dark")) {
   }
 }
 
+if (want("replace")) {
+  // Replace with nothing selected must swap the whole box, even in an editor that
+  // only learns the selection from selectionchange (ChatGPT's ProseMirror box).
+  const auth = JSON.parse(fs.readFileSync(`${os.homedir()}/.codex/auth.json`, "utf8")).tokens;
+  await sw.evaluate((t) => chrome.storage.local.set({
+    provider: "chatgpt",
+    writingMode: "replace",
+    chatgptCredentials: { accessToken: t.access_token, refreshToken: t.refresh_token, idToken: t.id_token, accountId: t.account_id },
+  }), auth);
+  await page.click("#pm");
+  await page.keyboard.type("are you sure abuot that", { delay: 10 });
+  await page.keyboard.press("Escape");
+  await page.keyboard.down("Alt");
+  await wait(1300);
+  await page.keyboard.up("Alt");
+  for (let i = 0; i < 50; i++) {
+    await wait(300);
+    if ((await island())?.text.includes("to refine")) break;
+  }
+  const options = (await island())?.text;
+  await page.keyboard.press("1");
+  await wait(300);
+  log("rewrites:", options?.slice(0, 80));
+  log("editor now:", JSON.stringify(await page.innerText("#pm")));
+}
+
 if (want("pill")) {
   await page.click("#ta");
   await page.fill("#ta", "");

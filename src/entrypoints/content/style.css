@@ -81,6 +81,14 @@
     transparent 75%
   );
 }
+/* The Composer gets the same band once, as it opens. */
+.island-sheen-once {
+  /* Same pace and curve as the waiting pill's sweep, once, after the box has opened. */
+  animation-duration: 1.1s;
+  animation-delay: 0.12s;
+  animation-iteration-count: 1;
+  animation-fill-mode: both;
+}
 @keyframes island-sheen {
   to {
     transform: translateX(100%);
@@ -132,5 +140,9 @@
     animation: none;
     transform: none;
     opacity: 0.6;
+  }
+  /* The Composer's one-off sweep is decoration: skip it. */
+  .island-sheen-once {
+    display: none;
   }
 }

@@ -82,8 +82,9 @@ function onlyChargeKeyHeld(e: KeyboardEvent, key: settings.ChargeKey): boolean {
   return !e.ctrlKey && !e.metaKey && !e.shiftKey;
 }
 
+/** Kept short: a note is one line of the Island. */
 const TOO_LONG = (n: number) =>
-  `That's ${n.toLocaleString()} characters, more than ${MAX_TARGET_CHARS.toLocaleString()} at once. Select part of it and try again.`;
+  `${n.toLocaleString()} characters is too long. Select up to ${MAX_TARGET_CHARS.toLocaleString()}.`;
 
 /** Fields with their own dropdown of suggestions under them. */
 function hasOwnSuggestions(el: HTMLElement | null): boolean {
@@ -275,6 +276,7 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
     async (req: RewriteRequest) => {
       stopStream();
       if (req.targetText.length > MAX_TARGET_CHARS) {
+        anchorAtCaret();
         showMessage(TOO_LONG(req.targetText.length), "error");
         return;
       }
@@ -336,6 +338,7 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
       const length = target.current?.text.length ?? 0;
       if (from?.kind !== "rewrites" && length > MAX_TARGET_CHARS) {
         // Say so now, not after an Instruction has been typed.
+        anchorAtCaret();
         showMessage(TOO_LONG(length), "error");
         return;
       }
@@ -732,7 +735,7 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
         // add the Rewrite at the caret instead and say so.
         f.insertAtCaret(f.captureTarget() ?? target.current, rewrite);
         target.current = null;
-        showMessage("Your text changed while it was writing, so the Rewrite was added at the caret.", "info");
+        showMessage("Your text changed, so the Rewrite went at the caret.", "info");
         return;
       }
       if (mode === "insert") f.insertAtCaret(target.current, rewrite);

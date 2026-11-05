@@ -8,8 +8,24 @@ import {
   useFloating,
   type VirtualElement,
 } from "@floating-ui/react-dom";
-import { IconArrowLeft, IconCheck, IconCopy, IconCursorText, IconReplace } from "@tabler/icons-react";
-import { AnimatePresence, motion, MotionConfig, useIsPresent, useReducedMotion } from "motion/react";
+import {
+  IconArrowLeft,
+  IconCheck,
+  IconChevronLeft,
+  IconChevronRight,
+  IconCopy,
+  IconCursorText,
+  IconReplace,
+} from "@tabler/icons-react";
+import {
+  animate,
+  AnimatePresence,
+  motion,
+  MotionConfig,
+  useIsPresent,
+  useMotionValue,
+  useReducedMotion,
+} from "motion/react";
 import {
   useCallback,
   useEffect,
@@ -17,6 +33,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type ReactNode,
   type SyntheticEvent,
 } from "react";
@@ -72,7 +89,8 @@ function viewKey(state: IslandState): string {
 export function Island({ controller }: { controller: IslandController }) {
   const { state, anchorTick } = controller;
   // Site on/off notices show even while the Island is turned off for this site.
-  const visible = state.kind !== "hidden" && (controller.enabled || state.kind === "message");
+  const visible =
+    state.kind !== "hidden" && !isEmpty(state) && (controller.enabled || state.kind === "message");
 
   // A new session each time the Island appears: a fresh element, fresh size and
   // fresh placement, never the leftovers of the one that just faded out.
@@ -275,6 +293,25 @@ function Slot({ above, children }: { above: boolean; children: ReactNode }) {
   );
 }
 
+/**
+ * States with nothing to show. The controller doesn't send them today, but an
+ * empty Island would be a bare 8px pill, so it stays hidden instead.
+ */
+function isEmpty(state: IslandState): boolean {
+  switch (state.kind) {
+    case "candidates":
+      return state.candidates.length === 0;
+    case "learn":
+      return !state.word;
+    case "connect":
+      return !state.reason;
+    case "message":
+      return !state.text;
+    default:
+      return false;
+  }
+}
+
 function View({ controller }: { controller: IslandController }) {
   const { state } = controller;
   switch (state.kind) {
@@ -319,6 +356,9 @@ function View({ controller }: { controller: IslandController }) {
 
 // ---------------------------------------------------------------------------
 
+/** Room kept clear of the chevrons when a Candidate is revealed, in pixels. */
+const ARROW_ROOM = 68;
+
 function CandidatesView({
   state,
   onPick,
@@ -329,27 +369,102 @@ function CandidatesView({
   const typed = state.word.word.toLowerCase();
   const active = state.picking ? state.highlight : -1;
   const reduce = useReducedMotion();
+  const viewportRef = useRef<HTMLDivElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const rowRef = useRef<HTMLDivElement>(null);
   const wasPicking = useRef(false);
-  const [clip, setClip] = useState<{ value: string; glide: boolean } | null>(null);
+  // A motion value, not an `animate` target: set straight from the layout
+  // effect, so it lands even when the view mounts already in Pick Mode.
+  const clipPath = useMotionValue("inset(0px 0px 0px 0px round 999px)");
+  const [placed, setPlaced] = useState(false);
+  const [edges, setEdges] = useState({ overflow: false, left: false, right: false });
 
-  // The pill is a clip of the blue copy, measured off the real buttons.
+  const activeRef = useRef(active);
+  activeRef.current = active;
+
+  // The pill is a clip of the blue copy, measured off the real buttons. False
+  // while there is nothing laid out to measure (the popover not shown yet).
+  const pin = useCallback(
+    (glide: boolean) => {
+      const item = rowRef.current?.children[activeRef.current] as HTMLElement | undefined;
+      const wrap = wrapRef.current;
+      if (!item || !wrap?.offsetWidth) return false;
+      const top = item.offsetTop;
+      const left = item.offsetLeft;
+      const right = wrap.offsetWidth - left - item.offsetWidth;
+      const bottom = wrap.offsetHeight - top - item.offsetHeight;
+      const value = `inset(${top}px ${right}px ${bottom}px ${left}px round 999px)`;
+      if (glide) void animate(clipPath, value, PICK_SPRING);
+      else clipPath.jump(value);
+      wasPicking.current = true;
+      setPlaced(true);
+      return true;
+    },
+    [clipPath],
+  );
+
   useLayoutEffect(() => {
-    const item = active >= 0 ? (rowRef.current?.children[active] as HTMLElement | undefined) : undefined;
-    const wrap = wrapRef.current;
-    if (!item || !wrap) {
+    if (active < 0) {
       wasPicking.current = false;
+      setPlaced(false);
       return;
     }
-    const top = item.offsetTop;
-    const left = item.offsetLeft;
-    const right = wrap.offsetWidth - left - item.offsetWidth;
-    const bottom = wrap.offsetHeight - top - item.offsetHeight;
     // Entering Pick Mode places the pill where it lands; only moves between Candidates glide.
-    setClip({ value: `inset(${top}px ${right}px ${bottom}px ${left}px round 999px)`, glide: wasPicking.current });
-    wasPicking.current = true;
-  }, [active, state.candidates]);
+    pin(wasPicking.current && !reduce);
+  }, [active, state.candidates, pin, reduce]);
+
+  // Too many long Candidates for the width: the strip scrolls, with a chevron
+  // and a fade on each side that has more (like the Tabs overflow).
+  const measure = useCallback(() => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    const max = Math.max(0, viewport.scrollWidth - viewport.clientWidth);
+    // RTL pages give a negative scrollLeft.
+    const rtl = getComputedStyle(viewport).direction === "rtl";
+    const fromLeft = Math.max(0, Math.min(max, rtl ? max + viewport.scrollLeft : viewport.scrollLeft));
+    const next = { overflow: max > 1, left: fromLeft > 1, right: fromLeft < max - 1 };
+    setEdges((prev) =>
+      prev.overflow === next.overflow && prev.left === next.left && prev.right === next.right ? prev : next,
+    );
+  }, []);
+
+  useLayoutEffect(() => {
+    const viewport = viewportRef.current;
+    const row = rowRef.current;
+    if (!viewport || !row) return;
+    const observer = new ResizeObserver(() => {
+      measure();
+      // First layout (the view can mount already in Pick Mode) or fonts loading: re-pin.
+      if (activeRef.current >= 0) pin(false);
+    });
+    observer.observe(viewport);
+    observer.observe(row);
+    viewport.addEventListener("scroll", measure, { passive: true });
+    measure();
+    return () => {
+      observer.disconnect();
+      viewport.removeEventListener("scroll", measure);
+    };
+  }, [measure, pin]);
+
+  // The picked Candidate always scrolls into view, clear of the chevrons.
+  useLayoutEffect(() => {
+    const viewport = viewportRef.current;
+    const item = active >= 0 ? (rowRef.current?.children[active] as HTMLElement | undefined) : undefined;
+    if (!viewport || !item || !edges.overflow) return;
+    const frame = viewport.getBoundingClientRect();
+    const box = item.getBoundingClientRect();
+    const left = frame.left + ARROW_ROOM;
+    const right = frame.right - ARROW_ROOM;
+    const delta = box.left < left ? box.left - left : box.right > right ? box.right - right : 0;
+    // Scroll only the strip; scrollIntoView could also scroll the page.
+    if (delta) viewport.scrollBy({ left: delta, behavior: wasPicking.current && !reduce ? "smooth" : "instant" });
+  }, [active, edges.overflow, reduce]);
+
+  const scroll = (direction: number) => {
+    const viewport = viewportRef.current;
+    if (viewport) viewport.scrollBy({ left: direction * viewport.clientWidth * 0.7, behavior: reduce ? "instant" : "smooth" });
+  };
 
   const label = (c: Candidate, i: number, onBlue: boolean) => {
     const completion = c.kind === "completion" && c.word.toLowerCase().startsWith(typed);
@@ -376,54 +491,88 @@ function CandidatesView({
   };
 
   const item = "flex items-center px-3 rounded-full h-9 whitespace-nowrap";
-  const showing = active >= 0 && clip !== null;
+  const arrow = cn(
+    "absolute inset-y-0 z-20 grid place-items-center w-9 outline-none text-muted-foreground hover:text-foreground",
+    "transition-[opacity,color] duration-150 disabled:opacity-0 disabled:pointer-events-none",
+  );
+  // The side with more Candidates is clear under its chevron, then fades in.
+  const mask = `linear-gradient(to right, ${edges.left ? "transparent 36px, #000 68px" : "#000 0px"}, ${
+    edges.right ? "#000 calc(100% - 68px), transparent calc(100% - 36px)" : "#000 100%"
+  })`;
   return (
-    <div role="listbox" aria-label="Spelling suggestions" className="flex items-center px-1 h-11">
-      <div ref={wrapRef} className="relative">
-        <div ref={rowRef} className="flex items-center gap-0.5">
-          {state.candidates.map((c, i) => (
-            <button
-              key={c.word}
-              type="button"
-              role="option"
-              aria-selected={i === active}
-              onClick={() => onPick(i)}
-              className={cn(
-                item,
-                "outline-none text-foreground transition-[background-color] duration-150",
-                // In Pick Mode the blue is the only highlight.
-                active < 0 && "hover:bg-foreground/[0.07] dark:hover:bg-foreground/[0.11]",
-              )}
-            >
-              {label(c, i, false)}
-            </button>
-          ))}
-        </div>
-        {/*
-          The blue pill is this white-on-blue copy of the row, clipped to the
-          picked Candidate. Text and pill are one layer, so the colour change
-          can never run ahead of or behind the blue.
-        */}
-        <motion.div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 flex items-center gap-0.5 bg-primary text-white"
-          initial={false}
-          animate={{
-            opacity: showing ? 1 : 0,
-            clipPath: clip?.value ?? "inset(0px 0px 0px 0px round 999px)",
-          }}
-          transition={{
-            opacity: { duration: 0.16, ease: EASE_OUT },
-            clipPath: clip?.glide && !reduce ? PICK_SPRING : INSTANT,
-          }}
+    <div className="relative flex items-center max-w-[min(600px,calc(100vw-32px))] h-11">
+      {edges.overflow && (
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-label="Earlier suggestions"
+          disabled={!edges.left}
+          onClick={() => scroll(-1)}
+          className={cn(arrow, "left-0 pl-1")}
         >
-          {state.candidates.map((c, i) => (
-            <span key={c.word} className={item}>
-              {label(c, i, true)}
-            </span>
-          ))}
-        </motion.div>
+          <IconChevronLeft size={16} stroke={2} />
+        </button>
+      )}
+      <div
+        ref={viewportRef}
+        className="min-w-0 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        style={edges.overflow ? { maskImage: mask } : undefined}
+      >
+        <div className="px-1 w-max">
+          <div ref={wrapRef} className="relative">
+            <div ref={rowRef} role="listbox" aria-label="Spelling suggestions" className="flex items-center gap-0.5">
+              {state.candidates.map((c, i) => (
+                <button
+                  key={c.word}
+                  type="button"
+                  role="option"
+                  aria-selected={i === active}
+                  onClick={() => onPick(i)}
+                  className={cn(
+                    item,
+                    "outline-none text-foreground transition-[background-color] duration-150",
+                    // In Pick Mode the blue is the only highlight.
+                    active < 0 && "hover:bg-foreground/[0.07] dark:hover:bg-foreground/[0.11]",
+                  )}
+                >
+                  {label(c, i, false)}
+                </button>
+              ))}
+            </div>
+            {/*
+              The blue pill is this white-on-blue copy of the row, clipped to the
+              picked Candidate. Text and pill are one layer, so the colour change
+              can never run ahead of or behind the blue.
+            */}
+            <motion.div
+              aria-hidden
+              className="pointer-events-none absolute inset-0 flex items-center gap-0.5 bg-primary text-white"
+              style={{ clipPath }}
+              initial={false}
+              animate={{ opacity: active >= 0 && placed ? 1 : 0 }}
+              transition={{ opacity: { duration: 0.16, ease: EASE_OUT } }}
+            >
+              {state.candidates.map((c, i) => (
+                <span key={c.word} className={item}>
+                  {label(c, i, true)}
+                </span>
+              ))}
+            </motion.div>
+          </div>
+        </div>
       </div>
+      {edges.overflow && (
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-label="More suggestions"
+          disabled={!edges.right}
+          onClick={() => scroll(1)}
+          className={cn(arrow, "right-0 pr-1")}
+        >
+          <IconChevronRight size={16} stroke={2} />
+        </button>
+      )}
     </div>
   );
 }
@@ -438,20 +587,24 @@ function LearnView({
   onLearn: () => void;
 }) {
   return (
-    <div className="flex items-center gap-2 pr-1.5 pl-3.5 h-10 text-[14px] whitespace-nowrap">
+    // A very long word is cut in the middle of the pill; it is right there in the field.
+    <div className="flex items-center gap-2 pr-1.5 pl-3.5 max-w-[min(420px,calc(100vw-32px))] h-10 text-[14px] whitespace-nowrap">
       {learned ? (
-        <span className="font-medium">
-          Learned <span className="text-primary">{word}</span>
+        <span className="flex min-w-0 font-medium">
+          <span className="me-1 shrink-0">Learned</span>
+          <span className="text-primary truncate">{word}</span>
         </span>
       ) : (
         <>
-          <span>
-            Learn <span className="font-semibold">{word}</span>?
+          <span className="flex min-w-0">
+            <span className="me-1 shrink-0">Learn</span>
+            <span className="font-semibold truncate">{word}</span>
+            <span className="shrink-0">?</span>
           </span>
           <button
             type="button"
             onClick={onLearn}
-            className="flex items-center gap-1.5 bg-primary px-2.5 rounded-[12px] h-7 font-medium text-[13px] text-primary-foreground"
+            className="flex items-center gap-1.5 bg-primary px-2.5 rounded-[12px] h-7 font-medium text-[13px] text-primary-foreground shrink-0"
           >
             Learn
             <KeyCaps
@@ -677,6 +830,48 @@ function RewritesView({
   streaming: boolean;
   onPick: (i: number, mode?: WritingMode, linger?: number) => Promise<boolean>;
 }) {
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const reduce = useReducedMotion();
+  // ↑/↓ can highlight a Rewrite below the fold: bring it into view, clear of
+  // the fades. One taller than the list shows its start.
+  useLayoutEffect(() => {
+    const scroller = scrollerRef.current;
+    const row = scroller?.querySelector<HTMLElement>(`[data-rewrite="${highlight}"]`);
+    if (!scroller || !row) return;
+    const frame = scroller.getBoundingClientRect();
+    const box = row.getBoundingClientRect();
+    const top = frame.top + REVEAL_ROOM;
+    const bottom = frame.bottom - REVEAL_ROOM;
+    const delta = box.top < top ? box.top - top : box.bottom > bottom ? Math.min(box.bottom - bottom, box.top - top) : 0;
+    // Scroll only the list; scrollIntoView could also scroll the page.
+    if (delta) scroller.scrollBy({ top: delta, behavior: reduce ? "instant" : "smooth" });
+  }, [highlight, reduce]);
+
+  // Which ends have more to scroll to. shadcn's scroll-fade-y draws the mask;
+  // its scroll-driven animation doesn't survive the build (the minifier folds
+  // animation-timeline into a shorthand Chrome rejects), so this sets its
+  // inputs. State changes only when an end flips, never per scroll frame.
+  const [ends, setEnds] = useState({ top: false, bottom: false });
+  const measure = useCallback(() => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    const top = el.scrollTop > 1;
+    const bottom = el.scrollTop + el.clientHeight < el.scrollHeight - 1;
+    setEnds((prev) => (prev.top === top && prev.bottom === bottom ? prev : { top, bottom }));
+  }, []);
+  useLayoutEffect(measure, [measure, rewrites]);
+  useLayoutEffect(() => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    el.addEventListener("scroll", measure, { passive: true });
+    return () => {
+      ro.disconnect();
+      el.removeEventListener("scroll", measure);
+    };
+  }, [measure]);
+
   return (
     <div
       role="listbox"
@@ -684,7 +879,17 @@ function RewritesView({
       aria-busy={streaming}
       className="flex flex-col p-1.5 w-[min(520px,calc(100vw-32px))]"
     >
-      <div className="max-h-[min(52vh,420px)] overflow-y-auto overscroll-contain">
+      {/* The fade shows there is more above or below (shadcn's scroll-fade). */}
+      <div
+        ref={scrollerRef}
+        className="max-h-[min(52vh,420px)] overflow-y-auto overscroll-contain scroll-fade-y [scrollbar-width:thin]"
+        style={
+          {
+            "--scroll-fade-t": ends.top ? "var(--_scroll-fade-size-t)" : "0px",
+            "--scroll-fade-b": ends.bottom ? "var(--_scroll-fade-size-b)" : "0px",
+          } as CSSProperties
+        }
+      >
         <SharedLayoutBg
           inset={0}
           fade="opacity"
@@ -698,15 +903,15 @@ function RewritesView({
             return (
               // The action buttons sit beside the option, not inside it: a
               // button can't hold another button.
-              <div key={String(i)} role="none" className="group/row">
+              <div key={String(i)} role="none" data-rewrite={i} className="group/row">
                 <button
                   type="button"
                   role="option"
                   aria-selected={active}
                   onClick={() => !streaming && void onPick(i)}
-                  className="flex py-2.5 pr-[104px] pl-3 rounded-[16px] outline-none w-full text-left"
+                  className="flex px-3 py-2.5 rounded-[16px] outline-none w-full text-start"
                 >
-                  <span className="flex items-baseline gap-2.5">
+                  <span className="flex items-baseline gap-2.5 w-full min-w-0">
                     <span
                       className={cn(
                         "w-3 tabular-nums text-[12px] shrink-0",
@@ -716,7 +921,10 @@ function RewritesView({
                     >
                       {i + 1}
                     </span>
-                    <span className="flex-1 min-w-0 text-[14px] break-words leading-[1.5] whitespace-pre-wrap">
+                    {/* `anywhere`, not break-words: only it lets a long link shrink the row. */}
+                    <span className="flex-1 min-w-0 text-[14px] leading-[1.5] whitespace-pre-wrap [overflow-wrap:anywhere]">
+                      {/* Room for the row buttons on the first line only; later lines use the full width. */}
+                      <span aria-hidden className="float-end w-[88px] h-[21px]" />
                       {/* Fresh text from an empty box has nothing to compare against. */}
                       {highlightChanges && !streaming && original.trim() ? (
                         <Diffed original={original} text={text} />
@@ -759,6 +967,9 @@ function RewritesView({
   );
 }
 
+/** Space kept between a revealed Rewrite and the list's edge, clear of its fade (40px), in pixels. */
+const REVEAL_ROOM = 40;
+
 /** How long a button's check shows before the Island closes. */
 const CLOSE_AFTER_MS = 520;
 
@@ -778,9 +989,9 @@ function RowActions({ n, onAct }: { n: number; onAct: (mode: WritingMode) => Pro
   return (
     <div
       className={cn(
-        "top-[7px] right-2 absolute flex gap-0.5",
+        "top-[7px] end-2 absolute flex gap-0.5",
         "group-hover/row:opacity-100 group-hover/row:scale-100 focus-within:opacity-100 focus-within:scale-100",
-        "transition-[opacity,scale] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] origin-right",
+        "transition-[opacity,scale] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] origin-right rtl:origin-left",
         // The check stays up for its moment even after the pointer leaves.
         done ? "opacity-100 scale-100" : "opacity-0 scale-95",
       )}
@@ -832,12 +1043,13 @@ function Diffed({ original, text }: { original: string; text: string }) {
 
 function ConnectView({ reason, onOpen }: { reason: string; onOpen: () => void }) {
   return (
-    <div className="flex items-center gap-3 pr-1.5 pl-3.5 h-10 text-[14px] whitespace-nowrap">
-      <span>{reason}</span>
+    // A reason too long for a narrow window wraps; the button keeps its line.
+    <div className="flex items-center gap-3 py-1.5 pr-1.5 pl-3.5 max-w-[min(420px,calc(100vw-32px))] min-h-10 text-[14px]">
+      <span className="min-w-0 leading-[1.35]">{reason}</span>
       <button
         type="button"
         onClick={onOpen}
-        className="bg-primary px-2.5 rounded-[12px] h-7 font-medium text-[13px] text-primary-foreground"
+        className="bg-primary px-2.5 rounded-[12px] h-7 font-medium text-[13px] text-primary-foreground whitespace-nowrap shrink-0"
       >
         Open settings
       </button>
@@ -849,12 +1061,13 @@ function MessageView({ text, tone }: { text: string; tone: "error" | "info" }): 
   return (
     <div
       role={tone === "error" ? "alert" : "status"}
-      className="flex items-center gap-2 px-3.5 max-w-[min(420px,calc(100vw-32px))] h-9 font-medium text-[13px]"
+      // Up to three lines: a model error has to be readable, and there is no hover to reveal it.
+      className="flex items-start gap-2 px-3.5 py-[9px] max-w-[min(420px,calc(100vw-32px))] font-medium text-[13px] leading-[18px]"
     >
       {tone === "error" && (
-        <span aria-hidden className="bg-destructive rounded-full size-1.5 shrink-0" />
+        <span aria-hidden className="bg-destructive mt-[6px] rounded-full size-1.5 shrink-0" />
       )}
-      <span className="truncate">{text}</span>
+      <span className="min-w-0 line-clamp-3 [overflow-wrap:anywhere]">{text}</span>
     </div>
   );
 }

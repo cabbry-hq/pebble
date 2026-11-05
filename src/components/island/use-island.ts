@@ -294,7 +294,12 @@ export function useIsland(shadowHost: HTMLElement): IslandController {
       if (!restoreSelection.current) restoreSelection.current = f.saveSelection();
       refineFrom.current = from?.kind === "rewrites" ? from : null;
       anchorAtCaret();
-      setState({ kind: "composer", refining: refineFrom.current?.rewrites ?? null, draft });
+      setState({
+        kind: "composer",
+        refining: refineFrom.current?.rewrites ?? null,
+        draft,
+        writing: !refineFrom.current && !target.current?.text.trim(),
+      });
     },
     [anchorAtCaret, setState],
   );
@@ -330,6 +335,18 @@ export function useIsland(shadowHost: HTMLElement): IslandController {
     }
     // The total hold time is unchanged: the fill covers what's left after the settle.
     const ms = prefs.current.chargeMs;
+    if (before.kind !== "rewrites" && !target.current?.text.trim()) {
+      // Nothing to rewrite: after the settle, go straight to the Composer so the
+      // writer can ask for new text. A tap gets there through keyup instead.
+      const show = window.setTimeout(() => {
+        const c = charge.current;
+        if (!c || c.fired) return;
+        charge.current = null;
+        openComposer(before);
+      }, ALT_SETTLE_MS);
+      charge.current = { timer: -1, show, started: performance.now(), before, fired: false };
+      return true;
+    }
     const show = window.setTimeout(() => {
       const c = charge.current;
       if (!c || c.fired) return;
@@ -339,7 +356,7 @@ export function useIsland(shadowHost: HTMLElement): IslandController {
     }, ALT_SETTLE_MS);
     charge.current = { timer: window.setTimeout(fireCharge, ms), show, started: performance.now(), before, fired: false };
     return true;
-  }, [anchorAtCaret, fireCharge, setState]);
+  }, [anchorAtCaret, fireCharge, openComposer, setState]);
 
   const cancelCharge = useCallback(() => {
     const c = charge.current;
@@ -600,6 +617,8 @@ export function useIsland(shadowHost: HTMLElement): IslandController {
       const s = stateRef.current;
       if (s.kind !== "composer" || !target.current) return;
       const trimmed = instruction.trim();
+      // An empty box with no Instruction: nothing to ask for yet.
+      if (!trimmed && !target.current.text.trim() && !s.refining) return;
       if (trimmed) {
         const next = [trimmed, ...history.filter((h) => h !== trimmed)].slice(0, settings.MAX_INSTRUCTION_HISTORY);
         setHistory(next);

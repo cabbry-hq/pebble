@@ -369,6 +369,42 @@ if (want("composer-loader")) {
   await shot("51-composer-loader");
 }
 
+if (want("empty")) {
+  // An empty box: the Charge key opens the Composer to ask the AI to write.
+  const auth = JSON.parse(fs.readFileSync(`${os.homedir()}/.codex/auth.json`, "utf8")).tokens;
+  await sw.evaluate((t) => chrome.storage.local.set({
+    provider: "chatgpt",
+    writingMode: "replace",
+    chatgptCredentials: { accessToken: t.access_token, refreshToken: t.refresh_token, idToken: t.id_token, accountId: t.account_id },
+  }), auth);
+  await page.click("#ta");
+  await page.fill("#ta", "");
+  await wait(800);
+  await page.keyboard.down("Alt");
+  await wait(1300); // a full hold: still the Composer, never a Charge
+  await page.keyboard.up("Alt");
+  await wait(300);
+  log("hold on empty:", (await island())?.text, "| placeholder:", await page.evaluate(() => document.querySelector("dyslexia-island").shadowRoot.querySelector("textarea")?.placeholder));
+  await page.keyboard.press("Escape");
+  await wait(300);
+  await page.keyboard.down("Alt");
+  await wait(40);
+  await page.keyboard.up("Alt");
+  await wait(300);
+  log("tap on empty:", (await island())?.text);
+  await page.keyboard.type("a one-line thank you note to a teammate", { delay: 5 });
+  await page.keyboard.press("Enter");
+  for (let i = 0; i < 60; i++) {
+    await wait(300);
+    if ((await island())?.text.includes("to refine")) break;
+  }
+  log("written:", (await island())?.text.slice(0, 100));
+  await shot("52-empty-written");
+  await page.keyboard.press("1");
+  await wait(300);
+  log("textarea now:", JSON.stringify(await page.inputValue("#ta")));
+}
+
 if (want("pill")) {
   await page.click("#ta");
   await page.fill("#ta", "");

@@ -558,7 +558,9 @@ function ComposerView({
         ref={input}
         rows={1}
         value={draft}
-        placeholder={state.refining ? "How should these change?" : "Tell it what you want…"}
+        placeholder={
+          state.refining ? "How should these change?" : state.writing ? "What should it write?" : "Tell it what you want…"
+        }
         aria-label="Instruction"
         onChange={(e) => {
           setDraft(e.target.value);
@@ -662,7 +664,8 @@ function RewritesView({
                     {i + 1}
                   </span>
                   <span className="flex-1 min-w-0 text-[14px] break-words leading-[1.5] whitespace-pre-wrap">
-                    {highlightChanges && !streaming ? (
+                    {/* Fresh text from an empty box has nothing to compare against. */}
+                    {highlightChanges && !streaming && original.trim() ? (
                       <Diffed original={original} text={text} />
                     ) : (
                       text

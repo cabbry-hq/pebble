@@ -65,7 +65,9 @@ async function resolveModel(): Promise<{ model: LanguageModel; providerOptions: 
 
 function buildPrompt(req: RewriteRequest): string {
   const text = req.targetText.slice(0, MAX_TARGET_CHARS);
-  const parts = [`Text to rewrite:\n<text>\n${text}\n</text>`];
+  const parts = text.trim()
+    ? [`Text to rewrite:\n<text>\n${text}\n</text>`]
+    : ["The text box is empty. Write new text for it, as the writer's instruction asks, in their voice."];
   if (req.previous?.length) {
     parts.push(
       `Earlier rewrites the writer wants changed:\n${req.previous

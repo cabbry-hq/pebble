@@ -32,6 +32,7 @@ export interface Field {
   /** True when the word is still in place (the page may have changed the text since). */
   stillHas(word: WordAtCaret): boolean;
   replaceWord(word: WordAtCaret, text: string): void;
+  /** The selection, else the whole Field (possibly empty). */
   captureTarget(): TargetText | null;
   replaceTarget(target: TargetText, text: string): void;
   /** Insert mode: put `text` at the caret saved with the target, keeping the original. */
@@ -138,7 +139,8 @@ class TextControlField implements Field {
     if (s !== null && e !== null && s !== e) {
       return { text: value.slice(s, e), whole: false, start: s, end: e, caret: e };
     }
-    return value.trim() ? { text: value, whole: true, start: 0, end: value.length, caret: e ?? value.length } : null;
+    // An empty box is still a target: the AI can write into it from an Instruction.
+    return { text: value, whole: true, start: 0, end: value.length, caret: e ?? value.length };
   }
 
   insertAtCaret(target: TargetText, text: string) {
@@ -222,8 +224,8 @@ class RichTextField implements Field {
     if (sel && !sel.isCollapsed) {
       return { text: sel.toString(), whole: false, range: sel.getRangeAt(0).cloneRange(), caretRange };
     }
-    const text = this.el.innerText;
-    return text.trim() ? { text, whole: true, caretRange } : null;
+    // An empty box is still a target: the AI can write into it from an Instruction.
+    return { text: this.el.innerText, whole: true, caretRange };
   }
 
   insertAtCaret(target: TargetText, text: string) {

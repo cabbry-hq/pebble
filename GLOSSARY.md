@@ -37,7 +37,7 @@ _Avoid_: User dictionary, custom words
 ## AI help
 
 **Charge**:
-Holding the Charge key while the Island fills up. A full Charge sends a request for Rewrites, and releasing early opens the Composer.
+Holding the Charge key while the Island fills up. A full Charge sends a request for Rewrites, and releasing early opens the Composer. In an empty Field there is nothing to rewrite, so the Charge key always opens the Composer.
 _Avoid_: Long-press, hold-to-trigger
 
 **Target Text**:

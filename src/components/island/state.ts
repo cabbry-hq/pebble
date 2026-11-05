@@ -14,7 +14,13 @@ export type IslandState =
     }
   | { kind: "learn"; word: string; learned: boolean }
   | { kind: "charging"; ms: number }
-  | { kind: "composer"; refining: string[] | null; draft: string }
+  | {
+      kind: "composer";
+      refining: string[] | null;
+      draft: string;
+      /** The Field is empty: the Instruction asks for new text, not a rewrite. */
+      writing: boolean;
+    }
   | { kind: "generating"; rewrites: string[]; original: string }
   | { kind: "rewrites"; rewrites: string[]; original: string; highlight: number }
   | { kind: "connect"; reason: string }

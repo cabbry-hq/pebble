@@ -1,6 +1,7 @@
 import { listModels } from "@/lib/ai/models";
 import { NotSignedInError, signIn } from "@/lib/ai/chatgpt";
-import { aiStatus, NotConfiguredError, streamRewrites } from "@/lib/ai/rewrite";
+import { NotConfiguredError, streamRewrites } from "@/lib/ai/rewrite";
+import { aiStatus } from "@/lib/ai/status";
 import {
   handleRequests,
   REWRITE_PORT,
@@ -27,12 +28,20 @@ function wordEngine(): Promise<WordEngine> {
     const e = new WordEngine(ranked.split("\n"), new SortedWordSet(known));
     e.setPersonalWords(personal);
     return e;
-  })();
+  })().catch((error: unknown) => {
+    // A failed load (the worker was shutting down mid-fetch) must not stick:
+    // the next keystroke tries again.
+    engine = null;
+    throw error;
+  });
   return engine;
 }
 
 export default defineBackground(() => {
-  settings.personalWords.watch(async (words) => (await wordEngine()).setPersonalWords(words ?? []));
+  // Only a loaded engine needs telling: a cold one reads the list when it loads.
+  settings.personalWords.watch(async (words) => {
+    if (engine) (await engine).setPersonalWords(words ?? []);
+  });
 
   handleRequests({
     "words:analyze": async ({ word }) => (await wordEngine()).analyze(word),

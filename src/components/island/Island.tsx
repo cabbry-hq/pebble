@@ -27,6 +27,7 @@ import {
   useReducedMotion,
 } from "motion/react";
 import {
+  memo,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -60,7 +61,6 @@ import type { IslandController } from "./use-island";
  */
 const SHELL_SPRING = { type: "spring", duration: 0.45, bounce: 0.16 } as const;
 const RADIUS = 22;
-const INSTANT = { duration: 0 } as const;
 const EASE_OUT = [0.23, 1, 0.32, 1] as const;
 /** Content swaps: a quick fade, no blur, so text never smears across a resize. */
 const SWAP = { duration: 0.14, ease: EASE_OUT } as const;
@@ -87,7 +87,7 @@ function viewKey(state: IslandState): string {
 }
 
 export function Island({ controller }: { controller: IslandController }) {
-  const { state, anchorTick } = controller;
+  const { state, anchorTick, onViewportChange } = controller;
   // Site on/off notices show even while the Island is turned off for this site.
   const visible =
     state.kind !== "hidden" && !isEmpty(state) && (controller.enabled || state.kind === "message");
@@ -95,12 +95,10 @@ export function Island({ controller }: { controller: IslandController }) {
   // A new session each time the Island appears: a fresh element, fresh size and
   // fresh placement, never the leftovers of the one that just faded out.
   const [session, setSession] = useState({ id: 0, visible: false });
-  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   if (visible !== session.visible) {
-    // React's "adjust state while rendering": the new session starts with no size,
-    // so the shell opens at its content's size instead of springing from the last one.
+    // React's "adjust state while rendering". The new session's shell opens at
+    // its content's size (setIsland) instead of springing from the last one.
     setSession({ id: visible ? session.id + 1 : session.id, visible });
-    if (visible) setSize(null);
   }
 
   // Candidates changing as you type are keyboard-driven and constant: the shape
@@ -110,6 +108,8 @@ export function Island({ controller }: { controller: IslandController }) {
   useEffect(() => {
     prevKind.current = state.kind;
   }, [state.kind]);
+  const typingRef = useRef(typing);
+  typingRef.current = typing;
 
   const anchorRef = useRef(controller.anchor);
   anchorRef.current = controller.anchor;
@@ -148,6 +148,18 @@ export function Island({ controller }: { controller: IslandController }) {
     if (visible) update();
   }, [anchorTick, state, visible, update]);
 
+  // Scrolling and resizing reposition the shell without re-rendering the views:
+  // update() re-renders this component only when the position actually changed.
+  // A resize can leave y alone yet move the bottom-pinned edge, so it re-renders.
+  const [, setViewport] = useState(0);
+  useEffect(() => {
+    if (!visible) return;
+    return onViewportChange((resized) => {
+      update();
+      if (resized) setViewport((t) => t + 1);
+    });
+  }, [visible, onViewportChange, update]);
+
   /**
    * The Island is itself the popover: it lives in the top layer (above every
    * z-index and the page's own dialogs) and its backdrop-filter can see the page.
@@ -155,17 +167,25 @@ export function Island({ controller }: { controller: IslandController }) {
    * unregister the one that just appeared.
    */
   const sizer = useRef<HTMLDivElement>(null);
+  const shell = useRef<HTMLElement | null>(null);
+  const shellSize = useRef<{ width: number; height: number } | null>(null);
+  const resizing = useRef<{ stop(): void } | null>(null);
   const setIsland = useMemo(() => {
     let mine: HTMLElement | null = null;
     return (el: HTMLDivElement | null) => {
       if (el) {
         mine = el;
+        shell.current = el;
+        resizing.current?.stop();
+        resizing.current = null;
+        shellSize.current = null;
         // Open at the content's natural size (the sizer is attached before this
         // parent ref), so the first frame is already the right shape.
         const content = sizer.current;
         if (content) {
-          el.style.width = `${content.offsetWidth}px`;
-          el.style.height = `${content.offsetHeight}px`;
+          shellSize.current = { width: content.offsetWidth, height: content.offsetHeight };
+          el.style.width = `${shellSize.current.width}px`;
+          el.style.height = `${shellSize.current.height}px`;
         }
         refs.setFloating(el);
         try {
@@ -175,19 +195,31 @@ export function Island({ controller }: { controller: IslandController }) {
         }
       } else if (refs.floating.current === mine) {
         refs.setFloating(null);
+        if (shell.current === mine) shell.current = null;
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- one per session
   }, [refs, session.id]);
 
-  // Natural size of the current content; the shell springs to it.
+  // Natural size of the current content. The shell springs to it, written
+  // straight to the element: no React render per size change.
   const measure = useCallback(() => {
-    const el = sizer.current;
-    if (!el) return;
-    const next = { width: el.offsetWidth, height: el.offsetHeight };
-    setSize((prev) =>
-      prev && prev.width === next.width && prev.height === next.height ? prev : next,
-    );
+    const content = sizer.current;
+    const el = shell.current;
+    if (!content || !el) return;
+    const width = content.offsetWidth;
+    const height = content.offsetHeight;
+    const prev = shellSize.current;
+    if (prev && prev.width === width && prev.height === height) return;
+    shellSize.current = { width, height };
+    resizing.current?.stop();
+    resizing.current = null;
+    if (!prev || typingRef.current) {
+      el.style.width = `${width}px`;
+      el.style.height = `${height}px`;
+    } else {
+      resizing.current = animate(el, { width, height }, SHELL_SPRING);
+    }
   }, []);
   // Synchronous: measured before paint on every render, so the shell never shows
   // a frame at the old size around new content.
@@ -210,7 +242,6 @@ export function Island({ controller }: { controller: IslandController }) {
       : { top: Math.round(anchor.top + anchor.height + 8) }
     : { top: -9999 };
   const shown = isPositioned && !middlewareData.hide?.referenceHidden;
-  const resize = typing ? INSTANT : SHELL_SPRING;
 
   return (
     <MotionConfig reducedMotion="user">
@@ -224,12 +255,9 @@ export function Island({ controller }: { controller: IslandController }) {
             animate={{
               opacity: shown ? 1 : 0,
               scale: shown ? 1 : 0.96,
-              ...(size ? { width: size.width, height: size.height } : {}),
             }}
             exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.12, ease: EASE_OUT } }}
             transition={{
-              width: resize,
-              height: resize,
               opacity: { duration: state.kind === "candidates" ? 0.1 : 0.16, ease: EASE_OUT },
               scale: { duration: 0.18, ease: EASE_OUT },
             }}
@@ -312,7 +340,11 @@ function isEmpty(state: IslandState): boolean {
   }
 }
 
-function View({ controller }: { controller: IslandController }) {
+/**
+ * Memoised: when the shell re-renders only to move (scroll, resize), the
+ * controller is the same object and the views are skipped.
+ */
+const View = memo(function View({ controller }: { controller: IslandController }) {
   const { state } = controller;
   switch (state.kind) {
     case "candidates":
@@ -352,7 +384,7 @@ function View({ controller }: { controller: IslandController }) {
     default:
       return null;
   }
-}
+});
 
 // ---------------------------------------------------------------------------
 

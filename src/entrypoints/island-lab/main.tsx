@@ -73,6 +73,7 @@ function Lab() {
       return { left: p.rtl ? r.right - 120 : r.left + 16, top: r.top + 12, height: 24 };
     },
     anchorTick: tick,
+    onViewportChange: () => () => {},
     enabled: true,
     highlightChanges: true,
     chargeKey: "Alt",

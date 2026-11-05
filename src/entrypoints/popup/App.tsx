@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { Switch } from "@/components/ui/switch";
-import { request, type AiStatus } from "@/lib/messages";
+import { useAiStatus } from "@/lib/ai/use-ai-status";
 import * as settings from "@/lib/storage";
 import { KeyCaps } from "@/lib/keys";
 import { useStored } from "@/lib/use-stored";
@@ -22,7 +22,7 @@ export default function App() {
   const [chargeKey] = useStored(settings.chargeKey);
   const [candidates, setCandidates] = useStored(settings.candidatesEnabled);
   const [rewrites, setRewrites] = useStored(settings.rewritesEnabled);
-  const [status, setStatus] = useState<AiStatus | null>(null);
+  const status = useAiStatus();
 
   useEffect(() => {
     void browser.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
@@ -33,7 +33,6 @@ export default function App() {
         setHost(null);
       }
     });
-    void request("ai:status", null).then(setStatus).catch(() => setStatus(null));
   }, []);
 
   const on = host ? !(sites ?? []).includes(host) : false;

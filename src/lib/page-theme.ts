@@ -146,8 +146,9 @@ export function watchPageTheme(onChange: (theme: ResolvedTheme) => void): () => 
   media.addEventListener("change", changed);
   const observer = new MutationObserver(changed);
   const observe = () => {
-    observer.observe(document.documentElement, { attributes: true });
-    if (document.body) observer.observe(document.body, { attributes: true });
+    const options = { attributeFilter: [...THEME_ATTRIBUTES] };
+    observer.observe(document.documentElement, options);
+    if (document.body) observer.observe(document.body, options);
   };
   observe();
   // <body> can be replaced wholesale by some single-page apps.

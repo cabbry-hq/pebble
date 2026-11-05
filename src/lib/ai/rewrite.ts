@@ -2,9 +2,10 @@ import { createOpenAIOAuth } from "@openai-oauth/ai-sdk";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { APICallError, Output, streamText, type LanguageModel } from "ai";
 import { z } from "zod";
-import { MAX_TARGET_CHARS, type AiStatus, type RewriteRequest } from "@/lib/messages";
+import { MAX_TARGET_CHARS, type RewriteRequest } from "@/lib/messages";
 import * as settings from "@/lib/storage";
 import { chatgptTransport, freshCredentials, NotSignedInError } from "./chatgpt";
+import { aiStatus } from "./status";
 
 /** The most Rewrites a request returns. The model may return fewer. */
 export const MAX_REWRITES = 3;
@@ -18,22 +19,6 @@ const schema = z.object({
 });
 
 export class NotConfiguredError extends Error {}
-
-export async function aiStatus(): Promise<AiStatus> {
-  const provider = await settings.provider.getValue();
-  if (provider === "chatgpt") {
-    const creds = await settings.chatgptCredentials.getValue();
-    if (!creds) return { ready: false, provider, reason: "Sign in with ChatGPT" };
-    return { ready: true, provider, model: await settings.chatgptModel.getValue() };
-  }
-  const [key, model] = await Promise.all([
-    settings.openrouterKey.getValue(),
-    settings.openrouterModel.getValue(),
-  ]);
-  if (!key) return { ready: false, provider, reason: "Add an OpenRouter key" };
-  if (!model) return { ready: false, provider, reason: "Pick an OpenRouter model" };
-  return { ready: true, provider, model };
-}
 
 async function resolveModel(): Promise<{ model: LanguageModel; providerOptions: Record<string, Record<string, string | boolean>> }> {
   const status = await aiStatus();

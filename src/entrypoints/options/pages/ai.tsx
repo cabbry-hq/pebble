@@ -14,7 +14,8 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { request, type AiStatus, type ModelOption } from "@/lib/messages";
+import { useAiStatus } from "@/lib/ai/use-ai-status";
+import { request, type ModelOption } from "@/lib/messages";
 import * as settings from "@/lib/storage";
 import { useStored } from "@/lib/use-stored";
 import { cn } from "@/lib/utils";
@@ -46,14 +47,7 @@ export function AiPage({ onNavigate }: { onNavigate: (page: "general") => void }
 
 function ModelGroup() {
   const [provider, setProvider] = useStored(settings.provider);
-  const [credentials] = useStored(settings.chatgptCredentials);
-  const [key] = useStored(settings.openrouterKey);
-  const [orModel] = useStored(settings.openrouterModel);
-  const [gptModel] = useStored(settings.chatgptModel);
-  const [status, setStatus] = useState<AiStatus | null>(null);
-  useEffect(() => {
-    void request("ai:status", null).then(setStatus).catch(() => setStatus(null));
-  }, [provider, credentials, key, orModel, gptModel]);
+  const status = useAiStatus();
 
   if (!provider) return null;
   return (

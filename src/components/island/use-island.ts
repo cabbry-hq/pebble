@@ -30,8 +30,14 @@ export interface IslandController {
   state: IslandState;
   /** Where the Island points; recomputed on scroll and resize. */
   anchor: () => CaretRect | null;
-  /** Changes whenever the anchor may have moved, so positioning can update. */
+  /** Changes whenever the Island is pointed at a new anchor. */
   anchorTick: number;
+  /**
+   * Calls `listener` once per frame while the page scrolls or resizes
+   * (`resized` is true when the viewport changed size). Returns an unsubscribe.
+   * Stable across renders: scrolling never re-renders the tree.
+   */
+  onViewportChange(listener: (resized: boolean) => void): () => void;
   enabled: boolean;
   /** Mark what each Rewrite changed. */
   highlightChanges: boolean;
@@ -105,6 +111,11 @@ function hasOwnSuggestions(el: HTMLElement | null): boolean {
 export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean } = {}): IslandController {
   const [state, setStateRaw] = useState<IslandState>({ kind: "hidden" });
   const [anchorTick, setAnchorTick] = useState(0);
+  const viewportListeners = useRef(new Set<(resized: boolean) => void>());
+  const onViewportChange = useCallback((listener: (resized: boolean) => void) => {
+    viewportListeners.current.add(listener);
+    return () => void viewportListeners.current.delete(listener);
+  }, []);
   const [enabled, setEnabled] = useState(true);
   const [history, setHistory] = useState<string[]>([]);
   const [learnable, setLearnable] = useState(false);
@@ -477,11 +488,16 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
       hide();
     };
     let frame = 0;
-    const onViewportChange = () => {
-      if (stateRef.current.kind === "hidden" || frame) return;
+    let resized = false;
+    const onViewportChange = (e: Event) => {
+      if (stateRef.current.kind === "hidden") return;
+      if (e.type === "resize") resized = true;
+      if (frame) return;
       frame = requestAnimationFrame(() => {
         frame = 0;
-        setAnchorTick((t) => t + 1);
+        const r = resized;
+        resized = false;
+        for (const listener of viewportListeners.current) listener(r);
       });
     };
 
@@ -612,6 +628,7 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
     state,
     anchor: () => anchorFn.current(),
     anchorTick,
+    onViewportChange,
     enabled,
     chargeKey,
     highlightChanges,
@@ -675,6 +692,9 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
       const s = stateRef.current;
       if (s.kind !== "learn" || s.learned) return;
       void request("words:learn", { word: s.word }).then(() => {
+        // The writer may have moved on while it saved: don't bring the Island back.
+        const now = stateRef.current;
+        if (now.kind !== "learn" || now.word !== s.word) return;
         setState({ kind: "learn", word: s.word, learned: true });
         window.setTimeout(() => {
           if (stateRef.current.kind === "learn") hide();

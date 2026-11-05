@@ -35,13 +35,58 @@ export interface CaretRect {
   height: number;
 }
 
+/**
+ * The mirror's answer for one field, text, caret position and width. The
+ * Island asks for the caret several times per keystroke (render, positioning,
+ * resize observers, scroll frames); only the first ask pays for the mirror.
+ */
+interface MirrorResult {
+  el: HTMLInputElement | HTMLTextAreaElement;
+  position: number;
+  value: string;
+  width: number;
+  font: string;
+  left: number;
+  top: number;
+  lineHeight: number;
+}
+let last: MirrorResult | null = null;
+
 /** Viewport rectangle of the caret at `position` in a text control. */
 export function textControlCaretRect(
   el: HTMLInputElement | HTMLTextAreaElement,
   position: number,
 ): CaretRect {
-  const div = getMirror();
   const computed = getComputedStyle(el);
+  const box = el.getBoundingClientRect();
+  const width = el.clientWidth;
+  const font = computed.font;
+  const hit =
+    last &&
+    last.el === el &&
+    last.position === position &&
+    last.width === width &&
+    last.font === font &&
+    last.value === el.value
+      ? last
+      : (last = measureMirror(el, position, computed, width, font));
+  // Scroll and the field's box are cheap to read, and change without the text changing.
+  return {
+    left: box.left + hit.left - el.scrollLeft,
+    top: box.top + hit.top - el.scrollTop,
+    height: Math.min(hit.lineHeight, box.height),
+  };
+}
+
+/** Marker offset inside the field (border included), from a styled copy of its text. */
+function measureMirror(
+  el: HTMLInputElement | HTMLTextAreaElement,
+  position: number,
+  computed: CSSStyleDeclaration,
+  width: number,
+  font: string,
+): MirrorResult {
+  const div = getMirror();
   const isInput = el.nodeName === "INPUT";
   const style = div.style;
   style.position = "fixed";
@@ -69,19 +114,19 @@ export function textControlCaretRect(
   div.appendChild(marker);
 
   const lineHeight = parseFloat(computed.lineHeight) || parseFloat(computed.fontSize) * 1.25;
-  const box = el.getBoundingClientRect();
-  const border = {
-    top: parseFloat(computed.borderTopWidth) || 0,
-    left: parseFloat(computed.borderLeftWidth) || 0,
-  };
   // offsetLeft/Top are measured from the mirror's padding edge, i.e. inside its border.
-  const rect = {
-    left: box.left + border.left + marker.offsetLeft - el.scrollLeft,
-    top: box.top + border.top + marker.offsetTop - el.scrollTop,
-    height: Math.min(lineHeight, box.height),
+  const result: MirrorResult = {
+    el,
+    position,
+    value: el.value,
+    width,
+    font,
+    left: (parseFloat(computed.borderLeftWidth) || 0) + marker.offsetLeft,
+    top: (parseFloat(computed.borderTopWidth) || 0) + marker.offsetTop,
+    lineHeight,
   };
   div.textContent = "";
-  return rect;
+  return result;
 }
 
 /** Viewport rectangle of a DOM position in rich text. */

@@ -324,6 +324,51 @@ if (want("beam")) {
   log("hoisted @property rules:", await page.evaluate(() => (document.querySelector("style[data-dyslexia-properties]")?.textContent.match(/@property/g) ?? []).length));
 }
 
+if (want("composer-loader")) {
+  // Sent from the Composer: the waiting pill opens already working; its loader must still morph.
+  const auth = JSON.parse(fs.readFileSync(`${os.homedir()}/.codex/auth.json`, "utf8")).tokens;
+  await sw.evaluate((t) => chrome.storage.local.set({
+    provider: "chatgpt",
+    chatgptCredentials: { accessToken: t.access_token, refreshToken: t.refresh_token, idToken: t.id_token, accountId: t.account_id },
+  }), auth);
+  await page.click("#ta");
+  await page.fill("#ta", "are yous sure");
+  await page.keyboard.press("End");
+  await wait(800); // the Island mounts lazily on first focus
+  await page.keyboard.down("Alt");
+  await wait(60);
+  await page.keyboard.up("Alt");
+  await wait(400);
+  log("after tap:", (await island())?.text, "| focus:", await page.evaluate(() => { const a = document.activeElement; return a?.tagName + (a?.shadowRoot?.activeElement ? " > " + a.shadowRoot.activeElement.tagName : "") + " #" + a?.id; }), "| page ta:", JSON.stringify(await page.inputValue("#ta")));
+  const ident = () => page.evaluate(() => {
+    const t = document.querySelector("dyslexia-island").shadowRoot.querySelector("textarea");
+    if (!t) return "no textarea";
+    t.dataset.seen = (Number(t.dataset.seen ?? 0) + 1).toString();
+    return `seen=${t.dataset.seen} focused=${document.querySelector("dyslexia-island").shadowRoot.activeElement === t}`;
+  });
+  log("textarea now:", await ident());
+  await wait(10);
+  log("textarea +10ms:", await ident());
+  await wait(2200);
+  log("textarea +2.2s:", await ident());
+  await page.keyboard.type("make it polite", { delay: 5 });
+  await page.keyboard.press("Enter");
+  await wait(250);
+  log("after send:", (await island())?.text, await page.evaluate(() => document.querySelector("dyslexia-island")?.shadowRoot?.querySelectorAll(".island svg").length));
+  const sample = () => page.evaluate(() => {
+    const svg = document.querySelector("dyslexia-island")?.shadowRoot?.querySelector(".island svg");
+    const path = svg?.querySelector("path");
+    return svg ? `${getComputedStyle(svg).transform} | ${path?.getAttribute("d")?.slice(0, 24)}` : "no loader";
+  });
+  const a = await sample();
+  await wait(400);
+  const b = await sample();
+  log("loader frame A:", a);
+  log("loader frame B:", b);
+  log(a !== b ? "OK: the loader is morphing" : "WRONG: the loader is frozen");
+  await shot("51-composer-loader");
+}
+
 if (want("pill")) {
   await page.click("#ta");
   await page.fill("#ta", "");

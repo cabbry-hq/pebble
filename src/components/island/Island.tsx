@@ -471,7 +471,11 @@ function ChargeView({ ms, working }: { ms: number; working: boolean }) {
       {/* While waiting: a soft blue band sweeps across the pill (transform only). */}
       {working && <span aria-hidden className="island-sheen" />}
       <span className="relative flex justify-center items-center size-4 text-primary">
-        <AnimatePresence initial={false} mode="popLayout">
+        {/* Not initial={false}: that is inherited by the Loader inside and would stop
+            its endless morph loop from ever starting when the pill opens already
+            waiting (sent from the Composer). This presence also shields it from
+            the Island's own initial={false}. */}
+        <AnimatePresence mode="popLayout">
           {working ? (
             <motion.span
               key="loader"
@@ -534,8 +538,17 @@ function ComposerView({
   useLayoutEffect(() => {
     const el = input.current;
     if (!el) return;
-    el.focus({ preventScroll: true });
-    el.setSelectionRange(el.value.length, el.value.length);
+    const take = () => {
+      if ((el.getRootNode() as ShadowRoot).activeElement === el) return;
+      el.focus({ preventScroll: true });
+      el.setSelectionRange(el.value.length, el.value.length);
+    };
+    take();
+    // When the Composer is the first view of a new Island, this runs before the
+    // Island's popover is shown (child effects run before the parent's ref), and
+    // a hidden popover can't take focus. Try again once it is on screen.
+    const id = requestAnimationFrame(take);
+    return () => cancelAnimationFrame(id);
   }, []);
 
   // Grow with the text, up to five lines. Measured again a frame later: on the
@@ -688,13 +701,10 @@ function RewritesView({
         <span className="flex items-center gap-1.5 ml-auto">
           {streaming ? (
             <>
-              <Loader
-                variant="morph"
-                size={12}
-                speed={0.6}
-                label="Writing"
-                className="text-primary"
-              />{" "}
+              {/* Own presence: keeps the morph loop running even if this view is the first shown. */}
+              <AnimatePresence>
+                <Loader key="writing" variant="morph" size={12} speed={0.6} label="Writing" className="text-primary" />
+              </AnimatePresence>{" "}
               Writing…
             </>
           ) : (

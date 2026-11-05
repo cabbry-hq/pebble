@@ -8,7 +8,6 @@ import {
   useFloating,
   type VirtualElement,
 } from "@floating-ui/react-dom";
-import { useAppHotkeys } from "@tanstack/react-hotkeys";
 import { IconArrowLeft } from "@tabler/icons-react";
 import { AnimatePresence, motion, MotionConfig, useIsPresent } from "motion/react";
 import {
@@ -267,7 +266,7 @@ function View({ controller }: { controller: IslandController }) {
   const { state } = controller;
   switch (state.kind) {
     case "candidates":
-      return <CandidatesView state={state} onPick={controller.pick} showKey={!controller.noKeys} />;
+      return <CandidatesView state={state} onPick={controller.pick} />;
     case "learn":
       return <LearnView word={state.word} learned={state.learned} onLearn={controller.learn} />;
     case "charging":
@@ -310,24 +309,18 @@ function View({ controller }: { controller: IslandController }) {
 function CandidatesView({
   state,
   onPick,
-  showKey,
 }: {
   state: Extract<IslandState, { kind: "candidates" }>;
   onPick: (i: number) => void;
-  /** Off where a site rule keeps Tab for the site. */
-  showKey: boolean;
 }) {
-  const hotkeys = useAppHotkeys();
   const typed = state.word.word.toLowerCase();
   const picked = state.picking ? (state.candidates[state.highlight]?.word ?? null) : null;
   return (
     <div
       role="listbox"
       aria-label="Spelling suggestions"
-      className="flex items-center gap-1 pr-1 pl-2.5 h-11"
+      className="flex items-center gap-1 px-1 h-11"
     >
-      {/* The way in comes first: the key that starts Pick Mode. */}
-      {showKey && <KeyCaps hotkey={hotkeys["candidates.next"].hotkey ?? "Tab"} className="mr-1" />}
       <SharedLayoutBg
         inset={0}
         fade="opacity"

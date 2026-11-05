@@ -377,7 +377,7 @@ function CandidatesView({
   // effect, so it lands even when the view mounts already in Pick Mode.
   const clipPath = useMotionValue("inset(0px 0px 0px 0px round 999px)");
   const [placed, setPlaced] = useState(false);
-  const [edges, setEdges] = useState({ overflow: false, left: false, right: false });
+  const [edges, setEdges] = useState({ overflow: false, left: false, right: false, rtl: false });
 
   const activeRef = useRef(active);
   activeRef.current = active;
@@ -422,9 +422,11 @@ function CandidatesView({
     // RTL pages give a negative scrollLeft.
     const rtl = getComputedStyle(viewport).direction === "rtl";
     const fromLeft = Math.max(0, Math.min(max, rtl ? max + viewport.scrollLeft : viewport.scrollLeft));
-    const next = { overflow: max > 1, left: fromLeft > 1, right: fromLeft < max - 1 };
+    const next = { overflow: max > 1, left: fromLeft > 1, right: fromLeft < max - 1, rtl };
     setEdges((prev) =>
-      prev.overflow === next.overflow && prev.left === next.left && prev.right === next.right ? prev : next,
+      prev.overflow === next.overflow && prev.left === next.left && prev.right === next.right && prev.rtl === next.rtl
+        ? prev
+        : next,
     );
   }, []);
 
@@ -505,7 +507,8 @@ function CandidatesView({
         <button
           type="button"
           tabIndex={-1}
-          aria-label="Earlier suggestions"
+          // Named by where they lead: in RTL the left one goes to later Candidates.
+          aria-label={edges.rtl ? "More suggestions" : "Earlier suggestions"}
           disabled={!edges.left}
           onClick={() => scroll(-1)}
           className={cn(arrow, "left-0 pl-1")}
@@ -565,7 +568,7 @@ function CandidatesView({
         <button
           type="button"
           tabIndex={-1}
-          aria-label="More suggestions"
+          aria-label={edges.rtl ? "Earlier suggestions" : "More suggestions"}
           disabled={!edges.right}
           onClick={() => scroll(1)}
           className={cn(arrow, "right-0 pr-1")}

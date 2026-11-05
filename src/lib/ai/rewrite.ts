@@ -56,7 +56,7 @@ async function resolveModel(): Promise<{ model: LanguageModel; providerOptions: 
   }
   const apiKey = (await settings.openrouterKey.getValue())!;
   return {
-    model: createOpenRouter({ apiKey, appName: "Dyslexia" }).chat(status.model),
+    model: createOpenRouter({ apiKey, appName: "Pebble" }).chat(status.model),
     providerOptions: {},
   };
 }

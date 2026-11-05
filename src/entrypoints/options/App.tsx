@@ -32,7 +32,7 @@ export default function App() {
 
   useEffect(() => {
     const label = PAGES.find((p) => p.id === page)?.label;
-    document.title = `${label} · Dyslexia settings`;
+    document.title = `${label} · Pebble settings`;
   }, [page]);
 
   return (

@@ -43,7 +43,7 @@ export function Shell({
           <span className="flex items-center gap-2.5 text-[18px] font-semibold tracking-[-0.015em]">
             {/* 96px source for a sharp 28px mark on 2x+ screens. */}
             <img src="/icon/96.png" alt="" className="size-7" />
-            Dyslexia
+            Pebble
           </span>
           <nav
             aria-label="Settings"

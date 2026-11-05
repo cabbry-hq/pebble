@@ -67,7 +67,7 @@ function Lab() {
   const controller: IslandController = {
     state,
     anchor: () => {
-      const el = document.querySelector("dyslexia-island")?.shadowRoot?.getElementById("field");
+      const el = document.querySelector("pebble-island")?.shadowRoot?.getElementById("field");
       if (!el) return null;
       const r = el.getBoundingClientRect();
       return { left: p.rtl ? r.right - 120 : r.left + 16, top: r.top + 12, height: 24 };
@@ -173,14 +173,14 @@ function Toggles() {
 // Same font trick as the content script: @font-face is ignored in a shadow root.
 try {
   const bytes = Uint8Array.from(atob(geistFont.slice(geistFont.indexOf(",") + 1)), (c) => c.charCodeAt(0));
-  const face = new FontFace("Dyslexia Geist", bytes, { weight: "100 900" });
+  const face = new FontFace("Pebble Geist", bytes, { weight: "100 900" });
   document.fonts.add(face);
   void face.load();
 } catch {
   // System font.
 }
 
-const host = document.createElement("dyslexia-island");
+const host = document.createElement("pebble-island");
 document.documentElement.append(host);
 const shadow = host.attachShadow({ mode: "open" });
 const style = document.createElement("style");

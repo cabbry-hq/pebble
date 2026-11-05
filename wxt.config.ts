@@ -9,7 +9,7 @@ import { defineConfig } from "wxt";
  * pages, whose root font-size is already 16px.
  */
 const remToPx = (): PostCssPlugin => ({
-  postcssPlugin: "dyslexia-rem-to-px",
+  postcssPlugin: "pebble-rem-to-px",
   Declaration(decl) {
     if (!decl.value.includes("rem")) return;
     decl.value = decl.value.replace(
@@ -43,7 +43,7 @@ export default defineConfig({
     },
   },
   manifest: {
-    name: "Dyslexia",
+    name: "Pebble",
     description: "Spelling help while you type on any site, plus AI rewrites on a held key.",
     permissions: ["storage", "tabs"],
     host_permissions: [
@@ -52,6 +52,6 @@ export default defineConfig({
       "https://auth.openai.com/*",
       "https://openrouter.ai/*",
     ],
-    action: { default_title: "Dyslexia" },
+    action: { default_title: "Pebble" },
   },
 });

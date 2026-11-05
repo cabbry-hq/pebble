@@ -45,7 +45,7 @@ export interface Field {
 
 const WORD_CHAR = /[\p{L}\p{M}'’]/u;
 const TEXT_INPUT_TYPES = new Set(["", "text", "search"]);
-const CODE_EDITOR = ".monaco-editor, .cm-editor, .CodeMirror, .ace_editor, [data-dyslexia-ignore]";
+const CODE_EDITOR = ".monaco-editor, .cm-editor, .CodeMirror, .ace_editor, [data-pebble-ignore]";
 
 /**
  * Whether we offer help in this element: plain text inputs, textareas and

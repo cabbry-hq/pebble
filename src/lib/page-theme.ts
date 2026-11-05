@@ -63,7 +63,7 @@ function luminance([r, g, b]: [number, number, number, number]) {
 }
 
 /** Our own content-script host: focus in the Composer says nothing about the site. */
-const OWN_HOST = "DYSLEXIA-ISLAND";
+const OWN_HOST = "PEBBLE-ISLAND";
 
 /** The element focus is really in, through open shadow roots; null while it's in the Island. */
 function deepActive(): Element | null {

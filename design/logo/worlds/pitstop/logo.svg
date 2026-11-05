@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs><clipPath id="t"><rect x="16" y="16" width="96" height="96" rx="20"/></clipPath></defs>
+  <rect x="16" y="16" width="96" height="96" rx="20" fill="#FFD100"/>
+  <g clip-path="url(#t)" fill="#111111">
+    <polygon points="38,112 55,112 79,16 62,16"/>
+    <polygon points="62,112 79,112 103,16 86,16"/>
+  </g>
+</svg>

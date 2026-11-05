@@ -6,7 +6,7 @@
  */
 
 :host {
-  font-family: "Dyslexia Geist", ui-sans-serif, system-ui, sans-serif;
+  font-family: "Pebble Geist", ui-sans-serif, system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -19,7 +19,7 @@
   border: 0;
   overflow: hidden;
   z-index: 2147483647;
-  font-family: "Dyslexia Geist", ui-sans-serif, system-ui, sans-serif;
+  font-family: "Pebble Geist", ui-sans-serif, system-ui, sans-serif;
 }
 
 /* A thin, bright material: blurred page beneath, a lit top edge, one soft shadow. */

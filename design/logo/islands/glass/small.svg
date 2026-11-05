@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6F8CFF"/><stop offset="1" stop-color="#A86BFF"/></linearGradient>
+    <linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFB38A"/><stop offset="1" stop-color="#FF7FA8"/></linearGradient>
+    <clipPath id="front"><rect x="28" y="54" width="82" height="46" rx="23"/></clipPath>
+    <filter id="blur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="6"/></filter>
+    <filter id="sh" x="-30%" y="-50%" width="160%" height="220%"><feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#3A2A80" flood-opacity=".22"/></filter>
+    <linearGradient id="frost" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".78"/><stop offset="1" stop-color="#FFFFFF" stop-opacity=".58"/></linearGradient>
+  </defs>
+  <g transform="translate(64 64) scale(1.25) translate(-64 -64)">
+  <circle cx="54" cy="50" r="32" fill="url(#a)"/>
+  <circle cx="92" cy="86" r="17" fill="url(#b)"/>
+  <rect x="28" y="54" width="82" height="46" rx="23" fill="#FFFFFF" fill-opacity=".01" filter="url(#sh)"/>
+  <g clip-path="url(#front)">
+    <g filter="url(#blur)"><circle cx="54" cy="50" r="32" fill="url(#a)"/><circle cx="92" cy="86" r="17" fill="url(#b)"/></g>
+    <rect x="28" y="54" width="82" height="46" rx="23" fill="url(#frost)"/>
+  </g>
+  <rect x="28.5" y="54.5" width="81" height="45" rx="22.5" fill="none" stroke="#FFFFFF" stroke-opacity=".9"/>
+</g>
+</svg>

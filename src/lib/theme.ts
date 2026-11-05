@@ -7,7 +7,7 @@ export type ResolvedTheme = "light" | "dark";
 
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 /** Pages only: a synchronous copy, so the first paint is already in the right theme. */
-const CACHE_KEY = "dyslexia-theme";
+const CACHE_KEY = "pebble-theme";
 
 /** Extension pages have no site to match, so "page" means the system there. */
 export function resolveTheme(setting: ThemeSetting): ResolvedTheme {

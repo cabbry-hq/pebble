@@ -43,7 +43,7 @@ export default function App() {
       <header className="flex items-center justify-between px-1">
         <h1 className="flex items-center gap-2 text-[15px] font-semibold tracking-[-0.01em]">
           <img src="/icon/32.png" alt="" className="size-5" />
-          Dyslexia
+          Pebble
         </h1>
         <Button
           variant="ghost"

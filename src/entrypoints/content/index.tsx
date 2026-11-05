@@ -49,7 +49,7 @@ export default defineContentScript({
 
     loadFont();
     const ui = await createShadowRootUi(ctx, {
-      name: "dyslexia-island",
+      name: "pebble-island",
       // Tokens are written for :root; inside the shadow root they belong on :host.
       css: islandCss.replaceAll(":root", ":host"),
       position: "inline",
@@ -101,7 +101,7 @@ function loadFont() {
   try {
     // The font's bytes, not a URL: no request for the page to block or log.
     const bytes = Uint8Array.from(atob(geistFont.slice(geistFont.indexOf(",") + 1)), (c) => c.charCodeAt(0));
-    const face = new FontFace("Dyslexia Geist", bytes, {
+    const face = new FontFace("Pebble Geist", bytes, {
       weight: "100 900",
       style: "normal",
       display: "swap",

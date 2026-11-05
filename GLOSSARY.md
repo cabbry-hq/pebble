@@ -1,4 +1,4 @@
-# Dyslexia
+# Pebble
 
 A browser extension that helps while typing in any web text field: local spelling corrections and completions for each word, and AI rewrites of the text on request.
 

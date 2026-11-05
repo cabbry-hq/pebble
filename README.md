@@ -1,4 +1,4 @@
-# Dyslexia
+# Pebble
 
 A Chromium extension that helps you write in any text field on the web.
 

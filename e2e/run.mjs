@@ -14,7 +14,7 @@ const ROOT = path.resolve(import.meta.dirname, "..");
 const EXT = path.join(ROOT, ".output/chrome-mv3");
 const SHOTS = path.join(ROOT, ".output/e2e");
 fs.mkdirSync(SHOTS, { recursive: true });
-const profile = fs.mkdtempSync(path.join(os.tmpdir(), "dyslexia-e2e-"));
+const profile = fs.mkdtempSync(path.join(os.tmpdir(), "pebble-e2e-"));
 const bench = fs.readFileSync(path.join(import.meta.dirname, "bench.html"));
 const server = http.createServer((_, res) => res.end(bench)).listen(8765);
 const CHROMIUM =
@@ -40,7 +40,7 @@ page.on("pageerror", (e) => log("  [pageerror]", e.message));
 await page.goto("http://localhost:8765/");
 
 const island = () => page.evaluate(() => {
-  const sr = document.querySelector("dyslexia-island")?.shadowRoot;
+  const sr = document.querySelector("pebble-island")?.shadowRoot;
   const el = sr?.querySelector(".island");
   if (!el) return null;
   const r = el.getBoundingClientRect();
@@ -321,7 +321,7 @@ if (want("sheen")) {
     await wait(step);
     await shot(`50-sheen-${ms}`);
   }
-  log("sheen after 1.5s:", await page.evaluate(() => !!document.querySelector("dyslexia-island").shadowRoot.querySelector(".island-sheen-once")));
+  log("sheen after 1.5s:", await page.evaluate(() => !!document.querySelector("pebble-island").shadowRoot.querySelector(".island-sheen-once")));
 }
 
 if (want("composer-loader")) {
@@ -341,10 +341,10 @@ if (want("composer-loader")) {
   await wait(400);
   log("after tap:", (await island())?.text, "| focus:", await page.evaluate(() => { const a = document.activeElement; return a?.tagName + (a?.shadowRoot?.activeElement ? " > " + a.shadowRoot.activeElement.tagName : "") + " #" + a?.id; }), "| page ta:", JSON.stringify(await page.inputValue("#ta")));
   const ident = () => page.evaluate(() => {
-    const t = document.querySelector("dyslexia-island").shadowRoot.querySelector("textarea");
+    const t = document.querySelector("pebble-island").shadowRoot.querySelector("textarea");
     if (!t) return "no textarea";
     t.dataset.seen = (Number(t.dataset.seen ?? 0) + 1).toString();
-    return `seen=${t.dataset.seen} focused=${document.querySelector("dyslexia-island").shadowRoot.activeElement === t}`;
+    return `seen=${t.dataset.seen} focused=${document.querySelector("pebble-island").shadowRoot.activeElement === t}`;
   });
   log("textarea now:", await ident());
   await wait(10);
@@ -354,9 +354,9 @@ if (want("composer-loader")) {
   await page.keyboard.type("make it polite", { delay: 5 });
   await page.keyboard.press("Enter");
   await wait(250);
-  log("after send:", (await island())?.text, await page.evaluate(() => document.querySelector("dyslexia-island")?.shadowRoot?.querySelectorAll(".island svg").length));
+  log("after send:", (await island())?.text, await page.evaluate(() => document.querySelector("pebble-island")?.shadowRoot?.querySelectorAll(".island svg").length));
   const sample = () => page.evaluate(() => {
-    const svg = document.querySelector("dyslexia-island")?.shadowRoot?.querySelector(".island svg");
+    const svg = document.querySelector("pebble-island")?.shadowRoot?.querySelector(".island svg");
     const path = svg?.querySelector("path");
     return svg ? `${getComputedStyle(svg).transform} | ${path?.getAttribute("d")?.slice(0, 24)}` : "no loader";
   });
@@ -384,7 +384,7 @@ if (want("empty")) {
   await wait(1300); // a full hold: still the Composer, never a Charge
   await page.keyboard.up("Alt");
   await wait(300);
-  log("hold on empty:", (await island())?.text, "| placeholder:", await page.evaluate(() => document.querySelector("dyslexia-island").shadowRoot.querySelector("textarea")?.placeholder));
+  log("hold on empty:", (await island())?.text, "| placeholder:", await page.evaluate(() => document.querySelector("pebble-island").shadowRoot.querySelector("textarea")?.placeholder));
   await page.keyboard.press("Escape");
   await wait(300);
   await page.keyboard.down("Alt");
@@ -412,7 +412,7 @@ if (want("srcdoc")) {
   await page.keyboard.type("go becuase", { delay: 40 });
   await wait(700);
   const inFrame = page.frames().find((f) => f.url() === "about:srcdoc");
-  log("island in srcdoc frame:", await inFrame.evaluate(() => document.querySelector("dyslexia-island")?.shadowRoot?.querySelector(".island")?.innerText.replace(/\s+/g, " ").trim() ?? null));
+  log("island in srcdoc frame:", await inFrame.evaluate(() => document.querySelector("pebble-island")?.shadowRoot?.querySelector(".island")?.innerText.replace(/\s+/g, " ").trim() ?? null));
   await page.keyboard.press("Tab");
   await page.keyboard.press("1");
   await wait(300);
@@ -438,7 +438,7 @@ if (want("pill")) {
   await page.keyboard.press("Tab");
   await wait(400);
   log(await page.evaluate(() => {
-    const sr = document.querySelector("dyslexia-island").shadowRoot;
+    const sr = document.querySelector("pebble-island").shadowRoot;
     return [...sr.querySelectorAll(".island [class*='pointer-events-none']")].map((el) => {
       const r = el.getBoundingClientRect();
       const cs = getComputedStyle(el);
@@ -482,7 +482,7 @@ if (want("morph")) {
     if ((await island())?.text.includes("refine")) break;
   }
   await wait(800);
-  log("rewrites settled:", JSON.stringify(await island()).slice(-60), "content:", await page.evaluate(() => { const sr = document.querySelector("dyslexia-island").shadowRoot; const r = sr.querySelector("[aria-label=Rewrites]").getBoundingClientRect(); return `${Math.round(r.width)}x${Math.round(r.height)}`; }));
+  log("rewrites settled:", JSON.stringify(await island()).slice(-60), "content:", await page.evaluate(() => { const sr = document.querySelector("pebble-island").shadowRoot; const r = sr.querySelector("[aria-label=Rewrites]").getBoundingClientRect(); return `${Math.round(r.width)}x${Math.round(r.height)}`; }));
   await shot("43-morph-rewrites");
   await page.keyboard.press("Escape");
   await wait(300);
@@ -521,7 +521,7 @@ if (want("pagetheme")) {
   await page.goto("http://localhost:8765/");
   await page.addStyleTag({ content: "html.night body{background:oklch(0.18 0.01 260);color:#eee} html.night textarea{background:transparent;color:#eee}" });
   const dark = () => page.evaluate(() => {
-    const sr = document.querySelector("dyslexia-island")?.shadowRoot;
+    const sr = document.querySelector("pebble-island")?.shadowRoot;
     return sr?.querySelector(".island") ? !!sr.querySelector(".dark .island") : null;
   });
   const type = async (word) => {

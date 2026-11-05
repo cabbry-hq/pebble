@@ -10,7 +10,7 @@ export async function extension(context) {
     if (!sw.url().startsWith("chrome-extension://")) continue;
     try {
       const name = await sw.evaluate(() => chrome.runtime.getManifest().name);
-      if (name === "Dyslexia") return sw;
+      if (name === "Pebble") return sw;
     } catch {
       // Another extension's worker.
     }
@@ -31,7 +31,7 @@ export async function island(page) {
   for (const frame of page.frames()) {
     const found = await frame
       .evaluate(() => {
-        const host = document.querySelector("dyslexia-island");
+        const host = document.querySelector("pebble-island");
         const el = host?.shadowRoot?.querySelector(".island");
         if (!el) return host ? "mounted" : null;
         const r = el.getBoundingClientRect();

@@ -41,7 +41,10 @@ export default function App() {
   return (
     <main className="flex w-[320px] flex-col gap-3 p-3">
       <header className="flex items-center justify-between px-1">
-        <h1 className="text-[15px] font-semibold tracking-[-0.01em]">Dyslexia</h1>
+        <h1 className="flex items-center gap-2 text-[15px] font-semibold tracking-[-0.01em]">
+          <img src="/icon/32.png" alt="" className="size-5" />
+          Dyslexia
+        </h1>
         <Button
           variant="ghost"
           size="icon-sm"

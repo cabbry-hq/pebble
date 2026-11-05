@@ -39,7 +39,10 @@ export function Shell({
     <div className="min-h-dvh bg-background">
       <div className="mx-auto flex max-w-[900px] flex-col gap-8 px-5 pt-8 pb-20 sm:flex-row sm:gap-14 sm:px-8 sm:pt-14">
         <aside className="flex shrink-0 flex-col gap-5 sm:sticky sm:top-14 sm:w-[160px] sm:self-start">
-          <span className="text-[13px] font-semibold tracking-[-0.01em]">Dyslexia</span>
+          <span className="flex items-center gap-2 text-[13px] font-semibold tracking-[-0.01em]">
+            <img src="/icon/32.png" alt="" className="size-[18px]" />
+            Dyslexia
+          </span>
           <nav
             aria-label="Settings"
             className="-mx-1 flex gap-1 overflow-x-auto px-1 sm:mx-0 sm:flex-col sm:gap-0 sm:overflow-visible sm:border-l sm:border-border sm:px-0"

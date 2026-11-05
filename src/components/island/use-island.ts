@@ -62,7 +62,13 @@ export interface IslandController {
   /** From a Composer opened over Rewrites: back to that list. */
   backToRewrites(): void;
   moveRewrite(delta: number): void;
-  applyRewrite(index: number): void;
+  /**
+   * Write Rewrite `index` the way `mode` says (default: the Writing setting).
+   * With `linger`, the Island stays up that long first so a button can show
+   * its check. Resolves true once it's done and closing, false if a note
+   * replaced the list instead (page blocked copying, text changed).
+   */
+  applyRewrite(index: number, mode?: settings.WritingMode, linger?: number): Promise<boolean>;
   openSettings(): void;
   toggleSite(): void;
 }
@@ -715,19 +721,30 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
       const n = s.rewrites.length;
       setState({ ...s, highlight: (s.highlight + delta + n) % n });
     },
-    applyRewrite(index) {
+    async applyRewrite(index, chosen, linger = 0) {
       const s = stateRef.current;
       const rewrite = s.kind === "rewrites" ? s.rewrites[index] : undefined;
-      if (!rewrite || !field.current || !target.current) return;
-      const mode = prefs.current.writingMode;
+      if (!rewrite || !field.current || !target.current) return false;
+      const mode = chosen ?? prefs.current.writingMode;
+      // Close after the button's check has had its moment, unless something
+      // else (typing, a new Charge) took the Island over in between.
+      const close = () => {
+        if (!linger) return hide();
+        const shown = stateRef.current;
+        window.setTimeout(() => stateRef.current === shown && hide(), linger);
+      };
       if (mode === "copy") {
-        const text = rewrite;
         target.current = null;
-        void navigator.clipboard.writeText(text).then(
-          () => showMessage("Copied to the clipboard", "info"),
-          () => showMessage("The page blocked copying. Try Replace or Insert.", "error"),
-        );
-        return;
+        try {
+          await navigator.clipboard.writeText(rewrite);
+        } catch {
+          showMessage("The page blocked copying. Try Replace or Insert.", "error");
+          return false;
+        }
+        // The keys have no check to show, so they say it in words.
+        if (linger) close();
+        else showMessage("Copied to the clipboard", "info");
+        return true;
       }
       const f = field.current;
       if (mode === "replace" && !f.targetIntact(target.current)) {
@@ -736,12 +753,13 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
         f.insertAtCaret(f.captureTarget() ?? target.current, rewrite);
         target.current = null;
         showMessage("Your text changed, so the Rewrite went at the caret.", "info");
-        return;
+        return false;
       }
       if (mode === "insert") f.insertAtCaret(target.current, rewrite);
       else f.replaceTarget(target.current, rewrite);
       target.current = null;
-      hide();
+      close();
+      return true;
     },
     openSettings() {
       void request("options:open", null);

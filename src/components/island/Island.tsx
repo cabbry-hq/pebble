@@ -8,7 +8,7 @@ import {
   useFloating,
   type VirtualElement,
 } from "@floating-ui/react-dom";
-import { IconArrowLeft, IconCheck, IconCopy, IconX } from "@tabler/icons-react";
+import { IconArrowLeft, IconCheck, IconCopy, IconCursorText, IconReplace } from "@tabler/icons-react";
 import { AnimatePresence, motion, MotionConfig, useIsPresent, useReducedMotion } from "motion/react";
 import {
   useCallback,
@@ -27,7 +27,7 @@ import { TextCascade } from "@/components/motion/text-cascade";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { diffWords } from "@/lib/diff";
 import { chargeKeyLabel, KeyCaps } from "@/lib/keys";
-import type { ChargeKey } from "@/lib/storage";
+import type { ChargeKey, WritingMode } from "@/lib/storage";
 import type { Candidate } from "@/lib/words/engine";
 import { cn } from "@/lib/utils";
 import type { IslandState } from "./state";
@@ -675,7 +675,7 @@ function RewritesView({
   highlightChanges: boolean;
   highlight: number;
   streaming: boolean;
-  onPick: (i: number) => void;
+  onPick: (i: number, mode?: WritingMode, linger?: number) => Promise<boolean>;
 }) {
   return (
     <div
@@ -696,15 +696,15 @@ function RewritesView({
             const active = i === highlight;
             const last = streaming && i === rewrites.length - 1;
             return (
-              // The copy button sits beside the option, not inside it: a
+              // The action buttons sit beside the option, not inside it: a
               // button can't hold another button.
               <div key={String(i)} role="none" className="group/row">
                 <button
                   type="button"
                   role="option"
                   aria-selected={active}
-                  onClick={() => !streaming && onPick(i)}
-                  className="flex py-2.5 pr-10 pl-3 rounded-[16px] outline-none w-full text-left"
+                  onClick={() => !streaming && void onPick(i)}
+                  className="flex py-2.5 pr-[104px] pl-3 rounded-[16px] outline-none w-full text-left"
                 >
                   <span className="flex items-baseline gap-2.5">
                     <span
@@ -727,7 +727,7 @@ function RewritesView({
                     </span>
                   </span>
                 </button>
-                {!streaming && <CopyButton text={text} n={i + 1} />}
+                {!streaming && <RowActions n={i + 1} onAct={(mode) => onPick(i, mode, CLOSE_AFTER_MS)} />}
               </div>
             );
           })}
@@ -759,55 +759,53 @@ function RewritesView({
   );
 }
 
-/** How long the check (or cross) shows before the copy icon comes back. */
-const COPIED_MS = 1400;
+/** How long a button's check shows before the Island closes. */
+const CLOSE_AFTER_MS = 520;
+
+const ROW_ACTIONS: { mode: WritingMode; label: string; name: (n: number) => string; icon: ReactNode }[] = [
+  { mode: "replace", label: "Replace", name: (n) => `Replace with Rewrite ${n}`, icon: <IconReplace size={16} stroke={1.75} /> },
+  { mode: "insert", label: "Insert at cursor", name: (n) => `Insert Rewrite ${n} at the cursor`, icon: <IconCursorText size={16} stroke={1.75} /> },
+  { mode: "copy", label: "Copy", name: (n) => `Copy Rewrite ${n}`, icon: <IconCopy size={16} stroke={1.75} /> },
+];
 
 /**
- * Copies one Rewrite without applying it. It shows on row hover, and its icon
- * rolls to a check once the clipboard has the text, or a cross if the page
- * blocked it.
+ * Replace, Insert and Copy for one Rewrite, whatever the Writing setting says.
+ * They show on row hover; the pressed one rolls to a check, then the Island
+ * closes. A note (page blocked copying) replaces the list instead.
  */
-function CopyButton({ text, n }: { text: string; n: number }) {
-  const [status, setStatus] = useState<"idle" | "copied" | "failed">("idle");
-  const timer = useRef(0);
-  useEffect(() => () => clearTimeout(timer.current), []);
-  const copy = () => {
-    const settle = (next: "copied" | "failed") => {
-      setStatus(next);
-      clearTimeout(timer.current);
-      timer.current = window.setTimeout(() => setStatus("idle"), COPIED_MS);
-    };
-    navigator.clipboard.writeText(text).then(
-      () => settle("copied"),
-      () => settle("failed"),
-    );
-  };
+function RowActions({ n, onAct }: { n: number; onAct: (mode: WritingMode) => Promise<boolean> }) {
+  const [done, setDone] = useState<WritingMode | null>(null);
   return (
-    <button
-      type="button"
-      aria-label={status === "copied" ? "Copied" : status === "failed" ? "Couldn't copy" : `Copy Rewrite ${n}`}
-      onClick={copy}
+    <div
       className={cn(
-        "top-[7px] right-2 absolute place-items-center grid rounded-full outline-none size-7",
-        "hover:bg-foreground/[0.07] dark:hover:bg-foreground/[0.11] hover:text-foreground",
-        "group-hover/row:opacity-100 group-hover/row:scale-100 focus-visible:opacity-100 focus-visible:scale-100",
-        "transition-[opacity,scale,color,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]",
-        // The result stays up for its moment even after the pointer leaves.
-        status === "idle" ? "opacity-0 scale-90 text-muted-foreground" : "opacity-100 scale-100",
-        status === "copied" && "text-foreground",
-        status === "failed" && "text-destructive",
+        "top-[7px] right-2 absolute flex gap-0.5",
+        "group-hover/row:opacity-100 group-hover/row:scale-100 focus-within:opacity-100 focus-within:scale-100",
+        "transition-[opacity,scale] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] origin-right",
+        // The check stays up for its moment even after the pointer leaves.
+        done ? "opacity-100 scale-100" : "opacity-0 scale-95",
       )}
     >
-      <ActionSwapIcon value={status} animation="cascade" className="size-4">
-        {status === "copied" ? (
-          <IconCheck size={16} stroke={2} />
-        ) : status === "failed" ? (
-          <IconX size={16} stroke={2} />
-        ) : (
-          <IconCopy size={16} stroke={1.75} />
-        )}
-      </ActionSwapIcon>
-    </button>
+      {ROW_ACTIONS.map(({ mode, label, name, icon }) => (
+        <button
+          key={mode}
+          type="button"
+          aria-label={done === mode ? "Done" : name(n)}
+          title={label}
+          disabled={done !== null}
+          onClick={() => void onAct(mode).then((ok) => ok && setDone(mode))}
+          className={cn(
+            "place-items-center grid rounded-full outline-none size-7 text-muted-foreground",
+            "hover:bg-foreground/[0.07] dark:hover:bg-foreground/[0.11] hover:text-foreground focus-visible:text-foreground",
+            "transition-[color,background-color] duration-150",
+            done === mode && "text-foreground",
+          )}
+        >
+          <ActionSwapIcon value={done === mode ? "done" : "idle"} animation="cascade" className="size-4">
+            {done === mode ? <IconCheck size={16} stroke={2} /> : icon}
+          </ActionSwapIcon>
+        </button>
+      ))}
+    </div>
   );
 }
 

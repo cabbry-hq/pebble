@@ -1,0 +1,366 @@
+import { chromium } from "playwright-core";
+import fs from "node:fs";
+import os from "node:os";
+import http from "node:http";
+import path from "node:path";
+
+// End-to-end check of the built extension in Playwright's Chromium.
+//   pnpm build && pnpm e2e [words] [ai] [pages]
+// "ai" signs in with your local Codex login (~/.codex/auth.json) inside a
+// throwaway profile, and makes real requests on your ChatGPT plan.
+// Screenshots land in .output/e2e/.
+
+const ROOT = path.resolve(import.meta.dirname, "..");
+const EXT = path.join(ROOT, ".output/chrome-mv3");
+const SHOTS = path.join(ROOT, ".output/e2e");
+fs.mkdirSync(SHOTS, { recursive: true });
+const profile = fs.mkdtempSync(path.join(os.tmpdir(), "dyslexia-e2e-"));
+const bench = fs.readFileSync(path.join(import.meta.dirname, "bench.html"));
+const server = http.createServer((_, res) => res.end(bench)).listen(8765);
+const CHROMIUM =
+  process.env.CHROMIUM ??
+  fs
+    .readdirSync(path.join(os.homedir(), ".cache/ms-playwright"))
+    .filter((d) => d.startsWith("chromium-"))
+    .map((d) => path.join(os.homedir(), ".cache/ms-playwright", d, "chrome-linux64/chrome"))
+    .find((p) => fs.existsSync(p));
+const ctx = await chromium.launchPersistentContext(profile, {
+  executablePath: CHROMIUM,
+  headless: process.env.HEADED ? false : true,
+  args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`],
+  viewport: { width: 900, height: 760 },
+  deviceScaleFactor: 2,
+});
+const sw = ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent("serviceworker"));
+const extId = new URL(sw.url()).host;
+const log = (...a) => console.log(...a);
+const page = await ctx.newPage();
+page.on("console", (m) => m.type() === "error" && log("  [page error]", m.text()));
+page.on("pageerror", (e) => log("  [pageerror]", e.message));
+await page.goto("http://localhost:8765/");
+
+const island = () => page.evaluate(() => {
+  const sr = document.querySelector("dyslexia-island")?.shadowRoot;
+  const el = sr?.querySelector(".island");
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  return { text: el.innerText.replace(/\s+/g, " ").trim(), x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) };
+});
+const shot = (name) => page.screenshot({ path: path.join(SHOTS, `${name}.png`) });
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const steps = process.argv.slice(2);
+const want = (s) => !steps.length || steps.includes(s);
+
+if (want("words")) {
+  log("== textarea Candidates");
+  await page.click("#ta");
+  await page.keyboard.type("I relly want to go becuase", { delay: 40 });
+  await wait(500);
+  log("island:", await island());
+  await shot("01-candidates");
+  await page.keyboard.press("Tab");
+  await wait(300);
+  log("after Tab:", await island());
+  await shot("02-pick-mode");
+  await page.keyboard.press("Tab");
+  await wait(250);
+  await page.keyboard.press("Enter");
+  await wait(300);
+  log("textarea now:", JSON.stringify(await page.inputValue("#ta")), "island:", await island());
+
+  log("== digit picks while typing");
+  await page.keyboard.type(" tommorow", { delay: 40 });
+  await wait(400);
+  log("island:", await island());
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("1");
+  await wait(300);
+  log("textarea now:", JSON.stringify(await page.inputValue("#ta")));
+
+  log("== Space accepts and types");
+  await page.keyboard.type(" freind", { delay: 40 });
+  await wait(400);
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Space");
+  await page.keyboard.type("ok", { delay: 30 });
+  await wait(300);
+  log("textarea now:", JSON.stringify(await page.inputValue("#ta")));
+
+  log("== Tab passes through when nothing to offer");
+  await page.click("#in");
+  await page.keyboard.type("hello", { delay: 30 });
+  await wait(300);
+  log("island:", await island());
+  await page.keyboard.press("Tab");
+  log("focused after Tab:", await page.evaluate(() => document.activeElement?.id));
+
+  log("== Esc twice → learn");
+  await page.click("#in");
+  await page.keyboard.press("End");
+  await page.keyboard.type(" Injamul", { delay: 40 });
+  await wait(400);
+  log("island:", await island());
+  await page.keyboard.press("Escape");
+  await wait(150);
+  log("after Esc:", await island());
+  await page.keyboard.press("Escape");
+  await wait(350);
+  log("after Esc Esc:", await island());
+  await shot("03-learn");
+  await page.keyboard.press("Enter");
+  await wait(500);
+  log("after Enter:", await island());
+  const words = await sw.evaluate(() => chrome.storage.local.get("personalWords"));
+  log("personal words:", JSON.stringify(words));
+
+  log("== contenteditable");
+  await page.click("#ce");
+  await page.keyboard.type("This is definately rich text", { delay: 35 });
+  await page.keyboard.press("Backspace"); // nothing
+  await wait(100);
+  for (const _ of "rich text") await page.keyboard.press("Backspace");
+  await wait(400);
+  log("island:", await island());
+  await shot("04-contenteditable");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await wait(300);
+  log("ce now:", JSON.stringify(await page.innerText("#ce")));
+
+  log("== password ignored");
+  await page.click("#pw");
+  await page.keyboard.type("becuase", { delay: 30 });
+  await wait(400);
+  log("island:", await island());
+
+  log("== near the bottom: flips above");
+  await page.click("#bottom");
+  await page.keyboard.type("recieve", { delay: 30 });
+  await wait(500);
+  const box = await page.locator("#bottom").boundingBox();
+  log("island:", await island(), "field top:", Math.round(box.y));
+  await shot("05-flip-top");
+}
+
+if (want("ai")) {
+  const auth = JSON.parse(fs.readFileSync(`${os.homedir()}/.codex/auth.json`, "utf8")).tokens;
+  await sw.evaluate((t) => chrome.storage.local.set({
+    provider: "chatgpt",
+    chatgptCredentials: { accessToken: t.access_token, refreshToken: t.refresh_token, idToken: t.id_token, accountId: t.account_id },
+  }), auth);
+  await page.reload();
+  log("== Charge → Rewrites");
+  await page.click("#ta");
+  await page.fill("#ta", "");
+  await page.keyboard.type("i relly want to go their tommorow but i dont no if i can make it", { delay: 5 });
+  await page.keyboard.press("Escape");
+  await page.keyboard.down("Alt");
+  await wait(300);
+  log("charging:", await island());
+  await shot("06-charging");
+  await wait(700);
+  log("fired:", await island());
+  await shot("07-working");
+  await page.keyboard.up("Alt");
+  for (let i = 0; i < 40; i++) {
+    await wait(300);
+    const s = await island();
+    if (i === 8) await shot("08-streaming");
+    if (s?.text.includes("to refine")) break;
+  }
+  log("rewrites:", await island());
+  await shot("09-rewrites");
+  await page.keyboard.press("ArrowDown");
+  await wait(250);
+  await shot("10-rewrites-highlight");
+  await page.keyboard.press("2");
+  await wait(300);
+  log("textarea now:", JSON.stringify(await page.inputValue("#ta")));
+
+  log("== Tap → Composer");
+  await page.keyboard.down("Alt");
+  await wait(150);
+  await page.keyboard.up("Alt");
+  await wait(400);
+  log("composer:", await island());
+  await shot("11-composer");
+  await page.keyboard.type("make it sound excited", { delay: 15 });
+  await shot("12-composer-typed");
+  await page.keyboard.press("Enter");
+  for (let i = 0; i < 40; i++) {
+    await wait(300);
+    if ((await island())?.text.includes("to refine")) break;
+  }
+  log("rewrites:", await island());
+  await shot("13-instructed");
+  log("== Alt over Rewrites opens the Composer (no new request)");
+  await page.keyboard.press("Escape");
+  await wait(200);
+  await page.keyboard.down("Alt");
+  await wait(1000);
+  await page.keyboard.up("Alt");
+  for (let i = 0; i < 50; i++) {
+    await wait(300);
+    if ((await island())?.text.includes("to refine")) break;
+  }
+  await page.keyboard.down("Alt");
+  await wait(150);
+  log("alt over rewrites:", (await island())?.text.slice(0, 60));
+  await page.keyboard.up("Alt");
+  await page.keyboard.press("Escape");
+  await wait(200);
+  log("== typing over Rewrites refines");
+  await page.keyboard.type("shorter", { delay: 20 });
+  await wait(300);
+  log("composer:", await island());
+  await shot("14-refine");
+  await page.keyboard.press("Escape");
+  await wait(300);
+  log("after esc:", await island(), "focused:", await page.evaluate(() => document.activeElement?.id));
+}
+
+if (want("pages")) {
+  for (const theme of ["light", "dark"]) {
+    await sw.evaluate((t) => chrome.storage.local.set({ theme: t }), theme);
+    const opts = await ctx.newPage();
+    await opts.setViewportSize({ width: 1100, height: 820 });
+    for (const id of ["general", "ai", "keyboard", "words"]) {
+      await opts.goto(`chrome-extension://${extId}/options.html#${id}`);
+      await wait(900);
+      await opts.screenshot({ path: path.join(SHOTS, `20-options-${id}-${theme}.png`), fullPage: true });
+    }
+    await opts.close();
+    const pop = await ctx.newPage();
+    await pop.setViewportSize({ width: 320, height: 330 });
+    await pop.goto(`chrome-extension://${extId}/popup.html`);
+    await wait(800);
+    await pop.screenshot({ path: path.join(SHOTS, `21-popup-${theme}.png`) });
+    await pop.close();
+  }
+  await sw.evaluate(() => chrome.storage.local.set({ theme: "system" }));
+}
+
+if (want("dark")) {
+  await sw.evaluate(() => chrome.storage.local.set({ theme: "dark" }));
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.addStyleTag({ content: "body{background:#111;color:#eee} textarea,input,[contenteditable]{background:#1b1b1b;color:#eee;border-color:#333}" });
+  await page.click("#ta");
+  await page.fill("#ta", "");
+  await page.keyboard.type("we can meet tommorow", { delay: 30 });
+  await wait(500);
+  await page.keyboard.press("Tab");
+  await wait(150);
+  await shot("30-dark-pick");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  if (fs.existsSync(`${os.homedir()}/.codex/auth.json`)) {
+    const auth = JSON.parse(fs.readFileSync(`${os.homedir()}/.codex/auth.json`, "utf8")).tokens;
+    await sw.evaluate((t) => chrome.storage.local.set({
+      provider: "chatgpt",
+      chatgptCredentials: { accessToken: t.access_token, refreshToken: t.refresh_token, idToken: t.id_token, accountId: t.account_id },
+    }), auth);
+    await page.keyboard.down("Alt");
+    await wait(450);
+    await shot("31-dark-charging");
+    await wait(450);
+    await shot("32-dark-working");
+    await page.keyboard.up("Alt");
+    for (let i = 0; i < 50; i++) {
+      await wait(300);
+      if ((await island())?.text.includes("to refine")) break;
+    }
+    log("dark rewrites:", await island());
+    await page.keyboard.press("ArrowDown");
+    await wait(150);
+    await shot("33-dark-rewrites");
+  }
+}
+
+if (want("pill")) {
+  await page.click("#ta");
+  await page.fill("#ta", "");
+  await page.keyboard.type("go becuase", { delay: 25 });
+  await wait(500);
+  await page.keyboard.press("Tab");
+  await wait(400);
+  log(await page.evaluate(() => {
+    const sr = document.querySelector("dyslexia-island").shadowRoot;
+    return [...sr.querySelectorAll(".island [class*='pointer-events-none']")].map((el) => {
+      const r = el.getBoundingClientRect();
+      const cs = getComputedStyle(el);
+      return `${el.className.slice(0, 70)} | ${Math.round(r.x)},${Math.round(r.y)} ${Math.round(r.width)}x${Math.round(r.height)} op=${cs.opacity} tf=${cs.transform} bg=${cs.backgroundColor}`;
+    });
+  }));
+}
+
+if (want("morph")) {
+  // Frames right after Alt goes down over the Candidate bar: the shell must keep its
+  // shape (no stretched first frame), then spring to the Charge pill.
+  if (fs.existsSync(`${os.homedir()}/.codex/auth.json`)) {
+    const auth = JSON.parse(fs.readFileSync(`${os.homedir()}/.codex/auth.json`, "utf8")).tokens;
+    await sw.evaluate((t) => chrome.storage.local.set({
+      provider: "chatgpt",
+      chatgptCredentials: { accessToken: t.access_token, refreshToken: t.refresh_token, idToken: t.id_token, accountId: t.account_id },
+    }), auth);
+  }
+  await page.click("#ta");
+  await page.fill("#ta", "");
+  await page.keyboard.type("we will meet tommorow", { delay: 25 });
+  await wait(500);
+  const frames = [];
+  const sample = async (label) => frames.push({ label, ...(await island()) });
+  await sample("candidates");
+  await page.keyboard.down("Alt");
+  for (const ms of [0, 16, 33, 60, 120, 250, 500]) {
+    await wait(ms === 0 ? 0 : 16);
+    await sample(`alt+${ms}`);
+    if (ms === 33) await shot("40-morph-early");
+  }
+  await shot("41-morph-charging");
+  await wait(500);
+  await shot("42-morph-working");
+  await wait(450);
+  await shot("42b-morph-sheen");
+  await page.keyboard.up("Alt");
+  for (const f of frames) log(f.label.padEnd(12), f.text?.slice(0, 28).padEnd(30), `x${f.x} y${f.y} ${f.w}×${f.h}`);
+  for (let i = 0; i < 50; i++) {
+    await wait(300);
+    if ((await island())?.text.includes("refine")) break;
+  }
+  await wait(800);
+  log("rewrites settled:", JSON.stringify(await island()).slice(-60), "content:", await page.evaluate(() => { const sr = document.querySelector("dyslexia-island").shadowRoot; const r = sr.querySelector("[aria-label=Rewrites]").getBoundingClientRect(); return `${Math.round(r.width)}x${Math.round(r.height)}`; }));
+  await shot("43-morph-rewrites");
+  await page.keyboard.press("Escape");
+  await wait(300);
+}
+
+if (want("reset")) {
+  // Rewrites near the bottom open above the field; the next Candidate bar must
+  // start fresh below the word, not where the Rewrites were.
+  await page.click("#bottom");
+  await page.fill("#bottom", "");
+  await page.keyboard.type("this is a sentance near the botom", { delay: 10 });
+  await page.keyboard.down("Alt");
+  await wait(1000);
+  await page.keyboard.up("Alt");
+  for (let i = 0; i < 50; i++) {
+    await wait(300);
+    if ((await island())?.text.includes("refine")) break;
+  }
+  const r = await island();
+  await page.keyboard.press("Escape");
+  await wait(400);
+  await page.click("#ta");
+  await page.fill("#ta", "");
+  await page.keyboard.type("go recieve", { delay: 25 });
+  await wait(500);
+  const c = await island();
+  const ta = await page.locator("#ta").boundingBox();
+  log("rewrites box:", r && `y${r.y} h${r.h}`, "| candidates box:", c && `y${c.y}`, "| textarea top:", Math.round(ta.y), c && c.y > ta.y ? "OK (below the word)" : "WRONG");
+  await shot("44-reset");
+}
+
+await ctx.close();
+server.close();
+fs.rmSync(profile, { recursive: true, force: true });

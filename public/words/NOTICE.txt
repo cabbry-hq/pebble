@@ -1,0 +1,3 @@
+Word frequencies: FrequencyWords by Hermit Dave (https://github.com/hermitdave/FrequencyWords),
+derived from OpenSubtitles 2018, licensed CC BY-SA 4.0. ranked.txt is an adaptation of it.
+Spelling list: word-list by Sindre Sorhus (MIT), derived from SCOWL.

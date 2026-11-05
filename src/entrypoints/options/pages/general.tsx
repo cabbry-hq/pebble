@@ -1,0 +1,81 @@
+import { useAppHotkeys } from "@tanstack/react-hotkeys";
+import { useId } from "react";
+import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
+import * as settings from "@/lib/storage";
+import { useStored } from "@/lib/use-stored";
+import { Group, PageHeader, Row, Shortcut } from "../layout";
+import { CHARGE_KEY_LABELS } from "./keyboard";
+import { Kbd } from "@/components/ui/kbd";
+
+export function GeneralPage() {
+  const [candidates, setCandidates] = useStored(settings.candidatesEnabled);
+  const [rewrites, setRewrites] = useStored(settings.rewritesEnabled);
+  const [chargeKey] = useStored(settings.chargeKey);
+  const spellingId = useId();
+  const rewritesId = useId();
+
+  return (
+    <>
+      <PageHeader title="General">Choose what shows up while you write, and where.</PageHeader>
+
+      <Group title="While you type">
+        <Row
+          htmlFor={spellingId}
+          label="Spelling suggestions"
+          hint="Corrections and completions under the word you're typing. Works offline."
+        >
+          <Switch id={spellingId} checked={candidates ?? true} onCheckedChange={setCandidates} />
+        </Row>
+        <Row
+          htmlFor={rewritesId}
+          label="AI rewrites"
+          hint={
+            <>
+              Hold <Kbd>{CHARGE_KEY_LABELS[chargeKey ?? "Alt"]}</Kbd> in a text box for rewrites; tap it to type an
+              instruction first.
+            </>
+          }
+        >
+          <Switch id={rewritesId} checked={rewrites ?? true} onCheckedChange={setRewrites} />
+        </Row>
+      </Group>
+
+      <SitesGroup />
+    </>
+  );
+}
+
+function SitesGroup() {
+  const [sites, setSites] = useStored(settings.disabledSites);
+  const toggle = useAppHotkeys()["site.toggle"].hotkey;
+  return (
+    <Group
+      title="Turned off on"
+      description={
+        <>
+          Turn the extension off for a site from the toolbar popup
+          {toggle && (
+            <>
+              {" "}
+              or with <Shortcut hotkey={toggle} className="align-[1px]" />
+            </>
+          )}
+          .
+        </>
+      }
+    >
+      {sites && sites.length > 0 ? (
+        sites.map((site) => (
+          <Row key={site} label={<span className="font-normal tabular-nums">{site}</span>}>
+            <Button variant="ghost" size="sm" onClick={() => setSites(sites.filter((s) => s !== site))}>
+              Turn back on
+            </Button>
+          </Row>
+        ))
+      ) : (
+        <Row label={<span className="font-normal text-muted-foreground">On for every site.</span>} />
+      )}
+    </Group>
+  );
+}

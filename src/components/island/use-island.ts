@@ -1,0 +1,591 @@
+import { browser } from "#imports";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { CaretRect } from "@/lib/field/caret";
+import { fieldFor, focusedEditable, type Field, type TargetText, type WordAtCaret } from "@/lib/field/field";
+import {
+  request,
+  REWRITE_PORT,
+  type RewriteEvent,
+  type RewriteRequest,
+} from "@/lib/messages";
+import { contextAlive, quietly } from "@/lib/extension-context";
+import * as settings from "@/lib/storage";
+import type { IslandState } from "./state";
+
+/** How long the second Esc has to offer "Learn this word". */
+const LEARN_WINDOW_MS = 2500;
+const MESSAGE_MS = 3500;
+/**
+ * Candidates first appear only once typing pauses this long, so the Island
+ * doesn't flash up mid-word for every half-typed prefix. Once it's showing,
+ * it updates on every keystroke.
+ */
+const SETTLE_MS = 280;
+
+export interface IslandController {
+  state: IslandState;
+  /** Where the Island points; recomputed on scroll and resize. */
+  anchor: () => CaretRect | null;
+  /** Changes whenever the anchor may have moved, so positioning can update. */
+  anchorTick: number;
+  enabled: boolean;
+  /** Mark what each Rewrite changed. */
+  highlightChanges: boolean;
+  /** The key that Charges (shown in hints). */
+  chargeKey: settings.ChargeKey;
+  /** A word was just dismissed: a second Esc offers to learn it. */
+  learnable: boolean;
+  /** Composer history, newest first. */
+  history: string[];
+  next(): void;
+  previous(): void;
+  pick(index: number): void;
+  /** Accept the highlighted Candidate; `then` runs after (Space lets the key through). */
+  acceptHighlighted(): void;
+  leavePickMode(): void;
+  dismiss(): void;
+  learn(): void;
+  submitInstruction(instruction: string): void;
+  cancelComposer(): void;
+  moveRewrite(delta: number): void;
+  applyRewrite(index: number): void;
+  openSettings(): void;
+  toggleSite(): void;
+}
+
+const isPrintable = (e: KeyboardEvent) =>
+  e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey;
+
+function matchesChargeKey(e: KeyboardEvent, key: settings.ChargeKey): boolean {
+  if (key === "AltRight") return e.code === "AltRight";
+  if (key === "Control") return e.key === "Control";
+  return e.key === "Alt" || e.key === "AltGraph";
+}
+
+/** Only the Charge key itself may be down; Alt+Tab, Ctrl+C and friends are not a Charge. */
+function onlyChargeKeyHeld(e: KeyboardEvent, key: settings.ChargeKey): boolean {
+  if (key === "Control") return !e.altKey && !e.metaKey && !e.shiftKey;
+  return !e.ctrlKey && !e.metaKey && !e.shiftKey;
+}
+
+export function useIsland(shadowHost: HTMLElement): IslandController {
+  const [state, setStateRaw] = useState<IslandState>({ kind: "hidden" });
+  const [anchorTick, setAnchorTick] = useState(0);
+  const [enabled, setEnabled] = useState(true);
+  const [history, setHistory] = useState<string[]>([]);
+  const [learnable, setLearnable] = useState(false);
+  const [chargeKey, setChargeKey] = useState<settings.ChargeKey>("Alt");
+  const [highlightChanges, setHighlightChanges] = useState(true);
+  const learnTimer = useRef<number | undefined>(undefined);
+
+  const stateRef = useRef(state);
+  const setState = useCallback((next: IslandState) => {
+    stateRef.current = next;
+    setStateRaw(next);
+  }, []);
+
+  const field = useRef<Field | null>(null);
+  const anchorFn = useRef<() => CaretRect | null>(() => null);
+  const target = useRef<TargetText | null>(null);
+  const lastRequest = useRef<RewriteRequest | null>(null);
+  const restoreSelection = useRef<(() => void) | null>(null);
+  const port = useRef<ReturnType<typeof browser.runtime.connect> | null>(null);
+  const analyzeSeq = useRef(0);
+  const dismissed = useRef<{ word: string; start: number; at: number } | null>(null);
+  const charge = useRef<{ timer: number; started: number; before: IslandState; fired: boolean } | null>(null);
+  const messageTimer = useRef<number | undefined>(undefined);
+  const prefs = useRef({
+    chargeKey: "Alt" as settings.ChargeKey,
+    chargeMs: 800,
+    candidates: true,
+    rewrites: true,
+  });
+  const enabledRef = useRef(true);
+
+  // ---- settings -----------------------------------------------------------
+  useEffect(() => {
+    const host = location.hostname;
+    const sync = async () => {
+      const [key, ms, sites, hist, candidates, rewrites, highlight] = await Promise.all([
+        settings.chargeKey.getValue(),
+        settings.chargeMs.getValue(),
+        settings.disabledSites.getValue(),
+        settings.instructionHistory.getValue(),
+        settings.candidatesEnabled.getValue(),
+        settings.rewritesEnabled.getValue(),
+        settings.highlightChanges.getValue(),
+      ]);
+      prefs.current = { chargeKey: key, chargeMs: ms, candidates, rewrites };
+      setChargeKey(key);
+      setHighlightChanges(highlight);
+      if (!candidates && stateRef.current.kind === "candidates") setState({ kind: "hidden" });
+      enabledRef.current = !sites.includes(host);
+      setEnabled(enabledRef.current);
+      setHistory(hist);
+    };
+    void sync();
+    const unwatch = [
+      settings.chargeKey.watch(sync),
+      settings.chargeMs.watch(sync),
+      settings.disabledSites.watch(sync),
+      settings.instructionHistory.watch(sync),
+      settings.candidatesEnabled.watch(sync),
+      settings.rewritesEnabled.watch(sync),
+      settings.highlightChanges.watch(sync),
+    ];
+    return () => unwatch.forEach((u) => quietly(u));
+  }, [setState]);
+
+  // ---- helpers ------------------------------------------------------------
+  const stopStream = useCallback(() => {
+    port.current?.disconnect();
+    port.current = null;
+  }, []);
+
+  const hide = useCallback(() => {
+    stopStream();
+    window.clearTimeout(messageTimer.current);
+    if (charge.current) window.clearTimeout(charge.current.timer);
+    charge.current = null;
+    setState({ kind: "hidden" });
+  }, [setState, stopStream]);
+
+  const showMessage = useCallback(
+    (text: string, tone: "error" | "info") => {
+      window.clearTimeout(messageTimer.current);
+      setState({ kind: "message", text, tone });
+      messageTimer.current = window.setTimeout(() => {
+        if (stateRef.current.kind === "message") setState({ kind: "hidden" });
+      }, MESSAGE_MS);
+    },
+    [setState],
+  );
+
+  /**
+   * Point the Island at the caret, but only when it is opening. Within one
+   * visible session the anchor stays put (Candidates at the word start, then a
+   * Charge, the Composer, Rewrites), so the shape changes in place instead of
+   * jumping to the caret mid-morph.
+   */
+  const anchorAtCaret = useCallback(() => {
+    if (stateRef.current.kind !== "hidden") return;
+    const f = field.current;
+    anchorFn.current = () => f?.caretRect() ?? null;
+    setAnchorTick((t) => t + 1);
+  }, []);
+
+  const analyze = useCallback(async () => {
+    const f = field.current;
+    if (!f || !enabledRef.current || !prefs.current.candidates) return;
+    const s = stateRef.current.kind;
+    if (s !== "hidden" && s !== "candidates" && s !== "learn") return;
+    const word = f.wordAtCaret();
+    const seq = ++analyzeSeq.current;
+    if (!word || word.word.length < 2) {
+      if (s === "candidates") setState({ kind: "hidden" });
+      return;
+    }
+    const d = dismissed.current;
+    if (d && (d.start !== word.start || !word.word.startsWith(d.word))) dismissed.current = null;
+    if (dismissed.current) return;
+    let result;
+    try {
+      result = await request("words:analyze", { word: word.word });
+    } catch {
+      return; // The extension reloaded under us; nothing useful to show.
+    }
+    if (seq !== analyzeSeq.current || field.current !== f || !f.stillHas(word)) return;
+    const now = stateRef.current.kind;
+    if (now !== "hidden" && now !== "candidates" && now !== "learn") return;
+    if (!result.candidates.length) {
+      if (now === "candidates") setState({ kind: "hidden" });
+      return;
+    }
+    const prev = stateRef.current;
+    const sameWord = prev.kind === "candidates" && prev.word.start === word.start;
+    anchorFn.current = () => f.wordRect(word);
+    if (!sameWord) setAnchorTick((t) => t + 1);
+    setState({ kind: "candidates", word, candidates: result.candidates, highlight: -1, picking: false });
+  }, [setState]);
+
+  // ---- AI -------------------------------------------------------------------
+  const startRequest = useCallback(
+    async (req: RewriteRequest) => {
+      stopStream();
+      lastRequest.current = req;
+      anchorAtCaret();
+      setState({ kind: "generating", rewrites: [], original: req.targetText });
+      let status;
+      try {
+        status = await request("ai:status", null);
+      } catch (error) {
+        showMessage(error instanceof Error ? error.message : String(error), "error");
+        return;
+      }
+      if (lastRequest.current !== req || stateRef.current.kind !== "generating") return;
+      if (!status.ready) {
+        setState({ kind: "connect", reason: status.reason });
+        return;
+      }
+      let p: ReturnType<typeof browser.runtime.connect>;
+      try {
+        p = browser.runtime.connect({ name: REWRITE_PORT });
+      } catch {
+        showMessage("The extension was updated. Reload this page to use it.", "error");
+        return;
+      }
+      port.current = p;
+      p.onMessage.addListener((event: RewriteEvent) => {
+        if (port.current !== p) return;
+        if (event.type === "partial") {
+          setState({ kind: "generating", rewrites: event.rewrites, original: req.targetText });
+        } else if (event.type === "done") {
+          port.current = null;
+          p.disconnect();
+          if (!event.rewrites.length) showMessage("The model returned nothing. Charge again.", "error");
+          else setState({ kind: "rewrites", rewrites: event.rewrites, original: req.targetText, highlight: 0 });
+        } else {
+          port.current = null;
+          p.disconnect();
+          if (event.code === "not-configured" || event.code === "auth") setState({ kind: "connect", reason: event.message });
+          else showMessage(event.message, "error");
+        }
+      });
+      p.onDisconnect.addListener(() => {
+        if (port.current !== p) return;
+        port.current = null;
+        if (stateRef.current.kind === "generating") showMessage("The request stopped. Charge again.", "error");
+      });
+      p.postMessage(req);
+    },
+    [anchorAtCaret, setState, showMessage, stopStream],
+  );
+
+  const context = () => `${document.title} (${location.hostname})`;
+
+  const openComposer = useCallback(
+    (refining: string[] | null, draft = "") => {
+      const f = field.current;
+      if (!f) return;
+      if (!restoreSelection.current) restoreSelection.current = f.saveSelection();
+      anchorAtCaret();
+      setState({ kind: "composer", refining, draft });
+    },
+    [anchorAtCaret, setState],
+  );
+
+  const restoreFocus = useCallback(() => {
+    const restore = restoreSelection.current;
+    restoreSelection.current = null;
+    restore?.();
+  }, []);
+
+  // ---- Charge -----------------------------------------------------------------
+  const fireCharge = useCallback(() => {
+    const c = charge.current;
+    if (!c) return;
+    c.fired = true;
+    const s = c.before;
+    const req: RewriteRequest =
+      s.kind === "rewrites" && lastRequest.current
+        ? lastRequest.current // Charging over Rewrites asks again.
+        : { targetText: target.current!.text, context: context() };
+    void startRequest({ ...req });
+  }, [startRequest]);
+
+  const startCharge = useCallback(() => {
+    const f = field.current;
+    if (!f || !prefs.current.rewrites) return false;
+    const before = stateRef.current;
+    if (before.kind !== "rewrites") {
+      const t = f.captureTarget();
+      if (!t) return false;
+      target.current = t;
+      restoreSelection.current = null;
+    }
+    const ms = prefs.current.chargeMs;
+    charge.current = { timer: window.setTimeout(fireCharge, ms), started: performance.now(), before, fired: false };
+    anchorAtCaret();
+    setState({ kind: "charging", ms });
+    return true;
+  }, [anchorAtCaret, fireCharge, setState]);
+
+  const cancelCharge = useCallback(() => {
+    const c = charge.current;
+    if (!c || c.fired) return;
+    window.clearTimeout(c.timer);
+    charge.current = null;
+    setState(c.before.kind === "rewrites" || c.before.kind === "candidates" ? c.before : { kind: "hidden" });
+  }, [setState]);
+
+  // ---- page events --------------------------------------------------------------
+  useEffect(() => {
+    const ours = (node: EventTarget | null) => node === shadowHost;
+
+    const onFocusIn = (e: FocusEvent) => {
+      if (ours(e.target)) return;
+      const el = focusedEditable();
+      if (el && field.current?.el === el) return;
+      if (field.current && stateRef.current.kind !== "hidden") hide();
+      field.current = el ? fieldFor(el) : null;
+      dismissed.current = null;
+    };
+    const onFocusOut = () => {
+      // Wait for focus to land, then decide whether it left for good.
+      setTimeout(() => {
+        if (document.activeElement === shadowHost) return;
+        const el = focusedEditable();
+        if (el && field.current?.el === el) return;
+        if (stateRef.current.kind !== "hidden") hide();
+        field.current = el ? fieldFor(el) : null;
+      }, 0);
+    };
+    let settleTimer: number | undefined;
+    const onInput = (e: Event) => {
+      if (!contextAlive()) return;
+      if (!field.current || (e as InputEvent).isComposing) return;
+      const path = e.composedPath();
+      if (!path.includes(field.current.el)) return;
+      window.clearTimeout(settleTimer);
+      if (stateRef.current.kind === "candidates") void analyze();
+      else {
+        analyzeSeq.current++; // drop any lookup still in flight for an older prefix
+        settleTimer = window.setTimeout(() => void analyze(), SETTLE_MS);
+      }
+    };
+    let typedAt = 0;
+    const onSelectionChange = () => {
+      // Caret moved by click or arrow keys (not by typing): the Candidates no longer apply.
+      if (performance.now() - typedAt < 80) return;
+      const s = stateRef.current.kind;
+      if (s === "candidates" || s === "learn") hide();
+    };
+    let frame = 0;
+    const onViewportChange = () => {
+      if (stateRef.current.kind === "hidden" || frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        setAnchorTick((t) => t + 1);
+      });
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!contextAlive()) return;
+      if (!enabledRef.current || ours(e.target)) return;
+      if (e.isComposing) return;
+      const s = stateRef.current;
+      const { chargeKey } = prefs.current;
+
+      if (charge.current && !charge.current.fired) {
+        if (!matchesChargeKey(e, chargeKey)) cancelCharge();
+        else if (e.repeat) e.preventDefault();
+        return;
+      }
+
+      if (matchesChargeKey(e, chargeKey) && !e.repeat && onlyChargeKeyHeld(e, chargeKey)) {
+        if (s.kind === "composer" || s.kind === "generating") return;
+        if (s.kind === "rewrites") {
+          // Over Rewrites the key opens the Composer to refine them; no new Charge.
+          e.preventDefault();
+          openComposer(s.rewrites);
+          return;
+        }
+        if (!field.current || focusedEditable() !== field.current.el) return;
+        if (startCharge()) e.preventDefault();
+        return;
+      }
+
+      if (!isPrintable(e) && e.key !== "Backspace") {
+        typedAt = 0;
+        return;
+      }
+      typedAt = performance.now();
+      if (s.kind === "candidates" && s.picking && !/^[1-9 ]$/.test(e.key)) {
+        // A letter ends Pick Mode and types as usual.
+        setState({ ...s, picking: false, highlight: -1 });
+      } else if (s.kind === "rewrites" && isPrintable(e) && !/^[1-9]$/.test(e.key)) {
+        // Typing over Rewrites starts an Instruction that refines them.
+        e.preventDefault();
+        e.stopPropagation();
+        openComposer(s.rewrites, e.key);
+      } else if (s.kind === "rewrites" && /^[1-9]$/.test(e.key)) {
+        // Digits apply a Rewrite (handled by the Rewrites scope).
+      } else if (s.kind === "rewrites" || s.kind === "message" || s.kind === "connect") {
+        hide();
+      }
+    };
+
+    const onKeyUp = (e: KeyboardEvent) => {
+      const c = charge.current;
+      if (!c || c.fired || !matchesChargeKey(e, prefs.current.chargeKey)) return;
+      // Released early: open the Composer instead of sending.
+      e.preventDefault();
+      window.clearTimeout(c.timer);
+      charge.current = null;
+      openComposer(c.before.kind === "rewrites" ? c.before.rewrites : null);
+    };
+    const onBlur = () => cancelCharge();
+
+    document.addEventListener("focusin", onFocusIn, true);
+    document.addEventListener("focusout", onFocusOut, true);
+    document.addEventListener("input", onInput, true);
+    document.addEventListener("selectionchange", onSelectionChange);
+    window.addEventListener("scroll", onViewportChange, { capture: true, passive: true });
+    window.addEventListener("resize", onViewportChange, { passive: true });
+    window.addEventListener("keydown", onKeyDown, true);
+    window.addEventListener("keyup", onKeyUp, true);
+    window.addEventListener("blur", onBlur);
+    // The page may already have focus in a field when we mount lazily.
+    const el = focusedEditable();
+    if (el) field.current = fieldFor(el);
+    return () => {
+      document.removeEventListener("focusin", onFocusIn, true);
+      document.removeEventListener("focusout", onFocusOut, true);
+      document.removeEventListener("input", onInput, true);
+      document.removeEventListener("selectionchange", onSelectionChange);
+      window.removeEventListener("scroll", onViewportChange, true);
+      window.removeEventListener("resize", onViewportChange);
+      window.removeEventListener("keydown", onKeyDown, true);
+      window.removeEventListener("keyup", onKeyUp, true);
+      window.removeEventListener("blur", onBlur);
+      cancelAnimationFrame(frame);
+      window.clearTimeout(settleTimer);
+    };
+  }, [analyze, cancelCharge, hide, openComposer, setState, shadowHost, startCharge]);
+
+  // ---- actions -----------------------------------------------------------------
+  const accept = useCallback(
+    (index: number) => {
+      const s = stateRef.current;
+      if (s.kind !== "candidates") return;
+      const c = s.candidates[index];
+      if (!c || !field.current) return;
+      field.current.replaceWord(s.word, c.word);
+      hide();
+    },
+    [hide],
+  );
+
+  const controller: IslandController = {
+    state,
+    anchor: () => anchorFn.current(),
+    anchorTick,
+    enabled,
+    chargeKey,
+    highlightChanges,
+    learnable,
+    history,
+    next() {
+      const s = stateRef.current;
+      if (s.kind !== "candidates") return;
+      const highlight = s.picking ? (s.highlight + 1) % s.candidates.length : 0;
+      setState({ ...s, picking: true, highlight });
+    },
+    previous() {
+      const s = stateRef.current;
+      if (s.kind !== "candidates") return;
+      const n = s.candidates.length;
+      const highlight = s.picking ? (s.highlight - 1 + n) % n : n - 1;
+      setState({ ...s, picking: true, highlight });
+    },
+    pick: accept,
+    acceptHighlighted() {
+      const s = stateRef.current;
+      if (s.kind === "candidates" && s.highlight >= 0) accept(s.highlight);
+    },
+    leavePickMode() {
+      const s = stateRef.current;
+      if (s.kind === "candidates") setState({ ...s, picking: false, highlight: -1 });
+    },
+    dismiss() {
+      const s = stateRef.current;
+      const f = field.current;
+      if (s.kind === "candidates") {
+        dismissed.current = { word: s.word.word, start: s.word.start, at: performance.now() };
+        hide();
+        setLearnable(true);
+        window.clearTimeout(learnTimer.current);
+        learnTimer.current = window.setTimeout(() => setLearnable(false), LEARN_WINDOW_MS);
+        return;
+      }
+      if (s.kind === "hidden") {
+        // Second Esc on the same word: offer to learn it.
+        setLearnable(false);
+        const d = dismissed.current;
+        const word = f?.wordAtCaret();
+        if (d && word && word.start === d.start && word.word === d.word && performance.now() - d.at < LEARN_WINDOW_MS) {
+          dismissed.current = { ...d, at: 0 };
+          anchorFn.current = () => f!.wordRect(word);
+          setAnchorTick((t) => t + 1);
+          setState({ kind: "learn", word: word.word, learned: false });
+        }
+        return;
+      }
+      if (s.kind === "composer") {
+        hide();
+        restoreFocus();
+        return;
+      }
+      hide();
+    },
+    learn() {
+      const s = stateRef.current;
+      if (s.kind !== "learn" || s.learned) return;
+      void request("words:learn", { word: s.word }).then(() => {
+        setState({ kind: "learn", word: s.word, learned: true });
+        window.setTimeout(() => {
+          if (stateRef.current.kind === "learn") hide();
+        }, 900);
+      });
+    },
+    submitInstruction(instruction) {
+      const s = stateRef.current;
+      if (s.kind !== "composer" || !target.current) return;
+      const trimmed = instruction.trim();
+      if (trimmed) {
+        const next = [trimmed, ...history.filter((h) => h !== trimmed)].slice(0, settings.MAX_INSTRUCTION_HISTORY);
+        setHistory(next);
+        void settings.instructionHistory.setValue(next);
+      }
+      restoreFocus();
+      void startRequest({
+        targetText: target.current.text,
+        instruction: trimmed || undefined,
+        previous: s.refining ?? undefined,
+        context: context(),
+      });
+    },
+    cancelComposer() {
+      hide();
+      restoreFocus();
+    },
+    moveRewrite(delta) {
+      const s = stateRef.current;
+      if (s.kind !== "rewrites") return;
+      const n = s.rewrites.length;
+      setState({ ...s, highlight: (s.highlight + delta + n) % n });
+    },
+    applyRewrite(index) {
+      const s = stateRef.current;
+      const rewrite = s.kind === "rewrites" ? s.rewrites[index] : undefined;
+      if (!rewrite || !field.current || !target.current) return;
+      field.current.replaceTarget(target.current, rewrite);
+      target.current = null;
+      hide();
+    },
+    openSettings() {
+      void request("options:open", null);
+      hide();
+    },
+    toggleSite() {
+      const host = location.hostname;
+      void settings.disabledSites.getValue().then(async (sites) => {
+        const off = !sites.includes(host);
+        await settings.disabledSites.setValue(off ? [...sites, host] : sites.filter((s) => s !== host));
+        anchorAtCaret();
+        showMessage(off ? `Off on ${host}` : `On for ${host}`, "info");
+      });
+    },
+  };
+  return controller;
+}

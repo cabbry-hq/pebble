@@ -1,0 +1,17 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Island test bench</title>
+<style>
+ body{font:16px/1.5 system-ui;margin:40px;max-width:720px;background:#f6f6f4}
+ textarea,input,[contenteditable]{display:block;width:100%;box-sizing:border-box;margin:12px 0 28px;padding:10px 12px;font:16px/1.5 system-ui;border:1px solid #ccc;border-radius:8px;background:#fff}
+ textarea{height:110px}
+ [contenteditable]{min-height:90px}
+ .bottom{position:fixed;left:40px;right:40px;bottom:16px}
+ html.small{font-size:62.5%}
+</style></head>
+<body>
+<h3>Textarea</h3><textarea id="ta"></textarea>
+<h3>Input</h3><input id="in" type="text">
+<h3>Rich text</h3><div id="ce" contenteditable="true"></div>
+<input id="pw" type="password" placeholder="password">
+<textarea id="bottom" class="bottom" placeholder="near the bottom edge"></textarea>
+</body></html>

@@ -1,0 +1,81 @@
+import { browser } from "#imports";
+import type { Analysis } from "@/lib/words/engine";
+import type { Provider } from "@/lib/storage";
+
+/** One-shot requests to the background worker, and what each one answers. */
+export interface Requests {
+  "words:analyze": { args: { word: string }; result: Analysis };
+  "words:learn": { args: { word: string }; result: null };
+  "ai:status": { args: null; result: AiStatus };
+  "auth:chatgpt:signIn": { args: null; result: { email?: string } };
+  "auth:chatgpt:signOut": { args: null; result: null };
+  "models:list": { args: { provider: Provider }; result: ModelOption[] };
+  "options:open": { args: null; result: null };
+}
+
+export type AiStatus =
+  | { ready: true; provider: Provider; model: string }
+  | { ready: false; provider: Provider; reason: string };
+
+export interface ModelOption {
+  id: string;
+  name: string;
+  detail?: string;
+  /** Reasoning efforts the model accepts (ChatGPT only). */
+  efforts?: string[];
+}
+
+type Envelope = { [K in keyof Requests]: { type: K; args: Requests[K]["args"] } }[keyof Requests];
+type Reply = { ok: true; result: unknown } | { ok: false; error: string };
+
+export async function request<K extends keyof Requests>(
+  type: K,
+  args: Requests[K]["args"],
+): Promise<Requests[K]["result"]> {
+  const reply = (await browser.runtime.sendMessage({ type, args } as Envelope)) as Reply | undefined;
+  if (!reply) throw new Error("The extension restarted. Reload the page.");
+  if (!reply.ok) throw new Error(reply.error);
+  return reply.result as Requests[K]["result"];
+}
+
+export type Handlers = {
+  [K in keyof Requests]: (
+    args: Requests[K]["args"],
+  ) => Promise<Requests[K]["result"]> | Requests[K]["result"];
+};
+
+/** Background side: route each request to its handler (sendResponse + `return true` keeps it async). */
+export function handleRequests(handlers: Handlers) {
+  browser.runtime.onMessage.addListener((message: Envelope, _sender, sendResponse) => {
+    const handler = handlers[message?.type] as ((args: unknown) => unknown) | undefined;
+    if (!handler) return false;
+    Promise.resolve()
+      .then(() => handler(message.args))
+      .then(
+        (result) => sendResponse({ ok: true, result } satisfies Reply),
+        (error: unknown) =>
+          sendResponse({
+            ok: false,
+            error: error instanceof Error ? error.message : String(error),
+          } satisfies Reply),
+      );
+    return true;
+  });
+}
+
+/** Streaming Rewrites go over a long-lived port. */
+export const REWRITE_PORT = "rewrite";
+
+export interface RewriteRequest {
+  targetText: string;
+  instruction?: string;
+  /** Rewrites being refined by this Instruction. */
+  previous?: string[];
+  /** Page title and host, to help the model match tone. */
+  context?: string;
+}
+
+export type RewriteEvent =
+  | { type: "partial"; rewrites: string[] }
+  | { type: "done"; rewrites: string[] }
+  | { type: "error"; message: string; code?: "not-configured" | "auth" | "failed" };

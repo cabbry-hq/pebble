@@ -1,4 +1,8 @@
-import "./style.css";
+// Both inlined into the bundle: a page never loads a chrome-extension:// URL
+// for the Island, so nothing needs to be web-accessible (sites can't probe for
+// it) and Chrome has no cross-origin load to complain about.
+import islandCss from "./style.css?inline";
+import geistFont from "@fontsource-variable/geist/files/geist-latin-wght-normal.woff2?inline";
 import { HotkeysProvider, type CustomHotkeys } from "@tanstack/react-hotkeys";
 import { useEffect, useState } from "react";
 import ReactDOM from "react-dom/client";
@@ -20,7 +24,7 @@ export default defineContentScript({
   // Editors like TinyMCE and Proton Mail type inside an about:blank iframe.
   matchAboutBlank: true,
   matchOriginAsFallback: true,
-  cssInjectionMode: "ui",
+  cssInjectionMode: "manual",
 
   async main(ctx) {
     // Per-site behaviour lives in src/lib/sites/ (e.g. off in Google Docs).
@@ -46,6 +50,8 @@ export default defineContentScript({
     loadFont();
     const ui = await createShadowRootUi(ctx, {
       name: "dyslexia-island",
+      // Tokens are written for :root; inside the shadow root they belong on :host.
+      css: islandCss.replaceAll(":root", ":host"),
       position: "inline",
       anchor: "html",
       append: "last",
@@ -93,8 +99,9 @@ function App({ host, noKeys }: { host: HTMLElement; noKeys: boolean }) {
  */
 function loadFont() {
   try {
-    const url = browser.runtime.getURL("/fonts/geist.woff2");
-    const face = new FontFace("Dyslexia Geist", `url(${url}) format("woff2")`, {
+    // The font's bytes, not a URL: no request for the page to block or log.
+    const bytes = Uint8Array.from(atob(geistFont.slice(geistFont.indexOf(",") + 1)), (c) => c.charCodeAt(0));
+    const face = new FontFace("Dyslexia Geist", bytes, {
       weight: "100 900",
       style: "normal",
       display: "swap",
@@ -102,6 +109,6 @@ function loadFont() {
     document.fonts.add(face);
     void face.load().catch(() => {});
   } catch {
-    // Strict CSP pages may refuse it; the system font is a fine fallback.
+    // The system font is a fine fallback.
   }
 }

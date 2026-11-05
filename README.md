@@ -56,7 +56,7 @@ src/lib/ai/                     providers, model lists, Rewrites stream
 
 - The Island is itself a `popover="manual"` element, so it sits in the top layer above every z-index. Being the popover, rather than sitting inside one, is also what lets its `backdrop-filter` see the page.
 - `rem` is rewritten to `px` at build time (`wxt.config.ts`), so host pages with `html { font-size: 62.5% }` can't shrink the UI.
-- `@font-face` doesn't work inside shadow roots, so the Island's Geist is added to the page through the FontFace API under a private family name.
+- `@font-face` doesn't work inside shadow roots, so the Island's Geist is added to the page through the FontFace API under a private family name. The font bytes and the Island's CSS are inlined into `content.js`, so a page never loads a `chrome-extension://` URL and nothing is web-accessible (sites can't probe for the extension).
 - Build targets are Chrome 123+. Older targets made the CSS minifier drop the unprefixed `backdrop-filter`.
 
 Word data: FrequencyWords (CC BY-SA 4.0) and word-list (MIT). See `public/words/NOTICE.txt`.

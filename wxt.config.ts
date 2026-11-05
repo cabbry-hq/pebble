@@ -44,10 +44,6 @@ export default defineConfig({
       "https://auth.openai.com/*",
       "https://openrouter.ai/*",
     ],
-    web_accessible_resources: [
-      // The Island's font, loaded into the page with the FontFace API.
-      { resources: ["fonts/*"], matches: ["<all_urls>"] },
-    ],
     action: { default_title: "Dyslexia" },
   },
 });

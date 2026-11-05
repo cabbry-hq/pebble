@@ -13,7 +13,8 @@ When more than one rewrite makes sense, make them different from each other:
 first the smallest change that fixes every mistake, then a clearer, smoother version,
 then a more polished one. When the text is short or only one fix makes sense, give just one.`;
 
-export type ThemeSetting = "system" | "light" | "dark";
+/** "page" follows each site's own light or dark look (extension pages follow the system). */
+export type ThemeSetting = "system" | "light" | "dark" | "page";
 
 /** One setting for the popup, the settings page and the Island on every site. */
 export const theme = storage.defineItem<ThemeSetting>("local:theme", {

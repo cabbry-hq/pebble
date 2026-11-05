@@ -514,6 +514,46 @@ if (want("reset")) {
   await shot("44-reset");
 }
 
+if (want("pagetheme")) {
+  // "Match site": the Island follows the page's own look, not the OS.
+  await sw.evaluate(() => chrome.storage.local.set({ theme: "page" }));
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("http://localhost:8765/");
+  await page.addStyleTag({ content: "html.night body{background:oklch(0.18 0.01 260);color:#eee} html.night textarea{background:transparent;color:#eee}" });
+  const dark = () => page.evaluate(() => {
+    const sr = document.querySelector("dyslexia-island")?.shadowRoot;
+    return sr?.querySelector(".island") ? !!sr.querySelector(".dark .island") : null;
+  });
+  const type = async (word) => {
+    await page.click("#ta");
+    await page.fill("#ta", "");
+    await page.keyboard.type(word, { delay: 30 });
+    await wait(500);
+  };
+  await type("we can meet tommorow");
+  const light = await dark();
+  await page.keyboard.press("Escape");
+  // The site switches to dark with a class on <html> while the Field stays focused.
+  await page.evaluate(() => document.documentElement.classList.add("night"));
+  await wait(150);
+  await type("see you tommorow");
+  const night = await dark();
+  await shot("50-page-dark");
+  // OS dark, but the site itself stays light: the Island stays light.
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => document.documentElement.classList.remove("night"));
+  await page.emulateMedia({ colorScheme: "dark" });
+  await wait(150);
+  await type("it is definately");
+  const osDarkSiteLight = await dark();
+  log("page theme: light page →", light === false ? "light OK" : `WRONG (${light})`,
+    "| html.night →", night === true ? "dark OK" : `WRONG (${night})`,
+    "| OS dark, light site →", osDarkSiteLight === false ? "light OK" : `WRONG (${osDarkSiteLight})`);
+  await page.keyboard.press("Escape");
+  await page.emulateMedia({ colorScheme: "light" });
+  await sw.evaluate(() => chrome.storage.local.set({ theme: "system" }));
+}
+
 await ctx.close();
 server.close();
 fs.rmSync(profile, { recursive: true, force: true });

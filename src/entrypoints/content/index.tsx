@@ -74,7 +74,7 @@ function App({ host, noKeys }: { host: HTMLElement; noKeys: boolean }) {
     return () => quietly(unwatch);
   }, []);
 
-  const theme = useResolvedTheme();
+  const theme = useResolvedTheme({ site: true });
 
   return (
     <HotkeysProvider appHotkeys={appHotkeys} customHotkeys={custom}>

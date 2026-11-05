@@ -4,6 +4,7 @@ import {
   IconDeviceDesktop,
   IconMoon,
   IconSun,
+  IconWorld,
   type Icon,
 } from "@tabler/icons-react";
 import type { ReactNode } from "react";
@@ -89,9 +90,10 @@ const THEMES: { value: settings.ThemeSetting; label: string; icon: Icon }[] = [
   { value: "light", label: "Light", icon: IconSun },
   { value: "dark", label: "Dark", icon: IconMoon },
   { value: "system", label: "System", icon: IconDeviceDesktop },
+  { value: "page", label: "Match each site (settings follow the system)", icon: IconWorld },
 ];
 
-/** Light / dark / system, for the popup, this page and the Island on every site. */
+/** Light / dark / system / match site, for the popup, this page and the Island on every site. */
 export function ThemeSwitcher() {
   const [value, setValue] = useStored(settings.theme);
   return (
@@ -107,7 +109,7 @@ export function ThemeSwitcher() {
               value={v}
               icon={<ThemeIcon className="size-4" stroke={1.75} />}
               title={label}
-              className="px-2.5 py-1.5 [&>[data-tabs-label]]:text-foreground"
+              className="px-2 py-1.5 [&>[data-tabs-label]]:text-foreground"
               indicatorClassName="bg-background shadow-[0_1px_2px_rgb(0_0_0/0.12),0_0_0_0.5px_rgb(0_0_0/0.06)] dark:bg-secondary"
             >
               <span className="sr-only">{label}</span>

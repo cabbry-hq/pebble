@@ -1,4 +1,4 @@
-import { IconArrowBackUp, IconExternalLink } from "@tabler/icons-react";
+import { IconAlertCircle, IconArrowBackUp, IconCircleCheckFilled, IconExternalLink } from "@tabler/icons-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { Button } from "@/components/ui/button";
@@ -62,12 +62,14 @@ function ModelGroup() {
       description={
         status ? (
           status.ready ? (
-            <span className="inline-flex items-center gap-1.5">
-              <span aria-hidden className="size-1.5 rounded-full bg-emerald-500" /> Ready with {status.model}
+            <span className="inline-flex items-center gap-1.5 text-foreground/80">
+              <IconCircleCheckFilled aria-hidden className="size-4 text-primary" />
+              Connected to <span className="font-medium text-foreground">{status.model}</span>
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1.5">
-              <span aria-hidden className="size-1.5 rounded-full bg-amber-500" /> {status.reason} to start.
+            <span className="inline-flex items-center gap-1.5 text-foreground/80">
+              <IconAlertCircle aria-hidden className="size-4 text-amber-600 dark:text-amber-400" stroke={2} />
+              {status.reason} to start.
             </span>
           )
         ) : (
@@ -284,16 +286,36 @@ function ModelPicker({
 
 // ---- Showing Rewrites ------------------------------------------------------------
 
+const WRITING_MODES: { value: settings.WritingMode; label: string; hint: string }[] = [
+  { value: "replace", label: "Replace", hint: "The rewrite takes the place of your text." },
+  { value: "insert", label: "Insert", hint: "The rewrite goes in at the caret; your text stays." },
+  { value: "copy", label: "Copy", hint: "The rewrite is copied to the clipboard; the page is left alone." },
+];
+
 function DisplayGroup() {
   const [highlight, setHighlight] = useStored(settings.highlightChanges);
+  const [mode, setMode] = useStored(settings.writingMode);
   const id = useId();
+  const current = WRITING_MODES.find((m) => m.value === (mode ?? "replace"))!;
   return (
-    <Group title="Showing rewrites">
-      <Row
-        htmlFor={id}
-        label="Highlight what changed"
-        hint="Marks the words each rewrite changed from your text."
-      >
+    <Group title="Using rewrites">
+      <Row label="Writing mode" hint={current.hint}>
+        <Tabs variant="segment" value={current.value} onValueChange={(v) => setMode(v as settings.WritingMode)}>
+          <TabsList aria-label="Writing mode" className="bg-muted">
+            {WRITING_MODES.map((m) => (
+              <TabsTrigger
+                key={m.value}
+                value={m.value}
+                className="px-3 text-[13px] [&>[data-tabs-label]]:text-foreground"
+                indicatorClassName="bg-background shadow-[0_1px_2px_rgb(0_0_0/0.12),0_0_0_0.5px_rgb(0_0_0/0.06)] dark:bg-secondary"
+              >
+                {m.label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
+      </Row>
+      <Row htmlFor={id} label="Highlight what changed" hint="Marks the words each rewrite changed from your text.">
         <Switch id={id} checked={highlight ?? true} onCheckedChange={setHighlight} />
       </Row>
     </Group>

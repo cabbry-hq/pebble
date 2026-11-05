@@ -151,17 +151,17 @@ function HotkeyRow({ id, name, hotkey, isDefault }: { id: AppHotkeyId; name: str
             else recorder.startRecording();
           }}
           className={cn(
-            "flex h-8 min-w-[104px] items-center justify-center rounded-lg px-2 text-[13px] ring-1 ring-foreground/10 outline-none",
+            "flex h-8 items-center justify-center rounded-lg px-1 text-[13px] ring-1 ring-foreground/10 outline-none",
             "transition-[background-color,box-shadow] duration-150 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring",
             recorder.isRecording && "bg-primary/10 ring-2 ring-primary dark:bg-primary/20",
           )}
         >
           {recorder.isRecording ? (
-            <span className="text-primary">Press keys…</span>
+            <span className="px-1.5 text-primary">Press keys…</span>
           ) : hotkey ? (
             <Shortcut hotkey={hotkey} />
           ) : (
-            <span className="text-muted-foreground">None</span>
+            <span className="px-1.5 text-muted-foreground">None</span>
           )}
         </button>
       </div>

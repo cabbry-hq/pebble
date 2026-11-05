@@ -230,6 +230,11 @@ if (want("pages")) {
       await wait(900);
       await opts.screenshot({ path: path.join(SHOTS, `20-options-${id}-${theme}.png`), fullPage: true });
     }
+    await sw.evaluate(() => chrome.storage.local.set({ personalWords: ["Anthropic", "Bengali", "Dhaka", "Injamul", "Kubernetes", "Motion", "Nodeterm", "shadcn", "Tailwind", "Udvash", "WXT", "Zod", "Vercel"] }));
+    await opts.goto(`chrome-extension://${extId}/options.html#words`);
+    await wait(700);
+    await opts.screenshot({ path: path.join(SHOTS, `20-options-words-filled-${theme}.png`), fullPage: true });
+    await sw.evaluate(() => chrome.storage.local.set({ personalWords: [] }));
     await opts.close();
     const pop = await ctx.newPage();
     await pop.setViewportSize({ width: 320, height: 330 });

@@ -30,6 +30,15 @@ export const rewritesEnabled = storage.defineItem<boolean>("local:rewritesEnable
   fallback: true,
 });
 
+/**
+ * What applying a Rewrite does: replace the Target Text (default), insert the
+ * Rewrite at the caret and keep the original, or copy it to the clipboard.
+ */
+export type WritingMode = "replace" | "insert" | "copy";
+export const writingMode = storage.defineItem<WritingMode>("local:writingMode", {
+  fallback: "replace",
+});
+
 /** Highlight the words each Rewrite changed, compared with the original text. */
 export const highlightChanges = storage.defineItem<boolean>("local:highlightChanges", {
   fallback: true,

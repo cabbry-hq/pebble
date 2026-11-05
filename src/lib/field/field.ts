@@ -18,6 +18,9 @@ export interface TargetText {
   end?: number;
   /** Rich text selection. */
   range?: Range;
+  /** Where the caret was when the request started (Insert mode puts the Rewrite here). */
+  caret?: number;
+  caretRange?: Range;
 }
 
 export interface Field {
@@ -31,6 +34,8 @@ export interface Field {
   replaceWord(word: WordAtCaret, text: string): void;
   captureTarget(): TargetText | null;
   replaceTarget(target: TargetText, text: string): void;
+  /** Insert mode: put `text` at the caret saved with the target, keeping the original. */
+  insertAtCaret(target: TargetText, text: string): void;
   /** Remember the caret and selection before focus leaves for the Composer. */
   saveSelection(): () => void;
 }
@@ -128,9 +133,17 @@ class TextControlField implements Field {
   captureTarget(): TargetText | null {
     const { selectionStart: s, selectionEnd: e, value } = this.el;
     if (s !== null && e !== null && s !== e) {
-      return { text: value.slice(s, e), whole: false, start: s, end: e };
+      return { text: value.slice(s, e), whole: false, start: s, end: e, caret: e };
     }
-    return value.trim() ? { text: value, whole: true, start: 0, end: value.length } : null;
+    return value.trim() ? { text: value, whole: true, start: 0, end: value.length, caret: e ?? value.length } : null;
+  }
+
+  insertAtCaret(target: TargetText, text: string) {
+    const at = Math.min(target.caret ?? this.el.value.length, this.el.value.length);
+    const before = this.el.value[at - 1];
+    // Keep a word gap from what's already there.
+    const gap = before && !/\s/.test(before) && !/^\s/.test(text) ? " " : "";
+    this.replace(at, at, gap + text);
   }
 
   replaceTarget(target: TargetText, text: string) {
@@ -201,11 +214,24 @@ class RichTextField implements Field {
 
   captureTarget(): TargetText | null {
     const sel = this.selection();
+    const caretRange = sel?.getRangeAt(0).cloneRange();
+    caretRange?.collapse(false);
     if (sel && !sel.isCollapsed) {
-      return { text: sel.toString(), whole: false, range: sel.getRangeAt(0).cloneRange() };
+      return { text: sel.toString(), whole: false, range: sel.getRangeAt(0).cloneRange(), caretRange };
     }
     const text = this.el.innerText;
-    return text.trim() ? { text, whole: true } : null;
+    return text.trim() ? { text, whole: true, caretRange } : null;
+  }
+
+  insertAtCaret(target: TargetText, text: string) {
+    this.el.focus({ preventScroll: true });
+    const range = target.caretRange ?? document.createRange();
+    if (!target.caretRange) {
+      range.selectNodeContents(this.el);
+      range.collapse(false);
+    }
+    this.select(range);
+    insertText(` ${text}`.replace(/^ (\s)/, "$1"));
   }
 
   replaceTarget(target: TargetText, text: string) {

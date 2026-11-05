@@ -9,8 +9,17 @@ import {
   type VirtualElement,
 } from "@floating-ui/react-dom";
 import { useAppHotkeys } from "@tanstack/react-hotkeys";
+import { IconArrowLeft } from "@tabler/icons-react";
 import { AnimatePresence, motion, MotionConfig, useIsPresent } from "motion/react";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { Loader } from "@/components/motion/loader";
 import { SharedLayoutBg } from "@/components/motion/shared-layout-bg";
 import { TextCascade } from "@/components/motion/text-cascade";
@@ -104,7 +113,11 @@ export function Island({ controller }: { controller: IslandController }) {
     // The Island is a fixed, top-layer element: always measure against the viewport.
     platform: { ...platform, getOffsetParent: () => window },
     whileElementsMounted: (ref, floating, upd) =>
-      autoUpdate(ref, floating, upd, { ancestorScroll: false, ancestorResize: false, layoutShift: false }),
+      autoUpdate(ref, floating, upd, {
+        ancestorScroll: false,
+        ancestorResize: false,
+        layoutShift: false,
+      }),
   });
   useLayoutEffect(() => refs.setReference(reference), [refs, reference]);
   useLayoutEffect(() => {
@@ -148,7 +161,9 @@ export function Island({ controller }: { controller: IslandController }) {
     const el = sizer.current;
     if (!el) return;
     const next = { width: el.offsetWidth, height: el.offsetHeight };
-    setSize((prev) => (prev && prev.width === next.width && prev.height === next.height ? prev : next));
+    setSize((prev) =>
+      prev && prev.width === next.width && prev.height === next.height ? prev : next,
+    );
   }, []);
   // Synchronous: measured before paint on every render, so the shell never shows
   // a frame at the old size around new content.
@@ -200,14 +215,17 @@ export function Island({ controller }: { controller: IslandController }) {
               ...edge,
               transformOrigin: above ? "0% 100%" : "0% 0%",
             }}
-            className={cn("island", state.kind === "message" && state.tone === "error" && "island-shake")}
+            className={cn(
+              "island",
+              state.kind === "message" && state.tone === "error" && "island-shake",
+            )}
             onMouseDown={(e) => {
               // Clicking the Island must not take focus from the Field (the Composer is the exception).
               if (!(e.target instanceof HTMLTextAreaElement)) e.preventDefault();
             }}
           >
             {/* Anchored to the edge nearest the text, so content unfurls away from it. */}
-            <div ref={sizer} className={cn("absolute left-0 w-max", above ? "bottom-0" : "top-0")}>
+            <div ref={sizer} className={cn("left-0 absolute w-max", above ? "bottom-0" : "top-0")}>
               <AnimatePresence initial={false}>
                 <Slot key={viewKey(state)} above={above}>
                   <View controller={controller} />
@@ -235,7 +253,10 @@ function Slot({ above, children }: { above: boolean; children: ReactNode }) {
       animate={{ opacity: 1 }}
       exit={{ opacity: 0, transition: { duration: 0.08, ease: EASE_OUT } }}
       transition={SWAP}
-      className={cn("w-max", !isPresent && cn("pointer-events-none absolute left-0", above ? "bottom-0" : "top-0"))}
+      className={cn(
+        "w-max",
+        !isPresent && cn("left-0 absolute pointer-events-none", above ? "bottom-0" : "top-0"),
+      )}
     >
       {children}
     </motion.div>
@@ -295,16 +316,20 @@ function CandidatesView({
 }) {
   const hotkeys = useAppHotkeys();
   const typed = state.word.word.toLowerCase();
-  const picked = state.picking ? state.candidates[state.highlight]?.word ?? null : null;
+  const picked = state.picking ? (state.candidates[state.highlight]?.word ?? null) : null;
   return (
-    <div role="listbox" aria-label="Spelling suggestions" className="flex h-11 items-center gap-1 pr-1 pl-2.5">
+    <div
+      role="listbox"
+      aria-label="Spelling suggestions"
+      className="flex items-center gap-1 pr-1 pl-2.5 h-11"
+    >
       {/* The way in comes first: the key that starts Pick Mode. */}
       <KeyCaps hotkey={hotkeys["candidates.next"].hotkey ?? "Tab"} className="mr-1" />
       <SharedLayoutBg
         inset={0}
         fade="opacity"
         activeKey={picked}
-        className="w-auto flex-row items-center gap-0.5"
+        className="flex-row items-center gap-0.5 w-auto"
         pillClassName={PICK_PILL}
       >
         {state.candidates.map((c, i) => {
@@ -318,7 +343,7 @@ function CandidatesView({
               aria-selected={active}
               onClick={() => onPick(i)}
               className={cn(
-                "flex h-9 items-center rounded-full px-3 whitespace-nowrap outline-none",
+                "flex items-center px-3 rounded-full outline-none h-9 whitespace-nowrap",
                 "text-foreground",
               )}
             >
@@ -326,7 +351,7 @@ function CandidatesView({
               <span className="flex items-baseline gap-1.5 leading-none">
                 <span
                   className={cn(
-                    "text-[11px] leading-none tabular-nums",
+                    "tabular-nums text-[11px] leading-none",
                     TEXT_FADE,
                     active ? "font-medium text-foreground" : "text-muted-foreground/75",
                   )}
@@ -336,9 +361,7 @@ function CandidatesView({
                 <span className="text-[16px] leading-none">
                   {completion ? (
                     <>
-                      <span className="text-muted-foreground">
-                        {c.word.slice(0, typed.length)}
-                      </span>
+                      <span className="text-muted-foreground">{c.word.slice(0, typed.length)}</span>
                       {c.word.slice(typed.length)}
                     </>
                   ) : (
@@ -354,9 +377,17 @@ function CandidatesView({
   );
 }
 
-function LearnView({ word, learned, onLearn }: { word: string; learned: boolean; onLearn: () => void }) {
+function LearnView({
+  word,
+  learned,
+  onLearn,
+}: {
+  word: string;
+  learned: boolean;
+  onLearn: () => void;
+}) {
   return (
-    <div className="flex h-10 items-center gap-2 pr-1.5 pl-3.5 text-[14px] whitespace-nowrap">
+    <div className="flex items-center gap-2 pr-1.5 pl-3.5 h-10 text-[14px] whitespace-nowrap">
       {learned ? (
         <span className="font-medium">
           Learned <span className="text-primary">{word}</span>
@@ -369,7 +400,7 @@ function LearnView({ word, learned, onLearn }: { word: string; learned: boolean;
           <button
             type="button"
             onClick={onLearn}
-            className="flex h-7 items-center gap-1.5 rounded-[12px] bg-primary px-2.5 text-[13px] font-medium text-primary-foreground"
+            className="flex items-center gap-1.5 bg-primary px-2.5 rounded-[12px] h-7 font-medium text-[13px] text-primary-foreground"
           >
             Learn
             <KeyCaps
@@ -391,7 +422,14 @@ function LearnView({ word, learned, onLearn }: { word: string; learned: boolean;
  * never jumps sideways; the shell simply springs to the new label's width.
  */
 /** Shown in turn, every 5s, while a request takes a while. All fit the pill's fixed width. */
-const WAITING = ["Rewriting", "Reading it", "Finding words", "Polishing", "Nearly there", "Still writing"];
+const WAITING = [
+  "Rewriting",
+  "Reading it",
+  "Finding words",
+  "Polishing",
+  "Nearly there",
+  "Still writing",
+];
 const WAITING_STEP_MS = 5000;
 
 function ChargeView({ ms, working }: { ms: number; working: boolean }) {
@@ -405,16 +443,19 @@ function ChargeView({ ms, working }: { ms: number; working: boolean }) {
   useEffect(() => {
     if (!working) return;
     // Cycle through the messages once, then stay on the last.
-    const id = window.setInterval(() => setStep((n) => Math.min(n + 1, WAITING.length - 1)), WAITING_STEP_MS);
+    const id = window.setInterval(
+      () => setStep((n) => Math.min(n + 1, WAITING.length - 1)),
+      WAITING_STEP_MS,
+    );
     return () => window.clearInterval(id);
   }, [working]);
   return (
     // Fixed width: holding and waiting are the same pill, only the words change.
-    <div className="relative flex h-10 w-[172px] items-center gap-2.5 pr-4 pl-3.5">
+    <div className="relative flex items-center gap-2.5 pr-4 pl-3.5 w-[172px] h-10">
       {/* A rounded clip that opens left to right: the fill's leading edge stays a pill. */}
       <span
         aria-hidden
-        className="charge-fill absolute inset-0 bg-primary/15 dark:bg-primary/30"
+        className="absolute inset-0 bg-primary/15 dark:bg-primary/30 charge-fill"
         style={{
           clipPath: `inset(0 ${full || working ? 0 : 100}% 0 0 round 999px)`,
           opacity: working ? 0 : 1,
@@ -423,7 +464,7 @@ function ChargeView({ ms, working }: { ms: number; working: boolean }) {
       />
       {/* While waiting: a soft blue band sweeps across the pill (transform only). */}
       {working && <span aria-hidden className="island-sheen" />}
-      <span className="relative flex size-4 items-center justify-center text-primary">
+      <span className="relative flex justify-center items-center size-4 text-primary">
         <AnimatePresence initial={false} mode="popLayout">
           {working ? (
             <motion.span
@@ -433,13 +474,19 @@ function ChargeView({ ms, working }: { ms: number; working: boolean }) {
               animate={{ opacity: 1, scale: 1 }}
               transition={SWAP}
             >
-              <Loader variant="morph" size={16} speed={0.6} label="Rewriting" className="text-primary" />
+              <Loader
+                variant="morph"
+                size={16}
+                speed={0.6}
+                label="Rewriting"
+                className="text-primary"
+              />
             </motion.span>
           ) : (
             <motion.span
               key="dot"
               aria-hidden
-              className="size-2 rounded-full bg-primary"
+              className="bg-primary rounded-full size-2"
               exit={{ opacity: 0, scale: 1.6, transition: SWAP }}
             />
           )}
@@ -447,7 +494,7 @@ function ChargeView({ ms, working }: { ms: number; working: boolean }) {
       </span>
       <TextCascade
         text={working ? WAITING[step]! : "Keep holding"}
-        className="relative text-[13px] font-medium tracking-[0.01em] text-foreground/85"
+        className="relative font-medium text-[13px] text-foreground/85 tracking-[0.01em]"
       />
     </div>
   );
@@ -484,7 +531,7 @@ function ComposerView({
   }, [draft]);
 
   return (
-    <div className="flex w-[min(420px,calc(100vw-32px))] flex-col gap-1.5 p-2">
+    <div className="flex flex-col gap-1.5 p-2 w-[min(420px,calc(100vw-32px))]">
       <textarea
         ref={input}
         rows={1}
@@ -515,13 +562,23 @@ function ComposerView({
             setDraft(next < 0 ? "" : history[next]!);
           }
         }}
-        className="block w-full resize-none bg-transparent px-1.5 py-1 text-[14px] leading-5 text-foreground outline-none placeholder:text-muted-foreground"
+        className="block bg-transparent px-1.5 py-1 outline-none w-full text-[14px] text-foreground placeholder:text-muted-foreground leading-5 resize-none"
       />
-      <div className="flex items-center justify-between px-1.5 text-[12px] text-muted-foreground">
-        {!state.refining && <span>Adds to your system prompt</span>}
-        <span className="ml-auto flex items-center gap-1.5">
+      <div className="flex justify-between items-center px-1.5 text-[12px] text-muted-foreground">
+        {/* {!state.refining && <span>Adds to your system prompt</span>} */}
+        {state.refining && (
+          <button
+            type="button"
+            onClick={onCancel}
+            className="-ml-1 flex items-center gap-1 rounded-md px-1 py-0.5 text-foreground/70 transition-[color,background-color] duration-150 hover:bg-foreground/[0.06] hover:text-foreground"
+          >
+            <IconArrowLeft className="size-3.5" stroke={2} />
+            Back to {state.refining.length === 1 ? "rewrite" : "rewrites"}
+          </button>
+        )}
+        <span className="flex items-center gap-1.5 ml-auto">
           <KeyCaps hotkey="Enter" /> send
-          <KeyCaps hotkey="Escape" className="ml-1.5" /> close
+          <KeyCaps hotkey="Escape" className="ml-1.5" /> {state.refining ? "back" : "close"}
         </span>
       </div>
     </div>
@@ -550,7 +607,7 @@ function RewritesView({
       role="listbox"
       aria-label="Rewrites"
       aria-busy={streaming}
-      className="flex w-[min(520px,calc(100vw-32px))] flex-col p-1.5"
+      className="flex flex-col p-1.5 w-[min(520px,calc(100vw-32px))]"
     >
       <div className="max-h-[min(52vh,420px)] overflow-y-auto overscroll-contain">
         <SharedLayoutBg
@@ -570,20 +627,24 @@ function RewritesView({
                 role="option"
                 aria-selected={active}
                 onClick={() => !streaming && onPick(i)}
-                className="flex w-full rounded-[16px] px-3 py-2.5 text-left outline-none"
+                className="flex px-3 py-2.5 rounded-[16px] outline-none w-full text-left"
               >
                 <span className="flex items-baseline gap-2.5">
                   <span
                     className={cn(
-                      "w-3 shrink-0 text-[12px] tabular-nums",
+                      "w-3 tabular-nums text-[12px] shrink-0",
                       TEXT_FADE,
                       active ? "font-medium text-foreground" : "text-muted-foreground/70",
                     )}
                   >
                     {i + 1}
                   </span>
-                  <span className="min-w-0 flex-1 text-[14px] leading-[1.5] break-words whitespace-pre-wrap">
-                    {highlightChanges && !streaming ? <Diffed original={original} text={text} /> : text}
+                  <span className="flex-1 min-w-0 text-[14px] break-words leading-[1.5] whitespace-pre-wrap">
+                    {highlightChanges && !streaming ? (
+                      <Diffed original={original} text={text} />
+                    ) : (
+                      text
+                    )}
                     {last && <span aria-hidden className="island-caret" />}
                   </span>
                 </span>
@@ -598,10 +659,17 @@ function RewritesView({
           <KeyCaps hotkey="Enter" />
         </KbdGroup>
         <span>apply</span>
-        <span className="ml-auto flex items-center gap-1.5">
+        <span className="flex items-center gap-1.5 ml-auto">
           {streaming ? (
             <>
-              <Loader variant="morph" size={12} speed={0.6} label="Writing" className="text-primary" /> Writing…
+              <Loader
+                variant="morph"
+                size={12}
+                speed={0.6}
+                label="Writing"
+                className="text-primary"
+              />{" "}
+              Writing…
             </>
           ) : (
             <>
@@ -621,7 +689,10 @@ function Diffed({ original, text }: { original: string; text: string }) {
     <>
       {parts.map((p, i) =>
         p.changed ? (
-          <mark key={i} className="rounded-[4px] bg-primary/[0.13] px-px text-inherit dark:bg-primary/[0.3]">
+          <mark
+            key={i}
+            className="bg-primary/[0.13] dark:bg-primary/[0.3] px-px rounded-[4px] text-inherit"
+          >
             {p.text}
           </mark>
         ) : (
@@ -634,12 +705,12 @@ function Diffed({ original, text }: { original: string; text: string }) {
 
 function ConnectView({ reason, onOpen }: { reason: string; onOpen: () => void }) {
   return (
-    <div className="flex h-10 items-center gap-3 pr-1.5 pl-3.5 text-[14px] whitespace-nowrap">
+    <div className="flex items-center gap-3 pr-1.5 pl-3.5 h-10 text-[14px] whitespace-nowrap">
       <span>{reason}</span>
       <button
         type="button"
         onClick={onOpen}
-        className="h-7 rounded-[12px] bg-primary px-2.5 text-[13px] font-medium text-primary-foreground"
+        className="bg-primary px-2.5 rounded-[12px] h-7 font-medium text-[13px] text-primary-foreground"
       >
         Open settings
       </button>
@@ -651,9 +722,11 @@ function MessageView({ text, tone }: { text: string; tone: "error" | "info" }): 
   return (
     <div
       role={tone === "error" ? "alert" : "status"}
-      className="flex h-9 max-w-[min(420px,calc(100vw-32px))] items-center gap-2 px-3.5 text-[13px] font-medium"
+      className="flex items-center gap-2 px-3.5 max-w-[min(420px,calc(100vw-32px))] h-9 font-medium text-[13px]"
     >
-      {tone === "error" && <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-destructive" />}
+      {tone === "error" && (
+        <span aria-hidden className="bg-destructive rounded-full size-1.5 shrink-0" />
+      )}
       <span className="truncate">{text}</span>
     </div>
   );

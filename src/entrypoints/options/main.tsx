@@ -6,6 +6,8 @@ import { syncDocumentTheme } from "@/lib/theme";
 import App from "./App";
 
 syncDocumentTheme();
+// Switching between a short page and a long one never shifts the layout sideways.
+document.documentElement.style.scrollbarGutter = "stable";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

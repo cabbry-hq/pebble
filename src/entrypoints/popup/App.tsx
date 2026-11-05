@@ -83,9 +83,6 @@ export default function App() {
           <label htmlFor="popup-ai" className="flex min-w-0 flex-col">
             <span className="text-[14px] font-medium">AI rewrites</span>
             <span className="flex items-center gap-1.5 truncate text-[12px] text-muted-foreground">
-              {status && (
-                <span aria-hidden className={`size-1.5 shrink-0 rounded-full ${status.ready ? "bg-emerald-500" : "bg-amber-500"}`} />
-              )}
               {status === null ? "Checking…" : status.ready ? status.model : status.reason}
             </span>
           </label>

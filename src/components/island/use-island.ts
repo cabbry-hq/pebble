@@ -47,6 +47,8 @@ export interface IslandController {
   learn(): void;
   submitInstruction(instruction: string): void;
   cancelComposer(): void;
+  /** From a Composer opened over Rewrites: back to that list. */
+  backToRewrites(): void;
   moveRewrite(delta: number): void;
   applyRewrite(index: number): void;
   openSettings(): void;
@@ -99,14 +101,19 @@ export function useIsland(shadowHost: HTMLElement): IslandController {
     chargeMs: 800,
     candidates: true,
     rewrites: true,
+    writingMode: "replace" as settings.WritingMode,
   });
+  /** The Rewrites a Composer was opened over, so it can go back to them. */
+  const refineFrom = useRef<Extract<IslandState, { kind: "rewrites" }> | null>(null);
+  /** Alt over Rewrites waits briefly, so Alt+Tab and friends don't open the Composer. */
+  const altOverRewrites = useRef<number | undefined>(undefined);
   const enabledRef = useRef(true);
 
   // ---- settings -----------------------------------------------------------
   useEffect(() => {
     const host = location.hostname;
     const sync = async () => {
-      const [key, ms, sites, hist, candidates, rewrites, highlight] = await Promise.all([
+      const [key, ms, sites, hist, candidates, rewrites, highlight, mode] = await Promise.all([
         settings.chargeKey.getValue(),
         settings.chargeMs.getValue(),
         settings.disabledSites.getValue(),
@@ -114,8 +121,9 @@ export function useIsland(shadowHost: HTMLElement): IslandController {
         settings.candidatesEnabled.getValue(),
         settings.rewritesEnabled.getValue(),
         settings.highlightChanges.getValue(),
+        settings.writingMode.getValue(),
       ]);
-      prefs.current = { chargeKey: key, chargeMs: ms, candidates, rewrites };
+      prefs.current = { chargeKey: key, chargeMs: ms, candidates, rewrites, writingMode: mode };
       setChargeKey(key);
       setHighlightChanges(highlight);
       if (!candidates && stateRef.current.kind === "candidates") setState({ kind: "hidden" });
@@ -132,6 +140,7 @@ export function useIsland(shadowHost: HTMLElement): IslandController {
       settings.candidatesEnabled.watch(sync),
       settings.rewritesEnabled.watch(sync),
       settings.highlightChanges.watch(sync),
+      settings.writingMode.watch(sync),
     ];
     return () => unwatch.forEach((u) => quietly(u));
   }, [setState]);
@@ -264,12 +273,13 @@ export function useIsland(shadowHost: HTMLElement): IslandController {
   const context = () => `${document.title} (${location.hostname})`;
 
   const openComposer = useCallback(
-    (refining: string[] | null, draft = "") => {
+    (from: IslandState | null, draft = "") => {
       const f = field.current;
       if (!f) return;
       if (!restoreSelection.current) restoreSelection.current = f.saveSelection();
+      refineFrom.current = from?.kind === "rewrites" ? from : null;
       anchorAtCaret();
-      setState({ kind: "composer", refining, draft });
+      setState({ kind: "composer", refining: refineFrom.current?.rewrites ?? null, draft });
     },
     [anchorAtCaret, setState],
   );
@@ -376,6 +386,11 @@ export function useIsland(shadowHost: HTMLElement): IslandController {
       const s = stateRef.current;
       const { chargeKey } = prefs.current;
 
+      if (altOverRewrites.current !== undefined && !matchesChargeKey(e, chargeKey)) {
+        window.clearTimeout(altOverRewrites.current);
+        altOverRewrites.current = undefined;
+      }
+
       if (charge.current && !charge.current.fired) {
         if (!matchesChargeKey(e, chargeKey)) cancelCharge();
         else if (e.repeat) e.preventDefault();
@@ -385,9 +400,14 @@ export function useIsland(shadowHost: HTMLElement): IslandController {
       if (matchesChargeKey(e, chargeKey) && !e.repeat && onlyChargeKeyHeld(e, chargeKey)) {
         if (s.kind === "composer" || s.kind === "generating") return;
         if (s.kind === "rewrites") {
-          // Over Rewrites the key opens the Composer to refine them; no new Charge.
+          // Over Rewrites the key opens the Composer to refine them (no new Charge),
+          // after 100ms: a combination like Alt+Tab presses its second key first.
           e.preventDefault();
-          openComposer(s.rewrites);
+          window.clearTimeout(altOverRewrites.current);
+          altOverRewrites.current = window.setTimeout(() => {
+            altOverRewrites.current = undefined;
+            if (stateRef.current === s) openComposer(s);
+          }, 100);
           return;
         }
         if (!field.current || focusedEditable() !== field.current.el) return;
@@ -407,7 +427,7 @@ export function useIsland(shadowHost: HTMLElement): IslandController {
         // Typing over Rewrites starts an Instruction that refines them.
         e.preventDefault();
         e.stopPropagation();
-        openComposer(s.rewrites, e.key);
+        openComposer(s, e.key);
       } else if (s.kind === "rewrites" && /^[1-9]$/.test(e.key)) {
         // Digits apply a Rewrite (handled by the Rewrites scope).
       } else if (s.kind === "rewrites" || s.kind === "message" || s.kind === "connect") {
@@ -416,15 +436,27 @@ export function useIsland(shadowHost: HTMLElement): IslandController {
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
+      if (altOverRewrites.current !== undefined && matchesChargeKey(e, prefs.current.chargeKey)) {
+        // A clean tap: no other key came, open it now.
+        window.clearTimeout(altOverRewrites.current);
+        altOverRewrites.current = undefined;
+        const s = stateRef.current;
+        if (s.kind === "rewrites") openComposer(s);
+        return;
+      }
       const c = charge.current;
       if (!c || c.fired || !matchesChargeKey(e, prefs.current.chargeKey)) return;
       // Released early: open the Composer instead of sending.
       e.preventDefault();
       window.clearTimeout(c.timer);
       charge.current = null;
-      openComposer(c.before.kind === "rewrites" ? c.before.rewrites : null);
+      openComposer(c.before);
     };
-    const onBlur = () => cancelCharge();
+    const onBlur = () => {
+      cancelCharge();
+      window.clearTimeout(altOverRewrites.current);
+      altOverRewrites.current = undefined;
+    };
 
     document.addEventListener("focusin", onFocusIn, true);
     document.addEventListener("focusout", onFocusOut, true);
@@ -522,8 +554,7 @@ export function useIsland(shadowHost: HTMLElement): IslandController {
         return;
       }
       if (s.kind === "composer") {
-        hide();
-        restoreFocus();
+        controller.cancelComposer();
         return;
       }
       hide();
@@ -556,8 +587,19 @@ export function useIsland(shadowHost: HTMLElement): IslandController {
       });
     },
     cancelComposer() {
+      const back = refineFrom.current;
+      refineFrom.current = null;
+      if (back) {
+        // Esc in a Composer opened over Rewrites returns to that list.
+        setState(back);
+        restoreFocus();
+        return;
+      }
       hide();
       restoreFocus();
+    },
+    backToRewrites() {
+      controller.cancelComposer();
     },
     moveRewrite(delta) {
       const s = stateRef.current;
@@ -569,7 +611,18 @@ export function useIsland(shadowHost: HTMLElement): IslandController {
       const s = stateRef.current;
       const rewrite = s.kind === "rewrites" ? s.rewrites[index] : undefined;
       if (!rewrite || !field.current || !target.current) return;
-      field.current.replaceTarget(target.current, rewrite);
+      const mode = prefs.current.writingMode;
+      if (mode === "copy") {
+        const text = rewrite;
+        target.current = null;
+        void navigator.clipboard.writeText(text).then(
+          () => showMessage("Copied to the clipboard", "info"),
+          () => showMessage("The page blocked copying. Try Replace or Insert.", "error"),
+        );
+        return;
+      }
+      if (mode === "insert") field.current.insertAtCaret(target.current, rewrite);
+      else field.current.replaceTarget(target.current, rewrite);
       target.current = null;
       hide();
     },

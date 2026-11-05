@@ -554,6 +554,29 @@ if (want("pagetheme")) {
   await sw.evaluate(() => chrome.storage.local.set({ theme: "system" }));
 }
 
+if (want("pickblue")) {
+  // The blue pill and its white text are one clipped layer: catch it mid-glide.
+  for (const scheme of ["light", "dark"]) {
+    await sw.evaluate((t) => chrome.storage.local.set({ theme: t }), scheme);
+    await page.goto("http://localhost:8765/");
+    if (scheme === "dark") await page.addStyleTag({ content: "body{background:#0f0f0f;color:#eee} textarea{background:#121212;color:#eee;border-color:#303030}" });
+    await page.click("#ta");
+    await page.keyboard.type("I relly want to go becuase", { delay: 25 });
+    await wait(500);
+    await shot(`51-${scheme}-typing`);
+    await page.keyboard.press("Tab");
+    await wait(400);
+    await shot(`52-${scheme}-picked`);
+    await page.keyboard.press("Tab");
+    await wait(70);
+    await shot(`53-${scheme}-mid-glide`);
+    await wait(400);
+    await shot(`54-${scheme}-landed`);
+    await page.keyboard.press("Escape");
+  }
+  await sw.evaluate(() => chrome.storage.local.set({ theme: "system" }));
+}
+
 await ctx.close();
 server.close();
 fs.rmSync(profile, { recursive: true, force: true });

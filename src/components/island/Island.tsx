@@ -9,7 +9,7 @@ import {
   type VirtualElement,
 } from "@floating-ui/react-dom";
 import { IconArrowLeft } from "@tabler/icons-react";
-import { AnimatePresence, motion, MotionConfig, useIsPresent } from "motion/react";
+import { AnimatePresence, motion, MotionConfig, useIsPresent, useReducedMotion } from "motion/react";
 import {
   useCallback,
   useEffect,
@@ -26,6 +26,7 @@ import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { diffWords } from "@/lib/diff";
 import { chargeKeyLabel, KeyCaps } from "@/lib/keys";
 import type { ChargeKey } from "@/lib/storage";
+import type { Candidate } from "@/lib/words/engine";
 import { cn } from "@/lib/utils";
 import type { IslandState } from "./state";
 import type { IslandController } from "./use-island";
@@ -44,12 +45,11 @@ const INSTANT = { duration: 0 } as const;
 const EASE_OUT = [0.23, 1, 0.32, 1] as const;
 /** Content swaps: a quick fade, no blur, so text never smears across a resize. */
 const SWAP = { duration: 0.14, ease: EASE_OUT } as const;
-/**
- * Candidate text recolours over about the time the Pick pill takes to glide in,
- * so a number or word never turns white before the blue arrives under it.
- */
-/** The highlight both pickers share: a soft grey, the same for words and Rewrites. */
+/** The Rewrites highlight: a soft grey pill. */
 const PICK_PILL = "rounded-full bg-foreground/[0.07] dark:bg-foreground/[0.11]";
+
+/** The blue Pick pill gliding between Candidates. */
+const PICK_SPRING = { type: "spring", visualDuration: 0.3, bounce: 0.12 } as const;
 
 const TEXT_FADE = "transition-[color] duration-[240ms] ease-[cubic-bezier(0.23,1,0.32,1)]";
 
@@ -314,61 +314,103 @@ function CandidatesView({
   onPick: (i: number) => void;
 }) {
   const typed = state.word.word.toLowerCase();
-  const picked = state.picking ? (state.candidates[state.highlight]?.word ?? null) : null;
+  const active = state.picking ? state.highlight : -1;
+  const reduce = useReducedMotion();
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const rowRef = useRef<HTMLDivElement>(null);
+  const wasPicking = useRef(false);
+  const [clip, setClip] = useState<{ value: string; glide: boolean } | null>(null);
+
+  // The pill is a clip of the blue copy, measured off the real buttons.
+  useLayoutEffect(() => {
+    const item = active >= 0 ? (rowRef.current?.children[active] as HTMLElement | undefined) : undefined;
+    const wrap = wrapRef.current;
+    if (!item || !wrap) {
+      wasPicking.current = false;
+      return;
+    }
+    const top = item.offsetTop;
+    const left = item.offsetLeft;
+    const right = wrap.offsetWidth - left - item.offsetWidth;
+    const bottom = wrap.offsetHeight - top - item.offsetHeight;
+    // Entering Pick Mode places the pill where it lands; only moves between Candidates glide.
+    setClip({ value: `inset(${top}px ${right}px ${bottom}px ${left}px round 999px)`, glide: wasPicking.current });
+    wasPicking.current = true;
+  }, [active, state.candidates]);
+
+  const label = (c: Candidate, i: number, onBlue: boolean) => {
+    const completion = c.kind === "completion" && c.word.toLowerCase().startsWith(typed);
+    // One line box for both, so the number sits on the word's baseline.
+    return (
+      <span className="flex items-baseline gap-1.5 leading-none">
+        <span className={cn("tabular-nums text-[11px] leading-none", onBlue ? "text-white/80" : "text-muted-foreground/75")}>
+          {i + 1}
+        </span>
+        <span className="text-[16px] leading-none">
+          {completion ? (
+            <>
+              <span className={onBlue ? "text-white/70" : "text-muted-foreground"}>
+                {c.word.slice(0, typed.length)}
+              </span>
+              {c.word.slice(typed.length)}
+            </>
+          ) : (
+            c.word
+          )}
+        </span>
+      </span>
+    );
+  };
+
+  const item = "flex items-center px-3 rounded-full h-9 whitespace-nowrap";
+  const showing = active >= 0 && clip !== null;
   return (
-    <div
-      role="listbox"
-      aria-label="Spelling suggestions"
-      className="flex items-center gap-1 px-1 h-11"
-    >
-      <SharedLayoutBg
-        inset={0}
-        fade="opacity"
-        activeKey={picked}
-        className="flex-row items-center gap-0.5 w-auto"
-        pillClassName={PICK_PILL}
-      >
-        {state.candidates.map((c, i) => {
-          const active = c.word === picked;
-          const completion = c.kind === "completion" && c.word.toLowerCase().startsWith(typed);
-          return (
+    <div role="listbox" aria-label="Spelling suggestions" className="flex items-center px-1 h-11">
+      <div ref={wrapRef} className="relative">
+        <div ref={rowRef} className="flex items-center gap-0.5">
+          {state.candidates.map((c, i) => (
             <button
               key={c.word}
               type="button"
               role="option"
-              aria-selected={active}
+              aria-selected={i === active}
               onClick={() => onPick(i)}
               className={cn(
-                "flex items-center px-3 rounded-full outline-none h-9 whitespace-nowrap",
-                "text-foreground",
+                item,
+                "outline-none text-foreground transition-[background-color] duration-150",
+                // In Pick Mode the blue is the only highlight.
+                active < 0 && "hover:bg-foreground/[0.07] dark:hover:bg-foreground/[0.11]",
               )}
             >
-              {/* One line box for both, so the number sits on the word's baseline. */}
-              <span className="flex items-baseline gap-1.5 leading-none">
-                <span
-                  className={cn(
-                    "tabular-nums text-[11px] leading-none",
-                    TEXT_FADE,
-                    active ? "font-medium text-foreground" : "text-muted-foreground/75",
-                  )}
-                >
-                  {i + 1}
-                </span>
-                <span className="text-[16px] leading-none">
-                  {completion ? (
-                    <>
-                      <span className="text-muted-foreground">{c.word.slice(0, typed.length)}</span>
-                      {c.word.slice(typed.length)}
-                    </>
-                  ) : (
-                    c.word
-                  )}
-                </span>
-              </span>
+              {label(c, i, false)}
             </button>
-          );
-        })}
-      </SharedLayoutBg>
+          ))}
+        </div>
+        {/*
+          The blue pill is this white-on-blue copy of the row, clipped to the
+          picked Candidate. Text and pill are one layer, so the colour change
+          can never run ahead of or behind the blue.
+        */}
+        <motion.div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 flex items-center gap-0.5 bg-primary text-white"
+          initial={false}
+          animate={{
+            opacity: showing ? 1 : 0,
+            clipPath: clip?.value ?? "inset(0px 0px 0px 0px round 999px)",
+          }}
+          transition={{
+            opacity: { duration: 0.16, ease: EASE_OUT },
+            clipPath: clip?.glide && !reduce ? PICK_SPRING : INSTANT,
+          }}
+        >
+          {state.candidates.map((c, i) => (
+            <span key={c.word} className={item}>
+              {label(c, i, true)}
+            </span>
+          ))}
+        </motion.div>
+      </div>
     </div>
   );
 }

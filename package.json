@@ -28,6 +28,7 @@
     "@tailwindcss/vite": "^4.3.4",
     "@tanstack/react-hotkeys": "^0.22.0",
     "ai": "^7.0.162",
+    "border-beam": "1.4.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "double-metaphone": "^2.0.1",

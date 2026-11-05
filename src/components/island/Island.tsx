@@ -10,6 +10,7 @@ import {
 } from "@floating-ui/react-dom";
 import { useAppHotkeys } from "@tanstack/react-hotkeys";
 import { IconArrowLeft } from "@tabler/icons-react";
+import { BorderBeam } from "border-beam";
 import { AnimatePresence, motion, MotionConfig, useIsPresent } from "motion/react";
 import {
   useCallback,
@@ -26,6 +27,8 @@ import { TextCascade } from "@/components/motion/text-cascade";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { diffWords } from "@/lib/diff";
 import { chargeKeyLabel, KeyCaps } from "@/lib/keys";
+import { useHoistAtProperty } from "@/lib/hoist-at-property";
+import { useResolvedTheme } from "@/lib/theme";
 import type { ChargeKey } from "@/lib/storage";
 import { cn } from "@/lib/utils";
 import type { IslandState } from "./state";
@@ -422,6 +425,9 @@ function LearnView({
  * never jumps sideways; the shell simply springs to the new label's width.
  */
 /** Shown in turn, every 5s, while a request takes a while. All fit the pill's fixed width. */
+/** How long the Composer's border beam plays when it opens. */
+const BEAM_MS = 2000;
+
 const WAITING = [
   "Rewriting",
   "Reading it",
@@ -514,6 +520,16 @@ function ComposerView({
   const [draft, setDraft] = useState(state.draft);
   const [historyIndex, setHistoryIndex] = useState(-1);
   const input = useRef<HTMLTextAreaElement>(null);
+  const theme = useResolvedTheme();
+  // The colourful beam breathes around the box for a moment each time it
+  // appears, then fades (hospital_v2's mobile composer does this on focus).
+  const [beaming, setBeaming] = useState(true);
+  useEffect(() => {
+    const id = window.setTimeout(() => setBeaming(false), BEAM_MS);
+    return () => window.clearTimeout(id);
+  }, []);
+  const beamRoot = useRef<HTMLDivElement>(null);
+  useHoistAtProperty(beamRoot, [beaming, theme]);
 
   useLayoutEffect(() => {
     const el = input.current;
@@ -522,16 +538,24 @@ function ComposerView({
     el.setSelectionRange(el.value.length, el.value.length);
   }, []);
 
-  // Grow with the text, up to five lines.
+  // Grow with the text, up to five lines. Measured again a frame later: on the
+  // first render the beam wrapper hasn't laid the box out yet.
   useLayoutEffect(() => {
     const el = input.current;
     if (!el) return;
-    el.style.height = "0px";
-    el.style.height = `${Math.min(el.scrollHeight, 112)}px`;
+    const fit = () => {
+      el.style.height = "0px";
+      el.style.height = `${Math.min(Math.max(el.scrollHeight, 28), 112)}px`;
+    };
+    fit();
+    const id = requestAnimationFrame(fit);
+    return () => cancelAnimationFrame(id);
   }, [draft]);
 
   return (
-    <div className="flex flex-col gap-1.5 p-2 w-[min(420px,calc(100vw-32px))]">
+    <div ref={beamRoot}>
+      <BorderBeam size="pulse-inner" active={beaming} theme={theme} borderRadius={RADIUS} className="block">
+        <div className="flex flex-col gap-1.5 p-2 w-[min(420px,calc(100vw-32px))]">
       <textarea
         ref={input}
         rows={1}
@@ -581,6 +605,8 @@ function ComposerView({
           <KeyCaps hotkey="Escape" className="ml-1.5" /> {state.refining ? "back" : "close"}
         </span>
       </div>
+    </div>
+      </BorderBeam>
     </div>
   );
 }

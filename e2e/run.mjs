@@ -308,6 +308,22 @@ if (want("replace")) {
   log("editor now:", JSON.stringify(await page.innerText("#pm")));
 }
 
+if (want("beam")) {
+  await page.click("#ta");
+  await page.fill("#ta", "");
+  await page.keyboard.type("we will meet soon", { delay: 10 });
+  await page.keyboard.press("Escape");
+  await page.keyboard.down("Alt");
+  await wait(60);
+  await page.keyboard.up("Alt");
+  for (const ms of [300, 1000, 2600]) {
+    await wait(ms === 300 ? 300 : ms === 1000 ? 700 : 1600);
+    await shot(`50-beam-${ms}`);
+  }
+  log("textarea:", await page.evaluate(() => { const t = document.querySelector("dyslexia-island").shadowRoot.querySelector("textarea"); if (!t) return "none"; const cs = getComputedStyle(t); const r = t.getBoundingClientRect(); return `${t.placeholder} | ${Math.round(r.width)}x${Math.round(r.height)} op=${cs.opacity} color=${cs.color} vis=${cs.visibility} z=${cs.zIndex} pos=${cs.position}`; }));
+  log("hoisted @property rules:", await page.evaluate(() => (document.querySelector("style[data-dyslexia-properties]")?.textContent.match(/@property/g) ?? []).length));
+}
+
 if (want("pill")) {
   await page.click("#ta");
   await page.fill("#ta", "");

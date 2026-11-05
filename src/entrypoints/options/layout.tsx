@@ -39,8 +39,9 @@ export function Shell({
     <div className="min-h-dvh bg-background">
       <div className="mx-auto flex max-w-[900px] flex-col gap-8 px-5 pt-8 pb-20 sm:flex-row sm:gap-14 sm:px-8 sm:pt-14">
         <aside className="flex shrink-0 flex-col gap-5 sm:sticky sm:top-14 sm:w-[160px] sm:self-start">
-          <span className="flex items-center gap-2 text-[13px] font-semibold tracking-[-0.01em]">
-            <img src="/icon/32.png" alt="" className="size-[18px]" />
+          <span className="flex items-center gap-2.5 text-[18px] font-semibold tracking-[-0.015em]">
+            {/* 96px source for a sharp 28px mark on 2x+ screens. */}
+            <img src="/icon/96.png" alt="" className="size-7" />
             Dyslexia
           </span>
           <nav

@@ -1,0 +1,6 @@
+/* The demo's caret: on, off, on, like a text box's. Opacity only. */
+@keyframes pebble-blink {
+  50% {
+    opacity: 0;
+  }
+}

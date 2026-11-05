@@ -1,0 +1,39 @@
+import { useEffect, useRef } from "react";
+import ReactDOM from "react-dom/client";
+import { IslandApp } from "@/components/island/IslandApp";
+import { setMirrorHost } from "@/lib/field/caret";
+import { createShadowMount } from "./shadow";
+
+/**
+ * A real text box with the real Island on it, wired to the word engine and
+ * the AI through the background worker exactly as on a site. Content scripts
+ * never run on extension pages, so this page mounts the Island itself.
+ */
+export function Practice({ placeholder }: { placeholder: string }) {
+  const field = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    const { host, shadow, mount } = createShadowMount("pebble-island");
+    setMirrorHost(shadow);
+    const root = ReactDOM.createRoot(mount);
+    root.render(<IslandApp host={host} />);
+    // After the step's fade in, so the caret lands in a box that is already there.
+    const id = window.setTimeout(() => field.current?.focus(), 250);
+    return () => {
+      window.clearTimeout(id);
+      root.unmount();
+      host.remove();
+    };
+  }, []);
+
+  return (
+    <textarea
+      ref={field}
+      aria-label="Practice text box"
+      placeholder={placeholder}
+      spellCheck={false}
+      rows={4}
+      className="w-full resize-none rounded-2xl bg-background px-4 py-3.5 text-[16px] leading-6 ring-1 ring-foreground/[0.12] outline-none transition-[box-shadow] duration-150 placeholder:text-muted-foreground focus:ring-2 focus:ring-ring dark:bg-muted/40"
+    />
+  );
+}

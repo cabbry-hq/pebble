@@ -38,6 +38,11 @@ function wordEngine(): Promise<WordEngine> {
 }
 
 export default defineBackground(() => {
+  // First install only: one card of setup questions (src/entrypoints/onboarding).
+  // Never on updates or reloads; Settings has a link to run it again.
+  browser.runtime.onInstalled.addListener(({ reason }) => {
+    if (reason === "install") void browser.tabs.create({ url: browser.runtime.getURL("/onboarding.html") });
+  });
   // Only a loaded engine needs telling: a cold one reads the list when it loads.
   settings.personalWords.watch(async (words) => {
     if (engine) (await engine).setPersonalWords(words ?? []);

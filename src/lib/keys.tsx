@@ -13,7 +13,7 @@ import {
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { cn } from "@/lib/utils";
 
-const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
+export const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 
 /**
  * Keys whose display is a glyph (⇥ ↵ ␣ ⌫ and arrows) are drawn as icons that
@@ -64,7 +64,6 @@ export function KeyCaps({ hotkey, className, capClassName }: { hotkey: Hotkey; c
   );
 }
 
-/** The Charge key's cap label: a held modifier, not a hotkey chord. */
 /** The Charge key's full name, for settings. */
 export const CHARGE_KEY_LABELS: Record<"Alt" | "AltRight" | "Control", string> = {
   Alt: isMac ? "⌥ Option" : "Alt",
@@ -72,6 +71,7 @@ export const CHARGE_KEY_LABELS: Record<"Alt" | "AltRight" | "Control", string> =
   Control: isMac ? "⌃ Control" : "Ctrl",
 };
 
+/** The Charge key's cap label: a held modifier, not a hotkey chord. */
 export function chargeKeyLabel(key: "Alt" | "AltRight" | "Control"): string {
   if (key === "Control") return isMac ? "⌃" : "Ctrl";
   if (key === "AltRight") return isMac ? "Right ⌥" : "Right Alt";

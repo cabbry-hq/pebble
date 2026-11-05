@@ -54,6 +54,14 @@ export function GeneralPage() {
       </Group>
 
       <SitesGroup />
+
+      <Group>
+        <Row label="Setup" hint="The questions from when you installed Pebble, one at a time.">
+          <Button variant="outline" size="sm" nativeButton={false} render={<a href="/onboarding.html" target="_blank" />}>
+            Run setup again
+          </Button>
+        </Row>
+      </Group>
     </>
   );
 }

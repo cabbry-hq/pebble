@@ -19,6 +19,11 @@ const DARK_BELOW = 0.179;
 const SOLID_ALPHA = 0.5;
 /** Theme switches often fade the background, so look again once it lands. */
 const SETTLE_MS = 450;
+/**
+ * Attributes a wrapper flips to change theme. Ancestors of the Field are
+ * watched for these only, so unrelated churn (aria-*, data-state) costs nothing.
+ */
+const THEME_ATTRIBUTES = ["class", "style", "data-theme", "data-mode", "data-color-mode", "data-color-scheme", "theme", "dark"];
 
 let ctx: OffscreenCanvasRenderingContext2D | null | undefined;
 const parsed = new Map<string, [number, number, number, number]>();
@@ -100,7 +105,8 @@ export function detectPageTheme(from: Element | null = deepActive() ?? document.
 /**
  * Calls `onChange` with the site's theme now and whenever it may have changed:
  * focus moving to another Field, the site toggling a class or attribute on
- * <html> or <body>, or the OS switching. Returns a stop function.
+ * <html>, <body> or a wrapper around the Field (`#app.dark`), or the OS
+ * switching. Returns a stop function.
  */
 export function watchPageTheme(onChange: (theme: ResolvedTheme) => void): () => void {
   let last: ResolvedTheme | null = null;
@@ -112,7 +118,18 @@ export function watchPageTheme(onChange: (theme: ResolvedTheme) => void): () => 
     // Focus moved into the Composer: keep the theme of the Field it came from.
     if (!active && last) return;
     const next = detectPageTheme(active ?? document.body);
+    if (active !== watched) watchChain(active);
     if (next !== last) onChange((last = next));
+  };
+  // The Field's own ancestors, which <html> and <body> observers can't see.
+  let watched: Element | null = null;
+  const chain = new MutationObserver(() => changed());
+  const watchChain = (from: Element | null) => {
+    watched = from;
+    chain.disconnect();
+    for (let el = from; el && el !== document.body && el !== document.documentElement; el = up(el)) {
+      chain.observe(el, { attributes: true, attributeFilter: THEME_ATTRIBUTES });
+    }
   };
   const soon = () => {
     if (!frame) frame = requestAnimationFrame(check);
@@ -146,6 +163,7 @@ export function watchPageTheme(onChange: (theme: ResolvedTheme) => void): () => 
     document.removeEventListener("focusin", soon, true);
     media.removeEventListener("change", changed);
     observer.disconnect();
+    chain.disconnect();
     bodySwap.disconnect();
   };
 }

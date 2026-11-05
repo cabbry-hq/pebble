@@ -97,14 +97,23 @@ export async function freshCredentials(force = false): Promise<ChatgptCredential
   if (!current.refreshToken) throw new NotSignedInError("Your ChatGPT sign-in expired. Sign in again.");
   // One refresh at a time: OpenAI rotates refresh tokens, so a second would fail.
   refreshing ??= refreshOpenAIOAuthTokens({ refreshToken: current.refreshToken })
-    .then(async (tokens) => {
-      const next = toCredentials(tokens, current);
-      await chatgptCredentials.setValue(next);
-      return next;
-    })
-    .catch(() => {
-      throw new NotSignedInError("Your ChatGPT sign-in expired. Sign in again.");
-    })
+    .then(
+      async (tokens) => {
+        // Signed out, or into another account, while this was in flight: don't
+        // bring the old account back.
+        const now = await chatgptCredentials.getValue();
+        if (now?.refreshToken !== current.refreshToken) {
+          if (!now) throw new NotSignedInError();
+          return now;
+        }
+        const next = toCredentials(tokens, current);
+        await chatgptCredentials.setValue(next);
+        return next;
+      },
+      () => {
+        throw new NotSignedInError("Your ChatGPT sign-in expired. Sign in again.");
+      },
+    )
     .finally(() => {
       refreshing = null;
     });

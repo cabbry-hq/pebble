@@ -2,14 +2,12 @@ import { createOpenAIOAuth } from "@openai-oauth/ai-sdk";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { APICallError, Output, streamText, type LanguageModel } from "ai";
 import { z } from "zod";
-import type { AiStatus, RewriteRequest } from "@/lib/messages";
+import { MAX_TARGET_CHARS, type AiStatus, type RewriteRequest } from "@/lib/messages";
 import * as settings from "@/lib/storage";
 import { chatgptTransport, freshCredentials, NotSignedInError } from "./chatgpt";
 
 /** The most Rewrites a request returns. The model may return fewer. */
 export const MAX_REWRITES = 3;
-/** Longer Target Text is cut, so a stray Charge on a huge field can't burn a quota. */
-export const MAX_TARGET_CHARS = 8000;
 
 const schema = z.object({
   rewrites: z
@@ -64,6 +62,7 @@ async function resolveModel(): Promise<{ model: LanguageModel; providerOptions: 
 }
 
 function buildPrompt(req: RewriteRequest): string {
+  // The Island never sends more; this guards the quota against anything else.
   const text = req.targetText.slice(0, MAX_TARGET_CHARS);
   const parts = text.trim()
     ? [`Text to rewrite:\n<text>\n${text}\n</text>`]

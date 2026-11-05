@@ -18,6 +18,7 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type SyntheticEvent,
 } from "react";
 import { Loader } from "@/components/motion/loader";
 import { SharedLayoutBg } from "@/components/motion/shared-layout-bg";
@@ -52,6 +53,11 @@ const PICK_PILL = "rounded-full bg-foreground/[0.07] dark:bg-foreground/[0.11]";
 const PICK_SPRING = { type: "spring", visualDuration: 0.3, bounce: 0.12 } as const;
 
 const TEXT_FADE = "transition-[color] duration-[240ms] ease-[cubic-bezier(0.23,1,0.32,1)]";
+
+/** Drop events a script dispatched, before any of the Island's handlers see them. */
+function stopFake(e: SyntheticEvent) {
+  if (!e.nativeEvent.isTrusted) e.stopPropagation();
+}
 
 /** Each shape gets one key so content crossfades only when the shape really changes. */
 function viewKey(state: IslandState): string {
@@ -222,6 +228,12 @@ export function Island({ controller }: { controller: IslandController }) {
               // Clicking the Island must not take focus from the Field (the Composer is the exception).
               if (!(e.target instanceof HTMLTextAreaElement)) e.preventDefault();
             }}
+            // The shadow root is open, so a page script can reach in and .click() a
+            // Rewrite or fake ArrowUp to read the Instruction history. Only the
+            // writer's own clicks and keys get past this point.
+            onClickCapture={stopFake}
+            onKeyDownCapture={stopFake}
+            onPointerDownCapture={stopFake}
           >
             {/* Anchored to the edge nearest the text, so content unfurls away from it. */}
             <div ref={sizer} className={cn("left-0 absolute w-max", above ? "bottom-0" : "top-0")}>

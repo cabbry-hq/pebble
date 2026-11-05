@@ -35,6 +35,8 @@ export interface Field {
   /** The selection, else the whole Field (possibly empty). */
   captureTarget(): TargetText | null;
   replaceTarget(target: TargetText, text: string): void;
+  /** False once the target's text has changed (typed over while the AI was writing). */
+  targetIntact(target: TargetText): boolean;
   /** Insert mode: put `text` at the caret saved with the target, keeping the original. */
   insertAtCaret(target: TargetText, text: string): void;
   /** Remember the caret and selection before focus leaves for the Composer. */
@@ -158,6 +160,11 @@ class TextControlField implements Field {
     this.replace(at, at, gap + text);
   }
 
+  targetIntact(target: TargetText) {
+    const { value } = this.el;
+    return target.whole ? value === target.text : value.slice(target.start, target.end) === target.text;
+  }
+
   replaceTarget(target: TargetText, text: string) {
     const start = target.whole ? 0 : target.start!;
     const end = target.whole ? this.el.value.length : target.end!;
@@ -171,6 +178,31 @@ class TextControlField implements Field {
       if (s !== null && e !== null) this.el.setSelectionRange(s, e, d ?? undefined);
     };
   }
+}
+
+/** Inline boxes join the text around them into one line; anything else breaks it. */
+function breaksLine(el: Element): boolean {
+  if (el.tagName === "BR" || el.tagName === "IMG") return true;
+  const display = getComputedStyle(el).display;
+  return display !== "inline" && display !== "contents";
+}
+
+/**
+ * The character touching `node` on one side (-1 before, 1 after) within the
+ * same line of `host`, or "" at a line break or the edge of the host.
+ */
+function neighbourChar(host: HTMLElement, node: Node, dir: -1 | 1): string {
+  const walker = document.createTreeWalker(host, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+  walker.currentNode = node;
+  for (let n = dir < 0 ? walker.previousNode() : walker.nextNode(); n; n = dir < 0 ? walker.previousNode() : walker.nextNode()) {
+    if (n instanceof Element) {
+      if (breaksLine(n)) return "";
+      continue;
+    }
+    const t = n.textContent ?? "";
+    if (t) return dir < 0 ? t[t.length - 1] : t[0];
+  }
+  return "";
 }
 
 class RichTextField implements Field {
@@ -187,8 +219,14 @@ class RichTextField implements Field {
     if (!sel || !sel.isCollapsed) return null;
     const node = sel.anchorNode;
     if (!node || node.nodeType !== Node.TEXT_NODE) return null;
-    const hit = wordBefore(node.textContent ?? "", sel.anchorOffset);
-    return hit ? { word: hit.word, node: node as Text, start: hit.start, end: sel.anchorOffset } : null;
+    const text = node.textContent ?? "";
+    const hit = wordBefore(text, sel.anchorOffset);
+    if (!hit) return null;
+    // A word split across formatting (`be<b>cuase</b>`): we only see one part,
+    // and correcting that part alone would mangle it, so offer nothing.
+    if (hit.start === 0 && WORD_CHAR.test(neighbourChar(this.el, node, -1))) return null;
+    if (sel.anchorOffset === text.length && WORD_CHAR.test(neighbourChar(this.el, node, 1))) return null;
+    return { word: hit.word, node: node as Text, start: hit.start, end: sel.anchorOffset };
   }
 
   wordRect(word: WordAtCaret) {
@@ -224,15 +262,18 @@ class RichTextField implements Field {
       range.setEnd(node, word.end);
       this.select(range);
     };
+    const before = node.textContent;
     selectWord();
     // Typing over the selection works in ProseMirror, Lexical, Slate, Draft.js
     // and plain contenteditable.
     insertText(text);
     // Some editors (CKEditor 5) accept the command and then ignore it, keeping
-    // their own model. If the misspelling is still there a moment later,
-    // select it again and paste the correction, which those editors do handle.
+    // their own model. If the text is exactly as it was a moment later, select
+    // the word again and paste the correction, which those editors do handle.
+    // (Checking only for the word isn't enough: a Completion keeps it as its
+    // prefix, `bec` → `because`, and would be written twice.)
     setTimeout(() => {
-      if (!this.stillHas(word)) return;
+      if (!this.stillHas(word) || node.textContent !== before) return;
       selectWord();
       setTimeout(() => this.write(text), 0);
     }, 40);
@@ -247,6 +288,12 @@ class RichTextField implements Field {
     }
     // An empty box is still a target: the AI can write into it from an Instruction.
     return { text: this.el.innerText, whole: true, caretRange };
+  }
+
+  targetIntact(target: TargetText) {
+    // A selection's Range follows edits inside it, so its text shows any typing there.
+    const now = target.whole || !target.range ? this.el.innerText : target.range.toString();
+    return squash(now) === squash(target.text);
   }
 
   insertAtCaret(target: TargetText, text: string) {

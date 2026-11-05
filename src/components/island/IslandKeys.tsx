@@ -14,16 +14,18 @@ export function IslandKeys({ controller }: { controller: IslandController }) {
   // A site rule can leave Tab and Esc to the site's own fields (Sheets cells).
   const candidates = enabled && state.kind === "candidates" && !controller.noKeys;
 
-  useHotkey(hotkeys["candidates.next"], () => controller.next(), { enabled: candidates });
-  useHotkey(hotkeys["candidates.previous"], () => controller.previous(), { enabled: candidates });
-  useHotkey(hotkeys["island.dismiss"], () => controller.dismiss(), {
+  useHotkey(hotkeys["candidates.next"], real(() => controller.next()), { enabled: candidates });
+  useHotkey(hotkeys["candidates.previous"], real(() => controller.previous()), { enabled: candidates });
+  useHotkey(hotkeys["island.dismiss"], real(() => controller.dismiss()), {
     enabled:
       enabled &&
       !(controller.noKeys && (state.kind === "candidates" || state.kind === "hidden" || state.kind === "learn")) &&
       (state.kind !== "hidden" || controller.learnable),
   });
-  useHotkey(hotkeys["site.toggle"], () => controller.toggleSite());
+  useHotkey(hotkeys["site.toggle"], real(() => controller.toggleSite()));
 
+  // Off on this site: no scope may keep digits, Enter or arrows from the page.
+  if (!enabled) return null;
   if (state.kind === "candidates" && state.picking) {
     return (
       <HotkeysProvider scope="pick" exclusive={{ allow: ["global"] }}>
@@ -48,41 +50,53 @@ export function IslandKeys({ controller }: { controller: IslandController }) {
   return null;
 }
 
+/**
+ * Run only for real key presses. A page can dispatch fake keydowns; they must
+ * not pick, apply a Rewrite or toggle the site.
+ */
+const real = (fn: () => void) => (e: KeyboardEvent) => {
+  if (e.isTrusted) fn();
+};
+
 const DIGITS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"] as const;
 const fieldKeys = { ignoreInputs: false, capture: true } as const;
 
 function PickKeys({ controller, count }: { controller: IslandController; count: number }) {
   for (const [i, digit] of DIGITS.entries()) {
     // eslint-disable-next-line react-hooks/rules-of-hooks -- fixed-length list
-    useHotkey(digit, () => controller.pick(i), { ...fieldKeys, enabled: i < count });
+    useHotkey(digit, real(() => controller.pick(i)), { ...fieldKeys, enabled: i < count });
   }
-  useHotkey("Enter", () => controller.acceptHighlighted(), fieldKeys);
+  useHotkey("Enter", real(() => controller.acceptHighlighted()), fieldKeys);
   // Space accepts and types the space with the word, in one edit: an editor
   // that applies the word a moment later can't end up with the space first.
-  useHotkey("Space", () => controller.acceptHighlighted(" "), fieldKeys);
-  useHotkey("ArrowRight", () => controller.next(), fieldKeys);
-  useHotkey("ArrowLeft", () => controller.previous(), fieldKeys);
-  useHotkey("Escape", () => controller.leavePickMode(), fieldKeys);
+  useHotkey("Space", real(() => controller.acceptHighlighted(" ")), fieldKeys);
+  useHotkey("ArrowRight", real(() => controller.next()), fieldKeys);
+  useHotkey("ArrowLeft", real(() => controller.previous()), fieldKeys);
+  useHotkey("Escape", real(() => controller.leavePickMode()), fieldKeys);
   return null;
 }
 
 function RewriteKeys({ controller, count }: { controller: IslandController; count: number }) {
   for (const [i, digit] of DIGITS.entries()) {
     // eslint-disable-next-line react-hooks/rules-of-hooks -- fixed-length list
-    useHotkey(digit, () => controller.applyRewrite(i), { ...fieldKeys, enabled: i < count });
+    useHotkey(digit, real(() => controller.applyRewrite(i)), { ...fieldKeys, enabled: i < count });
   }
-  useHotkey("ArrowDown", () => controller.moveRewrite(1), fieldKeys);
-  useHotkey("ArrowUp", () => controller.moveRewrite(-1), fieldKeys);
-  useHotkey("Enter", () => {
-    const s = controller.state;
-    if (s.kind === "rewrites") controller.applyRewrite(s.highlight);
-  }, fieldKeys);
-  useHotkey("Escape", () => controller.dismiss(), fieldKeys);
+  useHotkey("ArrowDown", real(() => controller.moveRewrite(1)), fieldKeys);
+  useHotkey("ArrowUp", real(() => controller.moveRewrite(-1)), fieldKeys);
+  useHotkey(
+    "Enter",
+    real(() => {
+      const s = controller.state;
+      if (s.kind === "rewrites") controller.applyRewrite(s.highlight);
+    }),
+    fieldKeys,
+  );
+  useHotkey("Escape", real(() => controller.dismiss()), fieldKeys);
   return null;
 }
 
 function LearnKeys({ controller }: { controller: IslandController }) {
-  useHotkey("Enter", () => controller.learn(), fieldKeys);
-  useHotkey("Escape", () => controller.dismiss(), fieldKeys);
+  useHotkey("Enter", real(() => controller.learn()), fieldKeys);
+  useHotkey("Escape", real(() => controller.dismiss()), fieldKeys);
   return null;
 }

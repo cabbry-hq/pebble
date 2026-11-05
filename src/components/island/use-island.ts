@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { CaretRect } from "@/lib/field/caret";
 import { fieldFor, focusedEditable, type Field, type TargetText, type WordAtCaret } from "@/lib/field/field";
 import {
+  MAX_TARGET_CHARS,
   request,
   REWRITE_PORT,
   type RewriteEvent,
@@ -10,6 +11,7 @@ import {
 } from "@/lib/messages";
 import { contextAlive, quietly } from "@/lib/extension-context";
 import * as settings from "@/lib/storage";
+import { pageHost } from "@/lib/sites";
 import type { IslandState } from "./state";
 
 /** How long the second Esc has to offer "Learn this word". */
@@ -80,6 +82,9 @@ function onlyChargeKeyHeld(e: KeyboardEvent, key: settings.ChargeKey): boolean {
   return !e.ctrlKey && !e.metaKey && !e.shiftKey;
 }
 
+const TOO_LONG = (n: number) =>
+  `That's ${n.toLocaleString()} characters, more than ${MAX_TARGET_CHARS.toLocaleString()} at once. Select part of it and try again.`;
+
 /** Fields with their own dropdown of suggestions under them. */
 function hasOwnSuggestions(el: HTMLElement | null): boolean {
   if (!el) return false;
@@ -138,10 +143,12 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
   /** Alt over Rewrites waits briefly, so Alt+Tab and friends don't open the Composer. */
   const altOverRewrites = useRef<number | undefined>(undefined);
   const enabledRef = useRef(true);
+  /** `hide`, for the settings sync above it. */
+  const hideRef = useRef(() => {});
 
   // ---- settings -----------------------------------------------------------
   useEffect(() => {
-    const host = location.hostname;
+    const host = pageHost();
     const sync = async () => {
       const [key, ms, sites, hist, candidates, rewrites, highlight, mode] = await Promise.all([
         settings.chargeKey.getValue(),
@@ -159,6 +166,9 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
       if (!candidates && stateRef.current.kind === "candidates") setState({ kind: "hidden" });
       enabledRef.current = !sites.includes(host);
       setEnabled(enabledRef.current);
+      // Off here: nothing stays up (or keeps its keys), except the "Off on…" note.
+      const now = stateRef.current.kind;
+      if (!enabledRef.current && now !== "hidden" && now !== "message") hideRef.current();
       setHistory(hist);
     };
     void sync();
@@ -191,6 +201,7 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
     charge.current = null;
     setState({ kind: "hidden" });
   }, [setState, stopStream]);
+  hideRef.current = hide;
 
   const showMessage = useCallback(
     (text: string, tone: "error" | "info") => {
@@ -236,7 +247,10 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
     } catch {
       return; // The extension reloaded under us; nothing useful to show.
     }
-    if (seq !== analyzeSeq.current || field.current !== f || !f.stillHas(word)) return;
+    if (seq !== analyzeSeq.current || field.current !== f) return;
+    // The caret may have moved on while we asked: only show for where it is now.
+    const at = f.wordAtCaret();
+    if (!at || at.start !== word.start || at.word !== word.word || at.node !== word.node) return;
     const now = stateRef.current.kind;
     if (now !== "hidden" && now !== "candidates" && now !== "learn") return;
     if (!result.candidates.length) {
@@ -260,6 +274,10 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
   const startRequest = useCallback(
     async (req: RewriteRequest) => {
       stopStream();
+      if (req.targetText.length > MAX_TARGET_CHARS) {
+        showMessage(TOO_LONG(req.targetText.length), "error");
+        return;
+      }
       lastRequest.current = req;
       anchorAtCaret();
       setState({ kind: "generating", rewrites: [], original: req.targetText });
@@ -315,6 +333,12 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
     (from: IslandState | null, draft = "") => {
       const f = field.current;
       if (!f) return;
+      const length = target.current?.text.length ?? 0;
+      if (from?.kind !== "rewrites" && length > MAX_TARGET_CHARS) {
+        // Say so now, not after an Instruction has been typed.
+        showMessage(TOO_LONG(length), "error");
+        return;
+      }
       if (!restoreSelection.current) restoreSelection.current = f.saveSelection();
       refineFrom.current = from?.kind === "rewrites" ? from : null;
       anchorAtCaret();
@@ -325,7 +349,7 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
         writing: !refineFrom.current && !target.current?.text.trim(),
       });
     },
-    [anchorAtCaret, setState],
+    [anchorAtCaret, setState, showMessage],
   );
 
   const restoreFocus = useCallback(() => {
@@ -453,7 +477,9 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (!contextAlive()) return;
+      // Only real key presses: a page must not be able to Charge (and send its
+      // field to the writer's AI account) or open the Composer by faking keys.
+      if (!e.isTrusted || !contextAlive()) return;
       if (!enabledRef.current || ours(e.target)) return;
       if (e.isComposing) return;
       const s = stateRef.current;
@@ -509,6 +535,7 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
+      if (!e.isTrusted) return;
       if (altOverRewrites.current !== undefined && matchesChargeKey(e, prefs.current.chargeKey)) {
         // A clean tap: no other key came, open it now.
         window.clearTimeout(altOverRewrites.current);
@@ -699,8 +726,17 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
         );
         return;
       }
-      if (mode === "insert") field.current.insertAtCaret(target.current, rewrite);
-      else field.current.replaceTarget(target.current, rewrite);
+      const f = field.current;
+      if (mode === "replace" && !f.targetIntact(target.current)) {
+        // The writer typed while it was writing: replacing would lose that, so
+        // add the Rewrite at the caret instead and say so.
+        f.insertAtCaret(f.captureTarget() ?? target.current, rewrite);
+        target.current = null;
+        showMessage("Your text changed while it was writing, so the Rewrite was added at the caret.", "info");
+        return;
+      }
+      if (mode === "insert") f.insertAtCaret(target.current, rewrite);
+      else f.replaceTarget(target.current, rewrite);
       target.current = null;
       hide();
     },
@@ -709,7 +745,7 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
       hide();
     },
     toggleSite() {
-      const host = location.hostname;
+      const host = pageHost();
       void settings.disabledSites.getValue().then(async (sites) => {
         const off = !sites.includes(host);
         await settings.disabledSites.setValue(off ? [...sites, host] : sites.filter((s) => s !== host));

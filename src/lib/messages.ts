@@ -66,6 +66,13 @@ export function handleRequests(handlers: Handlers) {
 /** Streaming Rewrites go over a long-lived port. */
 export const REWRITE_PORT = "rewrite";
 
+/**
+ * The most Target Text one request takes, so a stray Charge on a huge field
+ * can't burn a quota. The Island refuses longer text rather than rewriting
+ * only its start (applying that would drop the rest).
+ */
+export const MAX_TARGET_CHARS = 8000;
+
 export interface RewriteRequest {
   targetText: string;
   instruction?: string;

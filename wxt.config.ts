@@ -34,6 +34,14 @@ export default defineConfig({
   }),
   // Entrypoints, public assets and `@/` imports all live under src/.
   srcDir: "src",
+  hooks: {
+    // The Island lab (worst-case fixtures) is a dev tool: never ship it.
+    "entrypoints:resolved"(wxt, entrypoints) {
+      if (wxt.config.mode !== "production") return;
+      const lab = entrypoints.findIndex((e) => e.name === "island-lab");
+      if (lab >= 0) entrypoints.splice(lab, 1);
+    },
+  },
   manifest: {
     name: "Dyslexia",
     description: "Spelling help while you type on any site, plus AI rewrites on a held key.",

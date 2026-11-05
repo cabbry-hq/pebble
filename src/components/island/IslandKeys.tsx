@@ -11,12 +11,16 @@ import type { IslandController } from "./use-island";
 export function IslandKeys({ controller }: { controller: IslandController }) {
   const { state, enabled } = controller;
   const hotkeys = useAppHotkeys();
-  const candidates = enabled && state.kind === "candidates";
+  // A site rule can leave Tab and Esc to the site's own fields (Sheets cells).
+  const candidates = enabled && state.kind === "candidates" && !controller.noKeys;
 
   useHotkey(hotkeys["candidates.next"], () => controller.next(), { enabled: candidates });
   useHotkey(hotkeys["candidates.previous"], () => controller.previous(), { enabled: candidates });
   useHotkey(hotkeys["island.dismiss"], () => controller.dismiss(), {
-    enabled: enabled && (state.kind !== "hidden" || controller.learnable),
+    enabled:
+      enabled &&
+      !(controller.noKeys && (state.kind === "candidates" || state.kind === "hidden" || state.kind === "learn")) &&
+      (state.kind !== "hidden" || controller.learnable),
   });
   useHotkey(hotkeys["site.toggle"], () => controller.toggleSite());
 
@@ -53,12 +57,9 @@ function PickKeys({ controller, count }: { controller: IslandController; count: 
     useHotkey(digit, () => controller.pick(i), { ...fieldKeys, enabled: i < count });
   }
   useHotkey("Enter", () => controller.acceptHighlighted(), fieldKeys);
-  // Space accepts and still types the space after the word.
-  useHotkey("Space", () => controller.acceptHighlighted(), {
-    ...fieldKeys,
-    preventDefault: false,
-    stopPropagation: false,
-  });
+  // Space accepts and types the space with the word, in one edit: an editor
+  // that applies the word a moment later can't end up with the space first.
+  useHotkey("Space", () => controller.acceptHighlighted(" "), fieldKeys);
   useHotkey("ArrowRight", () => controller.next(), fieldKeys);
   useHotkey("ArrowLeft", () => controller.previous(), fieldKeys);
   useHotkey("Escape", () => controller.leavePickMode(), fieldKeys);

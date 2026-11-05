@@ -49,8 +49,15 @@ const CODE_EDITOR = ".monaco-editor, .cm-editor, .CodeMirror, .ace_editor, [data
  * Whether we offer help in this element: plain text inputs, textareas and
  * rich-text regions. Never passwords, card numbers, one-time codes, or code editors.
  */
+/** A site rule's own "leave this field alone" test (see src/lib/sites). */
+let siteIgnores: ((el: HTMLElement) => boolean) | null = null;
+export function setSiteIgnore(fn: ((el: HTMLElement) => boolean) | undefined) {
+  siteIgnores = fn ?? null;
+}
+
 export function isEligible(el: Element | null): el is HTMLElement {
   if (!el || !(el instanceof HTMLElement)) return false;
+  if (siteIgnores?.(el)) return false;
   if (el.closest(CODE_EDITOR)) return false;
   const autocomplete = (el.getAttribute("autocomplete") ?? "").toLowerCase();
   if (/cc-|one-time-code|password/.test(autocomplete)) return false;
@@ -209,12 +216,26 @@ class RichTextField implements Field {
 
   replaceWord(word: WordAtCaret, text: string) {
     if (!this.stillHas(word) || !word.node) return;
-    this.el.focus({ preventScroll: true });
-    const range = document.createRange();
-    range.setStart(word.node, word.start);
-    range.setEnd(word.node, word.end);
-    this.select(range);
+    const node = word.node;
+    const selectWord = () => {
+      this.el.focus({ preventScroll: true });
+      const range = document.createRange();
+      range.setStart(node, word.start);
+      range.setEnd(node, word.end);
+      this.select(range);
+    };
+    selectWord();
+    // Typing over the selection works in ProseMirror, Lexical, Slate, Draft.js
+    // and plain contenteditable.
     insertText(text);
+    // Some editors (CKEditor 5) accept the command and then ignore it, keeping
+    // their own model. If the misspelling is still there a moment later,
+    // select it again and paste the correction, which those editors do handle.
+    setTimeout(() => {
+      if (!this.stillHas(word)) return;
+      selectWord();
+      setTimeout(() => this.write(text), 0);
+    }, 40);
   }
 
   captureTarget(): TargetText | null {

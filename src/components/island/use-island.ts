@@ -37,13 +37,21 @@ export interface IslandController {
   chargeKey: settings.ChargeKey;
   /** A word was just dismissed: a second Esc offers to learn it. */
   learnable: boolean;
+  /** The site keeps Tab and Esc for its fields (site rule): pick by clicking. */
+  noKeys: boolean;
+  /**
+   * The Field shows its own suggestion list below it (a combobox: search boxes
+   * on Google, YouTube, Reddit…), so the Island opens above instead of covering it.
+   */
+  preferAbove: boolean;
   /** Composer history, newest first. */
   history: string[];
   next(): void;
   previous(): void;
-  pick(index: number): void;
+  /** Apply a Candidate; `suffix` is typed after it (Space-accept adds " "). */
+  pick(index: number, suffix?: string): void;
   /** Accept the highlighted Candidate; `then` runs after (Space lets the key through). */
-  acceptHighlighted(): void;
+  acceptHighlighted(suffix?: string): void;
   leavePickMode(): void;
   dismiss(): void;
   learn(): void;
@@ -72,7 +80,17 @@ function onlyChargeKeyHeld(e: KeyboardEvent, key: settings.ChargeKey): boolean {
   return !e.ctrlKey && !e.metaKey && !e.shiftKey;
 }
 
-export function useIsland(shadowHost: HTMLElement): IslandController {
+/** Fields with their own dropdown of suggestions under them. */
+function hasOwnSuggestions(el: HTMLElement | null): boolean {
+  if (!el) return false;
+  return (
+    el.getAttribute("role") === "combobox" ||
+    (el.getAttribute("aria-autocomplete") ?? "none") !== "none" ||
+    el.hasAttribute("list")
+  );
+}
+
+export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean } = {}): IslandController {
   const [state, setStateRaw] = useState<IslandState>({ kind: "hidden" });
   const [anchorTick, setAnchorTick] = useState(0);
   const [enabled, setEnabled] = useState(true);
@@ -227,7 +245,13 @@ export function useIsland(shadowHost: HTMLElement): IslandController {
     }
     const prev = stateRef.current;
     const sameWord = prev.kind === "candidates" && prev.word.start === word.start;
-    anchorFn.current = () => f.wordRect(word);
+    anchorFn.current = () => {
+      const r = f.wordRect(word);
+      if (!r || !hasOwnSuggestions(f.el)) return r;
+      // Over a search box, sit just outside the box, not on its text line.
+      const box = f.el.getBoundingClientRect();
+      return { left: r.left, top: box.top, height: box.height };
+    };
     if (!sameWord) setAnchorTick((t) => t + 1);
     setState({ kind: "candidates", word, candidates: result.candidates, highlight: -1, picking: false });
   }, [setState]);
@@ -410,8 +434,14 @@ export function useIsland(shadowHost: HTMLElement): IslandController {
     const onSelectionChange = () => {
       // Caret moved by click or arrow keys (not by typing): the Candidates no longer apply.
       if (performance.now() - typedAt < 80) return;
-      const s = stateRef.current.kind;
-      if (s === "candidates" || s === "learn") hide();
+      const s = stateRef.current;
+      if (s.kind !== "candidates" && s.kind !== "learn") return;
+      // Editors that re-apply the selection on their own (Medium does while
+      // autosaving) fire this without the caret moving: keep the Island then.
+      const word = field.current?.wordAtCaret();
+      const showing = s.kind === "candidates" ? s.word.word : s.word;
+      if (word && word.word === showing && (s.kind !== "candidates" || word.start === s.word.start)) return;
+      hide();
     };
     let frame = 0;
     const onViewportChange = () => {
@@ -531,12 +561,12 @@ export function useIsland(shadowHost: HTMLElement): IslandController {
 
   // ---- actions -----------------------------------------------------------------
   const accept = useCallback(
-    (index: number) => {
+    (index: number, suffix = "") => {
       const s = stateRef.current;
       if (s.kind !== "candidates") return;
       const c = s.candidates[index];
       if (!c || !field.current) return;
-      field.current.replaceWord(s.word, c.word);
+      field.current.replaceWord(s.word, c.word + suffix);
       hide();
     },
     [hide],
@@ -550,6 +580,8 @@ export function useIsland(shadowHost: HTMLElement): IslandController {
     chargeKey,
     highlightChanges,
     learnable,
+    noKeys: !!options.noKeys,
+    preferAbove: hasOwnSuggestions(field.current?.el ?? null),
     history,
     next() {
       const s = stateRef.current;
@@ -565,9 +597,9 @@ export function useIsland(shadowHost: HTMLElement): IslandController {
       setState({ ...s, picking: true, highlight });
     },
     pick: accept,
-    acceptHighlighted() {
+    acceptHighlighted(suffix) {
       const s = stateRef.current;
-      if (s.kind === "candidates" && s.highlight >= 0) accept(s.highlight);
+      if (s.kind === "candidates" && s.highlight >= 0) accept(s.highlight, suffix);
     },
     leavePickMode() {
       const s = stateRef.current;

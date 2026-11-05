@@ -13,6 +13,9 @@
 <h3>Input</h3><input id="in" type="text">
 <h3>Rich text</h3><div id="ce" contenteditable="true"></div>
 <h3>Editor (ProseMirror-like)</h3><div id="pm" contenteditable="true"></div>
+<h3>Rich text inside an about:srcdoc iframe (TinyMCE-style)</h3>
+<iframe id="srcdoc-ce" style="width:100%;height:110px;border:1px solid #ccc;border-radius:8px;background:#fff" srcdoc="<body contenteditable='true' style='font:16px system-ui;margin:10px'></body>"></iframe>
+<h3>Editor that re-applies its selection after typing (Medium-style)</h3><div id="reselect" contenteditable="true"></div>
 <input id="pw" type="password" placeholder="password">
 <textarea id="bottom" class="bottom" placeholder="near the bottom edge"></textarea>
 <script>
@@ -31,5 +34,11 @@
     r.deleteContents();
     r.insertNode(document.createTextNode(text));
   });
+  // Like Medium: shortly after each input, re-apply the same selection (fires selectionchange).
+  const rs = document.getElementById("reselect");
+  rs.addEventListener("input", () => setTimeout(() => {
+    const sel = getSelection(); if (!sel.rangeCount) return;
+    const r = sel.getRangeAt(0).cloneRange(); sel.removeAllRanges(); sel.addRange(r);
+  }, 400));
 </script>
 </body></html>

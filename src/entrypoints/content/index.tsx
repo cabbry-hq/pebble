@@ -6,20 +6,28 @@ import { Island } from "@/components/island/Island";
 import { IslandKeys } from "@/components/island/IslandKeys";
 import { useIsland } from "@/components/island/use-island";
 import { setMirrorHost } from "@/lib/field/caret";
-import { focusedEditable } from "@/lib/field/field";
+import { focusedEditable, setSiteIgnore } from "@/lib/field/field";
 import { quietly } from "@/lib/extension-context";
+import { siteRule } from "@/lib/sites";
 import { appHotkeys } from "@/lib/hotkeys";
 import { useResolvedTheme } from "@/lib/theme";
 import * as settings from "@/lib/storage";
 
 export default defineContentScript({
   matches: ["<all_urls>"],
-  // Google Docs draws text on a canvas; there is no Field to help with.
-  excludeMatches: ["*://docs.google.com/*"],
+  // Site quirks (including where to stay off) live in src/lib/sites/, not here.
   allFrames: true,
+  // Editors like TinyMCE and Proton Mail type inside an about:blank iframe.
+  matchAboutBlank: true,
+  matchOriginAsFallback: true,
   cssInjectionMode: "ui",
 
   async main(ctx) {
+    // Per-site behaviour lives in src/lib/sites/ (e.g. off in Google Docs).
+    const site = siteRule();
+    if (site?.off) return;
+    setSiteIgnore(site?.ignore);
+
     // Mount lazily: most pages and frames never get a text field focused.
     const firstField = () =>
       new Promise<void>((resolve) => {
@@ -46,7 +54,7 @@ export default defineContentScript({
       onMount(container, shadow, host) {
         setMirrorHost(shadow);
         const root = ReactDOM.createRoot(container);
-        root.render(<App host={host} />);
+        root.render(<App host={host} noKeys={!!site?.noKeys} />);
         return root;
       },
       onRemove(root) {
@@ -57,8 +65,8 @@ export default defineContentScript({
   },
 });
 
-function App({ host }: { host: HTMLElement }) {
-  const controller = useIsland(host);
+function App({ host, noKeys }: { host: HTMLElement; noKeys: boolean }) {
+  const controller = useIsland(host, { noKeys });
   const [custom, setCustom] = useState<CustomHotkeys | undefined>(undefined);
   useEffect(() => {
     void settings.customHotkeys.getValue().then((v) => setCustom(v as CustomHotkeys));

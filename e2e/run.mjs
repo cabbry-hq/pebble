@@ -405,6 +405,31 @@ if (want("empty")) {
   log("textarea now:", JSON.stringify(await page.inputValue("#ta")));
 }
 
+if (want("srcdoc")) {
+  const frame = page.frameLocator("#srcdoc-ce");
+  await frame.locator("body").click();
+  await wait(900); // lazy mount inside the frame
+  await page.keyboard.type("go becuase", { delay: 40 });
+  await wait(700);
+  const inFrame = page.frames().find((f) => f.url() === "about:srcdoc");
+  log("island in srcdoc frame:", await inFrame.evaluate(() => document.querySelector("dyslexia-island")?.shadowRoot?.querySelector(".island")?.innerText.replace(/\s+/g, " ").trim() ?? null));
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("1");
+  await wait(300);
+  log("srcdoc text:", JSON.stringify(await inFrame.evaluate(() => document.body.innerText)));
+}
+
+if (want("reselect")) {
+  await page.click("#reselect");
+  await wait(900);
+  await page.keyboard.type("go becuase", { delay: 40 });
+  await wait(1400); // past the editor's selection reset
+  log("reselect island after 1.4s:", (await island())?.text ?? null);
+  await page.keyboard.press("ArrowLeft");
+  await wait(300);
+  log("after a real caret move:", (await island())?.text ?? null);
+}
+
 if (want("pill")) {
   await page.click("#ta");
   await page.fill("#ta", "");

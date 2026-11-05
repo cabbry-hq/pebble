@@ -103,10 +103,10 @@ export function Island({ controller }: { controller: IslandController }) {
   const { refs, x, placement, middlewareData, update, isPositioned } = useFloating({
     open: visible,
     strategy: "fixed",
-    placement: "bottom-start",
+    placement: controller.preferAbove ? "top-start" : "bottom-start",
     middleware: [
       offset(8),
-      flip({ padding: 8, fallbackPlacements: ["top-start"] }),
+      flip({ padding: 8, fallbackPlacements: [controller.preferAbove ? "bottom-start" : "top-start"] }),
       shift({ padding: 8 }),
       hide({ strategy: "referenceHidden" }),
     ],
@@ -267,7 +267,7 @@ function View({ controller }: { controller: IslandController }) {
   const { state } = controller;
   switch (state.kind) {
     case "candidates":
-      return <CandidatesView state={state} onPick={controller.pick} />;
+      return <CandidatesView state={state} onPick={controller.pick} showKey={!controller.noKeys} />;
     case "learn":
       return <LearnView word={state.word} learned={state.learned} onLearn={controller.learn} />;
     case "charging":
@@ -310,9 +310,12 @@ function View({ controller }: { controller: IslandController }) {
 function CandidatesView({
   state,
   onPick,
+  showKey,
 }: {
   state: Extract<IslandState, { kind: "candidates" }>;
   onPick: (i: number) => void;
+  /** Off where a site rule keeps Tab for the site. */
+  showKey: boolean;
 }) {
   const hotkeys = useAppHotkeys();
   const typed = state.word.word.toLowerCase();
@@ -324,7 +327,7 @@ function CandidatesView({
       className="flex items-center gap-1 pr-1 pl-2.5 h-11"
     >
       {/* The way in comes first: the key that starts Pick Mode. */}
-      <KeyCaps hotkey={hotkeys["candidates.next"].hotkey ?? "Tab"} className="mr-1" />
+      {showKey && <KeyCaps hotkey={hotkeys["candidates.next"].hotkey ?? "Tab"} className="mr-1" />}
       <SharedLayoutBg
         inset={0}
         fade="opacity"

@@ -11,18 +11,10 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { InlineSlider } from "@/components/motion/range-slider-inline";
 import * as settings from "@/lib/storage";
-import { KeyCaps } from "@/lib/keys";
+import { CHARGE_KEY_LABELS, KeyCaps } from "@/lib/keys";
 import { useStored } from "@/lib/use-stored";
 import { cn } from "@/lib/utils";
 import { Group, PageHeader, Row, Shortcut } from "../layout";
-
-const isMac = navigator.platform.startsWith("Mac");
-
-export const CHARGE_KEY_LABELS: Record<settings.ChargeKey, string> = {
-  Alt: isMac ? "⌥ Option" : "Alt",
-  AltRight: isMac ? "Right ⌥ Option" : "Right Alt",
-  Control: isMac ? "⌃ Control" : "Ctrl",
-};
 
 export function KeyboardPage() {
   return (

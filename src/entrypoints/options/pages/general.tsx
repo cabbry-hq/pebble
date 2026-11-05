@@ -1,19 +1,30 @@
 import { useAppHotkeys } from "@tanstack/react-hotkeys";
-import { useId } from "react";
+import { getRouteApi } from "@tanstack/react-router";
+import { useEffect, useId } from "react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import { CHARGE_KEY_LABELS } from "@/lib/keys";
 import * as settings from "@/lib/storage";
 import { useStored } from "@/lib/use-stored";
 import { Group, PageHeader, Row, Shortcut } from "../layout";
-import { CHARGE_KEY_LABELS } from "./keyboard";
 import { Kbd } from "@/components/ui/kbd";
 
+const route = getRouteApi("/general");
+
 export function GeneralPage() {
+  const { focus } = route.useSearch();
   const [candidates, setCandidates] = useStored(settings.candidatesEnabled);
   const [rewrites, setRewrites] = useStored(settings.rewritesEnabled);
   const [chargeKey] = useStored(settings.chargeKey);
   const spellingId = useId();
   const rewritesId = useId();
+
+  useEffect(() => {
+    if (focus !== "rewrites") return;
+    const el = document.getElementById(rewritesId);
+    el?.scrollIntoView({ block: "center" });
+    el?.focus({ preventScroll: true });
+  }, [focus, rewritesId]);
 
   return (
     <>
@@ -29,6 +40,7 @@ export function GeneralPage() {
         </Row>
         <Row
           htmlFor={rewritesId}
+          highlighted={focus === "rewrites"}
           label="AI rewrites"
           hint={
             <>

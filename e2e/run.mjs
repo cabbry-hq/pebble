@@ -226,14 +226,39 @@ if (want("pages")) {
     const opts = await ctx.newPage();
     await opts.setViewportSize({ width: 1100, height: 820 });
     for (const id of ["general", "ai", "keyboard", "words"]) {
-      await opts.goto(`chrome-extension://${extId}/options.html#${id}`);
+      await opts.goto(`chrome-extension://${extId}/options.html#/${id}`);
       await wait(900);
+      log(`options ${id}:`, await opts.title(), "|", await opts.locator("h1").innerText());
       await opts.screenshot({ path: path.join(SHOTS, `20-options-${id}-${theme}.png`), fullPage: true });
     }
     await sw.evaluate(() => chrome.storage.local.set({ personalWords: ["Anthropic", "Bengali", "Dhaka", "Injamul", "Kubernetes", "Motion", "Nodeterm", "shadcn", "Tailwind", "Udvash", "WXT", "Zod", "Vercel"] }));
-    await opts.goto(`chrome-extension://${extId}/options.html#words`);
+    await opts.goto(`chrome-extension://${extId}/options.html#/words`);
     await wait(700);
     await opts.screenshot({ path: path.join(SHOTS, `20-options-words-filled-${theme}.png`), fullPage: true });
+    if (theme === "light") {
+      // Router: URL state, old links, bad links.
+      const at = async (hash) => {
+        await opts.goto(`chrome-extension://${extId}/options.html${hash}`);
+        await wait(500);
+        return { url: new URL(opts.url()).hash, h1: await opts.locator("h1").innerText() };
+      };
+      await opts.evaluate(() => (location.hash = "ai"));
+      await wait(500);
+      log("router legacy #ai, open tab:", { url: new URL(opts.url()).hash, h1: await opts.locator("h1").innerText() });
+      await opts.goto("about:blank");
+      log("router legacy #keyboard, fresh load:", await at("#keyboard"));
+      log("router root:", await at(""));
+      log("router not found:", await at("#/nope"));
+      log("router bad search:", await at("#/general?focus=nonsense"));
+      await at("#/words?q=dha");
+      log("router ?q=dha shows:", await opts.locator("ul li").allInnerTexts(), "filter:", await opts.locator('input[placeholder="Filter"]').inputValue());
+      await opts.locator('input[placeholder="Filter"]').fill("ka");
+      await wait(300);
+      log("router typing a filter writes:", new URL(opts.url()).hash);
+      await at("#/general?focus=rewrites");
+      log("router focus=rewrites focused:", await opts.evaluate(() => document.activeElement?.getAttribute("role") ?? document.activeElement?.tagName));
+      await opts.screenshot({ path: path.join(SHOTS, `20-options-general-focus.png`) });
+    }
     await sw.evaluate(() => chrome.storage.local.set({ personalWords: [] }));
     await opts.close();
     const pop = await ctx.newPage();

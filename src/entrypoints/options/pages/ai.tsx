@@ -1,5 +1,6 @@
 import { IconAlertCircle, IconArrowBackUp, IconCircleCheckFilled, IconExternalLink } from "@tabler/icons-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,7 +22,7 @@ import { useStored } from "@/lib/use-stored";
 import { cn } from "@/lib/utils";
 import { Group, PageHeader, Row } from "../layout";
 
-export function AiPage({ onNavigate }: { onNavigate: (page: "general") => void }) {
+export function AiPage() {
   const [enabled] = useStored(settings.rewritesEnabled);
   return (
     <>
@@ -31,7 +32,12 @@ export function AiPage({ onNavigate }: { onNavigate: (page: "general") => void }
       {enabled === false && (
         <div className="flex items-center justify-between gap-4 rounded-xl bg-muted px-4 py-3 text-[14px]">
           <span>AI rewrites are turned off, so these settings aren't used right now.</span>
-          <Button size="sm" variant="outline" onClick={() => onNavigate("general")}>
+          <Button
+            size="sm"
+            variant="outline"
+            nativeButton={false}
+            render={<Link to="/general" search={{ focus: "rewrites" }} />}
+          >
             Turn on in General
           </Button>
         </div>

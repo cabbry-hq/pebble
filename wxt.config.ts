@@ -1,4 +1,5 @@
 import tailwindcss from "@tailwindcss/vite";
+import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import type { Plugin as PostCssPlugin } from "postcss";
 import { defineConfig } from "wxt";
 
@@ -22,6 +23,18 @@ const remToPx = (): PostCssPlugin => ({
 // See https://wxt.dev/api/reference/wxt/interfaces/inlineconfig.html
 export default defineConfig({
   modules: ["@wxt-dev/module-react"],
+  react: {
+    // Options page routes: generates routeTree.gen.ts and gives each page its
+    // own chunk. It must transform route files before React's JSX plugin does.
+    vitePluginsBefore: [
+      tanstackRouter({
+        target: "react",
+        autoCodeSplitting: true,
+        routesDirectory: "src/entrypoints/options/routes",
+        generatedRouteTree: "src/entrypoints/options/routeTree.gen.ts",
+      }),
+    ],
+  },
   webExt: {
     disabled: true,
   },

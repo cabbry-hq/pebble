@@ -1,4 +1,5 @@
 import type { Hotkey } from "@tanstack/react-hotkeys";
+import { Link } from "@tanstack/react-router";
 import { KeyCaps } from "@/lib/keys";
 import {
   IconDeviceDesktop,
@@ -13,29 +14,19 @@ import * as settings from "@/lib/storage";
 import { useStored } from "@/lib/use-stored";
 import { cn } from "@/lib/utils";
 
-export type PageId = "general" | "ai" | "keyboard" | "words";
-
-export const PAGES: { id: PageId; label: string }[] = [
-  { id: "general", label: "General" },
-  { id: "ai", label: "AI rewrites" },
-  { id: "keyboard", label: "Keyboard" },
-  { id: "words", label: "Words" },
-];
+const PAGES = [
+  { to: "/general", label: "General" },
+  { to: "/ai", label: "AI rewrites" },
+  { to: "/keyboard", label: "Keyboard" },
+  { to: "/words", label: "Words" },
+] as const;
 
 /**
  * One centred column pair, like a table of contents beside an article: a
  * light nav that stays in view next to the content, not a panel pinned to
  * the window edge. On narrow windows the nav becomes a row above the page.
  */
-export function Shell({
-  page,
-  onNavigate,
-  children,
-}: {
-  page: PageId;
-  onNavigate: (page: PageId) => void;
-  children: ReactNode;
-}) {
+export function Shell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-dvh bg-background">
       <div className="mx-auto flex max-w-[900px] flex-col gap-8 px-5 pt-8 pb-20 sm:flex-row sm:gap-14 sm:px-8 sm:pt-14">
@@ -49,29 +40,21 @@ export function Shell({
             aria-label="Settings"
             className="-mx-1 flex gap-1 overflow-x-auto px-1 sm:mx-0 sm:flex-col sm:gap-0 sm:overflow-visible sm:border-l sm:border-border sm:px-0"
           >
-            {PAGES.map(({ id, label }) => {
-              const active = id === page;
-              return (
-                <a
-                  key={id}
-                  href={`#${id}`}
-                  aria-current={active ? "page" : undefined}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    onNavigate(id);
-                  }}
-                  className={cn(
-                    "shrink-0 rounded-md px-2.5 py-1.5 text-[14px] whitespace-nowrap outline-none sm:-ml-px sm:rounded-none sm:border-l sm:py-1 sm:pl-3.5",
-                    "transition-[color,border-color] duration-150 focus-visible:ring-2 focus-visible:ring-ring",
-                    active
-                      ? "bg-muted font-medium text-foreground sm:border-foreground sm:bg-transparent"
-                      : "text-muted-foreground hover:text-foreground sm:border-transparent",
-                  )}
-                >
-                  {label}
-                </a>
-              );
-            })}
+            {PAGES.map(({ to, label }) => (
+              // The active link gets aria-current="page" and data-status="active".
+              <Link
+                key={to}
+                to={to}
+                className={cn(
+                  "shrink-0 rounded-md px-2.5 py-1.5 text-[14px] whitespace-nowrap outline-none sm:-ml-px sm:rounded-none sm:border-l sm:py-1 sm:pl-3.5",
+                  "transition-[color,border-color] duration-150 focus-visible:ring-2 focus-visible:ring-ring",
+                  "text-muted-foreground hover:text-foreground sm:border-transparent",
+                  "data-[status=active]:bg-muted data-[status=active]:font-medium data-[status=active]:text-foreground sm:data-[status=active]:border-foreground sm:data-[status=active]:bg-transparent",
+                )}
+              >
+                {label}
+              </Link>
+            ))}
           </nav>
           <div className="hidden sm:block">
             <ThemeSwitcher />
@@ -163,16 +146,25 @@ export function Row({
   children,
   stacked,
   htmlFor,
+  highlighted,
 }: {
   label: ReactNode;
   hint?: ReactNode;
   children?: ReactNode;
   stacked?: boolean;
   htmlFor?: string;
+  /** A link pointed here (?focus=): tint the row so the eye lands on it. */
+  highlighted?: boolean;
 }) {
   const Label = htmlFor ? "label" : "div";
   return (
-    <div className={cn("flex gap-4 px-4 py-3.5", stacked ? "flex-col gap-3" : "items-center justify-between")}>
+    <div
+      className={cn(
+        "flex gap-4 px-4 py-3.5 transition-[background-color] duration-700",
+        stacked ? "flex-col gap-3" : "items-center justify-between",
+        highlighted && "bg-primary/[0.07] dark:bg-primary/[0.12]",
+      )}
+    >
       <div className="flex min-w-0 flex-col gap-0.5">
         <Label htmlFor={htmlFor} className="text-[14px] font-medium">
           {label}

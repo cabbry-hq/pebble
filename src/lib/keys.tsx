@@ -65,6 +65,13 @@ export function KeyCaps({ hotkey, className, capClassName }: { hotkey: Hotkey; c
 }
 
 /** The Charge key's cap label: a held modifier, not a hotkey chord. */
+/** The Charge key's full name, for settings. */
+export const CHARGE_KEY_LABELS: Record<"Alt" | "AltRight" | "Control", string> = {
+  Alt: isMac ? "⌥ Option" : "Alt",
+  AltRight: isMac ? "Right ⌥ Option" : "Right Alt",
+  Control: isMac ? "⌃ Control" : "Ctrl",
+};
+
 export function chargeKeyLabel(key: "Alt" | "AltRight" | "Control"): string {
   if (key === "Control") return isMac ? "⌃" : "Ctrl";
   if (key === "AltRight") return isMac ? "Right ⌥" : "Right Alt";

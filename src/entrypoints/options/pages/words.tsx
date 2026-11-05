@@ -1,4 +1,5 @@
 import { IconPlus, IconSearch, IconX } from "@tabler/icons-react";
+import { getRouteApi } from "@tanstack/react-router";
 import { useId, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { KeyCaps } from "@/lib/keys";
@@ -11,10 +12,20 @@ const WORD = /^[\p{L}'’-]+$/u;
 /** Past this many words a filter earns its place. */
 const FILTER_FROM = 12;
 
+const route = getRouteApi("/words");
+
 export function WordsPage() {
   const [words, setWords] = useStored(settings.personalWords);
   const [draft, setDraft] = useState("");
-  const [query, setQuery] = useState("");
+  // The filter lives in the URL (?q=) so a filtered list can be shared. The
+  // input keeps its own copy: it must not wait on a navigation per keystroke.
+  const search = route.useSearch();
+  const navigate = route.useNavigate();
+  const [query, setQueryText] = useState(search.q ?? "");
+  const setQuery = (next: string) => {
+    setQueryText(next);
+    void navigate({ search: { q: next.trim() || undefined }, replace: true });
+  };
   const [error, setError] = useState<string | null>(null);
   const [justAdded, setJustAdded] = useState<string | null>(null);
   const inputId = useId();
@@ -103,7 +114,7 @@ export function WordsPage() {
             <h2 className="text-[15px] font-semibold tracking-[-0.01em]">
               {count} {count === 1 ? "word" : "words"}
             </h2>
-            {count >= FILTER_FROM && (
+            {(count >= FILTER_FROM || query) && (
               <label className="flex h-8 w-[220px] items-center gap-2 rounded-lg bg-muted px-2.5 text-[13px]">
                 <IconSearch aria-hidden className="size-3.5 text-muted-foreground" />
                 <span className="sr-only">Filter words</span>

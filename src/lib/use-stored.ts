@@ -1,17 +1,35 @@
 import type { WxtStorageItem } from "#imports";
 import { useCallback, useEffect, useState } from "react";
 
+type Item<T> = WxtStorageItem<T, Record<string, unknown>>;
+
+/** The last value seen for each storage item, so a page can render with it on its first frame. */
+const known = new WeakMap<Item<unknown>, unknown>();
+
+/**
+ * Read storage items ahead of rendering (a route loader). The components that
+ * then call `useStored` on them start with the value instead of `undefined`,
+ * so a settings page never paints its switches in the wrong position first.
+ */
+export async function preloadStored(items: Item<any>[]): Promise<void> {
+  await Promise.all(items.map(async (item) => known.set(item, await item.getValue())));
+}
+
 /**
  * A storage item as React state. Changes from any page (popup, options, the
  * background) arrive through `watch`, so every surface stays in sync.
- * `undefined` until the first read lands.
+ * `undefined` until the first read lands, unless `preloadStored` read it already.
  */
-export function useStored<T>(item: WxtStorageItem<T, Record<string, unknown>>) {
-  const [value, setValue] = useState<T | undefined>(undefined);
+export function useStored<T>(item: Item<T>) {
+  const [value, setValue] = useState<T | undefined>(() => known.get(item) as T | undefined);
   useEffect(() => {
     let live = true;
-    void item.getValue().then((v) => live && setValue(v));
-    const unwatch = item.watch((v) => setValue(v));
+    const remember = (v: T) => {
+      known.set(item, v);
+      setValue(v);
+    };
+    void item.getValue().then((v) => live && remember(v));
+    const unwatch = item.watch(remember);
     return () => {
       live = false;
       unwatch();
@@ -19,6 +37,7 @@ export function useStored<T>(item: WxtStorageItem<T, Record<string, unknown>>) {
   }, [item]);
   const set = useCallback(
     (next: T) => {
+      known.set(item, next);
       setValue(next);
       void item.setValue(next);
     },

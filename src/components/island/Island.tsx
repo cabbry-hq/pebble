@@ -405,6 +405,10 @@ const View = memo(function View({ controller }: { controller: IslandController }
 
 // ---------------------------------------------------------------------------
 
+/** The blue pill's clip: a box from the row's top-left. */
+const box = (left: number, width: number, top: number, height: number) =>
+  `xywh(${left}px ${top}px ${width}px ${height}px round 999px)`;
+
 /** Room kept clear of the chevrons when a Candidate is revealed, in pixels. */
 const ARROW_ROOM = 68;
 
@@ -432,12 +436,13 @@ function CandidatesView({
   const pillWidth = useMotionValue(0);
   const pillTop = useMotionValue(0);
   const pillHeight = useMotionValue(0);
-  const clipPath = useTransform(
-    () => `xywh(${pillLeft.get()}px ${pillTop.get()}px ${pillWidth.get()}px ${pillHeight.get()}px round 999px)`,
-  );
+  const clipPath = useTransform(() => box(pillLeft.get(), pillWidth.get(), pillTop.get(), pillHeight.get()));
   /** Where the pill is headed, so a resize that lands on the same spot leaves a glide running. */
   const target = useRef("");
-  const [placed, setPlaced] = useState(false);
+  // Set with the pill's box, never later: a pill that fades in on its own
+  // trails the Island's entrance, and the white row shows through first.
+  const pillOpacity = useMotionValue(0);
+  const pillRef = useRef<HTMLDivElement>(null);
   const [edges, setEdges] = useState({ overflow: false, left: false, right: false, rtl: false });
 
   const activeRef = useRef(active);
@@ -460,22 +465,31 @@ function CandidatesView({
         // A new word grows or shrinks the pill from where it is now; a jump lands it.
         values.forEach((v, i) => (glide ? void animate(v, to[i], PICK_SPRING) : v.jump(to[i])));
       }
+      pillOpacity.jump(1);
+      // Motion writes jumped values on the next frame. The first measure that
+      // works comes from the ResizeObserver, in the frame the popover first
+      // paints (it opens after this view's layout effect), so land it now too.
+      const pill = pillRef.current;
+      if (pill && !glide) {
+        pill.style.clipPath = box(to[0], to[1], to[2], to[3]);
+        pill.style.opacity = "1";
+      }
       wasPicking.current = true;
-      setPlaced(true);
       return true;
     },
-    [pillLeft, pillWidth, pillTop, pillHeight],
+    [pillLeft, pillWidth, pillTop, pillHeight, pillOpacity],
   );
 
   useLayoutEffect(() => {
     if (active < 0) {
       wasPicking.current = false;
-      setPlaced(false);
+      if (reduce) pillOpacity.jump(0);
+      else void animate(pillOpacity, 0, { duration: 0.16, ease: EASE_OUT });
       return;
     }
     // Entering Pick Mode places the pill where it lands; only moves between Candidates glide.
     pin(wasPicking.current && !reduce);
-  }, [active, state.candidates, pin, reduce]);
+  }, [active, state.candidates, pin, reduce, pillOpacity]);
 
   // Too many long Candidates for the width: the strip scrolls, with a chevron
   // and a fade on each side that has more (like the Tabs overflow).
@@ -613,12 +627,10 @@ function CandidatesView({
               can never run ahead of or behind the blue.
             */}
             <motion.div
+              ref={pillRef}
               aria-hidden
               className="pointer-events-none absolute inset-0 flex items-center gap-0.5 bg-primary text-white"
-              style={{ clipPath }}
-              initial={false}
-              animate={{ opacity: active >= 0 && placed ? 1 : 0 }}
-              transition={{ opacity: { duration: 0.16, ease: EASE_OUT } }}
+              style={{ clipPath, opacity: pillOpacity }}
             >
               {state.candidates.map((c, i) => (
                 <span key={c.word} className={item}>

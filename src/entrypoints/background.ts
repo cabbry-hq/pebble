@@ -8,48 +8,82 @@ import {
   type RewriteEvent,
   type RewriteRequest,
 } from "@/lib/messages";
+import { openPayment, openRestore, refreshLicense, startLicense } from "@/lib/pro/license";
 import * as settings from "@/lib/storage";
+import { startSync, syncNow } from "@/lib/sync";
+import { analyzeAcross, type LanguageEngine } from "@/lib/words/across";
 import { SortedWordSet, WordEngine } from "@/lib/words/engine";
+import { packForLang } from "@/lib/words/languages";
+import { installPack, loadPack, removePack } from "@/lib/words/packs";
 
 /**
- * The Candidate engine lives here, once, instead of in every tab: the word
+ * The Candidate engines live here, once, instead of in every tab: the word
  * lists are a few MB in memory. A content script asks per keystroke; a
  * message round trip costs about a millisecond.
  */
-let engine: Promise<WordEngine> | null = null;
-function wordEngine(): Promise<WordEngine> {
-  engine ??= (async () => {
+let english: Promise<WordEngine> | null = null;
+function englishEngine(): Promise<WordEngine> {
+  english ??= (async () => {
     const load = async (file: string) => (await fetch(browser.runtime.getURL(file as never))).text();
-    const [ranked, known, personal] = await Promise.all([
-      load("/words/ranked.txt"),
-      load("/words/known.txt"),
-      settings.personalWords.getValue(),
-    ]);
-    const e = new WordEngine(ranked.split("\n"), new SortedWordSet(known));
-    e.setPersonalWords(personal);
-    return e;
+    const [ranked, known] = await Promise.all([load("/words/ranked.txt"), load("/words/known.txt")]);
+    return new WordEngine(ranked.split("\n"), new SortedWordSet(known));
   })().catch((error: unknown) => {
     // A failed load (the worker was shutting down mid-fetch) must not stick:
     // the next keystroke tries again.
-    engine = null;
+    english = null;
     throw error;
   });
-  return engine;
+  return english;
+}
+
+/** Downloaded packs, loaded on first use. Pro only: without it, English alone. */
+const packs = new Map<string, Promise<WordEngine | null>>();
+let personal: string[] | null = null;
+/** Which Personal Word List each engine has, so it's handed over only when it changes. */
+const gotPersonal = new WeakMap<WordEngine, string[]>();
+
+async function engines(): Promise<LanguageEngine[]> {
+  personal ??= await settings.personalWords.getValue();
+  const list: LanguageEngine[] = [{ code: "en", engine: await englishEngine() }];
+  const [codes, license] = await Promise.all([settings.languages.getValue(), settings.license.getValue()]);
+  if (license.paid) {
+    for (const code of codes) {
+      if (!packs.has(code)) packs.set(code, loadPack(code).catch(() => null));
+      const engine = await packs.get(code)!;
+      if (engine) list.push({ code, engine });
+    }
+  }
+  for (const { engine } of list) {
+    if (gotPersonal.get(engine) === personal) continue;
+    engine.setPersonalWords(personal);
+    gotPersonal.set(engine, personal);
+  }
+  return list;
 }
 
 export default defineBackground(() => {
+  startLicense();
+  startSync();
+
   // First install only: one card of setup questions (src/entrypoints/onboarding).
   // Never on updates or reloads; Settings has a link to run it again.
   browser.runtime.onInstalled.addListener(({ reason }) => {
     if (reason === "install") void browser.tabs.create({ url: browser.runtime.getURL("/onboarding.html") });
   });
-  // Only a loaded engine needs telling: a cold one reads the list when it loads.
-  settings.personalWords.watch(async (words) => {
-    if (engine) (await engine).setPersonalWords(words ?? []);
+  settings.personalWords.watch((words) => {
+    personal = words ?? [];
+  });
+  // A pack removed here or on another device: forget its engine.
+  settings.languages.watch((codes) => {
+    for (const code of packs.keys()) if (!(codes ?? []).includes(code)) packs.delete(code);
   });
 
   handleRequests({
-    "words:analyze": async ({ word }) => (await wordEngine()).analyze(word),
+    "words:analyze": async ({ word, lang }) => {
+      const list = await engines();
+      const primary = packForLang(lang, list.map((e) => e.code)) ?? "en";
+      return analyzeAcross(word, list, primary);
+    },
     "words:learn": async ({ word }) => {
       const words = await settings.personalWords.getValue();
       if (!words.some((w) => w.toLowerCase() === word.toLowerCase())) {
@@ -68,10 +102,40 @@ export default defineBackground(() => {
       return null;
     },
     "models:list": ({ provider }) => listModels(provider),
-    "options:open": async () => {
-      await browser.runtime.openOptionsPage();
+    "options:open": async (args) => {
+      if (args?.path) await browser.tabs.create({ url: browser.runtime.getURL(`/options.html#${args.path}` as never) });
+      else await browser.runtime.openOptionsPage();
       return null;
     },
+    "pro:buy": async () => {
+      await openPayment();
+      return null;
+    },
+    "pro:restore": async () => {
+      await openRestore();
+      return null;
+    },
+    "pro:refresh": () => refreshLicense(),
+    "lang:install": async ({ code }) => {
+      if (!(await settings.license.getValue()).paid) throw new Error("Languages come with Pebble Pro.");
+      await installPack(code);
+      packs.delete(code);
+      const codes = await settings.languages.getValue();
+      if (!codes.includes(code)) await settings.languages.setValue([...codes, code]);
+      return null;
+    },
+    "lang:remove": async ({ code }) => {
+      await settings.languages.setValue((await settings.languages.getValue()).filter((c) => c !== code));
+      packs.delete(code);
+      await removePack(code);
+      return null;
+    },
+    "lang:missing": async () => {
+      const codes = await settings.languages.getValue();
+      const loaded = await Promise.all(codes.map(async (c) => [c, await loadPack(c)] as const));
+      return loaded.filter(([, e]) => !e).map(([c]) => c);
+    },
+    "sync:now": () => syncNow(),
   });
 
   browser.runtime.onConnect.addListener((port) => {

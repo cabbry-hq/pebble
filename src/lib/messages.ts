@@ -1,16 +1,27 @@
 import { browser } from "#imports";
 import type { Analysis } from "@/lib/words/engine";
-import type { Provider } from "@/lib/storage";
+import type { License, Provider } from "@/lib/storage";
+import type { SyncState } from "@/lib/sync";
 
 /** One-shot requests to the background worker, and what each one answers. */
 export interface Requests {
-  "words:analyze": { args: { word: string }; result: Analysis };
+  /** `lang`: the Field's or page's language, so its pack leads. */
+  "words:analyze": { args: { word: string; lang?: string }; result: Analysis };
   "words:learn": { args: { word: string }; result: null };
   "ai:status": { args: null; result: AiStatus };
   "auth:chatgpt:signIn": { args: null; result: { email?: string } };
   "auth:chatgpt:signOut": { args: null; result: null };
   "models:list": { args: { provider: Provider }; result: ModelOption[] };
-  "options:open": { args: null; result: null };
+  /** `path`: a settings page and its query, like "/styles?site=app.slack.com". */
+  "options:open": { args: { path?: string } | null; result: null };
+  "pro:buy": { args: null; result: null };
+  "pro:restore": { args: null; result: null };
+  "pro:refresh": { args: null; result: License };
+  "lang:install": { args: { code: string }; result: null };
+  "lang:remove": { args: { code: string }; result: null };
+  /** Packs in use that aren't downloaded on this device (synced from another). */
+  "lang:missing": { args: null; result: string[] };
+  "sync:now": { args: null; result: SyncState };
 }
 
 export type AiStatus =
@@ -80,6 +91,10 @@ export interface RewriteRequest {
   previous?: string[];
   /** Page title and host, to help the model match tone. */
   context?: string;
+  /** The Style picked in the Composer. Unset: the site's Style, else the default. */
+  styleId?: string;
+  /** The site, for its Style. */
+  host?: string;
 }
 
 export type RewriteEvent =

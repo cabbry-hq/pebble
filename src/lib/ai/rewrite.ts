@@ -46,6 +46,27 @@ async function resolveModel(): Promise<{ model: LanguageModel; providerOptions: 
   };
 }
 
+/**
+ * The Style for a request: the one picked in the Composer, else the site's
+ * own (Pro), else the default.
+ */
+export async function styleFor(req: Pick<RewriteRequest, "styleId" | "host">): Promise<settings.Style> {
+  const [all, fallbackId, perSite, license] = await Promise.all([
+    settings.styles.getValue(),
+    settings.defaultStyleId.getValue(),
+    settings.siteStyles.getValue(),
+    settings.license.getValue(),
+  ]);
+  const site = license.paid && req.host ? perSite[req.host] : undefined;
+  const find = (id: string | undefined) => (id ? all.find((s) => s.id === id) : undefined);
+  return (
+    find(req.styleId) ??
+    find(site) ??
+    find(fallbackId) ??
+    all[0] ?? { id: settings.DEFAULT_STYLE_ID, name: "Default", prompt: settings.DEFAULT_SYSTEM_PROMPT }
+  );
+}
+
 function buildPrompt(req: RewriteRequest): string {
   // The Island never sends more; this guards the quota against anything else.
   const text = req.targetText.slice(0, MAX_TARGET_CHARS);
@@ -76,7 +97,7 @@ export async function streamRewrites(
   retried = false,
 ): Promise<string[]> {
   const { model, providerOptions } = await resolveModel();
-  const system = `${await settings.systemPrompt.getValue()}
+  const system = `${(await styleFor(req)).prompt}
 
 Return between 1 and ${MAX_REWRITES} rewrites. Only return more than one when they are genuinely different; a short or simple text usually needs one. Each one replaces the whole text, so never include notes, labels or quotes around it.`;
   try {

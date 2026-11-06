@@ -105,6 +105,24 @@ const SUB_COST = (() => {
   return table;
 })();
 
+/** A letter without its accents ("é" → "e"), for cheaper accent slips. */
+const BASE = new Map<number, number>();
+function baseOf(code: number): number {
+  let base = BASE.get(code);
+  if (base === undefined) {
+    base = String.fromCharCode(code).normalize("NFD").charCodeAt(0);
+    BASE.set(code, base);
+  }
+  return base;
+}
+
+/** What swapping one letter for another costs. Accent slips cost half, like vowel swaps. */
+function subCost(a: number, b: number): number {
+  if (a < 128 && b < 128) return SUB_COST[a * 128 + b]!;
+  if (a === b) return 0;
+  return baseOf(a) === baseOf(b) ? 0.5 : 1;
+}
+
 /**
  * Optimal-string-alignment distance (Levenshtein plus adjacent swaps, so
  * "freind" → "friend" costs 1), with cheaper vowel and look-alike swaps.
@@ -119,18 +137,18 @@ export function editDistance(a: string, b: string, max: number): number {
   let cur = ROWS[2]!;
   for (let j = 0; j <= n; j++) prev[j] = j;
   for (let i = 1; i <= a.length; i++) {
-    const ac = a.charCodeAt(i - 1) & 127;
-    const acPrev = i > 1 ? a.charCodeAt(i - 2) & 127 : -1;
+    const ac = a.charCodeAt(i - 1);
+    const acPrev = i > 1 ? a.charCodeAt(i - 2) : -1;
     cur[0] = i;
     let rowMin = i;
     for (let j = 1; j <= n; j++) {
-      const bc = b.charCodeAt(j - 1) & 127;
-      let v = prev[j - 1] + SUB_COST[ac * 128 + bc];
+      const bc = b.charCodeAt(j - 1);
+      let v = prev[j - 1] + subCost(ac, bc);
       const del = prev[j] + 1;
       if (del < v) v = del;
       const ins = cur[j - 1] + 1;
       if (ins < v) v = ins;
-      if (j > 1 && ac === (b.charCodeAt(j - 2) & 127) && acPrev === bc) {
+      if (j > 1 && ac === b.charCodeAt(j - 2) && acPrev === bc) {
         const swap = prevPrev[j - 2] + 1;
         if (swap < v) v = swap;
       }
@@ -164,7 +182,7 @@ function applyCasing(word: string, casing: Casing): string {
 /** Words we never judge: acronyms, camelCase, anything with digits or symbols. */
 function isJudgeable(word: string): boolean {
   if (word.length < 2) return false;
-  if (!/^[\p{L}']+$/u.test(word)) return false;
+  if (!/^[\p{L}\p{M}']+$/u.test(word)) return false;
   if (/^[^a-z]*[A-Z][^a-z]*[A-Z]/.test(word)) return false; // ALLCAPS, initialisms
   if (/[a-z][A-Z]/.test(word)) return false; // camelCase
   return true;
@@ -187,10 +205,18 @@ export class WordEngine {
   private soundOf: string[][] = [];
   private personal = new Set<string>();
 
+  /**
+   * English gets sound-alike matching (Double Metaphone is English phonetics)
+   * and apostrophe-free contractions; other languages match by spelling alone.
+   */
+  private readonly english: boolean;
+
   constructor(
     ranked: string[],
     private readonly known: SortedWordSet,
+    options: { english?: boolean } = {},
   ) {
+    this.english = options.english ?? true;
     this.ranked = ranked;
     this.alphabetical = [];
     this.index();
@@ -203,6 +229,7 @@ export class WordEngine {
     this.ranked.forEach((word, i) => {
       this.rankOf.set(word, i);
       (this.byLength[word.length] ??= []).push(i);
+      if (!this.english) return;
       const keys = doubleMetaphone(word);
       this.soundOf[i] = keys;
       for (const key of new Set(keys)) {
@@ -225,9 +252,13 @@ export class WordEngine {
   isKnown(word: string): boolean {
     const lower = word.toLowerCase().replace(/’/g, "'");
     if (this.personal.has(lower)) return true;
-    if (CONTRACTIONS[lower]) return false;
+    if (this.english && CONTRACTIONS[lower]) return false;
     if (this.rankOf.has(lower) || this.known.has(lower)) return true;
-    if (CONTRACTION_SPELLINGS.has(lower)) return true;
+    if (this.english && CONTRACTION_SPELLINGS.has(lower)) return true;
+    // Elision in French, Italian and friends: "l'homme", "qu'il", "dell'anno".
+    if (!this.english && /\p{L}'\p{L}/u.test(lower)) {
+      return lower.split("'").every((part) => part.length <= 4 || this.isKnown(part));
+    }
     // Possessives and the odd quoted word: "teacher's", "'cause".
     if (lower.endsWith("'s")) return this.isKnown(lower.slice(0, -2));
     if (lower.startsWith("'") || lower.endsWith("'")) {
@@ -297,10 +328,10 @@ export class WordEngine {
     const maxEdits = bare.length <= 3 ? 1 : 2;
     // Only the primary pronunciation: the alternate one is often so loose
     // ("nolij" → "NL") that it matches half the dictionary.
-    const [sound] = doubleMetaphone(bare);
+    const [sound] = this.english ? doubleMetaphone(bare) : [""];
     const frequency = (rank: number) => -Math.log(rank + 2);
     const firstLetter = (w: string) => (w[0] === bare[0] ? 0.6 : 0);
-    const soundsAlike = (i: number) => !!sound && this.soundOf[i].includes(sound);
+    const soundsAlike = (i: number) => !!sound && !!this.soundOf[i]?.includes(sound);
 
     for (let len = bare.length - maxEdits; len <= bare.length + maxEdits; len++) {
       for (const i of this.byLength[len] ?? []) {
@@ -325,7 +356,7 @@ export class WordEngine {
     // Contractions by their apostrophe-free spelling, wherever the apostrophe
     // went: "dont" and "is'nt" match exactly, "ins't" and "dosen't" closely.
     const apostrophe = lower.includes("'") ? APOSTROPHE_BONUS : 0;
-    for (const [key, form] of Object.entries(CONTRACTIONS)) {
+    for (const [key, form] of this.english ? Object.entries(CONTRACTIONS) : []) {
       if (key === bare) {
         bump(form, 100);
         continue;

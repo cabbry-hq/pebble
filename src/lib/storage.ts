@@ -90,6 +90,7 @@ export const chatgptCredentials = storage.defineItem<ChatgptCredentials | null>(
   { fallback: null },
 );
 
+/** Before Styles: the one System Prompt. Read once, to seed the default Style. */
 export const systemPrompt = storage.defineItem<string>("local:systemPrompt", {
   fallback: DEFAULT_SYSTEM_PROMPT,
 });
@@ -125,3 +126,90 @@ export const instructionHistory = storage.defineItem<string[]>("local:instructio
 });
 
 export const MAX_INSTRUCTION_HISTORY = 20;
+
+// ---- Styles ---------------------------------------------------------------------
+
+/** A named System Prompt. The default one is used unless the Composer or a site picks another. */
+export interface Style {
+  id: string;
+  name: string;
+  prompt: string;
+}
+
+export const DEFAULT_STYLE_ID = "default";
+
+/**
+ * Every Style, the default first. Starts as one Style holding the old single
+ * System Prompt, so a writer's edits from before Styles carry over.
+ */
+export const styles = storage.defineItem<Style[]>("local:styles", {
+  fallback: [{ id: DEFAULT_STYLE_ID, name: "Default", prompt: DEFAULT_SYSTEM_PROMPT }],
+  init: async () => [{ id: DEFAULT_STYLE_ID, name: "Default", prompt: await systemPrompt.getValue() }],
+});
+
+/** The Style used where no site has its own. */
+export const defaultStyleId = storage.defineItem<string>("local:defaultStyleId", {
+  fallback: DEFAULT_STYLE_ID,
+});
+
+/** Pro: a Style per site, by host name. */
+export const siteStyles = storage.defineItem<Record<string, string>>("local:siteStyles", {
+  fallback: {},
+});
+
+// ---- Snippets -------------------------------------------------------------------
+
+/** Text saved under a short name: typing `;name` offers it as a Candidate. */
+export interface Snippet {
+  id: string;
+  /** Letters only, lower case, without the `;`. */
+  trigger: string;
+  text: string;
+}
+
+export const snippets = storage.defineItem<Snippet[]>("local:snippets", { fallback: [] });
+
+// ---- Languages ------------------------------------------------------------------
+
+/** Pro: downloaded word packs in use alongside English, by language code. */
+export const languages = storage.defineItem<string[]>("local:languages", { fallback: [] });
+
+// ---- Pro ------------------------------------------------------------------------
+
+export interface License {
+  paid: boolean;
+  /** Epoch ms. */
+  paidAt?: number | null;
+  email?: string | null;
+  /** Epoch ms of the last answer from the payment service. */
+  checkedAt?: number;
+  /** Set by tests and store screenshots: the payment service is never asked. */
+  source?: "test";
+}
+
+/** The writer's Pebble Pro purchase, as last confirmed. Kept so Pro works offline. */
+export const license = storage.defineItem<License>("local:license", { fallback: { paid: false } });
+
+/** Pro: settings, words, Styles and Snippets follow the writer to every Chrome they sign in to. */
+export const syncEnabled = storage.defineItem<boolean>("local:syncEnabled", { fallback: false });
+
+// ---- Tips -------------------------------------------------------------------------
+
+/** Now and then, a short tip on a site about a feature that would help right there. */
+export const tipsEnabled = storage.defineItem<boolean>("local:tipsEnabled", { fallback: true });
+
+export interface TipLog {
+  /** When each tip was last shown (epoch ms), by tip id. */
+  shown: Record<string, number>;
+  /** How many times each tip was turned down. */
+  declined: Record<string, number>;
+  /** Counters the triggers keep: rewrites applied per site, repeated text… */
+  counts: Record<string, number>;
+}
+
+export const tipLog = storage.defineItem<TipLog>("local:tipLog", {
+  fallback: { shown: {}, declined: {}, counts: {} },
+});
+
+/** A local item with a fallback, for modules that keep their own state. */
+export const storageItem = <T>(key: `local:${string}`, fallback: T) => storage.defineItem<T>(key, { fallback });

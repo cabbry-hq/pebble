@@ -336,7 +336,7 @@ if (want("pages")) {
     await sw.evaluate(() => chrome.storage.local.set({ personalWords: [] }));
     await opts.close();
     const pop = await ctx.newPage();
-    await pop.setViewportSize({ width: 320, height: 330 });
+    await pop.setViewportSize({ width: 340, height: 480 });
     await pop.goto(`chrome-extension://${extId}/popup.html`);
     await wait(800);
     await pop.screenshot({ path: path.join(SHOTS, `21-popup-${theme}.png`) });
@@ -864,6 +864,66 @@ if (want("style")) {
   await page.keyboard.press("Escape");
   await sw.evaluate(() => chrome.storage.local.set({ license: { paid: false }, siteStyles: {} }));
   await page.fill("#ta", "");
+}
+
+if (want("popup")) {
+  // The popup on the test page: On/Off for the site, and (Pro) its own Style.
+  const pageTab = await sw.evaluate(async () => (await chrome.tabs.query({})).find((t) => t.url?.startsWith("http://localhost:8765")));
+  await sw.evaluate(() =>
+    chrome.storage.local.set({
+      disabledSites: [],
+      license: { paid: false },
+      siteStyles: {},
+      styles: [
+        { id: "default", name: "Default", prompt: "Fix grammar" },
+        { id: "casual", name: "Casual", prompt: "Keep it casual" },
+      ],
+    }),
+  );
+  const open = async () => {
+    const pop = await ctx.newPage();
+    await pop.setViewportSize({ width: 340, height: 600 });
+    await pop.addInitScript((t) => {
+      const q = chrome.tabs.query;
+      chrome.tabs.query = async (o) => (o && o.active ? [t] : q(o));
+      // The popup closes itself after opening settings; a test page stays.
+      window.close = () => {};
+    }, pageTab);
+    await pop.goto(`chrome-extension://${extId}/popup.html`);
+    await pop.waitForSelector("main");
+    await wait(300);
+    return pop;
+  };
+  const stored = (k) => sw.evaluate(async (k) => (await chrome.storage.local.get(k))[k], k);
+  const expect = (label, got, want) => {
+    log(`popup ${label}:`, JSON.stringify(got));
+    if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`popup ${label}: expected ${JSON.stringify(want)}`);
+  };
+
+  let pop = await open();
+  expect("host", await pop.locator("#site-label").innerText(), "localhost");
+  await pop.getByRole("tab", { name: "Off" }).click();
+  await wait(200);
+  expect("Off writes the site", await stored("disabledSites"), ["localhost"]);
+  await pop.getByRole("tab", { name: "On" }).click();
+  await wait(200);
+  expect("On clears it", await stored("disabledSites"), []);
+  // Free: no select, a Pro mark instead.
+  expect("free has no Style select", await pop.getByRole("combobox").count(), 0);
+  await pop.close();
+
+  await sw.evaluate(() => chrome.storage.local.set({ license: { paid: true, source: "test" }, rewritesEnabled: true }));
+  pop = await open();
+  await pop.getByRole("combobox", { name: "Style on localhost" }).click();
+  await pop.getByRole("option", { name: "Casual" }).click();
+  await wait(200);
+  expect("Pro picks a Style", await stored("siteStyles"), { localhost: "casual" });
+  await pop.getByRole("combobox", { name: "Style on localhost" }).click();
+  await pop.getByRole("option", { name: "Same as elsewhere" }).click();
+  await wait(200);
+  expect("Same as elsewhere clears it", await stored("siteStyles"), {});
+  await pop.close();
+  await sw.evaluate(() => chrome.storage.local.set({ license: { paid: false } }));
 }
 
 await ctx.close();

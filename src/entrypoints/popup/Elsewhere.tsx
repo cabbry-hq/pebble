@@ -2,7 +2,7 @@ import { browser } from "#imports";
 import { IconArrowUpRight, IconRefresh } from "@tabler/icons-react";
 import { Button } from "@/components/ui/button";
 import type { Place } from "@/lib/here";
-import { cn } from "@/lib/utils";
+import { Scene } from "./Scene";
 
 type Away = Exclude<Place, { kind: "site" } | { kind: "file" }>;
 
@@ -83,45 +83,3 @@ export function Elsewhere({ place }: { place: Away }) {
     </section>
   );
 }
-
-/**
- * A blue tile with a word being typed and the Island under it, running off
- * the tile's right edge: a glimpse of Pebble at work, not a diagram of it.
- */
-function Scene({ typed, words }: { typed: string; words: string[] }) {
-  return (
-    <div
-      aria-hidden
-      className="relative h-[124px] overflow-hidden rounded-[18px] bg-[linear-gradient(135deg,#4F8DF0,#1D3C96)] px-5 pt-[27px]"
-    >
-      <style>{SCENE_CSS}</style>
-      <p className="text-[15px] leading-5 text-white">
-        <span className="border-b-2 border-white/55">{typed}</span>
-        <span className="ml-px inline-block h-[17px] w-[1.5px] translate-y-[3px] bg-white" />
-      </p>
-      <div className="pebble-bar mt-2.5 flex h-10 w-max items-center gap-0.5 rounded-full bg-card p-0.5 text-foreground shadow-[0_10px_24px_-8px_rgb(8_20_63/0.55),0_1px_3px_rgb(8_20_63/0.25)]">
-        {words.map((word, i) => (
-          <span
-            key={word}
-            className={cn(
-              "flex h-9 items-baseline gap-1.5 rounded-full px-3 pt-[11px] leading-none whitespace-nowrap",
-              i === 0 && "bg-primary text-white",
-            )}
-          >
-            <span className={cn("text-[11px] tabular-nums", i === 0 ? "text-white/80" : "text-muted-foreground/75")}>
-              {i + 1}
-            </span>
-            <span className="text-[15px]">{word}</span>
-          </span>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-// Transform and opacity only: the Island rises into place once, as it does at a caret.
-const SCENE_CSS = `
-.pebble-bar { transform-origin: 0 0; animation: pebble-bar .5s cubic-bezier(.23,1,.32,1) .08s both; }
-@keyframes pebble-bar { from { opacity: 0; transform: translateY(5px) scale(.97); } }
-@media (prefers-reduced-motion: reduce) { .pebble-bar { animation: none; } }
-`;

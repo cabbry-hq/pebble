@@ -1,38 +1,42 @@
 import { browser } from "#imports";
-import { IconSettings } from "@tabler/icons-react";
-import { useEffect, useId, useState } from "react";
+import { IconArrowRight, IconSettings, IconWorld } from "@tabler/icons-react";
+import { useEffect, useId, useState, type ReactNode } from "react";
+import { ProBadge } from "@/components/pro";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { useAiStatus } from "@/lib/ai/use-ai-status";
 import { type Place, placeOf } from "@/lib/here";
 import { chargeKeyLabel } from "@/lib/keys";
+import { request } from "@/lib/messages";
+import { PRICE, usePro } from "@/lib/pro";
 import * as settings from "@/lib/storage";
 import { useStored } from "@/lib/use-stored";
 import { cn } from "@/lib/utils";
 import { Elsewhere } from "./Elsewhere";
+import { Scene } from "./Scene";
 
-const openSettings = () => {
-  void browser.runtime.openOptionsPage();
+/** Opens a settings page in a tab, or the settings home without a path. */
+const openSettings = (path?: string) => {
+  void request("options:open", path ? { path } : null);
   window.close();
 };
 
 export default function App() {
   const [place, setPlace] = useState<Place | undefined>(undefined);
+  const [icon, setIcon] = useState<string | undefined>(undefined);
   const [sites, setSites] = useStored(settings.disabledSites);
-  const [chargeKey] = useStored(settings.chargeKey);
   const [candidates, setCandidates] = useStored(settings.candidatesEnabled);
   const [rewrites, setRewrites] = useStored(settings.rewritesEnabled);
-  const status = useAiStatus();
-  const spellingId = useId();
-  const aiId = useId();
+  const pro = usePro();
 
   useEffect(() => {
-    void browser.tabs
-      .query({ active: true, currentWindow: true })
-      .then(([tab]) => placeOf(tab ?? {}))
-      .then(setPlace);
+    void browser.tabs.query({ active: true, currentWindow: true }).then(async ([tab]) => {
+      setIcon(tab?.favIconUrl);
+      setPlace(await placeOf(tab ?? {}));
+    });
   }, []);
 
   const host = place?.kind === "site" ? place.host : null;
@@ -45,151 +49,256 @@ export default function App() {
   };
 
   // Asking the tab takes a moment; showing the wrong screen first would flash.
-  if (!place) return null;
+  if (!place || pro === undefined) return null;
 
   return (
-    <main className="flex w-[320px] flex-col gap-3 p-3.5">
-      <header className="flex items-center justify-between pl-0.5">
-        <h1 className="flex items-center gap-2 text-[14px] font-semibold tracking-[-0.01em]">
-          <img src="/icon/32.png" alt="" className="size-5" />
-          Pebble
-        </h1>
-        <Button variant="ghost" size="icon-sm" aria-label="Settings" className="-mr-1 text-muted-foreground" onClick={openSettings}>
-          <IconSettings stroke={1.75} />
-        </Button>
-      </header>
+    <main className="flex w-[340px] flex-col">
+      <div className="flex flex-col gap-3 p-3.5 pb-3">
+        <header className="flex h-7 items-center justify-between pl-0.5">
+          <h1 className="flex items-center gap-2 text-[14px] font-semibold tracking-[-0.01em]">
+            <img src="/icon/32.png" alt="" className="size-5" />
+            Pebble
+            {pro && <ProBadge />}
+          </h1>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Settings"
+            className="-mr-1 text-muted-foreground"
+            onClick={() => openSettings()}
+          >
+            <IconSettings stroke={1.75} />
+          </Button>
+        </header>
 
-      {works ? (
-        <Stage live={on && spelling} reason={!on ? "Off on this site" : !spelling ? "Spelling suggestions are off" : null} />
-      ) : (
-        <Elsewhere place={place} />
-      )}
+        {works ? (
+          <Scene
+            before="I want more"
+            typed="nolij"
+            words={["knowledge", "knowledgeable", "knowledgeably"]}
+            reason={!on ? "Off on this site" : !spelling ? "Spelling suggestions are off" : null}
+          />
+        ) : (
+          <Elsewhere place={place} />
+        )}
 
-      {/* A local file works, but has no site to turn off. */}
-      {host && (
-        <section className="flex flex-col gap-1.5" aria-labelledby="site-label">
-          <span id="site-label" className="truncate px-0.5 text-[12px] text-muted-foreground">
-            On <span className="font-medium text-foreground">{host}</span>
-          </span>
-          <Tabs variant="segment" value={on ? "on" : "off"} onValueChange={(v) => setOn(v === "on")}>
-            <TabsList aria-labelledby="site-label" className="flex w-full rounded-xl bg-muted p-[3px] *:flex-1">
-              <TabsTrigger
-                value="on"
-                disabled={!sites}
-                className={SEGMENT}
-                indicatorClassName={cn(INDICATOR, "bg-emerald-700")}
-              >
-                On here
-              </TabsTrigger>
-              <TabsTrigger
-                value="off"
-                disabled={!sites}
-                className={SEGMENT}
-                indicatorClassName={cn(INDICATOR, "bg-red-600")}
-              >
-                Off here
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
-        </section>
-      )}
-
-      <div className={cn("flex flex-col gap-3 px-0.5 pt-1", !works && "border-t border-border pt-3.5")}>
-        <div className="flex items-center justify-between gap-3">
-          <label htmlFor={spellingId} className="flex min-w-0 flex-col">
-            <span className="text-[13.5px] font-medium">Spelling suggestions</span>
-            <span className="truncate text-[12px] text-muted-foreground">While you type</span>
-          </label>
-          <Switch id={spellingId} checked={spelling} onCheckedChange={setCandidates} />
-        </div>
-
-        <div className="flex items-center justify-between gap-3">
-          <label htmlFor={aiId} className="flex min-w-0 flex-col">
-            <span className="text-[13.5px] font-medium">AI rewrites</span>
-            <span className="flex min-w-0 items-center gap-1 text-[12px] text-muted-foreground">
-              {status === null ? (
-                "Checking…"
-              ) : status.ready ? (
-                <>
-                  <span className="truncate">{status.model}</span>
-                  <span aria-hidden>·</span>
-                  <span className="shrink-0">hold</span>
-                  <Kbd className="h-[18px] min-w-[18px] px-1 text-[11px]">{chargeKeyLabel(chargeKey ?? "Alt")}</Kbd>
-                </>
-              ) : (
-                <span className="truncate">{status.reason}</span>
-              )}
-            </span>
-          </label>
-          {status && !status.ready && rewrites !== false ? (
-            <Button size="sm" onClick={openSettings}>
-              Set up
-            </Button>
-          ) : (
-            <Switch id={aiId} checked={rewrites ?? true} onCheckedChange={setRewrites} />
-          )}
-        </div>
+        {/* A local file works, but has no site to turn off. */}
+        {host && <SiteRow host={host} icon={icon} on={on} ready={!!sites} onChange={setOn} />}
       </div>
+
+      <div className="flex flex-col border-t border-border px-4 py-1">
+        <SwitchRow
+          label="Spelling suggestions"
+          hint="While you type"
+          checked={spelling}
+          onChange={setCandidates}
+        />
+        <RewritesRow on={rewrites ?? true} onChange={setRewrites} />
+        {host && (rewrites ?? true) && <StyleRow host={host} pro={pro} />}
+      </div>
+
+      {!pro && (
+        <button
+          type="button"
+          onClick={() => openSettings("/pro")}
+          className="group flex items-center gap-3 border-t border-border bg-muted/50 px-4 py-3 text-left outline-none transition-[background-color] duration-150 hover:bg-muted focus-visible:bg-muted dark:bg-white/[0.02] dark:hover:bg-white/[0.05]"
+        >
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="flex items-baseline gap-2">
+              <span className="text-[13px] font-medium">Pebble Pro</span>
+              <span className="text-[12px] text-muted-foreground tabular-nums">{PRICE} once</span>
+            </span>
+            <span className="truncate text-[12px] text-muted-foreground">A Style per site, sync and 18 languages</span>
+          </span>
+          <IconArrowRight
+            aria-hidden
+            className="size-4 shrink-0 text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5"
+            stroke={1.75}
+          />
+        </button>
+      )}
     </main>
   );
 }
 
-const SEGMENT = "flex-1 w-full rounded-[9px] py-[7px] text-[12.5px] disabled:pointer-events-none disabled:opacity-50";
-const INDICATOR = "rounded-[9px] shadow-[0_1px_2px_rgb(0_0_0/0.18)]";
-
-/**
- * A still of the Island on a typo, so the popup shows what Pebble does rather
- * than describing it. It dims when Pebble won't show up here.
- */
-function Stage({ live, reason }: { live: boolean; reason: string | null }) {
+/** The site, and whether Pebble shows up on it. */
+function SiteRow({
+  host,
+  icon,
+  on,
+  ready,
+  onChange,
+}: {
+  host: string;
+  icon?: string;
+  on: boolean;
+  ready: boolean;
+  onChange: (on: boolean) => void;
+}) {
+  const [broken, setBroken] = useState(false);
   return (
-    <div aria-hidden className="flex h-[112px] flex-col gap-2.5 rounded-[18px] bg-muted px-3.5 pt-4">
-      <p className="text-[15px] leading-5">
-        I want more{" "}
-        <span
-          className={cn(
-            "border-b-2 transition-[border-color] duration-200",
-            live ? "border-primary" : "border-transparent",
-          )}
-        >
-          nolij
-        </span>
-        <span className="ml-px inline-block h-[17px] w-[1.5px] translate-y-[3px] bg-foreground" />
-      </p>
-      <div className="relative">
-        <div
-          className={cn(
-            "flex h-10 w-fit items-center gap-0.5 rounded-full bg-card p-0.5 shadow-[0_8px_20px_-6px_rgb(0_0_0/0.2),0_1px_3px_rgb(0_0_0/0.1)] ring-1 ring-foreground/[0.08]",
-            "origin-top-left transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]",
-            live ? "opacity-100" : "translate-y-1 scale-[0.97] opacity-0",
-          )}
-        >
-          <Candidate n={1} word="knowledge" picked />
-          <Candidate n={2} word="knowledgeable" />
-        </div>
-        <span
-          className={cn(
-            "absolute top-2.5 left-0.5 text-[12.5px] text-muted-foreground transition-opacity duration-200",
-            !live && reason ? "opacity-100" : "opacity-0",
-          )}
-        >
-          {reason}
-        </span>
-      </div>
+    <section className="flex h-9 items-center gap-2.5 pl-0.5" aria-labelledby="site-label">
+      <span className="grid size-5 shrink-0 place-items-center overflow-hidden rounded-[5px] bg-muted text-muted-foreground">
+        {icon && !broken ? (
+          <img src={icon} alt="" className="size-4" onError={() => setBroken(true)} />
+        ) : (
+          <IconWorld className="size-3.5" stroke={1.75} />
+        )}
+      </span>
+      <span id="site-label" className="min-w-0 flex-1 truncate text-[13.5px] font-medium">
+        {host}
+      </span>
+      <Tabs variant="segment" value={on ? "on" : "off"} onValueChange={(v) => onChange(v === "on")}>
+        <TabsList aria-label={`Pebble on ${host}`} className="flex shrink-0 rounded-[9px] bg-muted p-[3px]">
+          {(["on", "off"] as const).map((v) => (
+            <TabsTrigger
+              key={v}
+              value={v}
+              disabled={!ready}
+              className="gap-1.5 rounded-[7px] px-2.5 py-1 text-[12.5px] disabled:pointer-events-none disabled:opacity-50 [&>[data-tabs-label]]:text-foreground"
+              indicatorClassName="rounded-[7px] bg-background shadow-[0_1px_2px_rgb(0_0_0/0.12),0_0_0_0.5px_rgb(0_0_0/0.06)] dark:bg-secondary"
+            >
+              <span
+                aria-hidden
+                className={cn(
+                  "size-1.5 rounded-full",
+                  v === "on" ? "bg-emerald-500" : "bg-muted-foreground/60",
+                  (v === "on") !== on && "opacity-40",
+                )}
+              />
+              {v === "on" ? "On" : "Off"}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
+    </section>
+  );
+}
+
+function Row({ label, hint, htmlFor, children }: { label: string; hint: ReactNode; htmlFor?: string; children: ReactNode }) {
+  const Label = htmlFor ? "label" : "div";
+  return (
+    <div className="flex min-h-[52px] items-center justify-between gap-3 py-2">
+      <Label htmlFor={htmlFor} className="flex min-w-0 flex-col">
+        <span className="text-[13.5px] font-medium">{label}</span>
+        <span className="flex min-w-0 items-center gap-1 text-[12px] text-muted-foreground">{hint}</span>
+      </Label>
+      {children}
     </div>
   );
 }
 
-function Candidate({ n, word, picked }: { n: number; word: string; picked?: boolean }) {
+function SwitchRow({
+  label,
+  hint,
+  checked,
+  onChange,
+}: {
+  label: string;
+  hint: ReactNode;
+  checked: boolean;
+  onChange: (on: boolean) => void;
+}) {
+  const id = useId();
   return (
-    <span
-      className={cn(
-        "flex h-9 items-baseline gap-1.5 rounded-full px-3 pt-[11px] leading-none",
-        picked && "bg-primary text-white",
+    <Row label={label} hint={<span className="truncate">{hint}</span>} htmlFor={id}>
+      <Switch id={id} checked={checked} onCheckedChange={onChange} />
+    </Row>
+  );
+}
+
+function RewritesRow({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
+  const status = useAiStatus();
+  const [chargeKey] = useStored(settings.chargeKey);
+  const id = useId();
+  const hint =
+    status === null ? (
+      "Checking…"
+    ) : status.ready ? (
+      <>
+        <span className="truncate">{status.model}</span>
+        <span aria-hidden>·</span>
+        <span className="shrink-0">hold</span>
+        <Kbd className="h-[18px] min-w-[18px] px-1 text-[11px]">{chargeKeyLabel(chargeKey ?? "Alt")}</Kbd>
+      </>
+    ) : (
+      <span className="truncate">{status.reason}</span>
+    );
+  return (
+    <Row label="AI rewrites" hint={hint} htmlFor={id}>
+      {status && !status.ready && on ? (
+        <Button size="sm" variant="outline" onClick={() => openSettings("/ai")}>
+          Set up
+        </Button>
+      ) : (
+        <Switch id={id} checked={on} onCheckedChange={onChange} />
       )}
+    </Row>
+  );
+}
+
+const SAME = "__same";
+
+/** Pro: the Style rewrites use on this site. Free: a way to find out. */
+function StyleRow({ host, pro }: { host: string; pro: boolean }) {
+  const [styles] = useStored(settings.styles);
+  const [defaultId] = useStored(settings.defaultStyleId);
+  const [siteStyles, setSiteStyles] = useStored(settings.siteStyles);
+  if (!styles || !siteStyles) return null;
+
+  const fallback = styles.find((s) => s.id === defaultId) ?? styles[0];
+  const sameLabel = `Same as elsewhere`;
+
+  if (!pro) {
+    return (
+      <Row label="Style here" hint={<span className="truncate">A Style just for {host}</span>}>
+        <button
+          type="button"
+          onClick={() => openSettings("/pro")}
+          className="shrink-0 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          aria-label="Style per site is part of Pebble Pro"
+        >
+          <ProBadge className="h-6 px-2 text-[12px]" />
+        </button>
+      </Row>
+    );
+  }
+
+  const current = styles.some((s) => s.id === siteStyles[host]) ? siteStyles[host]! : SAME;
+  const items = {
+    [SAME]: sameLabel,
+    ...Object.fromEntries(styles.map((s) => [s.id, s.name || "Untitled"])),
+  };
+  const choose = (id: string | null) => {
+    if (!id) return;
+    const next = { ...siteStyles };
+    if (id === SAME) delete next[host];
+    else next[host] = id;
+    setSiteStyles(next);
+  };
+
+  return (
+    <Row
+      label="Style here"
+      hint={
+        <span className="truncate">
+          {current === SAME ? `${fallback?.name || "Default"}, as elsewhere` : `Only on ${host}`}
+        </span>
+      }
     >
-      <span className={cn("text-[11px] tabular-nums", picked ? "text-white/80" : "text-muted-foreground/75")}>{n}</span>
-      <span className="text-[15px]">{word}</span>
-    </span>
+      <Select value={current} onValueChange={choose} items={items}>
+        <SelectTrigger size="sm" className="w-[132px] text-[13px]" aria-label={`Style on ${host}`}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={SAME}>{sameLabel}</SelectItem>
+          {styles.map((s) => (
+            <SelectItem key={s.id} value={s.id}>
+              {s.name || "Untitled"}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </Row>
   );
 }

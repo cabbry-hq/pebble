@@ -285,6 +285,9 @@ function CloseAfterGroup() {
 
 // ---- System Prompt -------------------------------------------------------------
 
+/** Typing pauses this long before the System Prompt is saved. */
+const SAVE_AFTER_MS = 300;
+
 function PromptGroup() {
   const [prompt, setPrompt] = useStored(settings.systemPrompt);
   const [draft, setDraft] = useState<string | null>(null);
@@ -297,7 +300,7 @@ function PromptGroup() {
     timer.current = window.setTimeout(() => {
       setPrompt(next);
       setDraft(null);
-    }, 400);
+    }, SAVE_AFTER_MS);
   };
   return (
     <Group

@@ -136,7 +136,8 @@ export function Demo() {
           done.push(rewrite);
         }
         setIsland({ kind: "rewrites", rewrites: REWRITES, original: rough, highlight: 0 });
-        await sleep(1700);
+        // Long enough to read the three rewrites before one is taken.
+        await sleep(3400);
         await press("enter");
         setIsland(HIDDEN);
         setText(REWRITES[0]!);
@@ -156,7 +157,7 @@ export function Demo() {
         ref={field}
         role="img"
         aria-label="Animated demo: a misspelled word is fixed with Tab and Enter, then holding a key turns a sentence into three rewrites."
-        className="h-[208px] rounded-2xl bg-background px-4 py-3.5 text-[16px] leading-6 ring-1 ring-foreground/[0.09] dark:bg-muted/40"
+        className="-mx-6 h-[208px] border-y border-border px-6 py-4 text-[16px] leading-6 sm:-mx-8 sm:px-8"
       >
         <span aria-hidden>
           {text}
@@ -166,7 +167,7 @@ export function Demo() {
           />
         </span>
       </div>
-      <div aria-hidden className="flex flex-wrap items-center gap-x-5 gap-y-2 px-1 text-[13px] text-muted-foreground">
+      <div aria-hidden className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px] text-muted-foreground">
         <span className="flex items-center gap-1.5">
           <KeyCaps hotkey="Tab" capClassName={cn("transition-[background-color,color,border-color] duration-150", pressed === "tab" && CAP_DOWN)} />
           <span>then</span>

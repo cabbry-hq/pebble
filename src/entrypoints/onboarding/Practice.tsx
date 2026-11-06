@@ -21,8 +21,12 @@ export function Practice({ placeholder }: { placeholder: string }) {
     const id = window.setTimeout(() => field.current?.focus(), 250);
     return () => {
       window.clearTimeout(id);
-      root.unmount();
-      host.remove();
+      // Unmounting a root synchronously from inside this page's own commit
+      // makes React warn; the next task is soon enough.
+      window.setTimeout(() => {
+        root.unmount();
+        host.remove();
+      });
     };
   }, []);
 
@@ -33,7 +37,7 @@ export function Practice({ placeholder }: { placeholder: string }) {
       placeholder={placeholder}
       spellCheck={false}
       rows={4}
-      className="w-full resize-none rounded-2xl bg-background px-4 py-3.5 text-[16px] leading-6 ring-1 ring-foreground/[0.12] outline-none transition-[box-shadow] duration-150 placeholder:text-muted-foreground focus:ring-2 focus:ring-ring dark:bg-muted/40"
+      className="-mx-6 block w-[calc(100%+3rem)] resize-none border-y border-border bg-transparent px-6 py-4 text-[16px] leading-6 outline-none transition-[border-color] duration-150 placeholder:text-muted-foreground focus:border-ring sm:-mx-8 sm:w-[calc(100%+4rem)] sm:px-8"
     />
   );
 }

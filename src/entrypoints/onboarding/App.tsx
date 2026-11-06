@@ -9,6 +9,7 @@ import {
 } from "@tabler/icons-react";
 import { animate, AnimatePresence, motion, useReducedMotion, type AnimationPlaybackControls } from "motion/react";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { SharedLayoutBg } from "@/components/motion/shared-layout-bg";
 import { ModelPicker } from "@/components/model-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -60,7 +61,8 @@ export function App() {
       <header className="grid grid-cols-[1fr_auto_1fr] items-center gap-4 px-5 py-5 sm:px-8 sm:py-6">
         <span className="flex items-center gap-2.5 text-[15px] font-semibold tracking-[-0.01em]">
           <img src="/icon/96.png" alt="" className="size-6" />
-          Pebble
+          {/* On a phone the progress needs the room; the icon stays. */}
+          <span className="max-sm:sr-only">Pebble</span>
         </span>
         <Progress count={steps.length} index={index} />
         {/* Hidden, not removed, on the last step: the header keeps its height. */}
@@ -76,7 +78,7 @@ export function App() {
 
       <main className="flex flex-1 justify-center px-4 pt-[min(10vh,88px)] pb-16">
         <div className="h-fit w-full max-w-[528px] rounded-[28px] bg-card p-6 shadow-[0_30px_60px_-20px_rgb(20_30_70/0.25),0_4px_12px_-4px_rgb(0_0_0/0.08),0_0_0_1px_rgb(0_0_0/0.05)] sm:p-8 dark:shadow-[0_30px_60px_-20px_rgb(0_0_0/0.6),0_0_0_1px_rgb(255_255_255/0.08)]">
-          <AutoHeight>
+          <AutoHeight className="-mx-6 px-6 sm:-mx-8 sm:px-8">
             <AnimatePresence mode="wait" initial={false}>
               <motion.section
                 key={step}
@@ -215,8 +217,9 @@ function AiStep({ onCommit }: { onCommit: () => void }) {
 
 const AI_LEAD = "Hold a key in any text box and Pebble offers three rewrites of what you wrote. Spelling help works either way.";
 
+/** The chosen answer's details, on the card itself under a hairline. */
 function Panel({ children }: { children: ReactNode }) {
-  return <div className="mt-3 flex flex-col gap-3 rounded-2xl bg-muted/70 p-4 text-[13.5px] leading-5">{children}</div>;
+  return <div className="mt-5 flex flex-col gap-3 border-t border-border pt-5 text-[13.5px] leading-5">{children}</div>;
 }
 
 function ChatgptPanel() {
@@ -296,7 +299,6 @@ function OpenRouterPanel() {
           autoComplete="off"
           spellCheck={false}
           placeholder="sk-or-…"
-          className="bg-background"
           value={draft ?? key ?? ""}
           onChange={(e) => setDraft(e.target.value)}
           onBlur={() => {
@@ -310,7 +312,7 @@ function OpenRouterPanel() {
       {key && (
         <div className="flex flex-col gap-1.5">
           <span className="font-medium">Model</span>
-          <ModelPicker provider="openrouter" value={model ?? null} onChange={setModel} className="w-full bg-background" />
+          <ModelPicker provider="openrouter" value={model ?? null} onChange={setModel} className="w-full" />
         </div>
       )}
     </Panel>
@@ -466,59 +468,74 @@ function Choices<T extends string>({
     refs.current[i]?.focus();
   };
 
+  // The picked answer sits on one primary pill that slides between rows.
   return (
-    <div role="radiogroup" aria-labelledby={labelledBy} className="mt-6 flex flex-col gap-1.5">
+    <SharedLayoutBg
+      role="radiogroup"
+      aria-labelledby={labelledBy}
+      activeKey={value}
+      inset={0}
+      fade="opacity"
+      pillClassName="bg-primary dark:bg-[oklch(0.52_0.2_259)]"
+      className="mt-6 gap-1.5"
+    >
       {options.map((o, i) => {
         const on = o.value === value;
         return (
-          <button
-            key={o.value}
-            ref={(el) => {
-              refs.current[i] = el;
-            }}
-            type="button"
-            role="radio"
-            aria-checked={on}
-            tabIndex={on ? 0 : -1}
-            onClick={() => onChange(o.value)}
-            onKeyDown={(e) => {
-              if (e.key === "ArrowDown" || e.key === "ArrowRight") {
-                e.preventDefault();
-                move(i, 1);
-              } else if (e.key === "ArrowUp" || e.key === "ArrowLeft") {
-                e.preventDefault();
-                move(i, -1);
-              } else if (e.key === "Enter") {
-                e.preventDefault();
-                onChange(o.value);
-                onCommit();
-              }
-            }}
-            className={cn(
-              "flex min-h-12 items-center gap-3.5 rounded-2xl px-3.5 py-2.5 text-left text-[15px] outline-none",
-              "transition-[background-color,color] duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
-              on ? "bg-primary text-primary-foreground dark:bg-[oklch(0.52_0.2_259)]" : "hover:bg-muted",
-            )}
-          >
-            <span
-              aria-hidden
+          <div key={o.value}>
+            <button
+              ref={(el) => {
+                refs.current[i] = el;
+              }}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              tabIndex={on ? 0 : -1}
+              onClick={() => onChange(o.value)}
+              onKeyDown={(e) => {
+                if (e.key === "ArrowDown" || e.key === "ArrowRight") {
+                  e.preventDefault();
+                  move(i, 1);
+                } else if (e.key === "ArrowUp" || e.key === "ArrowLeft") {
+                  e.preventDefault();
+                  move(i, -1);
+                } else if (e.key === "Enter") {
+                  e.preventDefault();
+                  onChange(o.value);
+                  onCommit();
+                }
+              }}
               className={cn(
-                "grid size-6 shrink-0 place-items-center rounded-lg text-[12px] font-semibold tabular-nums transition-[background-color,color] duration-150",
-                on ? "bg-white/20 text-primary-foreground" : "bg-muted text-muted-foreground",
+                "flex min-h-12 w-full items-center gap-3 rounded-2xl px-4 py-2.5 text-left text-[15px] outline-none",
+                "transition-[background-color,color] duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card",
+                on ? "text-primary-foreground" : "hover:bg-muted",
               )}
             >
-              {i + 1}
-            </span>
-            <span className="min-w-0 flex-1 font-medium">{o.label}</span>
-            {o.hint && (
-              <span className={cn("shrink-0 text-right text-[12.5px]", on ? "text-primary-foreground/85" : "text-muted-foreground")}>
-                {o.hint}
+              <span
+                aria-hidden
+                className={cn(
+                  "w-3 shrink-0 text-[13px] tabular-nums transition-[color] duration-150",
+                  on ? "text-primary-foreground/85" : "text-muted-foreground",
+                )}
+              >
+                {i + 1}
               </span>
-            )}
-          </button>
+              <span className="min-w-0 flex-1 font-medium">{o.label}</span>
+              {o.hint && (
+                <span
+                  className={cn(
+                    "shrink-0 text-right text-[12.5px] transition-[color] duration-150",
+                    on ? "text-primary-foreground/85" : "text-muted-foreground",
+                  )}
+                >
+                  {o.hint}
+                </span>
+              )}
+            </button>
+          </div>
         );
       })}
-    </div>
+    </SharedLayoutBg>
   );
 }
 
@@ -526,7 +543,7 @@ function Choices<T extends string>({
  * The card follows its content's height with a short spring on the outer box
  * (the card is its own layer; nothing else on the page reflows with it).
  */
-function AutoHeight({ children }: { children: ReactNode }) {
+function AutoHeight({ children, className }: { children: ReactNode; className?: string }) {
   const outer = useRef<HTMLDivElement>(null);
   const inner = useRef<HTMLDivElement>(null);
   const reduce = useReducedMotion();
@@ -552,7 +569,7 @@ function AutoHeight({ children }: { children: ReactNode }) {
   }, [reduce]);
   return (
     // clip, with a margin: focus rings on the edge rows stay whole.
-    <div ref={outer} className="[overflow-clip-margin:8px] overflow-clip">
+    <div ref={outer} className={cn("[overflow-clip-margin:8px] overflow-clip", className)}>
       <div ref={inner}>{children}</div>
     </div>
   );

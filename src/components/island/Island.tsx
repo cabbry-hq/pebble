@@ -22,6 +22,7 @@ import {
   AnimatePresence,
   motion,
   MotionConfig,
+  motionValue,
   useIsPresent,
   useMotionValue,
   useReducedMotion,
@@ -97,7 +98,7 @@ export function Island({ controller }: { controller: IslandController }) {
   const [session, setSession] = useState({ id: 0, visible: false });
   if (visible !== session.visible) {
     // React's "adjust state while rendering". The new session's shell opens at
-    // its content's size (setIsland) instead of springing from the last one.
+    // its content's size (measure) instead of springing from the last one.
     setSession({ id: visible ? session.id + 1 : session.id, visible });
   }
 
@@ -108,8 +109,11 @@ export function Island({ controller }: { controller: IslandController }) {
   useEffect(() => {
     prevKind.current = state.kind;
   }, [state.kind]);
-  const typingRef = useRef(typing);
-  typingRef.current = typing;
+  // Reduced motion snaps the shape too.
+  const reduceMotion = useReducedMotion();
+  const instant = typing || !!reduceMotion;
+  const instantRef = useRef(instant);
+  instantRef.current = instant;
 
   const anchorRef = useRef(controller.anchor);
   anchorRef.current = controller.anchor;
@@ -160,34 +164,45 @@ export function Island({ controller }: { controller: IslandController }) {
     });
   }, [visible, onViewportChange, update]);
 
+  const sizer = useRef<HTMLDivElement | null>(null);
+  // Per session, like setIsland: the Island leaving detaches its sizer after
+  // the next one has attached, and a plain ref would be nulled then, freezing
+  // the new shell mid-spring.
+  const setSizer = useMemo(() => {
+    let mine: HTMLDivElement | null = null;
+    return (el: HTMLDivElement | null) => {
+      if (el) sizer.current = mine = el;
+      else if (sizer.current === mine) sizer.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one per session
+  }, [session.id]);
+
+  // The shell's size lives in motion values, one pair per session: springs and
+  // instant jumps go through the same values, so a jump can't be overwritten by
+  // a spring it interrupted, and the exiting shell keeps its own size.
+  const size = useMemo(
+    () => ({ width: motionValue(0), height: motionValue(0) }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one per session
+    [session.id],
+  );
+  const sizeRef = useRef(size);
+  sizeRef.current = size;
+  const shellSize = useRef<{ width: number; height: number } | null>(null);
   /**
    * The Island is itself the popover: it lives in the top layer (above every
    * z-index and the page's own dialogs) and its backdrop-filter can see the page.
    * One callback per session, so the previous Island finishing its exit can't
    * unregister the one that just appeared.
    */
-  const sizer = useRef<HTMLDivElement>(null);
-  const shell = useRef<HTMLElement | null>(null);
-  const shellSize = useRef<{ width: number; height: number } | null>(null);
-  const resizing = useRef<{ stop(): void } | null>(null);
   const setIsland = useMemo(() => {
     let mine: HTMLElement | null = null;
     return (el: HTMLDivElement | null) => {
       if (el) {
         mine = el;
-        shell.current = el;
-        resizing.current?.stop();
-        resizing.current = null;
         shellSize.current = null;
-        // Open at the content's natural size (the sizer is attached before this
-        // parent ref), so the first frame is already the right shape.
-        const content = sizer.current;
-        if (content) {
-          shellSize.current = { width: content.offsetWidth, height: content.offsetHeight };
-          el.style.width = `${shellSize.current.width}px`;
-          el.style.height = `${shellSize.current.height}px`;
-        }
         refs.setFloating(el);
+        // Open before anything measures: a closed popover is display:none and
+        // its content measures 0×0.
         try {
           if (!el.matches(":popover-open")) el.showPopover();
         } catch {
@@ -195,30 +210,28 @@ export function Island({ controller }: { controller: IslandController }) {
         }
       } else if (refs.floating.current === mine) {
         refs.setFloating(null);
-        if (shell.current === mine) shell.current = null;
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- one per session
   }, [refs, session.id]);
 
-  // Natural size of the current content. The shell springs to it, written
-  // straight to the element: no React render per size change.
+  // Natural size of the current content. The shell opens at it, follows it
+  // instantly while typing and springs to it otherwise; no React render per change.
   const measure = useCallback(() => {
     const content = sizer.current;
-    const el = shell.current;
-    if (!content || !el) return;
+    if (!content) return;
     const width = content.offsetWidth;
     const height = content.offsetHeight;
     const prev = shellSize.current;
     if (prev && prev.width === width && prev.height === height) return;
     shellSize.current = { width, height };
-    resizing.current?.stop();
-    resizing.current = null;
-    if (!prev || typingRef.current) {
-      el.style.width = `${width}px`;
-      el.style.height = `${height}px`;
+    const { width: w, height: h } = sizeRef.current;
+    if (!prev || instantRef.current) {
+      w.jump(width);
+      h.jump(height);
     } else {
-      resizing.current = animate(el, { width, height }, SHELL_SPRING);
+      animate(w, width, SHELL_SPRING);
+      animate(h, height, SHELL_SPRING);
     }
   }, []);
   // Synchronous: measured before paint on every render, so the shell never shows
@@ -263,6 +276,8 @@ export function Island({ controller }: { controller: IslandController }) {
             }}
             style={{
               borderRadius: RADIUS,
+              width: size.width,
+              height: size.height,
               left: Math.round(x ?? 0),
               ...edge,
               transformOrigin: above ? "0% 100%" : "0% 0%",
@@ -283,7 +298,7 @@ export function Island({ controller }: { controller: IslandController }) {
             onPointerDownCapture={stopFake}
           >
             {/* Anchored to the edge nearest the text, so content unfurls away from it. */}
-            <div ref={sizer} className={cn("left-0 absolute w-max", above ? "bottom-0" : "top-0")}>
+            <div ref={setSizer} className={cn("left-0 absolute w-max", above ? "bottom-0" : "top-0")}>
               <AnimatePresence initial={false}>
                 <Slot key={viewKey(state)} above={above}>
                   <View controller={controller} />

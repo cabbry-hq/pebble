@@ -8,7 +8,7 @@ export type IslandState =
       kind: "candidates";
       word: WordAtCaret;
       candidates: Candidate[];
-      /** -1 until Pick Mode starts. */
+      /** -1 until Pick Mode starts (0 from the start with "Select the first suggestion"). */
       highlight: number;
       picking: boolean;
     }
@@ -22,7 +22,14 @@ export type IslandState =
       writing: boolean;
     }
   | { kind: "generating"; rewrites: string[]; original: string }
-  | { kind: "rewrites"; rewrites: string[]; original: string; highlight: number }
+  | {
+      kind: "rewrites";
+      rewrites: string[];
+      original: string;
+      highlight: number;
+      /** The Rewrite last applied while the list stayed open (in the text, or copied). */
+      applied?: number;
+    }
   | { kind: "connect"; reason: string }
   | { kind: "message"; text: string; tone: "error" | "info" };
 

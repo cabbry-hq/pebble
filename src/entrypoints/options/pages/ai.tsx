@@ -37,6 +37,7 @@ export function AiPage() {
       )}
       <ModelGroup />
       <DisplayGroup />
+      <CloseAfterGroup />
       <PromptGroup />
     </>
   );
@@ -248,6 +249,36 @@ function DisplayGroup() {
       <Row htmlFor={id} label="Highlight what changed" hint="Marks the words each rewrite changed from your text.">
         <Switch id={id} checked={highlight ?? true} onCheckedChange={setHighlight} />
       </Row>
+    </Group>
+  );
+}
+
+const CLOSE_AFTER: { mode: settings.WritingMode; label: string }[] = [
+  { mode: "replace", label: "Replacing your text" },
+  { mode: "insert", label: "Inserting at the caret" },
+  { mode: "copy", label: "Copying" },
+];
+
+function CloseAfterGroup() {
+  const [closeAfter, setCloseAfter] = useStored(settings.closeRewritesAfter);
+  const id = useId();
+  const on = closeAfter ?? [];
+  return (
+    <Group
+      title="Close the rewrites after"
+      description="Left off, the rewrites stay open after you use one, so you can try another in its place. Esc or a click outside closes them."
+    >
+      {CLOSE_AFTER.map(({ mode, label }) => (
+        <Row key={mode} htmlFor={`${id}-${mode}`} label={label}>
+          <Switch
+            id={`${id}-${mode}`}
+            checked={on.includes(mode)}
+            onCheckedChange={(checked) =>
+              setCloseAfter(checked ? [...on.filter((m) => m !== mode), mode] : on.filter((m) => m !== mode))
+            }
+          />
+        </Row>
+      ))}
     </Group>
   );
 }

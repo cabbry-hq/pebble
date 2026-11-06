@@ -40,6 +40,22 @@ export const writingMode = storage.defineItem<WritingMode>("local:writingMode", 
   fallback: "replace",
 });
 
+/**
+ * Candidates open with the first one already picked, so Enter takes it
+ * (Tab moves on from there). Off: nothing is picked until Tab.
+ */
+export const autoSelectFirst = storage.defineItem<boolean>("local:autoSelectFirst", {
+  fallback: false,
+});
+
+/**
+ * The Writing modes after which the Rewrites close. Any mode not listed keeps
+ * the list open, so another Rewrite can be swapped in for the one just applied.
+ */
+export const closeRewritesAfter = storage.defineItem<WritingMode[]>("local:closeRewritesAfter", {
+  fallback: [],
+});
+
 /** Highlight the words each Rewrite changed, compared with the original text. */
 export const highlightChanges = storage.defineItem<boolean>("local:highlightChanges", {
   fallback: true,

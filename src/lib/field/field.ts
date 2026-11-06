@@ -34,11 +34,18 @@ export interface Field {
   replaceWord(word: WordAtCaret, text: string): void;
   /** The selection, else the whole Field (possibly empty). */
   captureTarget(): TargetText | null;
-  replaceTarget(target: TargetText, text: string): void;
+  /**
+   * Write `text` over the target. Returns where it now sits, so a later
+   * Rewrite can be swapped in for it, or null when that can't be tracked.
+   */
+  replaceTarget(target: TargetText, text: string): TargetText | null;
   /** False once the target's text has changed (typed over while the AI was writing). */
   targetIntact(target: TargetText): boolean;
-  /** Insert mode: put `text` at the caret saved with the target, keeping the original. */
-  insertAtCaret(target: TargetText, text: string): void;
+  /**
+   * Insert mode: put `text` at the caret saved with the target, keeping the
+   * original. Returns where it now sits, like `replaceTarget`.
+   */
+  insertAtCaret(target: TargetText, text: string): TargetText | null;
   /** Remember the caret and selection before focus leaves for the Composer. */
   saveSelection(): () => void;
 }
@@ -158,6 +165,14 @@ class TextControlField implements Field {
     // Keep a word gap from what's already there.
     const gap = before && !/\s/.test(before) && !/^\s/.test(text) ? " " : "";
     this.replace(at, at, gap + text);
+    return this.placed(at + gap.length, text, false);
+  }
+
+  /** `text` as a target where it was just written, if the page kept it as written. */
+  private placed(start: number, text: string, whole: boolean): TargetText | null {
+    const end = start + text.length;
+    if (this.el.value.slice(start, end) !== text) return null;
+    return { text, whole, start, end, caret: end };
   }
 
   targetIntact(target: TargetText) {
@@ -169,6 +184,7 @@ class TextControlField implements Field {
     const start = target.whole ? 0 : target.start!;
     const end = target.whole ? this.el.value.length : target.end!;
     this.replace(start, end, text);
+    return this.placed(start, text, target.whole);
   }
 
   saveSelection() {
@@ -305,6 +321,8 @@ class RichTextField implements Field {
     }
     this.select(range);
     insertText(` ${text}`.replace(/^ (\s)/, "$1"));
+    // Where it went inside the editor's own nodes can't be followed.
+    return null;
   }
 
   replaceTarget(target: TargetText, text: string) {
@@ -326,6 +344,8 @@ class RichTextField implements Field {
         insertText(text);
       }, 30);
     }, 0);
+    // The whole box can be written over again; a part of it can't be followed.
+    return target.whole ? { text, whole: true } : null;
   }
 
   /**

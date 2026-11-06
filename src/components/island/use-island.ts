@@ -70,9 +70,11 @@ export interface IslandController {
   moveRewrite(delta: number): void;
   /**
    * Write Rewrite `index` the way `mode` says (default: the Writing setting).
-   * With `linger`, the Island stays up that long first so a button can show
-   * its check. Resolves true once it's done and closing, false if a note
-   * replaced the list instead (page blocked copying, text changed).
+   * The list then closes or stays open, as "Close after" says for that mode;
+   * open, the next Rewrite applied is swapped in for this one. With `linger`,
+   * a closing Island stays up that long first so a button can show its check.
+   * Resolves true once it's done, false if a note replaced the list instead
+   * (page blocked copying, text changed).
    */
   applyRewrite(index: number, mode?: settings.WritingMode, linger?: number): Promise<boolean>;
   openSettings(): void;
@@ -132,6 +134,8 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
   const field = useRef<Field | null>(null);
   const anchorFn = useRef<() => CaretRect | null>(() => null);
   const target = useRef<TargetText | null>(null);
+  /** Where the Rewrite applied with the list left open now sits, to swap the next one in. */
+  const applied = useRef<TargetText | null>(null);
   const lastRequest = useRef<RewriteRequest | null>(null);
   const restoreSelection = useRef<(() => void) | null>(null);
   const port = useRef<ReturnType<typeof browser.runtime.connect> | null>(null);
@@ -155,7 +159,11 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
     candidates: true,
     rewrites: true,
     writingMode: "replace" as settings.WritingMode,
+    autoSelect: false,
+    closeAfter: [] as settings.WritingMode[],
   });
+  /** Where the highlight rests outside Pick Mode. */
+  const restingHighlight = () => (prefs.current.autoSelect ? 0 : -1);
   /** The Rewrites a Composer was opened over, so it can go back to them. */
   const refineFrom = useRef<Extract<IslandState, { kind: "rewrites" }> | null>(null);
   /** Alt over Rewrites waits briefly, so Alt+Tab and friends don't open the Composer. */
@@ -168,7 +176,7 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
   useEffect(() => {
     const host = pageHost();
     const sync = async () => {
-      const [key, ms, sites, hist, candidates, rewrites, highlight, mode] = await Promise.all([
+      const [key, ms, sites, hist, candidates, rewrites, highlight, mode, autoSelect, closeAfter] = await Promise.all([
         settings.chargeKey.getValue(),
         settings.chargeMs.getValue(),
         settings.disabledSites.getValue(),
@@ -177,8 +185,10 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
         settings.rewritesEnabled.getValue(),
         settings.highlightChanges.getValue(),
         settings.writingMode.getValue(),
+        settings.autoSelectFirst.getValue(),
+        settings.closeRewritesAfter.getValue(),
       ]);
-      prefs.current = { chargeKey: key, chargeMs: ms, candidates, rewrites, writingMode: mode };
+      prefs.current = { chargeKey: key, chargeMs: ms, candidates, rewrites, writingMode: mode, autoSelect, closeAfter };
       setChargeKey(key);
       setHighlightChanges(highlight);
       if (!candidates && stateRef.current.kind === "candidates") setState({ kind: "hidden" });
@@ -199,6 +209,8 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
       settings.rewritesEnabled.watch(sync),
       settings.highlightChanges.watch(sync),
       settings.writingMode.watch(sync),
+      settings.autoSelectFirst.watch(sync),
+      settings.closeRewritesAfter.watch(sync),
     ];
     return () => unwatch.forEach((u) => quietly(u));
   }, [setState]);
@@ -217,6 +229,7 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
       window.clearTimeout(charge.current.show);
     }
     charge.current = null;
+    applied.current = null;
     setState({ kind: "hidden" });
   }, [setState, stopStream]);
   hideRef.current = hide;
@@ -285,7 +298,7 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
       return { left: r.left, top: box.top, height: box.height };
     };
     if (!sameWord) setAnchorTick((t) => t + 1);
-    setState({ kind: "candidates", word, candidates: result.candidates, highlight: -1, picking: false });
+    setState({ kind: "candidates", word, candidates: result.candidates, highlight: restingHighlight(), picking: false });
   }, [setState]);
 
   // ---- AI -------------------------------------------------------------------
@@ -399,6 +412,7 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
       const t = f.captureTarget();
       if (!t) return false;
       target.current = t;
+      applied.current = null;
       restoreSelection.current = null;
     }
     // The total hold time is unchanged: the fill covers what's left after the settle.
@@ -564,7 +578,7 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
       typedAt = performance.now();
       if (s.kind === "candidates" && s.picking && !/^[1-9 ]$/.test(e.key)) {
         // A letter ends Pick Mode and types as usual.
-        setState({ ...s, picking: false, highlight: -1 });
+        setState({ ...s, picking: false, highlight: restingHighlight() });
       } else if (s.kind === "rewrites" && isPrintable(e) && !/^[1-9]$/.test(e.key)) {
         // Typing over Rewrites starts an Instruction that refines them.
         e.preventDefault();
@@ -659,14 +673,16 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
     next() {
       const s = stateRef.current;
       if (s.kind !== "candidates") return;
-      const highlight = s.picking ? (s.highlight + 1) % s.candidates.length : 0;
+      // With the first already picked, Tab moves on to the second.
+      const from = s.picking || s.highlight >= 0 ? s.highlight : -1;
+      const highlight = (from + 1) % s.candidates.length;
       setState({ ...s, picking: true, highlight });
     },
     previous() {
       const s = stateRef.current;
       if (s.kind !== "candidates") return;
       const n = s.candidates.length;
-      const highlight = s.picking ? (s.highlight - 1 + n) % n : n - 1;
+      const highlight = s.picking || s.highlight > 0 ? (s.highlight - 1 + n) % n : n - 1;
       setState({ ...s, picking: true, highlight });
     },
     pick: accept,
@@ -676,7 +692,7 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
     },
     leavePickMode() {
       const s = stateRef.current;
-      if (s.kind === "candidates") setState({ ...s, picking: false, highlight: -1 });
+      if (s.kind === "candidates") setState({ ...s, picking: false, highlight: restingHighlight() });
     },
     dismiss() {
       const s = stateRef.current;
@@ -763,9 +779,11 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
     },
     async applyRewrite(index, chosen, linger = 0) {
       const s = stateRef.current;
-      const rewrite = s.kind === "rewrites" ? s.rewrites[index] : undefined;
+      if (s.kind !== "rewrites") return false;
+      const rewrite = s.rewrites[index];
       if (!rewrite || !field.current || !target.current) return false;
       const mode = chosen ?? prefs.current.writingMode;
+      const stay = !prefs.current.closeAfter.includes(mode);
       // Close after the button's check has had its moment, unless something
       // else (typing, a new Charge) took the Island over in between.
       const close = () => {
@@ -773,31 +791,52 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
         const shown = stateRef.current;
         window.setTimeout(() => stateRef.current === shown && hide(), linger);
       };
+      // Left open, the list marks what was applied; `stateRef` may have moved
+      // on while the clipboard was busy, so only mark the list it came from.
+      const mark = () => {
+        const now = stateRef.current;
+        if (now.kind === "rewrites" && now.rewrites === s.rewrites) setState({ ...now, applied: index, highlight: index });
+      };
       if (mode === "copy") {
-        target.current = null;
         try {
           await navigator.clipboard.writeText(rewrite);
         } catch {
+          target.current = null;
           showMessage("The page blocked copying. Try Replace or Insert.", "error");
           return false;
         }
+        if (stay) return mark(), true;
+        target.current = null;
         // The keys have no check to show, so they say it in words.
         if (linger) close();
         else showMessage("Copied to the clipboard", "info");
         return true;
       }
       const f = field.current;
-      if (mode === "replace" && !f.targetIntact(target.current)) {
+      let at: TargetText | null;
+      if (applied.current && f.targetIntact(applied.current)) {
+        // A Rewrite applied a moment ago is still there as written: swap this one in.
+        at = f.replaceTarget(applied.current, rewrite);
+      } else if (mode === "replace" && !f.targetIntact(target.current)) {
         // The writer typed while it was writing: replacing would lose that, so
         // add the Rewrite at the caret instead and say so.
         f.insertAtCaret(f.captureTarget() ?? target.current, rewrite);
         target.current = null;
+        applied.current = null;
         showMessage("Your text changed, so the Rewrite went at the caret.", "info");
         return false;
+      } else {
+        at = mode === "insert" ? f.insertAtCaret(target.current, rewrite) : f.replaceTarget(target.current, rewrite);
       }
-      if (mode === "insert") f.insertAtCaret(target.current, rewrite);
-      else f.replaceTarget(target.current, rewrite);
+      // Staying open needs to know where the text went; when the editor can't
+      // say, close as if the setting were on.
+      if (stay && at) {
+        applied.current = at;
+        mark();
+        return true;
+      }
       target.current = null;
+      applied.current = null;
       close();
       return true;
     },

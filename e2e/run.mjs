@@ -92,6 +92,38 @@ if (want("outside")) {
   await page.fill("#ta", "");
 }
 
+if (want("autoselect")) {
+  // "Select the first suggestion": the first Candidate is picked as it shows, Enter takes it.
+  await sw.evaluate(() => chrome.storage.local.set({ autoSelectFirst: true }));
+  const picked = () => page.evaluate(() => [...document.querySelector("pebble-island").shadowRoot.querySelectorAll("[role=option]")].findIndex((o) => o.getAttribute("aria-selected") === "true"));
+  await page.click("#ta");
+  await page.fill("#ta", "");
+  await page.keyboard.type("go becuase", { delay: 30 });
+  await wait(600);
+  log("autoselect island:", (await island())?.text, "| picked:", await picked());
+  if ((await picked()) !== 0) throw new Error("autoselect: the first Candidate should be picked");
+  await page.keyboard.press("Enter");
+  await wait(300);
+  const after = await page.inputValue("#ta");
+  log("autoselect after Enter:", JSON.stringify(after));
+  if (after !== "go because") throw new Error("autoselect: Enter should take the first Candidate");
+  await page.keyboard.type(" tommorow", { delay: 30 });
+  await wait(600);
+  await page.keyboard.press("Tab");
+  await wait(200);
+  log("autoselect Tab picks:", await picked());
+  if ((await picked()) !== 1) throw new Error("autoselect: Tab should move to the second Candidate");
+  await page.keyboard.press("Escape");
+  await sw.evaluate(() => chrome.storage.local.set({ autoSelectFirst: false }));
+  await page.fill("#ta", "");
+  await page.keyboard.type("go becuase", { delay: 30 });
+  await wait(600);
+  log("autoselect off, picked:", await picked());
+  if ((await picked()) !== -1) throw new Error("autoselect off: nothing should be picked");
+  await page.keyboard.press("Escape");
+  await page.fill("#ta", "");
+}
+
 if (want("words")) {
   log("== textarea Candidates");
   await page.click("#ta");
@@ -217,6 +249,8 @@ if (want("ai")) {
   await page.keyboard.press("2");
   await wait(300);
   log("textarea now:", JSON.stringify(await page.inputValue("#ta")));
+  await page.keyboard.press("Escape"); // the list stays open after a Rewrite
+  await wait(200);
 
   log("== Tap → Composer");
   await page.keyboard.down("Alt");
@@ -432,6 +466,100 @@ if (want("composer-loader")) {
   log("loader frame B:", b);
   log(a !== b ? "OK: the loader is morphing" : "WRONG: the loader is frozen");
   await shot("51-composer-loader");
+}
+
+if (want("swap")) {
+  // Left open after a Rewrite, the list swaps the next one in for it.
+  const auth = JSON.parse(fs.readFileSync(`${os.homedir()}/.codex/auth.json`, "utf8")).tokens;
+  await sw.evaluate((t) => chrome.storage.local.set({
+    provider: "chatgpt",
+    writingMode: "replace",
+    closeRewritesAfter: [],
+    chatgptCredentials: { accessToken: t.access_token, refreshToken: t.refresh_token, idToken: t.id_token, accountId: t.account_id },
+  }), auth);
+  const seen = () => page.evaluate(() => [...(document.querySelector("pebble-island")?.shadowRoot?.querySelectorAll(".island") ?? [])].some((el) => Number(getComputedStyle(el).opacity) > 0));
+  const texts = () => page.evaluate(() => [...document.querySelector("pebble-island").shadowRoot.querySelectorAll("[data-rewrite] .flex-1")].map((e) => e.innerText.trim()));
+  const charge = async () => {
+    await page.keyboard.down("Alt");
+    await wait(1300);
+    await page.keyboard.up("Alt");
+    for (let i = 0; i < 60; i++) {
+      await wait(300);
+      if ((await island())?.text.includes("to refine")) break;
+    }
+  };
+  await page.click("#ta");
+  await page.fill("#ta", "");
+  await page.keyboard.type("before the text. hey so i was thinking we shoud maybe meet up tommorow if your free, let me no. after the text", { delay: 3 });
+  await page.keyboard.press("Escape");
+  // Select the middle sentence: the swap must stay inside it.
+  await page.evaluate(() => { const ta = document.getElementById("ta"); const s = ta.value.indexOf("hey so"); ta.setSelectionRange(s, ta.value.indexOf(" after")); });
+  // Asked through the Composer for several, so there is something to swap.
+  await page.keyboard.down("Alt");
+  await wait(40);
+  await page.keyboard.up("Alt");
+  await wait(300);
+  await page.keyboard.type("give three clearly different versions", { delay: 5 });
+  await page.keyboard.press("Enter");
+  for (let i = 0; i < 60; i++) {
+    await wait(300);
+    if ((await island())?.text.includes("to refine")) break;
+  }
+  const list = await texts();
+  log("swap rewrites:", list);
+  await page.keyboard.press("1");
+  await wait(400);
+  for (let t = 0; t < 2000 && !(await seen()); t += 100) await wait(100);
+  const one = await page.inputValue("#ta");
+  log("swap after 1:", JSON.stringify(one), "| island:", (await island())?.text.slice(0, 40));
+  if (!one.includes(list[0]) || !(await seen())) throw new Error("swap: 1 should apply and keep the list open");
+  if (list.length > 1) {
+    await page.keyboard.press("2");
+    await wait(400);
+    const two = await page.inputValue("#ta");
+    log("swap after 2:", JSON.stringify(two));
+    if (two !== one.replace(list[0], list[1])) throw new Error("swap: 2 should take 1's place");
+  }
+  await page.keyboard.press("Escape");
+  await wait(300);
+  // A rich editor (ProseMirror) with nothing selected: the whole box swaps.
+  await page.click("#pm");
+  await page.keyboard.type("hey so i was thinking we shoud meet up tommorow", { delay: 3 });
+  await page.keyboard.press("Escape");
+  await page.keyboard.down("Alt");
+  await wait(40);
+  await page.keyboard.up("Alt");
+  await wait(300);
+  await page.keyboard.type("give three clearly different versions", { delay: 5 });
+  await page.keyboard.press("Enter");
+  for (let i = 0; i < 60; i++) {
+    await wait(300);
+    if ((await island())?.text.includes("to refine")) break;
+  }
+  const rich = await texts();
+  await page.keyboard.press("1");
+  await wait(500);
+  log("rich after 1:", JSON.stringify(await page.innerText("#pm")), "| shown:", await seen());
+  if (rich.length > 1) {
+    await page.keyboard.press("2");
+    await wait(500);
+    const now = await page.innerText("#pm");
+    log("rich after 2:", JSON.stringify(now));
+    if (now.trim() !== rich[1]) throw new Error("swap: the rich box should hold only Rewrite 2");
+  }
+  await page.keyboard.press("Escape");
+  await wait(300);
+  await page.click("#ta");
+  // With "Close after replacing" on, it closes as before.
+  await sw.evaluate(() => chrome.storage.local.set({ closeRewritesAfter: ["replace"] }));
+  await page.fill("#ta", "i relly want to go their tommorow");
+  await charge();
+  await page.keyboard.press("1");
+  for (let t = 0; t < 2000 && (await seen()); t += 100) await wait(100);
+  log("close after replacing:", JSON.stringify(await page.inputValue("#ta")), "| shown:", await seen());
+  if (await seen()) throw new Error("swap: with Close after replacing on, the list should close");
+  await sw.evaluate(() => chrome.storage.local.set({ closeRewritesAfter: [] }));
+  await page.fill("#ta", "");
 }
 
 if (want("empty")) {

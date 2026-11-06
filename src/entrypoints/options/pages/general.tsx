@@ -16,7 +16,9 @@ export function GeneralPage() {
   const [candidates, setCandidates] = useStored(settings.candidatesEnabled);
   const [rewrites, setRewrites] = useStored(settings.rewritesEnabled);
   const [chargeKey] = useStored(settings.chargeKey);
+  const [autoSelect, setAutoSelect] = useStored(settings.autoSelectFirst);
   const spellingId = useId();
+  const autoSelectId = useId();
   const rewritesId = useId();
 
   useEffect(() => {
@@ -37,6 +39,22 @@ export function GeneralPage() {
           hint="Corrections and completions under the word you're typing. Works offline."
         >
           <Switch id={spellingId} checked={candidates ?? true} onCheckedChange={setCandidates} />
+        </Row>
+        <Row
+          htmlFor={autoSelectId}
+          label="Select the first suggestion"
+          hint={
+            <>
+              <Kbd>Enter</Kbd> takes it as soon as it shows, instead of starting a new line or sending.
+            </>
+          }
+        >
+          <Switch
+            id={autoSelectId}
+            checked={autoSelect ?? false}
+            disabled={candidates === false}
+            onCheckedChange={setAutoSelect}
+          />
         </Row>
         <Row
           htmlFor={rewritesId}

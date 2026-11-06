@@ -386,6 +386,7 @@ const View = memo(function View({ controller }: { controller: IslandController }
           original={state.original}
           highlightChanges={controller.highlightChanges}
           highlight={state.kind === "rewrites" ? state.highlight : -1}
+          applied={state.kind === "rewrites" ? state.applied : undefined}
           streaming={state.kind === "generating"}
           onPick={controller.applyRewrite}
         />
@@ -414,7 +415,8 @@ function CandidatesView({
   onPick: (i: number) => void;
 }) {
   const typed = state.word.word.toLowerCase();
-  const active = state.picking ? state.highlight : -1;
+  // Pick Mode, or the first one picked from the start ("Select the first suggestion").
+  const active = state.highlight;
   const reduce = useReducedMotion();
   const viewportRef = useRef<HTMLDivElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -869,6 +871,7 @@ function RewritesView({
   original,
   highlightChanges,
   highlight,
+  applied,
   streaming,
   onPick,
 }: {
@@ -877,6 +880,8 @@ function RewritesView({
   original: string;
   highlightChanges: boolean;
   highlight: number;
+  /** The Rewrite applied while the list stayed open: a check takes its number's place. */
+  applied?: number;
   streaming: boolean;
   onPick: (i: number, mode?: WritingMode, linger?: number) => Promise<boolean>;
 }) {
@@ -969,7 +974,14 @@ function RewritesView({
                         active ? "font-medium text-foreground" : "text-muted-foreground/70",
                       )}
                     >
-                      {i + 1}
+                      {applied === i ? (
+                        <>
+                          <IconCheck aria-hidden size={12} stroke={2.5} className="inline text-primary" />
+                          <span className="sr-only">Applied</span>
+                        </>
+                      ) : (
+                        i + 1
+                      )}
                     </span>
                     {/* `anywhere`, not break-words: only it lets a long link shrink the row. */}
                     <span className="flex-1 min-w-0 text-[14px] leading-[1.5] whitespace-pre-wrap [overflow-wrap:anywhere]">
@@ -1020,7 +1032,7 @@ function RewritesView({
 /** Space kept between a revealed Rewrite and the list's edge, clear of its fade (40px), in pixels. */
 const REVEAL_ROOM = 40;
 
-/** How long a button's check shows before the Island closes. */
+/** How long a button's check shows before the Island closes, or before the buttons work again. */
 const CLOSE_AFTER_MS = 520;
 
 const ROW_ACTIONS: { mode: WritingMode; label: string; name: (n: number) => string; icon: ReactNode }[] = [
@@ -1032,10 +1044,16 @@ const ROW_ACTIONS: { mode: WritingMode; label: string; name: (n: number) => stri
 /**
  * Replace, Insert and Copy for one Rewrite, whatever the Writing setting says.
  * They show on row hover; the pressed one rolls to a check, then the Island
- * closes. A note (page blocked copying) replaces the list instead.
+ * closes, or (left open) the check rolls back. A note (page blocked copying)
+ * replaces the list instead.
  */
 function RowActions({ n, onAct }: { n: number; onAct: (mode: WritingMode) => Promise<boolean> }) {
   const [done, setDone] = useState<WritingMode | null>(null);
+  useEffect(() => {
+    if (!done) return;
+    const timer = window.setTimeout(() => setDone(null), CLOSE_AFTER_MS + 400);
+    return () => window.clearTimeout(timer);
+  }, [done]);
   return (
     <div
       className={cn(

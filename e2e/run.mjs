@@ -52,6 +52,46 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const steps = process.argv.slice(2);
 const want = (s) => !steps.length || steps.includes(s);
 
+// First, on a page no other step has touched.
+if (want("outside")) {
+  // Light dismiss: a press outside the Island closes it, the writer's own field included.
+  // Shown means seen (opacity above 0). Polled: headless draws the Island's
+  // backdrop blur in software, so fades take several times longer than on screen.
+  const seen = () => page.evaluate(() => [...(document.querySelector("pebble-island")?.shadowRoot?.querySelectorAll(".island") ?? [])].some((el) => Number(getComputedStyle(el).opacity) > 0));
+  const expectShown = async (label, shown) => {
+    await wait(150);
+    for (let t = 0; t < 2000 && (await seen()) !== shown; t += 100) await wait(100);
+    const text = (await seen()) ? (await island())?.text : undefined;
+    log(`${label}:`, text ?? "(hidden)");
+    if (!!text !== shown) throw new Error(`${label}: expected the Island ${shown ? "shown" : "hidden"}`);
+  };
+  const composer = async () => {
+    await page.keyboard.down("Alt");
+    await wait(40);
+    await page.keyboard.up("Alt");
+    await expectShown("composer open", true);
+  };
+  await page.click("#ta");
+  await page.fill("#ta", "");
+  await wait(300);
+  await composer();
+  await page.click("#ta");
+  await expectShown("composer, press in the field", false);
+  await composer();
+  await page.click("h3");
+  await expectShown("composer, press on the page", false);
+  // Candidates stay while the caret stays in their word, and go when it leaves.
+  await page.click("#ta");
+  await page.keyboard.type("becuase", { delay: 30 });
+  await expectShown("candidates", true);
+  const box = await page.locator("#ta").boundingBox();
+  await page.mouse.click(box.x + box.width - 8, box.y + box.height - 8); // past the end: same word
+  await expectShown("candidates, press at the word's end", true);
+  await page.click("h3");
+  await expectShown("candidates, press on the page", false);
+  await page.fill("#ta", "");
+}
+
 if (want("words")) {
   log("== textarea Candidates");
   await page.click("#ta");

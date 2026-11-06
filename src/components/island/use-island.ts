@@ -487,6 +487,24 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
       if (word && word.word === showing && (s.kind !== "candidates" || word.start === s.word.start)) return;
       hide();
     };
+    // Light dismiss, like any popover: a press anywhere outside the Island
+    // closes it, the writer's own field included (focus never leaves it there,
+    // and some editors keep focus wherever you click). Candidates in their own
+    // field follow the caret instead (selectionchange).
+    const onPointerDown = (e: PointerEvent) => {
+      if (!e.isTrusted) return;
+      const s = stateRef.current;
+      if (s.kind === "hidden") return;
+      const path = e.composedPath();
+      if (path.includes(shadowHost)) return;
+      const inField = !!field.current && path.includes(field.current.el);
+      if ((s.kind === "candidates" || s.kind === "learn") && inField) return;
+      // The press puts the caret where it wants: no going back to Rewrites,
+      // no restoring the selection the Composer saved.
+      refineFrom.current = null;
+      restoreSelection.current = null;
+      hide();
+    };
     let frame = 0;
     let resized = false;
     const onViewportChange = (e: Event) => {
@@ -588,6 +606,7 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
     document.addEventListener("focusout", onFocusOut, true);
     document.addEventListener("input", onInput, true);
     document.addEventListener("selectionchange", onSelectionChange);
+    window.addEventListener("pointerdown", onPointerDown, true);
     window.addEventListener("scroll", onViewportChange, { capture: true, passive: true });
     window.addEventListener("resize", onViewportChange, { passive: true });
     window.addEventListener("keydown", onKeyDown, true);
@@ -601,6 +620,7 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
       document.removeEventListener("focusout", onFocusOut, true);
       document.removeEventListener("input", onInput, true);
       document.removeEventListener("selectionchange", onSelectionChange);
+      window.removeEventListener("pointerdown", onPointerDown, true);
       window.removeEventListener("scroll", onViewportChange, true);
       window.removeEventListener("resize", onViewportChange);
       window.removeEventListener("keydown", onKeyDown, true);

@@ -77,7 +77,7 @@ export default function App() {
         </span>
         {/* No site, no answer: neither side is lit. */}
         <Tabs variant="segment" value={host ? (on ? "on" : "off") : ""} onValueChange={(v) => setOn(v === "on")}>
-          <TabsList aria-labelledby="site-label" className="flex w-full rounded-xl bg-muted p-[3px]">
+          <TabsList aria-labelledby="site-label" className="flex w-full rounded-xl bg-muted p-[3px] *:flex-1">
             <TabsTrigger
               value="on"
               disabled={!host || !sites}

@@ -35,6 +35,13 @@ const CONTRACTIONS: Record<string, string> = {
   hows: "how's", shes: "she's", hes: "he's", itll: "it'll", lets: "let's",
   aint: "ain't", yall: "y'all",
 };
+/**
+ * Contractions aren't in the ranked list, so they're scored as if they were
+ * this common (about the rank of "want" or "think").
+ */
+const CONTRACTION_RANK = 100;
+/** A typed apostrophe says a contraction was meant: "ins't", "does'nt". */
+const APOSTROPHE_BONUS = 3;
 const CONTRACTION_SPELLINGS = new Set(
   Object.values(CONTRACTIONS).map((w) => w.toLowerCase()),
 );
@@ -249,7 +256,7 @@ export class WordEngine {
       word,
       misspelled: true,
       candidates: words.map(({ w, kind }) => ({
-        word: CONTRACTIONS[lower] === w ? w : applyCasing(w, casing),
+        word: applyCasing(w, casing),
         kind,
       })),
     };
@@ -286,9 +293,6 @@ export class WordEngine {
       if (prev === undefined || score > prev) scores.set(w, score);
     };
 
-    const contraction = CONTRACTIONS[lower];
-    if (contraction) bump(contraction, 100);
-
     const bare = lower.replace(/'/g, "");
     const maxEdits = bare.length <= 3 ? 1 : 2;
     // Only the primary pronunciation: the alternate one is often so loose
@@ -316,6 +320,19 @@ export class WordEngine {
       const ratio = Math.max(w.length, bare.length) / Math.min(w.length, bare.length);
       if (ratio > 2.2 || scores.has(w)) continue;
       bump(w, frequency(i) - 2.5 + firstLetter(w));
+    }
+
+    // Contractions by their apostrophe-free spelling, wherever the apostrophe
+    // went: "dont" and "is'nt" match exactly, "ins't" and "dosen't" closely.
+    const apostrophe = lower.includes("'") ? APOSTROPHE_BONUS : 0;
+    for (const [key, form] of Object.entries(CONTRACTIONS)) {
+      if (key === bare) {
+        bump(form, 100);
+        continue;
+      }
+      const d = editDistance(bare, key, maxEdits);
+      if (d > maxEdits) continue;
+      bump(form, frequency(CONTRACTION_RANK) - (d - 1) * 3.2 + firstLetter(key) + apostrophe);
     }
 
     for (const w of this.personal) {

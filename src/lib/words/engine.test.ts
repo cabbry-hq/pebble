@@ -47,9 +47,23 @@ describe("WordEngine", () => {
     expect(top(typo)).toContain(fix);
   });
 
+  it.each([
+    ["ins't", "isn't"],
+    ["is'nt", "isn't"],
+    ["does'nt", "doesn't"],
+    ["dosen't", "doesn't"],
+    ["would'nt", "wouldn't"],
+    ["have'nt", "haven't"],
+    ["didnt'", "didn't"],
+  ])("offers the contraction for a misspelt %s first", (typo, fix) => {
+    expect(top(typo, 1)).toEqual([fix]);
+  });
+
   it("keeps the writer's capitalisation", () => {
     expect(top("Teh", 1)).toEqual(["The"]);
     expect(top("im", 1)).toEqual(["I'm"]);
+    expect(top("Dont", 1)).toEqual(["Don't"]);
+    expect(top("Is'nt", 1)).toEqual(["Isn't"]);
   });
 
   it("completes unfinished words", () => {

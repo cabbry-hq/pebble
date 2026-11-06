@@ -5,13 +5,7 @@ export type ReasoningEffort = "low" | "medium" | "high";
 /** The held key that starts a Charge. `AltRight` is the right-hand Alt (AltGr) only. */
 export type ChargeKey = "Alt" | "AltRight" | "Control";
 
-export const DEFAULT_SYSTEM_PROMPT = `You help the writer say what they mean.
-Rewrite their text: fix spelling, grammar and punctuation, and make it easy to read.
-Keep their meaning, their voice, their language and their formatting (line breaks, lists, emoji).
-Never add facts, greetings, sign-offs or commentary.
-When more than one rewrite makes sense, make them different from each other:
-first the smallest change that fixes every mistake, then a clearer, smoother version,
-then a more polished one. When the text is short or only one fix makes sense, give just one.`;
+export const DEFAULT_SYSTEM_PROMPT = `Fix grammar mistakes`;
 
 /** "page" follows each site's own light or dark look (extension pages follow the system). */
 export type ThemeSetting = "system" | "light" | "dark" | "page";

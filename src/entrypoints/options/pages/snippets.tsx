@@ -82,7 +82,7 @@ export function SnippetsPage() {
           <button
             type="button"
             onClick={() => upgrade("snippets")}
-            className="rounded-sm font-medium text-foreground underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+            className="rounded-sm font-medium text-primary underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring dark:text-[oklch(0.78_0.12_256)]"
           >
             Unlimited with Pro
           </button>
@@ -182,7 +182,7 @@ function SnippetRow({
             autoComplete="off"
             aria-invalid={!!error}
             onChange={(e) => save({ ...value, trigger: e.target.value.toLowerCase().replace(/\s/g, "") })}
-            className="pl-5 font-mono text-[13px]"
+            className="pl-[18px] font-mono text-[13px]"
           />
         </div>
         {error && <span className="text-[12px] text-destructive">{error}</span>}

@@ -21,13 +21,13 @@ export function Scene({
   return (
     <div
       aria-hidden
-      className="relative h-[124px] overflow-hidden rounded-[18px] bg-[linear-gradient(135deg,#4F8DF0,#1D3C96)] px-5 pt-[27px]"
+      className="relative h-[124px] overflow-hidden rounded-[18px] bg-[linear-gradient(135deg,#3F7DE6,#1D3C96)] px-5 pt-[27px]"
     >
       <style>{SCENE_CSS}</style>
       {/* Light from the top-left, the way the pebble mark is lit. */}
       <span className="pointer-events-none absolute -top-20 -left-12 size-56 rounded-full bg-[radial-gradient(closest-side,rgb(255_255_255/0.2),transparent)]" />
       <p className="relative text-[15px] leading-5 whitespace-nowrap text-white">
-        {before && <span className="text-white/85">{before} </span>}
+        {before && <span>{before} </span>}
         <span className="relative">
           {typed}
           <span
@@ -39,7 +39,8 @@ export function Scene({
         </span>
         <span className="ml-px inline-block h-[17px] w-[1.5px] translate-y-[3px] bg-white" />
       </p>
-      <div className="pebble-rise relative mt-2.5">
+      {/* The Island runs off the right edge, fading rather than cut. */}
+      <div className="pebble-rise relative -mr-5 mt-2.5 [mask-image:linear-gradient(to_right,black_calc(100%-36px),transparent)]">
         <div
           className={cn(
             "flex h-10 w-max items-center gap-0.5 rounded-full bg-card p-0.5 text-foreground shadow-[0_10px_24px_-8px_rgb(8_20_63/0.55),0_1px_3px_rgb(8_20_63/0.25)]",

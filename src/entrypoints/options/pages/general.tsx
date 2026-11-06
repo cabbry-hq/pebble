@@ -73,31 +73,28 @@ export function GeneralPage() {
 
       <SitesGroup />
 
-      <TipsGroup />
-
-      <Group>
-        <Row label="Setup" hint="The questions from when you installed Pebble, one at a time.">
-          <Button variant="outline" size="sm" nativeButton={false} render={<a href="/onboarding.html" target="_blank" />}>
-            Run setup again
-          </Button>
-        </Row>
-      </Group>
+      <MoreGroup />
     </>
   );
 }
 
-/** Now and then, a card on a site about a feature that would help there. */
-function TipsGroup() {
+/** Tips (now and then, a card on a site about a feature that would help there), and setup again. */
+function MoreGroup() {
   const [enabled, setEnabled] = useStored(settings.tipsEnabled);
   const id = useId();
   return (
-    <Group>
+    <Group title="More">
       <Row
         htmlFor={id}
         label="Tips on sites"
-        hint="Now and then, after you finish something, a short card about a feature that would help there. A few days apart at most."
+        hint="Now and then, after you finish something, a short card about a feature that would help there. Days apart at most."
       >
         <Switch id={id} checked={enabled ?? true} onCheckedChange={setEnabled} />
+      </Row>
+      <Row label="Setup" hint="The questions from when you installed Pebble, one at a time.">
+        <Button variant="outline" size="sm" nativeButton={false} render={<a href="/onboarding.html" target="_blank" />}>
+          Run setup again
+        </Button>
       </Row>
     </Group>
   );
@@ -106,12 +103,32 @@ function TipsGroup() {
 function SitesGroup() {
   const [sites, setSites] = useStored(settings.disabledSites);
   const toggle = useAppHotkeys()["site.toggle"].hotkey;
+  const description = (
+    <>
+      Turn Pebble off for a site from the toolbar popup
+      {toggle && (
+        <>
+          {" "}
+          or with <Shortcut hotkey={toggle} className="align-[1px]" />
+        </>
+      )}
+      .
+    </>
+  );
+  // Nothing turned off: one quiet line, not an empty card.
+  if (sites && sites.length === 0)
+    return (
+      <section className="flex flex-col gap-0.5 px-0.5">
+        <h2 className="text-[14px] font-semibold tracking-[-0.01em]">Sites where Pebble is off</h2>
+        <p className="text-[13px] leading-5 text-pretty text-muted-foreground">None. {description}</p>
+      </section>
+    );
   return (
     <Group
-      title="Turned off on"
+      title="Sites where Pebble is off"
       description={
         <>
-          Turn the extension off for a site from the toolbar popup
+          Turn Pebble off for a site from the toolbar popup
           {toggle && (
             <>
               {" "}
@@ -122,17 +139,13 @@ function SitesGroup() {
         </>
       }
     >
-      {sites && sites.length > 0 ? (
-        sites.map((site) => (
-          <Row key={site} label={<span className="font-normal tabular-nums">{site}</span>}>
-            <Button variant="ghost" size="sm" onClick={() => setSites(sites.filter((s) => s !== site))}>
-              Turn back on
-            </Button>
-          </Row>
-        ))
-      ) : (
-        <Row label={<span className="font-normal text-muted-foreground">On for every site.</span>} />
-      )}
+      {(sites ?? []).map((site) => (
+        <Row key={site} label={<span className="font-normal tabular-nums">{site}</span>}>
+          <Button variant="ghost" size="sm" onClick={() => setSites((sites ?? []).filter((s) => s !== site))}>
+            Turn back on
+          </Button>
+        </Row>
+      ))}
     </Group>
   );
 }

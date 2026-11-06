@@ -130,7 +130,18 @@ function UpgradeSheet({ feature, onClose }: { feature?: ProFeature; onClose: () 
 }
 
 /** The blue band the upgrade sheet and the Pro page open with. */
-export function ProHero({ title, children, className }: { title: string; children: ReactNode; className?: string }) {
+export function ProHero({
+  title,
+  children,
+  className,
+  price = true,
+}: {
+  title: string;
+  children: ReactNode;
+  className?: string;
+  /** The "$4.99 once" chip; left off where a button already says the price. */
+  price?: boolean;
+}) {
   return (
     <div
       className={cn(
@@ -145,9 +156,11 @@ export function ProHero({ title, children, className }: { title: string; childre
       />
       <div className="flex items-center gap-2.5">
         <img src="/icon/96.png" alt="" className="size-9 drop-shadow-[0_6px_10px_rgb(8_20_63/0.35)]" />
-        <span className="flex h-6 items-center rounded-full bg-white/15 px-2.5 text-[12px] font-medium ring-1 ring-white/25 ring-inset">
-          {PRICE} once
-        </span>
+        {price && (
+          <span className="flex h-6 items-center rounded-full bg-white/15 px-2.5 text-[12px] font-medium ring-1 ring-white/25 ring-inset">
+            {PRICE} once
+          </span>
+        )}
       </div>
       <h2 className="mt-4 text-[21px] leading-tight font-semibold tracking-[-0.02em] text-balance">{title}</h2>
       <p className="mt-1.5 max-w-[38ch] text-[13.5px] leading-[1.5] text-pretty text-white/85">{children}</p>
@@ -188,7 +201,7 @@ export function FeatureList({
  * Buy, and restore for someone who paid on another browser. The payment page
  * opens in a tab; the sheet notices the purchase by itself.
  */
-export function BuyButtons({ className }: { className?: string }) {
+export function BuyButtons({ className, align = "center" }: { className?: string; align?: "center" | "start" }) {
   const [state, setState] = useState<"idle" | "opening" | "waiting" | "error">("idle");
   const pro = usePro();
   const was = useRef(pro);
@@ -209,7 +222,13 @@ export function BuyButtons({ className }: { className?: string }) {
       <Button size="lg" className="h-10 w-full rounded-lg text-[14px]" disabled={state === "opening"} onClick={() => void go("pro:buy")}>
         {state === "opening" ? "Opening checkout…" : `Get Pebble Pro for ${PRICE}`}
       </Button>
-      <p className="flex flex-wrap items-center justify-center gap-x-1 text-center text-[12.5px] text-muted-foreground" aria-live="polite">
+      <p
+        className={cn(
+          "flex flex-wrap items-center gap-x-1 text-[12.5px] text-muted-foreground",
+          align === "center" ? "justify-center text-center" : "justify-start text-left",
+        )}
+        aria-live="polite"
+      >
         {state === "waiting" ? (
           "Finish in the tab that opened. Pro turns on here by itself."
         ) : state === "error" ? (

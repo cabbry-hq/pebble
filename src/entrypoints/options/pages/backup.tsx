@@ -1,7 +1,7 @@
 import { browser } from "#imports";
 import { IconAlertCircle, IconDownload, IconLoader2, IconRefresh, IconUpload } from "@tabler/icons-react";
 import { useId, useRef, useState } from "react";
-import { LockedNote, ProBadge } from "@/components/pro";
+import { LockedNote } from "@/components/pro";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { describeBackup, makeBackup, parseBackup, PORTABLE_KEYS, type BackupFile } from "@/lib/backup";
@@ -52,11 +52,7 @@ function SyncGroup() {
 
   return (
     <Group
-      title={
-        <>
-          Sync {pro === false && <ProBadge />}
-        </>
-      }
+      title="Sync"
       description="Through your Chrome sign-in. No Pebble account, and nothing passes through a Pebble server."
     >
       {pro === false ? (

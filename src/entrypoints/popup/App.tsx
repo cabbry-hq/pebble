@@ -11,7 +11,7 @@ import { useAiStatus } from "@/lib/ai/use-ai-status";
 import { type Place, placeOf } from "@/lib/here";
 import { chargeKeyLabel } from "@/lib/keys";
 import { request } from "@/lib/messages";
-import { PRICE, usePro } from "@/lib/pro";
+import { PRICE, PRO_PITCH, usePro } from "@/lib/pro";
 import * as settings from "@/lib/storage";
 import { useStored } from "@/lib/use-stored";
 import { cn } from "@/lib/utils";
@@ -86,7 +86,7 @@ export default function App() {
         {host && <SiteRow host={host} icon={icon} on={on} ready={!!sites} onChange={setOn} />}
       </div>
 
-      <div className="flex flex-col border-t border-border px-4 py-1">
+      <div className={cn("flex flex-col border-t border-border px-4 pt-1", pro ? "pb-2" : "pb-1")}>
         <SwitchRow
           label="Spelling suggestions"
           hint="While you type"
@@ -108,7 +108,7 @@ export default function App() {
               <span className="text-[13px] font-medium">Pebble Pro</span>
               <span className="text-[12px] text-muted-foreground tabular-nums">{PRICE} once</span>
             </span>
-            <span className="truncate text-[12px] text-muted-foreground">A Style per site, sync and 18 languages</span>
+            <span className="truncate text-[12px] text-muted-foreground">{PRO_PITCH}</span>
           </span>
           <IconArrowRight
             aria-hidden
@@ -175,12 +175,12 @@ function SiteRow({
   );
 }
 
-function Row({ label, hint, htmlFor, children }: { label: string; hint: ReactNode; htmlFor?: string; children: ReactNode }) {
+function Row({ label, hint, htmlFor, children }: { label: ReactNode; hint: ReactNode; htmlFor?: string; children: ReactNode }) {
   const Label = htmlFor ? "label" : "div";
   return (
     <div className="flex min-h-[52px] items-center justify-between gap-3 py-2">
       <Label htmlFor={htmlFor} className="flex min-w-0 flex-col">
-        <span className="text-[13.5px] font-medium">{label}</span>
+        <span className="flex items-center gap-1.5 text-[13.5px] font-medium">{label}</span>
         <span className="flex min-w-0 items-center gap-1 text-[12px] text-muted-foreground">{hint}</span>
       </Label>
       {children}
@@ -251,15 +251,17 @@ function StyleRow({ host, pro }: { host: string; pro: boolean }) {
 
   if (!pro) {
     return (
-      <Row label="Style here" hint={<span className="truncate">A Style just for {host}</span>}>
-        <button
-          type="button"
-          onClick={() => openSettings("/pro")}
-          className="shrink-0 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          aria-label="Style per site is part of Pebble Pro"
-        >
-          <ProBadge className="h-6 px-2 text-[12px]" />
-        </button>
+      <Row
+        label={
+          <>
+            Style here <ProBadge />
+          </>
+        }
+        hint={<span className="truncate">A Style just for {host}</span>}
+      >
+        <Button size="sm" variant="outline" className="rounded-md" onClick={() => openSettings("/pro")}>
+          Unlock
+        </Button>
       </Row>
     );
   }

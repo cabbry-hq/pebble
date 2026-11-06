@@ -55,7 +55,7 @@
 /*
  * Dark: near-black with a faint blue cast, not grey. Surfaces step up in
  * lightness by elevation (page → card → popover). The accent is lifted to a
- * brighter blue so it holds up against black.
+ * brighter blue so it holds up against black, but not so bright that white text on it drops under 4.5:1.
  */
 .dark {
   color-scheme: dark;
@@ -65,7 +65,8 @@
   --card-foreground: oklch(0.97 0.003 265);
   --popover: oklch(0.185 0.008 265);
   --popover-foreground: oklch(0.97 0.003 265);
-  --primary: oklch(0.64 0.19 256);
+  /* L 0.56 keeps white text on it at 4.7:1. */
+  --primary: oklch(0.56 0.19 256);
   --primary-foreground: oklch(0.99 0 0);
   --secondary: oklch(0.23 0.008 265);
   --secondary-foreground: oklch(0.97 0.003 265);
@@ -84,7 +85,7 @@
   --chart-5: oklch(0.424 0.199 265.638);
   --sidebar: oklch(0.105 0.006 265);
   --sidebar-foreground: oklch(0.97 0.003 265);
-  --sidebar-primary: oklch(0.64 0.19 256);
+  --sidebar-primary: oklch(0.56 0.19 256);
   --sidebar-primary-foreground: oklch(0.99 0 0);
   --sidebar-accent: oklch(0.2 0.008 265);
   --sidebar-accent-foreground: oklch(0.97 0.003 265);

@@ -1,12 +1,12 @@
 import { IconArrowBackUp, IconPlus, IconStar, IconStarFilled, IconTrash, IconX } from "@tabler/icons-react";
 import { getRouteApi } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState } from "react";
-import { LockedNote, ProBadge, useUpgrade } from "@/components/pro";
+import { LockedNote, useUpgrade } from "@/components/pro";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { Kbd } from "@/components/ui/kbd";
+import { KeyCaps } from "@/lib/keys";
 import { FREE_LIMITS, usePro } from "@/lib/pro";
 import * as settings from "@/lib/storage";
 import { useStored } from "@/lib/use-stored";
@@ -89,11 +89,10 @@ export function StylesPage() {
           <Button onClick={() => add()} className="rounded-md">
             <IconPlus data-icon="inline-start" stroke={2} />
             New style
-            {atLimit && <ProBadge className="-mr-1 ml-0.5 bg-white/15 text-white ring-white/30 dark:text-white" />}
           </Button>
         }
       >
-        Standing directions for rewrites. Switch Styles with <Kbd>Tab</Kbd> in the Composer, or give a site its own.
+        Standing directions for rewrites. Switch Styles with <KeyCaps hotkey="Tab" className="align-[1px]" /> in the Composer, or give a site its own.
       </PageHeader>
 
       <section className="flex flex-col gap-3" aria-label="Your Styles">
@@ -132,7 +131,11 @@ export function StylesPage() {
                         Default
                       </span>
                     )}
-                    {locked && <ProBadge />}
+                    {locked && (
+                      <span className="rounded-[5px] bg-foreground/[0.06] px-1.5 py-px text-[11px] font-medium text-muted-foreground">
+                        Paused on free
+                      </span>
+                    )}
                   </span>
                   <span className="truncate text-[12.5px] text-muted-foreground">
                     {style.prompt.trim() || "No directions yet"}
@@ -142,7 +145,7 @@ export function StylesPage() {
             );
           })}
         </ul>
-        {unusedStarters.length > 0 && (
+        {unusedStarters.length > 0 && !atLimit && (
           <div className="flex flex-wrap items-center gap-1.5 px-0.5">
             <span className="mr-1 text-[12.5px] text-muted-foreground">Start from</span>
             {unusedStarters.map((t) => (
@@ -235,7 +238,7 @@ function StyleEditor({
           placeholder="For example: Fix grammar. Keep it short and friendly."
           onChange={(e) => save({ ...value, prompt: e.target.value })}
           className={cn(
-            "min-h-[180px] resize-y rounded-none border-0 bg-transparent px-4 py-3.5 text-[14px] leading-6 shadow-none",
+            "min-h-[180px] resize-none rounded-none border-0 bg-transparent px-4 py-3.5 text-[14px] leading-6 shadow-none",
             "focus-visible:ring-0 dark:bg-transparent",
           )}
         />
@@ -252,10 +255,16 @@ function StyleEditor({
                 <IconArrowBackUp data-icon="inline-start" /> Reset
               </Button>
             )}
-            <Button variant="ghost" size="sm" disabled={isDefault} onClick={onMakeDefault}>
-              {isDefault ? <IconStarFilled data-icon="inline-start" /> : <IconStar data-icon="inline-start" />}
-              {isDefault ? "Default" : "Make default"}
-            </Button>
+            {isDefault ? (
+              // Already the default: a fact, not a greyed-out button.
+              <span className="flex h-7 items-center gap-1.5 px-2.5 text-[12.5px] font-medium text-muted-foreground">
+                <IconStarFilled className="size-3.5 text-primary dark:text-[oklch(0.78_0.12_256)]" /> Default Style
+              </span>
+            ) : (
+              <Button variant="ghost" size="sm" onClick={onMakeDefault}>
+                <IconStar data-icon="inline-start" /> Make default
+              </Button>
+            )}
             {canDelete && (
               <Button variant="ghost" size="sm" className="hover:text-destructive" onClick={onDelete}>
                 <IconTrash data-icon="inline-start" /> Delete
@@ -294,7 +303,7 @@ function SiteStyles({ styles, focusSite }: { styles: settings.Style[]; focusSite
     <Group
       title={
         <>
-          Styles per site {pro === false && <ProBadge />}
+          Styles per site
         </>
       }
       description="On these sites, rewrites use their own Style instead of the default."

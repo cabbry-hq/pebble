@@ -1,5 +1,5 @@
 import type { Hotkey } from "@tanstack/react-hotkeys";
-import { Link } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
 import {
   IconAdjustmentsHorizontal,
   IconBook2,
@@ -20,7 +20,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { ProBadge, UpgradeProvider, useUpgrade } from "@/components/pro";
 import { Button } from "@/components/ui/button";
 import { KeyCaps } from "@/lib/keys";
-import { PRICE, usePro } from "@/lib/pro";
+import { PRICE, PRO_PITCH, usePro } from "@/lib/pro";
 import * as settings from "@/lib/storage";
 import { useStored } from "@/lib/use-stored";
 import { cn } from "@/lib/utils";
@@ -125,7 +125,6 @@ function NavLink({ page }: { page: Page }) {
         stroke={1.75}
       />
       <span className="flex-1">{page.label}</span>
-      {page.pro && pro === false && <ProBadge className="hidden md:inline-flex" />}
     </Link>
   );
 }
@@ -134,6 +133,7 @@ function NavLink({ page }: { page: Page }) {
 function PlanCard() {
   const pro = usePro();
   const upgrade = useUpgrade();
+  const onPro = useRouterState({ select: (s) => s.location.pathname === "/pro" });
   if (pro === undefined) return null;
   if (pro) {
     return (
@@ -143,12 +143,14 @@ function PlanCard() {
       </Link>
     );
   }
+  // On the Pro page itself the card would only repeat it.
+  if (onPro) return null;
   return (
     <div className="flex flex-col gap-2.5 rounded-xl border border-border bg-card p-3.5 shadow-[0_1px_2px_rgb(0_0_0/0.04)]">
       <div className="flex flex-col gap-0.5">
         <span className="text-[13px] font-semibold tracking-[-0.01em]">Pebble Pro</span>
         <span className="text-[12px] leading-[1.45] text-muted-foreground">
-          Styles per site, more languages and sync. {PRICE} once.
+          {PRO_PITCH} {PRICE} once.
         </span>
       </div>
       <div className="flex items-center gap-2">

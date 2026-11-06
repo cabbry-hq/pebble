@@ -1,4 +1,4 @@
-import { IconBookmark, IconLanguage, IconPalette, IconSlash, IconX, type Icon } from "@tabler/icons-react";
+import { IconBookmark, IconLanguage, IconPalette, IconSlash, type Icon } from "@tabler/icons-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
@@ -29,6 +29,8 @@ export interface Tip {
   id: TipId;
   icon: Icon;
   title: string;
+  /** What the writer typed, shown as one line above the body. */
+  quote?: string;
   body: string;
   action: string;
   /** The settings page the action opens. */
@@ -91,7 +93,6 @@ function worthCounting(signal: TipSignal): boolean {
   }
 }
 
-const preview = (text: string, max = 48) => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
 
 async function consider(signal: TipSignal) {
   if (!(await settings.tipsEnabled.getValue())) return;
@@ -128,7 +129,8 @@ async function consider(signal: TipSignal) {
           id: "instruction-style",
           icon: IconBookmark,
           title: "Keep this as a Style",
-          body: `You’ve asked for “${preview(text)}” a few times. As a Style it’s one Tab away in the Composer.`,
+          quote: text,
+          body: "You’ve asked for this a few times. As a Style it’s one Tab away in the Composer.",
           action: "Save as a Style",
           path: `/styles?prompt=${encodeURIComponent(text.slice(0, 2000))}`,
         };
@@ -157,7 +159,8 @@ async function consider(signal: TipSignal) {
           id: "snippet",
           icon: IconSlash,
           title: "Type this one less",
-          body: `“${preview(text)}” keeps coming up. Save it as a Snippet and a ;name brings it back.`,
+          quote: text,
+          body: "You’ve typed this a few times. Save it as a Snippet, then type ;name to bring it back.",
           action: "Save as a Snippet",
           path: `/snippets?text=${encodeURIComponent(text)}`,
         };
@@ -308,42 +311,35 @@ function TipCard({
       className="pebble-tip fixed right-5 bottom-5 z-[2147483646] w-[340px] max-w-[calc(100vw-24px)] origin-bottom-right overflow-hidden rounded-2xl text-foreground"
       style={{ pointerEvents: "auto" }}
     >
-      <div className="flex gap-3 px-4 pt-4 pb-3.5">
+      <div className="flex gap-3 p-4 pb-3.5">
         <span className="mt-px grid size-8 shrink-0 place-items-center rounded-[10px] bg-primary/[0.1] text-primary dark:bg-primary/[0.18] dark:text-[oklch(0.8_0.11_256)]">
           <TipIcon className="size-[18px]" stroke={1.75} />
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <div className="flex items-start justify-between gap-2">
-            <p className="pt-[5px] text-[14px] leading-[1.25] font-semibold tracking-[-0.01em]">{tip.title}</p>
-            <button
-              type="button"
-              aria-label="Not now"
-              onClick={onDecline}
-              className="-mt-0.5 -mr-1.5 grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground outline-none transition-[background-color,color] duration-150 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <IconX className="size-4" stroke={1.75} />
-            </button>
-          </div>
+          <p className="pt-[7px] text-[14px] leading-[1.25] font-semibold tracking-[-0.01em]">{tip.title}</p>
+          {tip.quote && (
+            <p className="mt-1 truncate rounded-md bg-foreground/[0.045] px-2 py-1 text-[13px] font-medium dark:bg-white/[0.06]">
+              {tip.quote}
+            </p>
+          )}
           <p className="text-[13px] leading-[1.45] text-pretty text-muted-foreground">{tip.body}</p>
-          <div className="mt-2.5 flex items-center gap-1.5">
+        </div>
+      </div>
+      {/* The full width, so the three choices sit on one line. */}
+      <div className="flex flex-wrap items-center gap-1 px-4 pb-4">
             <Button size="sm" className="rounded-lg" onClick={onTake}>
               {tip.action}
             </Button>
             <Button size="sm" variant="ghost" className="rounded-lg text-muted-foreground" onClick={onDecline}>
               Not now
             </Button>
-          </div>
-        </div>
-      </div>
-      <div className="flex items-center justify-between border-t border-border px-4 py-2 text-[12px] text-muted-foreground">
-        <span>A tip from Pebble, now and then</span>
-        <button
-          type="button"
-          onClick={onTurnOff}
-          className="rounded-sm font-medium outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          Turn off tips
-        </button>
+            <button
+              type="button"
+              onClick={onTurnOff}
+              className="ml-auto rounded-sm px-1 text-[12px] whitespace-nowrap text-muted-foreground outline-none transition-[color] duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              Turn off tips
+            </button>
       </div>
     </motion.div>
   );

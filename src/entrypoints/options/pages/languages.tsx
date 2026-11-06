@@ -1,4 +1,5 @@
 import { IconAlertCircle, IconCheck, IconDownload, IconLoader2, IconSearch, IconX } from "@tabler/icons-react";
+import { getRouteApi } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { LockedNote, useUpgrade } from "@/components/pro";
 import { Button } from "@/components/ui/button";
@@ -10,6 +11,8 @@ import { useStored } from "@/lib/use-stored";
 import { LANGUAGES, languageByCode, type Language } from "@/lib/words/languages";
 import { Group, PageHeader, PANEL, Row } from "../layout";
 
+const route = getRouteApi("/languages");
+
 type Busy = Record<string, "installing" | "removing" | undefined>;
 
 export function LanguagesPage() {
@@ -20,7 +23,8 @@ export function LanguagesPage() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   // Packs another device added through sync, not downloaded here yet.
   const [missing, setMissing] = useState<string[]>([]);
-  const [query, setQuery] = useState("");
+  const { lang } = route.useSearch();
+  const [query, setQuery] = useState(() => (lang && languageByCode(lang)?.name) || "");
   const upgrade = useUpgrade();
 
   useEffect(() => {

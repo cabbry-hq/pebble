@@ -73,6 +73,8 @@ export function GeneralPage() {
 
       <SitesGroup />
 
+      <TipsGroup />
+
       <Group>
         <Row label="Setup" hint="The questions from when you installed Pebble, one at a time.">
           <Button variant="outline" size="sm" nativeButton={false} render={<a href="/onboarding.html" target="_blank" />}>
@@ -81,6 +83,23 @@ export function GeneralPage() {
         </Row>
       </Group>
     </>
+  );
+}
+
+/** Now and then, a card on a site about a feature that would help there. */
+function TipsGroup() {
+  const [enabled, setEnabled] = useStored(settings.tipsEnabled);
+  const id = useId();
+  return (
+    <Group>
+      <Row
+        htmlFor={id}
+        label="Tips on sites"
+        hint="Now and then, after you finish something, a short card about a feature that would help there. A few days apart at most."
+      >
+        <Switch id={id} checked={enabled ?? true} onCheckedChange={setEnabled} />
+      </Row>
+    </Group>
   );
 }
 

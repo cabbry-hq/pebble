@@ -30,11 +30,23 @@ export const STARTERS: Omit<settings.Style, "id">[] = [
 ];
 
 const newId = () => crypto.randomUUID().slice(0, 8);
+
+/** A Style's name from its instruction: the first few words, capitalised. */
+const nameFrom = (prompt: string) => {
+  const words = prompt.trim().replace(/[.!?]+$/, "").split(/\s+/);
+  let name = "";
+  for (const w of words) {
+    if ((name + " " + w).trim().length > 28) break;
+    name = (name + " " + w).trim();
+  }
+  name ||= words[0]!.slice(0, 28);
+  return name.charAt(0).toUpperCase() + name.slice(1);
+};
 /** Typing pauses this long before a Style is saved. */
 const SAVE_AFTER_MS = 300;
 
 export function StylesPage() {
-  const { site } = route.useSearch();
+  const { site, prompt: offered } = route.useSearch();
   const [styles, setStyles] = useStored(settings.styles);
   const [defaultId, setDefaultId] = useStored(settings.defaultStyleId);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -59,6 +71,14 @@ export function StylesPage() {
     if (fallbackId === id) setDefaultId(left[0]?.id ?? settings.DEFAULT_STYLE_ID);
     setSelectedId(left[0]?.id ?? null);
   };
+  // A tip sent an instruction over (?prompt=): keep it as a Style once, then drop the param.
+  const took = useRef(false);
+  useEffect(() => {
+    if (took.current || !offered || styles === undefined || pro === undefined) return;
+    took.current = true;
+    if (!all.some((s) => s.prompt.trim() === offered.trim())) add({ name: nameFrom(offered), prompt: offered });
+    history.replaceState(null, "", "#/styles");
+  });
   const unusedStarters = STARTERS.filter((t) => !all.some((s) => s.name === t.name));
 
   return (

@@ -12,6 +12,7 @@ import {
 import { contextAlive, quietly } from "@/lib/extension-context";
 import * as settings from "@/lib/storage";
 import { pageHost } from "@/lib/sites";
+import { tipSignal } from "./tips";
 import { FREE_LIMITS } from "@/lib/pro/plan";
 import { matchSnippets, SNIPPET_MARK } from "@/lib/snippets";
 import type { Candidate } from "@/lib/words/engine";
@@ -394,6 +395,7 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
       if (now === "candidates") setState({ kind: "hidden" });
       return;
     }
+    if (result.candidates.some((c) => c.kind === "correction")) tipSignal({ kind: "flagged", lang: fieldLang(f.el) ?? "" });
     show(word, result.candidates);
   }, [setState]);
 
@@ -853,6 +855,7 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
         setHistory(next);
         void settings.instructionHistory.setValue(next);
       }
+      if (trimmed) tipSignal({ kind: "instruction", text: trimmed });
       restoreFocus();
       void startRequest({
         targetText: target.current.text,
@@ -891,6 +894,8 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
       if (!rewrite || !field.current || !target.current) return false;
       const mode = chosen ?? prefs.current.writingMode;
       const stay = !prefs.current.closeAfter.includes(mode);
+      // A Rewrite used is the moment a Tip about Styles might help.
+      const used = () => (tipSignal({ kind: "rewrite-applied" }), true);
       // Close after the button's check has had its moment, unless something
       // else (typing, a new Charge) took the Island over in between.
       const close = () => {
@@ -912,12 +917,12 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
           showMessage("The page blocked copying. Try Replace or Insert.", "error");
           return false;
         }
-        if (stay) return mark(), true;
+        if (stay) return mark(), used();
         target.current = null;
         // The keys have no check to show, so they say it in words.
         if (linger) close();
         else showMessage("Copied to the clipboard", "info");
-        return true;
+        return used();
       }
       const f = field.current;
       // Writing moves the caret the Island points at; pinned to the Field, the
@@ -943,12 +948,12 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
       if (stay && at) {
         applied.current = at;
         mark();
-        return true;
+        return used();
       }
       target.current = null;
       applied.current = null;
       close();
-      return true;
+      return used();
     },
     openSettings() {
       void request("options:open", null);

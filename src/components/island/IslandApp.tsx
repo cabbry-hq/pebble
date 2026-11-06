@@ -3,6 +3,7 @@ import { HotkeysProvider, type CustomHotkeys } from "@tanstack/react-hotkeys";
 import { useEffect, useState } from "react";
 import { Island } from "@/components/island/Island";
 import { IslandKeys } from "@/components/island/IslandKeys";
+import { TipHost } from "@/components/island/tips";
 import { useIsland } from "@/components/island/use-island";
 import { quietly } from "@/lib/extension-context";
 import { appHotkeys } from "@/lib/hotkeys";
@@ -32,6 +33,7 @@ export function IslandApp({ host, noKeys = false }: { host: HTMLElement; noKeys?
       {/* Tokens inherit through the DOM even into the top layer, so the theme class lives here. */}
       <div className={theme === "dark" ? "dark" : undefined} style={{ display: "contents", colorScheme: theme }}>
         <Island controller={controller} />
+        <TipHost busy={controller.state.kind !== "hidden"} />
       </div>
     </HotkeysProvider>
   );

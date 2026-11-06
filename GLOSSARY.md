@@ -30,6 +30,10 @@ _Avoid_: Autocomplete, prediction
 The state, entered on purpose by the writer, in which the Island owns the keyboard so a Candidate can be chosen. Outside it, Candidates are only shown.
 _Avoid_: Selection mode, focus mode
 
+**Snippet**:
+Text saved under a short name. Typing `;name` at the start of a word offers the text as a Candidate; picking it replaces `;name`.
+_Avoid_: Shortcut, macro, template, text expansion
+
 **Personal Word List**:
 Words the writer has taught the extension, which are never flagged as misspellings and rank higher as Candidates.
 _Avoid_: User dictionary, custom words
@@ -53,9 +57,23 @@ The Island in its text-entry shape, where the writer types an Instruction.
 _Avoid_: Prompt box, chat input
 
 **Instruction**:
-A one-off request the writer types in the Composer, applied on top of the System Prompt.
+A one-off request the writer types in the Composer, applied on top of the Style.
 _Avoid_: Custom prompt, user prompt
 
-**System Prompt**:
-The writer's standing directions for every request for Rewrites, edited in settings.
-_Avoid_: Preset, base prompt
+**Style**:
+A named set of standing directions for Rewrites (Casual, Professional…). One is the default; a site can have its own (Pro); Tab in the Composer switches between them for one request. Styles replaced the single System Prompt, which became the Default Style.
+_Avoid_: System Prompt, preset, tone, persona
+
+## Pebble Pro
+
+**Pebble Pro**:
+The one-time purchase that lifts the free limits (two Styles, three Snippets) and adds Styles per site, Language Packs and sync. Everything else stays free.
+_Avoid_: Premium, subscription, plan
+
+**Language Pack**:
+A downloaded word list that lets Pebble suggest words in a language next to English. Pebble uses the language the site or the Field says it's in.
+_Avoid_: Dictionary, locale
+
+**Tip**:
+A short card on a page about a feature that would help right there, shown after the writer finishes something (a Rewrite used, a Field left). Rare by rule: none in the first day, days apart, each one once (once more if turned down), and off with one switch.
+_Avoid_: Nudge, popup, modal, notification

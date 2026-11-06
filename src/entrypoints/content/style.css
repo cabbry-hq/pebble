@@ -58,6 +58,24 @@
   }
 }
 
+/* A Tip: the Island's rim and shadow on a solid card, since it holds a paragraph. */
+.pebble-tip {
+  background: var(--popover);
+  box-shadow:
+    0 0 0 0.5px color-mix(in oklch, var(--foreground) 14%, transparent),
+    0 18px 40px -12px rgb(0 0 0 / 0.25),
+    0 2px 6px -2px rgb(0 0 0 / 0.1);
+  font-family: "Pebble Geist", ui-sans-serif, system-ui, sans-serif;
+  line-height: 1.3;
+}
+.dark .pebble-tip {
+  background: oklch(0.225 0.008 265);
+  box-shadow:
+    0 0 0 1px color-mix(in oklch, white 12%, transparent),
+    inset 0 1px 0 color-mix(in oklch, white 7%, transparent),
+    0 18px 40px -12px rgb(0 0 0 / 0.7);
+}
+
 /* Charge fill: a compositor-only scaleX, timed to the Charge length. */
 /* Charge fill: clip-path (composited in Chrome). Fills linearly while held; dissolves fast when it fires. */
 .charge-fill {

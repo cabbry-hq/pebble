@@ -11,6 +11,6 @@ export const Route = createFileRoute("/general")({
     focus: z.enum(["rewrites"]).optional().catch(undefined),
   }),
   loader: () =>
-    preloadStored([settings.candidatesEnabled, settings.rewritesEnabled, settings.chargeKey, settings.disabledSites]),
+    preloadStored([settings.candidatesEnabled, settings.rewritesEnabled, settings.chargeKey, settings.disabledSites, settings.tipsEnabled]),
   component: GeneralPage,
 });

@@ -32,7 +32,7 @@ Success means the writer fixes a word or a sentence without leaving the keyboard
 - **Settings:** an options page and a popup.
 
 ## Capabilities and Constraints
-- The vocabulary is defined in GLOSSARY.md (Island, Field, Candidate, Correction, Completion, Pick Mode, Charge, Composer, Rewrite, Instruction, System Prompt).
+- The vocabulary is defined in GLOSSARY.md (Island, Field, Candidate, Correction, Completion, Pick Mode, Charge, Composer, Rewrite, Instruction, Style, Snippet, Pebble Pro, Language Pack, Tip).
 - Store icon rules apply: 128×128 PNG, 96×96 artwork inside 16px transparent padding, readable on light and dark backgrounds, at 16px in the toolbar, and with no border or heavy shadow.
 - **Name: Pebble** (renamed from the working title "Dyslexia" on 2026-11-05).
 

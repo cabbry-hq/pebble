@@ -1,0 +1,350 @@
+import { IconBookmark, IconLanguage, IconPalette, IconSlash, IconX, type Icon } from "@tabler/icons-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Button } from "@/components/ui/button";
+import { request } from "@/lib/messages";
+import { pageHost } from "@/lib/sites";
+import * as settings from "@/lib/storage";
+import {
+  bump,
+  chatSite,
+  keyOf,
+  markDeclined,
+  markShown,
+  mayShow,
+  packFor,
+  repeatablePieces,
+  THRESHOLDS,
+  type TipId,
+} from "@/lib/tips";
+import { LANGUAGES } from "@/lib/words/languages";
+
+/**
+ * Tips on the page: now and then, a short card about a feature that would
+ * help right where the writer is. The rules for when are in `@/lib/tips`;
+ * this is the page side: the signals, the quiet moment, and the card.
+ */
+
+export interface Tip {
+  id: TipId;
+  icon: Icon;
+  title: string;
+  body: string;
+  action: string;
+  /** The settings page the action opens. */
+  path: string;
+}
+
+/** Something the writer just finished, which may make a Tip worth showing. */
+export type TipSignal =
+  | { kind: "rewrite-applied" }
+  | { kind: "instruction"; text: string }
+  | { kind: "flagged"; lang: string }
+  | { kind: "field-left"; text: string };
+
+/** Typing stops this long before a Tip may appear. */
+const QUIET_MS = 1500;
+/** A Tip waits this long for a quiet moment, then gives up until next time. */
+const WAIT_MS = 30_000;
+/** Left alone, a Tip goes away by itself after this long. */
+const LINGER_MS = 25_000;
+
+// Tips only on real pages, in the top frame: never on Pebble's own pages,
+// never in a small iframe where the card would be cut off.
+const here = () => window === window.top && location.protocol !== "chrome-extension:";
+
+// ---- The pending Tip --------------------------------------------------------------
+
+let pending: Tip | null = null;
+const listeners = new Set<() => void>();
+const setPending = (tip: Tip | null) => {
+  pending = tip;
+  for (const l of listeners) l();
+};
+const subscribe = (l: () => void) => (listeners.add(l), () => void listeners.delete(l));
+
+// ---- Signals ------------------------------------------------------------------------
+
+// One at a time: each reads, counts and writes the log.
+let queue: Promise<unknown> = Promise.resolve();
+
+export function tipSignal(signal: TipSignal) {
+  if (!here() || !worthCounting(signal)) return;
+  queue = queue.then(() => consider(signal)).catch(() => {});
+}
+
+/**
+ * Most signals can't lead anywhere (an English page, a site with no Tip, a
+ * short note), and those never touch storage: signals arrive while the writer
+ * types, on the same channel as the spelling lookups.
+ */
+function worthCounting(signal: TipSignal): boolean {
+  switch (signal.kind) {
+    case "rewrite-applied":
+      return chatSite(pageHost()) !== null;
+    case "instruction":
+      return signal.text.trim().length > 0;
+    case "flagged":
+      return packFor(signal.lang) !== null;
+    case "field-left":
+      return repeatablePieces(signal.text).length > 0;
+  }
+}
+
+const preview = (text: string, max = 48) => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
+
+async function consider(signal: TipSignal) {
+  if (!(await settings.tipsEnabled.getValue())) return;
+  let log = await settings.tipLog.getValue();
+  const now = Date.now();
+  const count = (key: string) => {
+    const r = bump(log, key, now);
+    log = r.log;
+    return r.count;
+  };
+  let tip: Tip | null = null;
+
+  if (signal.kind === "rewrite-applied") {
+    const host = pageHost();
+    const name = chatSite(host);
+    if (name && count(`rw:${host}`) >= THRESHOLDS.rewrites && mayShow(log, "site-style", now)) {
+      const siteStyles = await settings.siteStyles.getValue();
+      if (!siteStyles[host])
+        tip = {
+          id: "site-style",
+          icon: IconPalette,
+          title: `A Style just for ${name}`,
+          body: `Rewrites on ${name} can sound like ${name}, and stay as they are everywhere else. No switching.`,
+          action: "Pick a Style",
+          path: `/styles?site=${encodeURIComponent(host)}`,
+        };
+    }
+  } else if (signal.kind === "instruction") {
+    const text = signal.text.trim();
+    if (text && count(`in:${keyOf(text.toLowerCase())}`) >= THRESHOLDS.instruction && mayShow(log, "instruction-style", now)) {
+      const styles = await settings.styles.getValue();
+      if (!styles.some((s) => s.prompt.trim().toLowerCase() === text.toLowerCase()))
+        tip = {
+          id: "instruction-style",
+          icon: IconBookmark,
+          title: "Keep this as a Style",
+          body: `You’ve asked for “${preview(text)}” a few times. As a Style it’s one Tab away in the Composer.`,
+          action: "Save as a Style",
+          path: `/styles?prompt=${encodeURIComponent(text.slice(0, 2000))}`,
+        };
+    }
+  } else if (signal.kind === "flagged") {
+    const code = packFor(signal.lang);
+    if (code && !(await settings.languages.getValue()).includes(code)) {
+      const name = LANGUAGES.find((l) => l.code === code)!.name;
+      if (count(`fl:${code}`) >= THRESHOLDS.flagged && mayShow(log, "language", now))
+        tip = {
+          id: "language",
+          icon: IconLanguage,
+          title: `Writing in ${name}?`,
+          body: `Pebble checks spelling in English. Add ${name} and it suggests ${name} words as well.`,
+          action: `Add ${name}`,
+          path: `/languages?lang=${code}`,
+        };
+    }
+  } else {
+    const often = repeatablePieces(signal.text).filter((p) => count(`rep:${keyOf(p)}`) >= THRESHOLDS.repeated);
+    if (often.length && mayShow(log, "snippet", now)) {
+      const saved = await settings.snippets.getValue();
+      const text = often.find((p) => !saved.some((s) => s.text.includes(p)));
+      if (text)
+        tip = {
+          id: "snippet",
+          icon: IconSlash,
+          title: "Type this one less",
+          body: `“${preview(text)}” keeps coming up. Save it as a Snippet and a ;name brings it back.`,
+          action: "Save as a Snippet",
+          path: `/snippets?text=${encodeURIComponent(text)}`,
+        };
+    }
+  }
+
+  await settings.tipLog.setValue(log);
+  if (tip && !pending) setPending(tip);
+}
+
+// ---- Watching the page ----------------------------------------------------------------
+
+let lastKeyAt = 0;
+
+/** What each field held when it was last counted, so leaving it twice counts once. */
+const counted = new WeakMap<Element, string>();
+
+const textOf = (el: Element): string | null => {
+  if (el instanceof HTMLTextAreaElement) return el.value;
+  // Never a password, a card number or anything else that isn't plain text.
+  if (el instanceof HTMLInputElement) return ["text", "email", "search", "url"].includes(el.type) ? el.value : null;
+  if (el instanceof HTMLElement && el.isContentEditable && !el.parentElement?.isContentEditable) return el.innerText;
+  return null;
+};
+
+function watchPage(): () => void {
+  const onKey = () => {
+    lastKeyAt = Date.now();
+  };
+  const onLeave = (e: FocusEvent) => {
+    const el = e.target as Element;
+    const text = textOf(el);
+    if (text === null) return;
+    // Emptied, as a chat box is once the message is sent: the next one counts afresh.
+    if (!text.trim()) return void counted.delete(el);
+    if (counted.get(el) === text) return;
+    counted.set(el, text);
+    tipSignal({ kind: "field-left", text });
+  };
+  document.addEventListener("keydown", onKey, true);
+  document.addEventListener("focusout", onLeave, true);
+  return () => {
+    document.removeEventListener("keydown", onKey, true);
+    document.removeEventListener("focusout", onLeave, true);
+  };
+}
+
+// ---- The card -----------------------------------------------------------------------------
+
+/**
+ * Where a Tip appears: the page's bottom right corner, out of the way of the
+ * text. It waits for a quiet moment (no typing, the Island closed) and never
+ * takes focus.
+ */
+export function TipHost({ busy }: { busy: boolean }) {
+  const waiting = useSyncExternalStore(subscribe, () => pending);
+  const [tip, setTip] = useState<Tip | null>(null);
+  const busyRef = useRef(busy);
+  busyRef.current = busy;
+
+  useEffect(() => (here() ? watchPage() : undefined), []);
+
+  // A Tip waits for typing to stop and the Island to close.
+  useEffect(() => {
+    if (!waiting || tip) return;
+    const since = Date.now();
+    const id = window.setInterval(() => {
+      if (Date.now() - since > WAIT_MS) return setPending(null);
+      if (busyRef.current || document.visibilityState !== "visible" || Date.now() - lastKeyAt < QUIET_MS) return;
+      setPending(null);
+      setTip(waiting);
+      void settings.tipLog.getValue().then((log) => settings.tipLog.setValue(markShown(log, waiting.id, Date.now())));
+    }, 300);
+    return () => window.clearInterval(id);
+  }, [waiting, tip]);
+
+  const close = (how: "taken" | "declined" | "off") => {
+    if (!tip) return;
+    const id = tip.id;
+    setTip(null);
+    if (how === "declined")
+      void settings.tipLog.getValue().then((log) => settings.tipLog.setValue(markDeclined(log, id)));
+    if (how === "off") void settings.tipsEnabled.setValue(false);
+  };
+
+  return (
+    <AnimatePresence>
+      {tip && (
+        <TipCard
+          key={tip.id}
+          tip={tip}
+          onTake={() => {
+            void request("options:open", { path: tip.path });
+            close("taken");
+          }}
+          onDecline={() => close("declined")}
+          onTurnOff={() => close("off")}
+        />
+      )}
+    </AnimatePresence>
+  );
+}
+
+function TipCard({
+  tip,
+  onTake,
+  onDecline,
+  onTurnOff,
+}: {
+  tip: Tip;
+  onTake: () => void;
+  onDecline: () => void;
+  onTurnOff: () => void;
+}) {
+  const reduce = useReducedMotion();
+  const card = useRef<HTMLDivElement>(null);
+  const declineRef = useRef(onDecline);
+  declineRef.current = onDecline;
+
+  // Esc puts it away (without stopping the page from seeing Esc too), and so
+  // does time, unless the pointer or focus is on it.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && declineRef.current();
+    document.addEventListener("keydown", onKey, true);
+    const root = card.current?.getRootNode() as ShadowRoot | undefined;
+    const timer = window.setInterval(() => {
+      const el = card.current;
+      if (!el || el.matches(":hover") || el.contains(root?.activeElement ?? null)) return;
+      declineRef.current();
+    }, LINGER_MS);
+    return () => {
+      document.removeEventListener("keydown", onKey, true);
+      window.clearInterval(timer);
+    };
+  }, []);
+
+  const TipIcon = tip.icon;
+  return (
+    <motion.div
+      ref={card}
+      role="complementary"
+      aria-label="Pebble tip"
+      data-tip={tip.id}
+      initial={reduce ? { opacity: 0 } : { opacity: 0, y: 10, scale: 0.98 }}
+      animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
+      exit={reduce ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.98 }}
+      transition={{ duration: 0.28, ease: [0.23, 1, 0.32, 1] }}
+      className="pebble-tip fixed right-5 bottom-5 z-[2147483646] w-[340px] max-w-[calc(100vw-24px)] origin-bottom-right overflow-hidden rounded-2xl text-foreground"
+      style={{ pointerEvents: "auto" }}
+    >
+      <div className="flex gap-3 px-4 pt-4 pb-3.5">
+        <span className="mt-px grid size-8 shrink-0 place-items-center rounded-[10px] bg-primary/[0.1] text-primary dark:bg-primary/[0.18] dark:text-[oklch(0.8_0.11_256)]">
+          <TipIcon className="size-[18px]" stroke={1.75} />
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <div className="flex items-start justify-between gap-2">
+            <p className="pt-[5px] text-[14px] leading-[1.25] font-semibold tracking-[-0.01em]">{tip.title}</p>
+            <button
+              type="button"
+              aria-label="Not now"
+              onClick={onDecline}
+              className="-mt-0.5 -mr-1.5 grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground outline-none transition-[background-color,color] duration-150 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <IconX className="size-4" stroke={1.75} />
+            </button>
+          </div>
+          <p className="text-[13px] leading-[1.45] text-pretty text-muted-foreground">{tip.body}</p>
+          <div className="mt-2.5 flex items-center gap-1.5">
+            <Button size="sm" className="rounded-lg" onClick={onTake}>
+              {tip.action}
+            </Button>
+            <Button size="sm" variant="ghost" className="rounded-lg text-muted-foreground" onClick={onDecline}>
+              Not now
+            </Button>
+          </div>
+        </div>
+      </div>
+      <div className="flex items-center justify-between border-t border-border px-4 py-2 text-[12px] text-muted-foreground">
+        <span>A tip from Pebble, now and then</span>
+        <button
+          type="button"
+          onClick={onTurnOff}
+          className="rounded-sm font-medium outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          Turn off tips
+        </button>
+      </div>
+    </motion.div>
+  );
+}

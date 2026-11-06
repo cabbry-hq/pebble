@@ -2,10 +2,12 @@
 // for the Island, so nothing needs to be web-accessible (sites can't probe for
 // it) and Chrome has no cross-origin load to complain about.
 import islandCss from "./style.css?inline";
+import { browser } from "#imports";
 import ReactDOM from "react-dom/client";
 import { IslandApp, loadIslandFont } from "@/components/island/IslandApp";
 import { setMirrorHost } from "@/lib/field/caret";
 import { focusedEditable, setSiteIgnore } from "@/lib/field/field";
+import { HERE, type HereReply } from "@/lib/here";
 import { siteRule } from "@/lib/sites";
 
 export default defineContentScript({
@@ -20,6 +22,14 @@ export default defineContentScript({
   async main(ctx) {
     // Per-site behaviour lives in src/lib/sites/ (e.g. off in Google Docs).
     const site = siteRule();
+    // The popup asks the page whether Pebble runs in it. No answer means the
+    // tab was opened before Pebble was installed or reloaded.
+    if (window === window.top) {
+      browser.runtime.onMessage.addListener((message: unknown, _sender, reply) => {
+        if ((message as { type?: string } | null)?.type !== HERE) return;
+        reply({ off: !!site?.off } satisfies HereReply);
+      });
+    }
     if (site?.off) return;
     setSiteIgnore(site?.ignore);
 

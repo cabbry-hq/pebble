@@ -6,10 +6,12 @@ import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { Switch } from "@/components/ui/switch";
 import { useAiStatus } from "@/lib/ai/use-ai-status";
+import { type Place, placeOf } from "@/lib/here";
 import { chargeKeyLabel } from "@/lib/keys";
 import * as settings from "@/lib/storage";
 import { useStored } from "@/lib/use-stored";
 import { cn } from "@/lib/utils";
+import { Elsewhere } from "./Elsewhere";
 
 const openSettings = () => {
   void browser.runtime.openOptionsPage();
@@ -17,7 +19,7 @@ const openSettings = () => {
 };
 
 export default function App() {
-  const [host, setHost] = useState<string | null | undefined>(undefined);
+  const [place, setPlace] = useState<Place | undefined>(undefined);
   const [sites, setSites] = useStored(settings.disabledSites);
   const [chargeKey] = useStored(settings.chargeKey);
   const [candidates, setCandidates] = useStored(settings.candidatesEnabled);
@@ -27,22 +29,23 @@ export default function App() {
   const aiId = useId();
 
   useEffect(() => {
-    void browser.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
-      try {
-        const url = new URL(tab?.url ?? "");
-        setHost(url.protocol.startsWith("http") ? url.hostname : null);
-      } catch {
-        setHost(null);
-      }
-    });
+    void browser.tabs
+      .query({ active: true, currentWindow: true })
+      .then(([tab]) => placeOf(tab ?? {}))
+      .then(setPlace);
   }, []);
 
-  const on = host ? !(sites ?? []).includes(host) : false;
+  const host = place?.kind === "site" ? place.host : null;
+  const works = place?.kind === "site" || place?.kind === "file";
+  const on = !host || !(sites ?? []).includes(host);
   const spelling = candidates ?? true;
   const setOn = (next: boolean) => {
     if (!host || !sites) return;
     setSites(next ? sites.filter((s) => s !== host) : [...sites, host]);
   };
+
+  // Asking the tab takes a moment; showing the wrong screen first would flash.
+  if (!place) return null;
 
   return (
     <main className="flex w-[320px] flex-col gap-3 p-3.5">
@@ -56,49 +59,42 @@ export default function App() {
         </Button>
       </header>
 
-      <Stage
-        live={on && spelling}
-        reason={
-          host === null ? "Pebble works on web pages" : !on ? "Off on this site" : !spelling ? "Spelling suggestions are off" : null
-        }
-      />
+      {works ? (
+        <Stage live={on && spelling} reason={!on ? "Off on this site" : !spelling ? "Spelling suggestions are off" : null} />
+      ) : (
+        <Elsewhere place={place} />
+      )}
 
-      <section className="flex flex-col gap-1.5" aria-labelledby="site-label">
-        <span id="site-label" className="truncate px-0.5 text-[12px] text-muted-foreground">
-          {host ? (
-            <>
-              On <span className="font-medium text-foreground">{host}</span>
-            </>
-          ) : host === null ? (
-            "Not available on this page"
-          ) : (
-            " "
-          )}
-        </span>
-        {/* No site, no answer: neither side is lit. */}
-        <Tabs variant="segment" value={host ? (on ? "on" : "off") : ""} onValueChange={(v) => setOn(v === "on")}>
-          <TabsList aria-labelledby="site-label" className="flex w-full rounded-xl bg-muted p-[3px] *:flex-1">
-            <TabsTrigger
-              value="on"
-              disabled={!host || !sites}
-              className={SEGMENT}
-              indicatorClassName={cn(INDICATOR, "bg-emerald-700")}
-            >
-              On here
-            </TabsTrigger>
-            <TabsTrigger
-              value="off"
-              disabled={!host || !sites}
-              className={SEGMENT}
-              indicatorClassName={cn(INDICATOR, "bg-red-600")}
-            >
-              Off here
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
-      </section>
+      {/* A local file works, but has no site to turn off. */}
+      {host && (
+        <section className="flex flex-col gap-1.5" aria-labelledby="site-label">
+          <span id="site-label" className="truncate px-0.5 text-[12px] text-muted-foreground">
+            On <span className="font-medium text-foreground">{host}</span>
+          </span>
+          <Tabs variant="segment" value={on ? "on" : "off"} onValueChange={(v) => setOn(v === "on")}>
+            <TabsList aria-labelledby="site-label" className="flex w-full rounded-xl bg-muted p-[3px] *:flex-1">
+              <TabsTrigger
+                value="on"
+                disabled={!sites}
+                className={SEGMENT}
+                indicatorClassName={cn(INDICATOR, "bg-emerald-700")}
+              >
+                On here
+              </TabsTrigger>
+              <TabsTrigger
+                value="off"
+                disabled={!sites}
+                className={SEGMENT}
+                indicatorClassName={cn(INDICATOR, "bg-red-600")}
+              >
+                Off here
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+        </section>
+      )}
 
-      <div className="flex flex-col gap-3 px-0.5 pt-1">
+      <div className={cn("flex flex-col gap-3 px-0.5 pt-1", !works && "border-t border-border pt-3.5")}>
         <div className="flex items-center justify-between gap-3">
           <label htmlFor={spellingId} className="flex min-w-0 flex-col">
             <span className="text-[13.5px] font-medium">Spelling suggestions</span>

@@ -37,7 +37,12 @@
     align-items: center;
     gap: 40px;
     padding: 0 48px 0 56px;
+    position: relative;
   }
+  /* The name in the screenshots' empty top corner, over the caption column. */
+  .corner { position: absolute; top: 34px; left: 56px; display: flex; align-items: center; gap: 9px; }
+  .corner .pebble { width: 38px; }
+  .corner b { color: #fff; font-size: 22px; font-weight: 650; letter-spacing: -0.03em; }
   .caption h1 {
     margin: 0;
     font-size: 40px;
@@ -140,6 +145,7 @@
 </head>
 <body>
 <div class="caption"><h1 id="h"></h1><p id="s"></p></div>
+<div class="corner"><span data-pebble></span><b>Pebble</b></div>
 
 <template id="mail">
   <div class="window mail">
@@ -206,15 +212,16 @@
   const tile = q.get("tile");
   if (tile) {
     document.querySelector(".caption").remove();
+    document.querySelector(".corner").remove();
     document.body.classList.add("tile", tile);
     document.body.append(document.getElementById(tile).content.cloneNode(true));
-    for (const slot of document.querySelectorAll("[data-pebble]")) {
-      slot.replaceWith(document.getElementById("pebble").content.cloneNode(true));
-    }
   } else {
     document.getElementById("h").textContent = q.get("h") ?? "";
     document.getElementById("s").textContent = q.get("s") ?? "";
     document.body.append(document.getElementById(q.get("scene") ?? "mail").content.cloneNode(true));
+  }
+  for (const slot of document.querySelectorAll("[data-pebble]")) {
+    slot.replaceWith(document.getElementById("pebble").content.cloneNode(true));
   }
 </script>
 </body>

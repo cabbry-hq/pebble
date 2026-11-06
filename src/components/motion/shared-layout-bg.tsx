@@ -132,6 +132,11 @@ export const SharedLayoutBg = forwardRef<HTMLElement, SharedLayoutBgProps>(
                   {activeId === childKey ? (
                     <motion.div
                       layoutId={`shared-bg-${uid}`}
+                      // Animate only when the pill changes item. Otherwise any
+                      // re-render after the list itself moved on screen (a
+                      // popover sliding to stay in view while it grows) reads
+                      // as the pill moving, and it slides back from the old spot.
+                      layoutDependency={activeId}
                       transition={reduce ? { duration: 0 } : SPRING_LAYOUT}
                       className={cn(
                         "pointer-events-none h-full w-full rounded-2xl bg-muted/80",

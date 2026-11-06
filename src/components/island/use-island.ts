@@ -258,6 +258,22 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
     setAnchorTick((t) => t + 1);
   }, []);
 
+  /**
+   * Keep the Island where it is now, relative to the Field rather than the
+   * caret, so it scrolls with the page but ignores the caret moving under it.
+   */
+  const pinAnchorToField = useCallback((f: Field) => {
+    const r = anchorFn.current();
+    if (!r) return;
+    const box = f.el.getBoundingClientRect();
+    const dx = r.left - box.left;
+    const dy = r.top - box.top;
+    anchorFn.current = () => {
+      const now = f.el.getBoundingClientRect();
+      return { left: now.left + dx, top: now.top + dy, height: r.height };
+    };
+  }, []);
+
   const analyze = useCallback(async () => {
     const f = field.current;
     if (!f || !enabledRef.current || !prefs.current.candidates) return;
@@ -813,6 +829,9 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
         return true;
       }
       const f = field.current;
+      // Writing moves the caret the Island points at; pinned to the Field, the
+      // list stays put (and on screen) for the next pick.
+      if (stay) pinAnchorToField(f);
       let at: TargetText | null;
       if (applied.current && f.targetIntact(applied.current)) {
         // A Rewrite applied a moment ago is still there as written: swap this one in.

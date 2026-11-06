@@ -479,6 +479,17 @@ if (want("swap")) {
   }), auth);
   const seen = () => page.evaluate(() => [...(document.querySelector("pebble-island")?.shadowRoot?.querySelectorAll(".island") ?? [])].some((el) => Number(getComputedStyle(el).opacity) > 0));
   const texts = () => page.evaluate(() => [...document.querySelector("pebble-island").shadowRoot.querySelectorAll("[data-rewrite] .flex-1")].map((e) => e.innerText.trim()));
+  // Headless draws the Island slowly: type the Instruction only once the Composer has focus.
+  const composer = async () => {
+    await page.keyboard.down("Alt");
+    await wait(40);
+    await page.keyboard.up("Alt");
+    for (let t = 0; t < 2000; t += 50) {
+      if (await page.evaluate(() => document.querySelector("pebble-island")?.shadowRoot?.activeElement?.tagName === "TEXTAREA")) return;
+      await wait(50);
+    }
+    throw new Error("swap: the Composer never took focus");
+  };
   const charge = async () => {
     await page.keyboard.down("Alt");
     await wait(1300);
@@ -495,10 +506,7 @@ if (want("swap")) {
   // Select the middle sentence: the swap must stay inside it.
   await page.evaluate(() => { const ta = document.getElementById("ta"); const s = ta.value.indexOf("hey so"); ta.setSelectionRange(s, ta.value.indexOf(" after")); });
   // Asked through the Composer for several, so there is something to swap.
-  await page.keyboard.down("Alt");
-  await wait(40);
-  await page.keyboard.up("Alt");
-  await wait(300);
+  await composer();
   await page.keyboard.type("give three clearly different versions", { delay: 5 });
   await page.keyboard.press("Enter");
   for (let i = 0; i < 60; i++) {
@@ -526,10 +534,7 @@ if (want("swap")) {
   await page.click("#pm");
   await page.keyboard.type("hey so i was thinking we shoud meet up tommorow", { delay: 3 });
   await page.keyboard.press("Escape");
-  await page.keyboard.down("Alt");
-  await wait(40);
-  await page.keyboard.up("Alt");
-  await wait(300);
+  await composer();
   await page.keyboard.type("give three clearly different versions", { delay: 5 });
   await page.keyboard.press("Enter");
   for (let i = 0; i < 60; i++) {
@@ -539,7 +544,9 @@ if (want("swap")) {
   const rich = await texts();
   await page.keyboard.press("1");
   await wait(500);
+  for (let t = 0; t < 2000 && !(await seen()); t += 100) await wait(100);
   log("rich after 1:", JSON.stringify(await page.innerText("#pm")), "| shown:", await seen());
+  if (!(await seen())) throw new Error("swap: the list should stay open over the rich editor");
   if (rich.length > 1) {
     await page.keyboard.press("2");
     await wait(500);

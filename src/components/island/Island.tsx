@@ -37,11 +37,11 @@ import {
   useState,
   type CSSProperties,
   type ReactNode,
+  type RefObject,
   type SyntheticEvent,
 } from "react";
 import { ActionSwapIcon } from "@/components/motion/action-swap";
 import { Loader } from "@/components/motion/loader";
-import { SharedLayoutBg } from "@/components/motion/shared-layout-bg";
 import { TextCascade } from "@/components/motion/text-cascade";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { diffWords } from "@/lib/diff";
@@ -66,7 +66,7 @@ const EASE_OUT = [0.23, 1, 0.32, 1] as const;
 /** Content swaps: a quick fade, no blur, so text never smears across a resize. */
 const SWAP = { duration: 0.14, ease: EASE_OUT } as const;
 /** The Rewrites highlight: a soft grey pill. */
-const PICK_PILL = "rounded-full bg-foreground/[0.07] dark:bg-foreground/[0.11]";
+const PICK_FILL = "bg-foreground/[0.07] dark:bg-foreground/[0.11]";
 
 /** The blue Pick pill gliding between Candidates. */
 const PICK_SPRING = { type: "spring", visualDuration: 0.3, bounce: 0.12 } as const;
@@ -886,7 +886,11 @@ function RewritesView({
   onPick: (i: number, mode?: WritingMode, linger?: number) => Promise<boolean>;
 }) {
   const scrollerRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const reduce = useReducedMotion();
+  // The keys' highlight wins; without one (while writing) the pointer leads.
+  const [hovered, setHovered] = useState<number | null>(null);
+  const pill = useRowPill(listRef, highlight >= 0 ? highlight : (hovered ?? -1), !!reduce);
   // ↑/↓ can highlight a Rewrite below the fold: bring it into view, clear of
   // the fades. One taller than the list shows its start.
   useLayoutEffect(() => {
@@ -937,7 +941,8 @@ function RewritesView({
       {/* The fade shows there is more above or below (shadcn's scroll-fade). */}
       <div
         ref={scrollerRef}
-        className="max-h-[min(52vh,420px)] overflow-y-auto overscroll-contain scroll-fade-y [scrollbar-width:thin]"
+        // Never sideways: the text wraps anywhere. (overflow-y alone would make x scrollable too.)
+        className="max-h-[min(52vh,420px)] overflow-x-hidden overflow-y-auto overscroll-contain scroll-fade-y [scrollbar-width:thin]"
         style={
           {
             "--scroll-fade-t": ends.top ? "var(--_scroll-fade-size-t)" : "0px",
@@ -945,20 +950,22 @@ function RewritesView({
           } as CSSProperties
         }
       >
-        <SharedLayoutBg
-          inset={0}
-          fade="opacity"
-          activeKey={highlight >= 0 ? String(highlight) : null}
-          className="gap-0.5"
-          pillClassName={cn(PICK_PILL, "rounded-[16px]")}
-        >
+        <div ref={listRef} className="relative flex flex-col gap-0.5" onMouseLeave={() => setHovered(null)}>
+          <motion.div aria-hidden className={cn("pointer-events-none absolute inset-0", PICK_FILL)} style={pill} />
           {rewrites.map((text, i) => {
             const active = i === highlight;
             const last = streaming && i === rewrites.length - 1;
             return (
               // The action buttons sit beside the option, not inside it: a
               // button can't hold another button.
-              <div key={String(i)} role="none" data-rewrite={i} className="group/row">
+              <div
+                key={String(i)}
+                role="none"
+                data-rewrite={i}
+                className="group/row relative"
+                onMouseEnter={() => setHovered(i)}
+                onFocus={() => setHovered(i)}
+              >
                 <button
                   type="button"
                   role="option"
@@ -1001,7 +1008,7 @@ function RewritesView({
               </div>
             );
           })}
-        </SharedLayoutBg>
+        </div>
       </div>
       <div className="flex items-center gap-1.5 px-3 pt-1.5 pb-1 text-[12px] text-muted-foreground">
         <KbdGroup>
@@ -1027,6 +1034,54 @@ function RewritesView({
       </div>
     </div>
   );
+}
+
+/**
+ * The grey pill behind the active Rewrite: one layer the size of the list,
+ * clipped to the row, measured from the rows' offsets inside the list. The
+ * Island slides sideways to stay on screen while it grows, so a pill measured
+ * in screen coordinates (a shared-layout `layoutId`) would slide from where
+ * the list used to be, and poke out of it. Offsets don't move with the Island.
+ */
+function useRowPill(listRef: RefObject<HTMLDivElement | null>, active: number, reduce: boolean) {
+  const clipPath = useMotionValue("inset(0px 0px 100% 0px round 16px)");
+  const opacity = useMotionValue(0);
+  const activeRef = useRef(active);
+  activeRef.current = active;
+  const shown = useRef(false);
+
+  const pin = useCallback(
+    (glide: boolean) => {
+      const list = listRef.current;
+      const row =
+        activeRef.current >= 0 ? list?.querySelector<HTMLElement>(`[data-rewrite="${activeRef.current}"]`) : null;
+      if (!list || !row) {
+        if (shown.current) void animate(opacity, 0, { duration: reduce ? 0 : 0.15, ease: EASE_OUT });
+        shown.current = false;
+        return;
+      }
+      const bottom = list.offsetHeight - row.offsetTop - row.offsetHeight;
+      const value = `inset(${row.offsetTop}px 0px ${bottom}px 0px round 16px)`;
+      // Gliding between rows; appearing (or text reflowing) places it outright.
+      if (glide && shown.current && !reduce) void animate(clipPath, value, PICK_SPRING);
+      else clipPath.jump(value);
+      if (!shown.current) void animate(opacity, 1, { duration: reduce ? 0 : 0.15, ease: EASE_OUT });
+      shown.current = true;
+    },
+    [clipPath, listRef, opacity, reduce],
+  );
+
+  useLayoutEffect(() => pin(true), [active, pin]);
+  // Streaming text and the change marks resize rows: follow without a glide.
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const observer = new ResizeObserver(() => pin(false));
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, [listRef, pin]);
+
+  return { clipPath, opacity };
 }
 
 /** Space kept between a revealed Rewrite and the list's edge, clear of its fade (40px), in pixels. */

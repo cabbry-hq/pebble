@@ -1,29 +1,43 @@
 import { browser } from "#imports";
 import { IconArrowUpRight, IconRefresh } from "@tabler/icons-react";
-import { useId } from "react";
 import { Button } from "@/components/ui/button";
 import type { Place } from "@/lib/here";
+import { cn } from "@/lib/utils";
 
 type Away = Exclude<Place, { kind: "site" } | { kind: "file" }>;
 
-const COPY: Record<Away["kind"], { title: string; body: string }> = {
+/**
+ * Each screen's picture is the Island itself, on a word typed for the
+ * situation: the misspelling, and the Candidates Pebble would offer for it.
+ */
+const COPY: Record<Away["kind"], { title: string; body: string; typed: string; words: string[] }> = {
   browser: {
+    typed: "restriced",
+    words: ["restricted", "reserved", "protected", "private"],
     title: "Pebble can’t help on this page",
     body: "The browser keeps its own pages, like this one, closed to extensions. On any website, Pebble is there when you type.",
   },
   store: {
+    typed: "protectd",
+    words: ["protected", "projected", "protects", "restricted"],
     title: "Pebble can’t help on the Web Store",
     body: "The browser keeps its extension store closed to extensions. Pebble works on every other site.",
   },
   "file-blocked": {
+    typed: "permision",
+    words: ["permission", "permissions", "permit", "permitted"],
     title: "Pebble needs your OK for files",
     body: "To help in files opened from your computer, turn on “Allow access to file URLs” in Pebble’s details.",
   },
   "sits-out": {
+    typed: "postpond",
+    words: ["postponed", "postpone", "postpones", "postponing"],
     title: "Pebble sits this one out",
     body: "This editor keeps its text where extensions can’t read it, so Pebble stays out of its way.",
   },
   reload: {
+    typed: "relod",
+    words: ["reload", "reloadable", "reloading", "reloads"],
     title: "Reload to use Pebble here",
     body: "This tab was open before Pebble started, so Pebble isn’t in it yet.",
   },
@@ -31,10 +45,10 @@ const COPY: Record<Away["kind"], { title: string; body: string }> = {
 
 /** The popup on a page Pebble can't (or can't yet) work in: why, and the way out if there is one. */
 export function Elsewhere({ place }: { place: Away }) {
-  const { title, body } = COPY[place.kind];
+  const { title, body, typed, words } = COPY[place.kind];
   return (
     <section className="flex flex-col gap-3" aria-labelledby="elsewhere-title">
-      <Scene ready={place.kind === "reload"} />
+      <Scene typed={typed} words={words} />
       <div className="flex flex-col gap-1 px-0.5">
         <h2 id="elsewhere-title" className="text-[15px] font-semibold tracking-[-0.01em] text-balance">
           {title}
@@ -71,72 +85,43 @@ export function Elsewhere({ place }: { place: Away }) {
 }
 
 /**
- * The pebble from the icon. Where Pebble works it floats, like the Island over
- * a field. Here it settles onto the ground and rests, unless the page only
- * needs a reload: then it hovers, ready.
+ * A blue tile with a word being typed and the Island under it, running off
+ * the tile's right edge: a glimpse of Pebble at work, not a diagram of it.
  */
-function Scene({ ready }: { ready: boolean }) {
-  const id = useId();
-  const pose = ready ? "pebble-hover" : "pebble-land";
+function Scene({ typed, words }: { typed: string; words: string[] }) {
   return (
     <div
       aria-hidden
-      className="relative flex h-[124px] items-center justify-center overflow-hidden rounded-[18px] bg-[linear-gradient(135deg,#4F8DF0,#1D3C96)]"
+      className="relative h-[124px] overflow-hidden rounded-[18px] bg-[linear-gradient(135deg,#4F8DF0,#1D3C96)] px-5 pt-[27px]"
     >
       <style>{SCENE_CSS}</style>
-      <svg viewBox="22 30 84 74" className="w-[104px]" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-          <linearGradient id={`${id}p`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#FFFFFF" />
-            <stop offset="1" stopColor="#EEF4F9" />
-          </linearGradient>
-          <linearGradient id={`${id}b`} x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0" stopColor="#1D3C96" stopOpacity="0" />
-            <stop offset=".5" stopColor="#1D3C96" stopOpacity=".2" />
-            <stop offset="1" stopColor="#1D3C96" stopOpacity="0" />
-          </linearGradient>
-          <clipPath id={`${id}c`}>
-            <rect x="32" y="40" width="64" height="44" rx="22" />
-          </clipPath>
-          <filter id={`${id}s`} x="-50%" y="-50%" width="200%" height="200%">
-            <feGaussianBlur stdDeviation="3.2" />
-          </filter>
-        </defs>
-        <ellipse
-          className={`${pose}-shadow`}
-          cx="64"
-          cy="94"
-          rx="27"
-          ry="4"
-          fill="#08143F"
-          fillOpacity=".42"
-          filter={`url(#${id}s)`}
-        />
-        <g className={pose}>
-          <g transform="rotate(-10 64 62)">
-            <rect x="32" y="40" width="64" height="44" rx="22" fill={`url(#${id}p)`} />
-            <g clipPath={`url(#${id}c)`}>
-              <rect x="40" y="30" width="22" height="64" fill={`url(#${id}b)`} transform="rotate(20 51 62)" />
-            </g>
-          </g>
-        </g>
-      </svg>
+      <p className="text-[15px] leading-5 text-white">
+        <span className="border-b-2 border-white/55">{typed}</span>
+        <span className="ml-px inline-block h-[17px] w-[1.5px] translate-y-[3px] bg-white" />
+      </p>
+      <div className="pebble-bar mt-2.5 flex h-10 w-max items-center gap-0.5 rounded-full bg-card p-0.5 text-foreground shadow-[0_10px_24px_-8px_rgb(8_20_63/0.55),0_1px_3px_rgb(8_20_63/0.25)]">
+        {words.map((word, i) => (
+          <span
+            key={word}
+            className={cn(
+              "flex h-9 items-baseline gap-1.5 rounded-full px-3 pt-[11px] leading-none whitespace-nowrap",
+              i === 0 && "bg-primary text-white",
+            )}
+          >
+            <span className={cn("text-[11px] tabular-nums", i === 0 ? "text-white/80" : "text-muted-foreground/75")}>
+              {i + 1}
+            </span>
+            <span className="text-[15px]">{word}</span>
+          </span>
+        ))}
+      </div>
     </div>
   );
 }
 
-// Transform and opacity only. Landing plays once; hovering loops slowly.
+// Transform and opacity only: the Island rises into place once, as it does at a caret.
 const SCENE_CSS = `
-.pebble-land, .pebble-hover, .pebble-land-shadow, .pebble-hover-shadow { transform-box: fill-box; transform-origin: center; }
-.pebble-land { transform: translateY(11px) rotate(7deg); animation: pebble-land .8s cubic-bezier(.23,1,.32,1) both; }
-.pebble-land-shadow { transform: scale(.82, .7); animation: pebble-land-shadow .8s cubic-bezier(.23,1,.32,1) both; }
-@keyframes pebble-land { from { transform: translateY(-3px) rotate(0deg); } }
-@keyframes pebble-land-shadow { from { transform: scale(1); opacity: .6; } }
-.pebble-hover { animation: pebble-hover 3.2s ease-in-out infinite alternate; }
-.pebble-hover-shadow { opacity: .7; animation: pebble-hover-shadow 3.2s ease-in-out infinite alternate; }
-@keyframes pebble-hover { from { transform: translateY(-5px); } to { transform: translateY(0); } }
-@keyframes pebble-hover-shadow { from { transform: scaleX(.86); opacity: .55; } to { transform: scaleX(1); opacity: .8; } }
-@media (prefers-reduced-motion: reduce) {
-  .pebble-land, .pebble-land-shadow, .pebble-hover, .pebble-hover-shadow { animation: none; }
-}
+.pebble-bar { transform-origin: 0 0; animation: pebble-bar .5s cubic-bezier(.23,1,.32,1) .08s both; }
+@keyframes pebble-bar { from { opacity: 0; transform: translateY(5px) scale(.97); } }
+@media (prefers-reduced-motion: reduce) { .pebble-bar { animation: none; } }
 `;

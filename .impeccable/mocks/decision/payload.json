@@ -1,0 +1,132 @@
+{
+  "title": "Choose the icon's world",
+  "question": "A new name and icon for the extension. Keep the roll, take an alternate, or re-roll.",
+  "options": [
+    {
+      "id": "assigned",
+      "label": "Pitstop",
+      "kicker": "THE ROLL",
+      "lineage": "motorsport livery and the two-second pit stop",
+      "thesis": "A pit stop for your words: the fix happens and you're straight back to writing.",
+      "palette": ["#FFD100", "#111111"],
+      "materials": ["livery paint", "twin racing stripes"],
+      "viewport": "Racing-yellow tile with twin forward-leaning stripes run off its edges, the name Pitstop beside it.",
+      "risk": "Says speed, not writing; the name does the explaining, and the stripes can read as '//'.",
+      "raised": [
+        {"from": "challenger-handbill", "raise": "Two inks only, yellow and black, at every size; no white, no tints."},
+        {"from": "challenger-papercut", "raise": "Flat colour with no shading or gradient; any depth comes from overlap."},
+        {"from": "challenger-sneaker", "raise": "One stripe width carries the whole mark, so 16px is the same drawing."}
+      ],
+      "comp": ".impeccable/mocks/decision/assigned.png"
+    },
+    {
+      "id": "model-pick",
+      "label": "Flitter",
+      "kicker": "IMPECCABLE’S PICK",
+      "lineage": "the hummingbird hovering at a flower",
+      "thesis": "It hovers beside the word for a moment, then darts off.",
+      "palette": ["#5B3CF5", "#E8175D", "#FF8FB8"],
+      "materials": ["flat cut silhouette", "wing blur as overlapping layers"],
+      "viewport": "A violet hummingbird in profile with ruby wings, beak pointing at the text, no tile.",
+      "risk": "Bird mascots are a familiar app move, and a bird drawn this small turns into a blob at 16px.",
+      "comp": ".impeccable/mocks/decision/model-pick.png"
+    },
+    {
+      "id": "challenger-oscilloscope",
+      "label": "Tracer",
+      "verdict": "competitive",
+      "lineage": "CRT oscilloscope on a signal bench",
+      "thesis": "Noisy words lock into clean ones, the way a triggered trace stands still.",
+      "palette": ["#0C0F0D", "#26302A", "#FFC23D"],
+      "materials": ["phosphor glass", "etched graticule"],
+      "viewport": "Black glass tile with a faint grid and an amber trace that goes from jagged noise to a smooth wave.",
+      "case": "Strong on product clarity (a typo is noise, the fix is signal); weaker on who it's for, because it reads like engineering.",
+      "risk": "A dark tile needs care on dark toolbars, and the glow is close to the limit of what Chrome allows.",
+      "comp": ".impeccable/mocks/decision/challenger-oscilloscope.png",
+      "hero": "https://impeccable.style/worlds/cards/scientific-notation-oscilloscope-signal-bench-hero.webp"
+    },
+    {
+      "id": "challenger-cracktro",
+      "label": "Cracktro scroller",
+      "verdict": "declined",
+      "lineage": "demoscene title screens",
+      "thesis": "One bitmap line and a blinking amber caret on a black void.",
+      "palette": ["#000000", "#EDE6D6", "#FFB000"],
+      "materials": ["bitmap type", "drifting star dust"],
+      "viewport": "A bitmap caret on black.",
+      "case": "Loses both: writers don't recognise it, and a caret on black only says 'terminal'.",
+      "kept": "One signal colour carries everything.",
+      "risk": "Reads as a developer tool.",
+      "hero": "https://impeccable.style/worlds/cards/operate-c-cracktro-scroller-queue-hero.webp"
+    },
+    {
+      "id": "challenger-sneaker",
+      "label": "Sneaker box wall",
+      "verdict": "declined",
+      "lineage": "sneaker archive box ends",
+      "thesis": "A burnt-orange box end with a single-line silhouette.",
+      "palette": ["#D9601F", "#111111", "#F4F1EA"],
+      "materials": ["box board", "one-line art"],
+      "viewport": "A box-end label as the icon.",
+      "case": "Loses both: fashion retail has no link to fixing a word.",
+      "kept": "One line weight for the whole mark.",
+      "risk": "A costume.",
+      "hero": "https://impeccable.style/worlds/cards/textiles-weave-drape-fashion-sneaker-box-stacks-hero.webp"
+    },
+    {
+      "id": "challenger-papercut",
+      "label": "Łowicz papercut",
+      "verdict": "declined",
+      "lineage": "Polish layered papercuts",
+      "thesis": "A symmetric roundel built from layers of flat paper.",
+      "palette": ["#E4252B", "#1C7A3A", "#F7C600", "#1C3F94"],
+      "materials": ["glossy paper", "layered cuts"],
+      "viewport": "A folded paper roundel.",
+      "case": "Loses both: a roundel is a circle badge (the Grammarly look), and folk ornament is unclear at 16px.",
+      "kept": "Depth by overlap only, never shading.",
+      "risk": "Too detailed for a toolbar.",
+      "hero": "https://impeccable.style/worlds/cards/craft-making-lowicz-layered-papercut-hero.webp"
+    },
+    {
+      "id": "challenger-cdrom",
+      "label": "CD-ROM console",
+      "verdict": "declined",
+      "lineage": "mid-90s CD-ROM interfaces",
+      "thesis": "A rendered, bevelled toggle you could push in.",
+      "palette": ["#9AA3AD", "#2BB3B1", "#7A4FD6"],
+      "materials": ["brushed panel", "soft bevel"],
+      "viewport": "An embossed button.",
+      "case": "Loses both: Chrome's rules cap bevels at 4px, and chrome says nothing about writing.",
+      "kept": "One live spot; everything else stays still.",
+      "risk": "Breaks the icon guidelines.",
+      "hero": "https://impeccable.style/worlds/cards/digital-design-canon-cdrom-chrome-navigation-hero.webp"
+    },
+    {
+      "id": "challenger-handbill",
+      "label": "Zoot handbill",
+      "verdict": "declined",
+      "lineage": "zoot-era dance hall handbills",
+      "thesis": "Two heavy letterpress inks and a scalloped border.",
+      "palette": ["#5B2A5E", "#D9A32B", "#F3EAD8"],
+      "materials": ["letterpress", "scalloped border"],
+      "viewport": "A two-ink printed sheet.",
+      "case": "Loses both: Chrome forbids an edge around the icon, and nostalgia doesn't say fast.",
+      "kept": "Two inks, total commitment.",
+      "risk": "Reads as vintage merch.",
+      "hero": "https://impeccable.style/worlds/cards/posters-covers-sleeves-pachuco-zoot-handbill-hero.webp"
+    }
+  ],
+  "reroll": {"registers": ["safer", "bolder"]},
+  "buildPath": {"value": "code", "toggle": false},
+  "canon": true,
+  "canonCard": {
+    "label": "Tidy",
+    "thesis": "What the category ships, done well: a coloured tile with one bold letter.",
+    "palette": ["#FF5A36", "#FFFFFF"],
+    "materials": ["flat tile", "geometric lettermark"],
+    "viewport": "Coral tile with a white lowercase t, the name Tidy beside it.",
+    "risk": "This is the Grammarly pattern you said feels wrong, only square and coral.",
+    "comp": ".impeccable/mocks/decision/canon.png"
+  },
+  "steer": true
+}

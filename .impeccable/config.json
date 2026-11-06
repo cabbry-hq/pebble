@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "geist",
+        "createdAt": "2026-11-06T12:57:15.832Z",
+        "reason": "Agent triage: Geist is the shipped product font (src/styles/globals.css, the Island bundles it); store scenes must match the real UI"
+      }
+    ]
+  }
+}

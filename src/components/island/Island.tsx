@@ -26,6 +26,7 @@ import {
   useIsPresent,
   useMotionValue,
   useReducedMotion,
+  useTransform,
 } from "motion/react";
 import {
   memo,
@@ -422,14 +423,27 @@ function CandidatesView({
   const wrapRef = useRef<HTMLDivElement>(null);
   const rowRef = useRef<HTMLDivElement>(null);
   const wasPicking = useRef(false);
-  // A motion value, not an `animate` target: set straight from the layout
-  // effect, so it lands even when the view mounts already in Pick Mode.
-  const clipPath = useMotionValue("inset(0px 0px 0px 0px round 999px)");
+  // Motion values, not `animate` targets: set straight from the layout effect,
+  // so the pill lands even when the view mounts already in Pick Mode. The pill
+  // is a box from the row's top-left (xywh), never an inset from its right:
+  // typing changes the row's width, and the new row paints a frame before the
+  // pill's values catch up. Held from the right, the pill jumps wide for it.
+  const pillLeft = useMotionValue(0);
+  const pillWidth = useMotionValue(0);
+  const pillTop = useMotionValue(0);
+  const pillHeight = useMotionValue(0);
+  const clipPath = useTransform(
+    () => `xywh(${pillLeft.get()}px ${pillTop.get()}px ${pillWidth.get()}px ${pillHeight.get()}px round 999px)`,
+  );
+  /** Where the pill is headed, so a resize that lands on the same spot leaves a glide running. */
+  const target = useRef("");
   const [placed, setPlaced] = useState(false);
   const [edges, setEdges] = useState({ overflow: false, left: false, right: false, rtl: false });
 
   const activeRef = useRef(active);
   activeRef.current = active;
+  const reduceRef = useRef(reduce);
+  reduceRef.current = reduce;
 
   // The pill is a clip of the blue copy, measured off the real buttons. False
   // while there is nothing laid out to measure (the popover not shown yet).
@@ -438,18 +452,19 @@ function CandidatesView({
       const item = rowRef.current?.children[activeRef.current] as HTMLElement | undefined;
       const wrap = wrapRef.current;
       if (!item || !wrap?.offsetWidth) return false;
-      const top = item.offsetTop;
-      const left = item.offsetLeft;
-      const right = wrap.offsetWidth - left - item.offsetWidth;
-      const bottom = wrap.offsetHeight - top - item.offsetHeight;
-      const value = `inset(${top}px ${right}px ${bottom}px ${left}px round 999px)`;
-      if (glide) void animate(clipPath, value, PICK_SPRING);
-      else clipPath.jump(value);
+      const to = [item.offsetLeft, item.offsetWidth, item.offsetTop, item.offsetHeight];
+      const key = to.join(" ");
+      if (key !== target.current || !glide) {
+        target.current = key;
+        const values = [pillLeft, pillWidth, pillTop, pillHeight];
+        // A new word grows or shrinks the pill from where it is now; a jump lands it.
+        values.forEach((v, i) => (glide ? void animate(v, to[i], PICK_SPRING) : v.jump(to[i])));
+      }
       wasPicking.current = true;
       setPlaced(true);
       return true;
     },
-    [clipPath],
+    [pillLeft, pillWidth, pillTop, pillHeight],
   );
 
   useLayoutEffect(() => {
@@ -485,8 +500,9 @@ function CandidatesView({
     if (!viewport || !row) return;
     const observer = new ResizeObserver(() => {
       measure();
-      // First layout (the view can mount already in Pick Mode) or fonts loading: re-pin.
-      if (activeRef.current >= 0) pin(false);
+      // First layout (the view can mount already in Pick Mode) or fonts loading:
+      // re-pin. Once the pill shows, the words changing under it glide it.
+      if (activeRef.current >= 0) pin(wasPicking.current && !reduceRef.current);
     });
     observer.observe(viewport);
     observer.observe(row);

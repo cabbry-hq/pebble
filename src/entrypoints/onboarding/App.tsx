@@ -255,7 +255,7 @@ function ChatgptPanel() {
         <span className="max-w-[34ch] text-muted-foreground">
           {signingIn
             ? "Finish signing in on the tab that opened. It closes by itself."
-            : "Signs in through Codex. Unofficial: OpenAI can change or block it."}
+            : "Sign in with your ChatGPT account."}
         </span>
         <Button disabled={signingIn} onClick={() => void signIn()}>
           {signingIn ? "Waiting for sign-in…" : "Sign in with ChatGPT"}

@@ -128,8 +128,8 @@ function Scene({ ready }: { ready: boolean }) {
 // Transform and opacity only. Landing plays once; hovering loops slowly.
 const SCENE_CSS = `
 .pebble-land, .pebble-hover, .pebble-land-shadow, .pebble-hover-shadow { transform-box: fill-box; transform-origin: center; }
-.pebble-land { transform: translateY(8px) rotate(7deg); animation: pebble-land .8s cubic-bezier(.23,1,.32,1) both; }
-.pebble-land-shadow { transform: scale(.86, .9); animation: pebble-land-shadow .8s cubic-bezier(.23,1,.32,1) both; }
+.pebble-land { transform: translateY(11px) rotate(7deg); animation: pebble-land .8s cubic-bezier(.23,1,.32,1) both; }
+.pebble-land-shadow { transform: scale(.82, .7); animation: pebble-land-shadow .8s cubic-bezier(.23,1,.32,1) both; }
 @keyframes pebble-land { from { transform: translateY(-3px) rotate(0deg); } }
 @keyframes pebble-land-shadow { from { transform: scale(1); opacity: .6; } }
 .pebble-hover { animation: pebble-hover 3.2s ease-in-out infinite alternate; }

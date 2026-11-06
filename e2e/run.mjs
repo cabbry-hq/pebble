@@ -777,6 +777,95 @@ if (want("pickblue")) {
   await sw.evaluate(() => chrome.storage.local.set({ theme: "system" }));
 }
 
+if (want("snippets")) {
+  // ;name offers the Snippet as a Candidate; picking it replaces the mark and the name.
+  await sw.evaluate(() =>
+    chrome.storage.local.set({
+      snippets: [
+        { id: "a", trigger: "addr", text: "221B Baker Street, London" },
+        { id: "b", trigger: "add", text: "Adding this now" },
+      ],
+    }),
+  );
+  await wait(300);
+  for (const sel of ["#ta", "#ce"]) {
+    await page.click(sel);
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.press("Backspace");
+    await page.keyboard.type("Ship to ;addr", { delay: 40 });
+    await wait(400);
+    const shown = await island();
+    log(`snippets ${sel}:`, shown?.text);
+    if (!shown?.text.includes(";addr") || !shown.text.includes("221B")) throw new Error("snippets: ;addr should offer the address");
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Enter");
+    await wait(300);
+    const text = await page.evaluate((s) => { const el = document.querySelector(s); return "value" in el ? el.value : el.innerText; }, sel);
+    log(`snippets ${sel} after:`, JSON.stringify(text));
+    if (text.trim() !== "Ship to 221B Baker Street, London") throw new Error(`snippets ${sel}: the mark and name should be replaced`);
+    // Inside a word, the mark is just punctuation.
+    await page.keyboard.type(" a;add", { delay: 40 });
+    await wait(400);
+    if ((await island())?.text.includes("Adding")) throw new Error("snippets: a;add should not offer a Snippet");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.press("Backspace");
+  }
+  await sw.evaluate(() => chrome.storage.local.set({ snippets: [] }));
+}
+
+if (want("style")) {
+  // The Composer shows the Style it'll use; Tab moves to the next one.
+  await sw.evaluate(() =>
+    chrome.storage.local.set({
+      styles: [
+        { id: "default", name: "Default", prompt: "Fix grammar" },
+        { id: "casual", name: "Casual", prompt: "Keep it casual" },
+        { id: "formal", name: "Formal", prompt: "Make it formal" },
+      ],
+      defaultStyleId: "default",
+      license: { paid: false },
+    }),
+  );
+  await wait(300);
+  const chip = () => page.evaluate(() => document.querySelector("pebble-island")?.shadowRoot?.querySelector("[data-style]")?.getAttribute("data-style"));
+  const expectStyle = async (label, name) => {
+    await wait(300);
+    const now = await chip();
+    log(`style ${label}:`, now);
+    if (now !== name) throw new Error(`style ${label}: expected ${name}, got ${now}`);
+  };
+  await page.click("#ta");
+  await page.fill("#ta", "hello there");
+  await page.keyboard.down("Alt");
+  await wait(40);
+  await page.keyboard.up("Alt");
+  await wait(300);
+  await expectStyle("open", "Default");
+  await page.keyboard.press("Tab");
+  await expectStyle("Tab", "Casual");
+  // Free: two Styles, so Tab comes back round to the first.
+  await page.keyboard.press("Tab");
+  await expectStyle("Tab again (free)", "Default");
+  await page.keyboard.press("Shift+Tab");
+  await expectStyle("Shift+Tab", "Casual");
+  await page.keyboard.press("Escape");
+  // Pro: all three, and the site's own Style first.
+  await sw.evaluate(() => chrome.storage.local.set({ license: { paid: true, source: "test" }, siteStyles: { localhost: "formal" } }));
+  await wait(300);
+  await page.click("#ta");
+  await page.keyboard.down("Alt");
+  await wait(40);
+  await page.keyboard.up("Alt");
+  await wait(300);
+  await expectStyle("Pro, site Style", "Formal");
+  await page.keyboard.press("Tab");
+  await expectStyle("Pro, Tab wraps", "Default");
+  await page.keyboard.press("Escape");
+  await sw.evaluate(() => chrome.storage.local.set({ license: { paid: false }, siteStyles: {} }));
+  await page.fill("#ta", "");
+}
+
 await ctx.close();
 server.close();
 fs.rmSync(profile, { recursive: true, force: true });

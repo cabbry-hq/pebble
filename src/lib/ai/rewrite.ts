@@ -3,6 +3,7 @@ import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { APICallError, Output, streamText, type LanguageModel } from "ai";
 import { z } from "zod";
 import { MAX_TARGET_CHARS, type RewriteRequest } from "@/lib/messages";
+import { FREE_LIMITS } from "@/lib/pro/plan";
 import * as settings from "@/lib/storage";
 import { chatgptTransport, freshCredentials, NotSignedInError } from "./chatgpt";
 import { aiStatus } from "./status";
@@ -58,12 +59,14 @@ export async function styleFor(req: Pick<RewriteRequest, "styleId" | "host">): P
     settings.license.getValue(),
   ]);
   const site = license.paid && req.host ? perSite[req.host] : undefined;
-  const find = (id: string | undefined) => (id ? all.find((s) => s.id === id) : undefined);
+  // Free: the first Styles only, as the Composer offers them.
+  const usable = license.paid ? all : all.slice(0, FREE_LIMITS.styles);
+  const find = (id: string | undefined) => (id ? usable.find((s) => s.id === id) : undefined);
   return (
     find(req.styleId) ??
     find(site) ??
     find(fallbackId) ??
-    all[0] ?? { id: settings.DEFAULT_STYLE_ID, name: "Default", prompt: settings.DEFAULT_SYSTEM_PROMPT }
+    usable[0] ?? { id: settings.DEFAULT_STYLE_ID, name: "Default", prompt: settings.DEFAULT_SYSTEM_PROMPT }
   );
 }
 

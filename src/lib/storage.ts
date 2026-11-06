@@ -1,4 +1,4 @@
-import { storage } from "#imports";
+import { browser, storage } from "#imports";
 
 export type Provider = "chatgpt" | "openrouter";
 export type ReasoningEffort = "low" | "medium" | "high";
@@ -139,12 +139,11 @@ export interface Style {
 export const DEFAULT_STYLE_ID = "default";
 
 /**
- * Every Style, the default first. Starts as one Style holding the old single
- * System Prompt, so a writer's edits from before Styles carry over.
+ * Every Style, the default first. A System Prompt written before Styles
+ * existed becomes the Default Style (migrateSystemPrompt, on update).
  */
 export const styles = storage.defineItem<Style[]>("local:styles", {
   fallback: [{ id: DEFAULT_STYLE_ID, name: "Default", prompt: DEFAULT_SYSTEM_PROMPT }],
-  init: async () => [{ id: DEFAULT_STYLE_ID, name: "Default", prompt: await systemPrompt.getValue() }],
 });
 
 /** The Style used where no site has its own. */
@@ -213,3 +212,18 @@ export const tipLog = storage.defineItem<TipLog>("local:tipLog", {
 
 /** A local item with a fallback, for modules that keep their own state. */
 export const storageItem = <T>(key: `local:${string}`, fallback: T) => storage.defineItem<T>(key, { fallback });
+
+/**
+ * Background only, on update: someone who wrote their own System Prompt before
+ * Styles existed keeps it, as the Default Style. Done once, in one place; a
+ * storage `init` would run in every page's content script and could race a
+ * real value (sync, a restore) with this one.
+ */
+export async function migrateSystemPrompt(): Promise<void> {
+  const [had, prompt] = await Promise.all([
+    browser.storage.local.get("styles").then((r) => r.styles != null),
+    systemPrompt.getValue(),
+  ]);
+  if (had || prompt === DEFAULT_SYSTEM_PROMPT) return;
+  await styles.setValue([{ id: DEFAULT_STYLE_ID, name: "Default", prompt }]);
+}

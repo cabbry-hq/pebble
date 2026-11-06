@@ -12,6 +12,9 @@ import {
 import { contextAlive, quietly } from "@/lib/extension-context";
 import * as settings from "@/lib/storage";
 import { pageHost } from "@/lib/sites";
+import { FREE_LIMITS } from "@/lib/pro/plan";
+import { matchSnippets, SNIPPET_MARK } from "@/lib/snippets";
+import type { Candidate } from "@/lib/words/engine";
 import type { IslandState } from "./state";
 
 /** How long the second Esc has to offer "Learn this word". */
@@ -77,6 +80,12 @@ export interface IslandController {
    * (page blocked copying, text changed).
    */
   applyRewrite(index: number, mode?: settings.WritingMode, linger?: number): Promise<boolean>;
+  /** The Styles the Composer switches between (free: the first two). */
+  styles: { id: string; name: string }[];
+  /** The Style the Composer's request will use. */
+  styleId: string | undefined;
+  /** Tab / Shift+Tab in the Composer: the next or previous Style. */
+  cycleStyle(delta: number): void;
   openSettings(): void;
   toggleSite(): void;
 }
@@ -99,6 +108,23 @@ function onlyChargeKeyHeld(e: KeyboardEvent, key: settings.ChargeKey): boolean {
 /** Kept short: a note is one line of the Island. */
 const TOO_LONG = (n: number) =>
   `${n.toLocaleString()} characters is too long. Select up to ${MAX_TARGET_CHARS.toLocaleString()}.`;
+
+/**
+ * `;name` at the caret: the word widened over the mark, so a Snippet replaces
+ * both. The mark counts only at the start of a word (not in "a;b" or code).
+ */
+function snippetWord(f: Field, w: WordAtCaret): WordAtCaret | null {
+  const text = w.node ? (w.node.textContent ?? "") : (f.el as HTMLTextAreaElement).value;
+  if (typeof text !== "string" || text[w.start - 1] !== SNIPPET_MARK) return null;
+  const before = text[w.start - 2];
+  if (before && !/[\s([{"'“‘]/u.test(before)) return null;
+  return { ...w, start: w.start - 1, word: SNIPPET_MARK + w.word };
+}
+
+/** The language the Field is written in, as the page marks it ("fr", "pt-BR"). */
+function fieldLang(el: HTMLElement): string | undefined {
+  return el.closest("[lang]")?.getAttribute("lang") || document.documentElement.lang || undefined;
+}
 
 /** Fields with their own dropdown of suggestions under them. */
 function hasOwnSuggestions(el: HTMLElement | null): boolean {
@@ -124,6 +150,16 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
   const [chargeKey, setChargeKey] = useState<settings.ChargeKey>("Alt");
   const [highlightChanges, setHighlightChanges] = useState(true);
   const learnTimer = useRef<number | undefined>(undefined);
+  const [styles, setStyles] = useState<{ id: string; name: string }[]>([]);
+  const [styleId, setStyleIdState] = useState<string | undefined>(undefined);
+  const styleIdRef = useRef<string | undefined>(undefined);
+  /** The Style a Composer starts on here: this site's, else the default. */
+  const homeStyle = useRef<string | undefined>(undefined);
+  const snippets = useRef<settings.Snippet[]>([]);
+  const chooseStyle = useCallback((id: string | undefined) => {
+    styleIdRef.current = id;
+    setStyleIdState(id);
+  }, []);
 
   const stateRef = useRef(state);
   const setState = useCallback((next: IslandState) => {
@@ -175,8 +211,16 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
   // ---- settings -----------------------------------------------------------
   useEffect(() => {
     const host = pageHost();
+    // Each change starts a read of every setting. Reads can finish out of order
+    // (the first waits on storage items' init), so only the newest one applies.
+    let latest = 0;
     const sync = async () => {
-      const [key, ms, sites, hist, candidates, rewrites, highlight, mode, autoSelect, closeAfter] = await Promise.all([
+      const mine = ++latest;
+      const [
+        [key, ms, sites, hist, candidates, rewrites, highlight, mode, autoSelect, closeAfter],
+        [allStyles, defaultStyle, siteStyles, license, allSnippets],
+      ] = await Promise.all([
+        Promise.all([
         settings.chargeKey.getValue(),
         settings.chargeMs.getValue(),
         settings.disabledSites.getValue(),
@@ -187,7 +231,26 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
         settings.writingMode.getValue(),
         settings.autoSelectFirst.getValue(),
         settings.closeRewritesAfter.getValue(),
+        ]),
+        Promise.all([
+          settings.styles.getValue(),
+          settings.defaultStyleId.getValue(),
+          settings.siteStyles.getValue(),
+          settings.license.getValue(),
+          settings.snippets.getValue(),
+        ]),
       ]);
+      if (mine !== latest) return;
+      // Free: the first Styles and Snippets work; the rest wait for Pro.
+      const paid = license.paid;
+      const choices = (paid ? allStyles : allStyles.slice(0, FREE_LIMITS.styles)).map((st) => ({
+        id: st.id,
+        name: st.name || "Untitled",
+      }));
+      const site = paid ? siteStyles[host] : undefined;
+      homeStyle.current = (choices.find((c) => c.id === site) ?? choices.find((c) => c.id === defaultStyle) ?? choices[0])?.id;
+      setStyles(choices);
+      snippets.current = paid ? allSnippets : allSnippets.slice(0, FREE_LIMITS.snippets);
       prefs.current = { chargeKey: key, chargeMs: ms, candidates, rewrites, writingMode: mode, autoSelect, closeAfter };
       setChargeKey(key);
       setHighlightChanges(highlight);
@@ -211,6 +274,11 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
       settings.writingMode.watch(sync),
       settings.autoSelectFirst.watch(sync),
       settings.closeRewritesAfter.watch(sync),
+      settings.styles.watch(sync),
+      settings.defaultStyleId.watch(sync),
+      settings.siteStyles.watch(sync),
+      settings.license.watch(sync),
+      settings.snippets.watch(sync),
     ];
     return () => unwatch.forEach((u) => quietly(u));
   }, [setState]);
@@ -279,18 +347,40 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
     if (!f || !enabledRef.current || !prefs.current.candidates) return;
     const s = stateRef.current.kind;
     if (s !== "hidden" && s !== "candidates" && s !== "learn") return;
-    const word = f.wordAtCaret();
+    let word = f.wordAtCaret();
     const seq = ++analyzeSeq.current;
-    if (!word || word.word.length < 2) {
+    const snippet = word && snippetWord(f, word);
+    if (snippet) word = snippet;
+    if (!word || (!snippet && word.word.length < 2)) {
       if (s === "candidates") setState({ kind: "hidden" });
       return;
     }
     const d = dismissed.current;
     if (d && (d.start !== word.start || !word.word.startsWith(d.word))) dismissed.current = null;
     if (dismissed.current) return;
+    const show = (at: WordAtCaret, list: Candidate[]) => {
+      const prev = stateRef.current;
+      const sameWord = prev.kind === "candidates" && prev.word.start === at.start;
+      anchorFn.current = () => {
+        const r = f.wordRect(at);
+        if (!r || !hasOwnSuggestions(f.el)) return r;
+        // Over a search box, sit just outside the box, not on its text line.
+        const box = f.el.getBoundingClientRect();
+        return { left: r.left, top: box.top, height: box.height };
+      };
+      if (!sameWord) setAnchorTick((t) => t + 1);
+      setState({ kind: "candidates", word: at, candidates: list, highlight: restingHighlight(), picking: false });
+    };
+    if (snippet) {
+      const found = matchSnippets(snippet.word.slice(SNIPPET_MARK.length), snippets.current);
+      if (found.length) {
+        show(snippet, found.map((sn) => ({ word: sn.text, kind: "snippet", trigger: sn.trigger })));
+      } else if (s === "candidates") setState({ kind: "hidden" });
+      return;
+    }
     let result;
     try {
-      result = await request("words:analyze", { word: word.word });
+      result = await request("words:analyze", { word: word.word, lang: fieldLang(f.el) });
     } catch {
       return; // The extension reloaded under us; nothing useful to show.
     }
@@ -304,17 +394,7 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
       if (now === "candidates") setState({ kind: "hidden" });
       return;
     }
-    const prev = stateRef.current;
-    const sameWord = prev.kind === "candidates" && prev.word.start === word.start;
-    anchorFn.current = () => {
-      const r = f.wordRect(word);
-      if (!r || !hasOwnSuggestions(f.el)) return r;
-      // Over a search box, sit just outside the box, not on its text line.
-      const box = f.el.getBoundingClientRect();
-      return { left: r.left, top: box.top, height: box.height };
-    };
-    if (!sameWord) setAnchorTick((t) => t + 1);
-    setState({ kind: "candidates", word, candidates: result.candidates, highlight: restingHighlight(), picking: false });
+    show(word, result.candidates);
   }, [setState]);
 
   // ---- AI -------------------------------------------------------------------
@@ -390,6 +470,8 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
       }
       if (!restoreSelection.current) restoreSelection.current = f.saveSelection();
       refineFrom.current = from?.kind === "rewrites" ? from : null;
+      // Refining keeps the Style those Rewrites came from.
+      chooseStyle(refineFrom.current ? (lastRequest.current?.styleId ?? homeStyle.current) : homeStyle.current);
       anchorAtCaret();
       setState({
         kind: "composer",
@@ -398,7 +480,7 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
         writing: !refineFrom.current && !target.current?.text.trim(),
       });
     },
-    [anchorAtCaret, setState, showMessage],
+    [anchorAtCaret, chooseStyle, setState, showMessage],
   );
 
   const restoreFocus = useCallback(() => {
@@ -416,7 +498,7 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
     const req: RewriteRequest =
       s.kind === "rewrites" && lastRequest.current
         ? lastRequest.current // Charging over Rewrites asks again.
-        : { targetText: target.current!.text, context: context() };
+        : { targetText: target.current!.text, context: context(), host: pageHost() };
     void startRequest({ ...req });
   }, [startRequest]);
 
@@ -686,6 +768,13 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
     noKeys: !!options.noKeys,
     preferAbove: hasOwnSuggestions(field.current?.el ?? null),
     history,
+    styles,
+    styleId,
+    cycleStyle(delta) {
+      if (styles.length < 2) return;
+      const at = Math.max(0, styles.findIndex((st) => st.id === styleIdRef.current));
+      chooseStyle(styles[(at + delta + styles.length) % styles.length]!.id);
+    },
     next() {
       const s = stateRef.current;
       if (s.kind !== "candidates") return;
@@ -770,6 +859,8 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
         instruction: trimmed || undefined,
         previous: s.refining ?? undefined,
         context: context(),
+        styleId: styleIdRef.current,
+        host: pageHost(),
       });
     },
     cancelComposer() {

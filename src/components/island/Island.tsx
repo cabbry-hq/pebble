@@ -15,6 +15,7 @@ import {
   IconChevronRight,
   IconCopy,
   IconCursorText,
+  IconPalette,
   IconReplace,
 } from "@tabler/icons-react";
 import {
@@ -49,6 +50,7 @@ import { diffWords } from "@/lib/diff";
 import { chargeKeyLabel, KeyCaps } from "@/lib/keys";
 import type { ChargeKey, WritingMode } from "@/lib/storage";
 import type { Candidate } from "@/lib/words/engine";
+import { preview } from "@/lib/snippets";
 import { cn } from "@/lib/utils";
 import type { IslandState } from "./state";
 import type { IslandController } from "./use-island";
@@ -374,6 +376,9 @@ const View = memo(function View({ controller }: { controller: IslandController }
         <ComposerView
           state={state}
           history={controller.history}
+          styles={controller.styles}
+          styleId={controller.styleId}
+          onCycleStyle={controller.cycleStyle}
           onSubmit={controller.submitInstruction}
           onCancel={controller.cancelComposer}
         />
@@ -548,6 +553,20 @@ function CandidatesView({
   };
 
   const label = (c: Candidate, i: number, onBlue: boolean) => {
+    if (c.kind === "snippet") {
+      // A Snippet shows its name, then the start of what it types.
+      return (
+        <span className="flex items-baseline gap-1.5 leading-none">
+          <span className={cn("tabular-nums text-[11px] leading-none", onBlue ? "text-white/80" : "text-muted-foreground/75")}>
+            {i + 1}
+          </span>
+          <span className={cn("text-[13px] leading-none font-medium", onBlue ? "text-white/80" : "text-muted-foreground")}>
+            ;{c.trigger}
+          </span>
+          <span className="text-[15px] leading-none">{preview(c.word)}</span>
+        </span>
+      );
+    }
     const completion = c.kind === "completion" && c.word.toLowerCase().startsWith(typed);
     // One line box for both, so the number sits on the word's baseline.
     return (
@@ -602,10 +621,10 @@ function CandidatesView({
       >
         <div className="px-1 w-max">
           <div ref={wrapRef} className="relative">
-            <div ref={rowRef} role="listbox" aria-label="Spelling suggestions" className="flex items-center gap-0.5">
+            <div ref={rowRef} role="listbox" aria-label={state.candidates[0]?.kind === "snippet" ? "Snippets" : "Spelling suggestions"} className="flex items-center gap-0.5">
               {state.candidates.map((c, i) => (
                 <button
-                  key={c.word}
+                  key={c.trigger ?? c.word}
                   type="button"
                   role="option"
                   aria-selected={i === active}
@@ -633,7 +652,7 @@ function CandidatesView({
               style={{ clipPath, opacity: pillOpacity }}
             >
               {state.candidates.map((c, i) => (
-                <span key={c.word} className={item}>
+                <span key={c.trigger ?? c.word} className={item}>
                   {label(c, i, true)}
                 </span>
               ))}
@@ -791,15 +810,22 @@ function ChargeView({ ms, working }: { ms: number; working: boolean }) {
 function ComposerView({
   state,
   history,
+  styles,
+  styleId,
+  onCycleStyle,
   onSubmit,
   onCancel,
 }: {
   state: Extract<IslandState, { kind: "composer" }>;
   history: string[];
+  styles: { id: string; name: string }[];
+  styleId: string | undefined;
+  onCycleStyle: (delta: number) => void;
   onSubmit: (instruction: string) => void;
   onCancel: () => void;
 }) {
   const [draft, setDraft] = useState(state.draft);
+  const style = styles.find((st) => st.id === styleId) ?? styles[0];
   const [historyIndex, setHistoryIndex] = useState(-1);
   const input = useRef<HTMLTextAreaElement>(null);
   // One sweep of the waiting pill's blue band as the Composer opens, then gone.
@@ -813,12 +839,19 @@ function ComposerView({
       el.focus({ preventScroll: true });
       el.setSelectionRange(el.value.length, el.value.length);
     };
-    take();
     // When the Composer is the first view of a new Island, this runs before the
     // Island's popover is shown (child effects run before the parent's ref), and
-    // a hidden popover can't take focus. Try again once it is on screen.
-    const id = requestAnimationFrame(take);
-    return () => cancelAnimationFrame(id);
+    // a hidden popover can't take focus. Try again until it can, briefly: on
+    // timers, not frames, since a reopened Island can wait a while for its first
+    // frame and the writer's typing must land in the Composer meanwhile.
+    let tries = 0;
+    let id = 0;
+    const attempt = () => {
+      take();
+      if ((el.getRootNode() as ShadowRoot).activeElement !== el && ++tries < 20) id = window.setTimeout(attempt, 16);
+    };
+    attempt();
+    return () => window.clearTimeout(id);
   }, []);
 
   // Grow with the text, up to five lines. Measured again a frame later, once
@@ -858,6 +891,9 @@ function ComposerView({
           } else if (e.key === "Escape") {
             e.preventDefault();
             onCancel();
+          } else if (e.key === "Tab" && styles.length > 1) {
+            e.preventDefault();
+            onCycleStyle(e.shiftKey ? -1 : 1);
           } else if (e.key === "ArrowUp" && (draft === "" || historyIndex >= 0) && history.length) {
             e.preventDefault();
             const next = Math.min(historyIndex + 1, history.length - 1);
@@ -873,7 +909,6 @@ function ComposerView({
         className="block bg-transparent px-1.5 py-1 outline-none w-full text-[14px] text-foreground placeholder:text-muted-foreground leading-5 resize-none"
       />
       <div className="flex justify-between items-center px-1.5 text-[12px] text-muted-foreground">
-        {/* {!state.refining && <span>Adds to your system prompt</span>} */}
         {state.refining && (
           <button
             type="button"
@@ -884,12 +919,52 @@ function ComposerView({
             Back to {state.refining.length === 1 ? "rewrite" : "rewrites"}
           </button>
         )}
+        {!state.refining && style && (
+          <StyleChip name={style.name} cycles={styles.length > 1} onClick={() => onCycleStyle(1)} />
+        )}
         <span className="flex items-center gap-1.5 ml-auto">
           <KeyCaps hotkey="Enter" /> send
           <KeyCaps hotkey="Escape" className="ml-1.5" /> {state.refining ? "back" : "close"}
         </span>
       </div>
     </div>
+  );
+}
+
+/**
+ * The Style this request uses. Tab (or a click) moves to the next; the name
+ * slides up as it changes, so the switch reads as one control turning.
+ */
+function StyleChip({ name, cycles, onClick }: { name: string; cycles: boolean; onClick: () => void }) {
+  const reduce = useReducedMotion();
+  return (
+    <button
+      type="button"
+      tabIndex={-1}
+      disabled={!cycles}
+      onClick={onClick}
+      title={cycles ? "Next Style (Tab)" : undefined}
+      aria-label={`Style: ${name}`}
+      data-style={name}
+      className="-ml-1 flex items-center gap-1.5 rounded-md px-1 py-0.5 text-foreground/75 outline-none transition-[color,background-color] duration-150 enabled:hover:bg-foreground/[0.06] enabled:hover:text-foreground"
+    >
+      <IconPalette className="size-3.5 shrink-0 opacity-80" stroke={1.75} />
+      <span className="relative grid overflow-hidden">
+        <AnimatePresence initial={false} mode="popLayout">
+          <motion.span
+            key={name}
+            initial={reduce ? { opacity: 0 } : { y: "70%", opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={reduce ? { opacity: 0 } : { y: "-70%", opacity: 0 }}
+            transition={{ duration: 0.18, ease: EASE_OUT }}
+            className="font-medium whitespace-nowrap"
+          >
+            {name}
+          </motion.span>
+        </AnimatePresence>
+      </span>
+      {cycles && <KeyCaps hotkey="Tab" className="ml-0.5" />}
+    </button>
   );
 }
 

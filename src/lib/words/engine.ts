@@ -2,8 +2,11 @@ import { doubleMetaphone } from "double-metaphone";
 
 /** One suggested word for the word at the caret. */
 export interface Candidate {
+  /** What goes into the text. */
   word: string;
-  kind: "correction" | "completion";
+  kind: "correction" | "completion" | "snippet";
+  /** A Snippet's name, shown in place of the text it types. */
+  trigger?: string;
 }
 
 export interface Analysis {

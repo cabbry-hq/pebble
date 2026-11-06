@@ -62,13 +62,20 @@ async function engines(): Promise<LanguageEngine[]> {
 }
 
 export default defineBackground(() => {
-  startLicense();
-  startSync();
+  // Neither may stop the rest of the worker (the word engine, rewrites) from starting.
+  for (const start of [startLicense, startSync]) {
+    try {
+      start();
+    } catch (error) {
+      console.error(`Pebble: ${start.name} failed`, error);
+    }
+  }
 
   // First install only: one card of setup questions (src/entrypoints/onboarding).
   // Never on updates or reloads; Settings has a link to run it again.
   browser.runtime.onInstalled.addListener(({ reason }) => {
     if (reason === "install") void browser.tabs.create({ url: browser.runtime.getURL("/onboarding.html") });
+    if (reason === "update") void settings.migrateSystemPrompt();
   });
   settings.personalWords.watch((words) => {
     personal = words ?? [];

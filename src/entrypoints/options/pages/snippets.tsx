@@ -1,0 +1,214 @@
+import { IconArrowRight, IconPlus, IconTrash } from "@tabler/icons-react";
+import { getRouteApi } from "@tanstack/react-router";
+import { useEffect, useRef, useState } from "react";
+import { ProBadge, useUpgrade } from "@/components/pro";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Kbd } from "@/components/ui/kbd";
+import { Textarea } from "@/components/ui/textarea";
+import { FREE_LIMITS, usePro } from "@/lib/pro";
+import { SNIPPET_MARK, suggestTrigger, TRIGGER } from "@/lib/snippets";
+import * as settings from "@/lib/storage";
+import { useStored } from "@/lib/use-stored";
+import { cn } from "@/lib/utils";
+import { PageHeader, PANEL } from "../layout";
+
+const route = getRouteApi("/snippets");
+const SAVE_AFTER_MS = 300;
+const newId = () => crypto.randomUUID().slice(0, 8);
+
+export function SnippetsPage() {
+  const { text: offered } = route.useSearch();
+  const [snippets, setSnippets] = useStored(settings.snippets);
+  const pro = usePro();
+  const upgrade = useUpgrade();
+  const all = snippets ?? [];
+  const atLimit = pro === false && all.length >= FREE_LIMITS.snippets;
+  const [fresh, setFresh] = useState<string | null>(null);
+
+  const add = (text = "") => {
+    if (atLimit) return upgrade("snippets");
+    const snippet = { id: newId(), trigger: suggestTrigger(text || "snip", all.map((s) => s.trigger)), text };
+    setSnippets([...all, snippet]);
+    setFresh(snippet.id);
+  };
+  // A tip sent text over (?text=): save it once, then drop the param.
+  const took = useRef(false);
+  useEffect(() => {
+    if (took.current || !offered || snippets === undefined) return;
+    took.current = true;
+    if (!all.some((s) => s.text === offered)) add(offered);
+    history.replaceState(null, "", "#/snippets");
+  });
+
+  const update = (id: string, patch: Partial<settings.Snippet>) =>
+    setSnippets(all.map((s) => (s.id === id ? { ...s, ...patch } : s)));
+
+  return (
+    <>
+      <PageHeader
+        title="Snippets"
+        action={
+          <Button onClick={() => add()} className="rounded-md">
+            <IconPlus data-icon="inline-start" stroke={2} />
+            New snippet
+            {atLimit && <ProBadge className="-mr-1 ml-0.5 bg-white/15 text-white ring-white/30 dark:text-white" />}
+          </Button>
+        }
+      >
+        Text you type often, a name away. Type <Kbd>{SNIPPET_MARK}</Kbd> and the name in any box, then pick it like a word.
+      </PageHeader>
+
+      {all.length === 0 ? (
+        <EmptySnippets onAdd={add} />
+      ) : (
+        <ul className={PANEL} aria-label="Your Snippets">
+          {all.map((s, i) => (
+            <SnippetRow
+              key={s.id}
+              snippet={s}
+              autoFocus={s.id === fresh}
+              locked={pro === false && i >= FREE_LIMITS.snippets}
+              taken={all.filter((o) => o.id !== s.id).map((o) => o.trigger)}
+              onChange={(patch) => update(s.id, patch)}
+              onDelete={() => setSnippets(all.filter((o) => o.id !== s.id))}
+            />
+          ))}
+        </ul>
+      )}
+      {pro === false && (
+        <p className="-mt-6 px-0.5 text-[12.5px] text-muted-foreground">
+          {Math.min(all.length, FREE_LIMITS.snippets)} of {FREE_LIMITS.snippets} free Snippets used.{" "}
+          <button
+            type="button"
+            onClick={() => upgrade("snippets")}
+            className="rounded-sm font-medium text-foreground underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            Unlimited with Pro
+          </button>
+        </p>
+      )}
+    </>
+  );
+}
+
+const EXAMPLES = [
+  { trigger: "addr", text: "221B Baker Street, London NW1 6XE" },
+  { trigger: "thx", text: "Thanks so much, I really appreciate it." },
+  { trigger: "cal", text: "Here's my calendar, grab any free slot: " },
+];
+
+function EmptySnippets({ onAdd }: { onAdd: (text?: string) => void }) {
+  return (
+    <div className={cn(PANEL, "items-center gap-4 divide-y-0 px-6 py-10 text-center")}>
+      {/* The thing itself, in miniature: ;addr becoming the address. */}
+      <div aria-hidden className="flex items-center gap-2 font-mono text-[13px]">
+        <span className="rounded-md bg-foreground/[0.05] px-2 py-1">;addr</span>
+        <IconArrowRight className="size-3.5 text-muted-foreground" stroke={2} />
+        <span className="rounded-md bg-primary/[0.08] px-2 py-1 text-primary dark:text-[oklch(0.8_0.11_256)]">
+          221B Baker Street…
+        </span>
+      </div>
+      <div className="flex flex-col gap-1">
+        <p className="text-[14px] font-medium">No Snippets yet</p>
+        <p className="max-w-[44ch] text-[13px] text-pretty text-muted-foreground">
+          An address, a sign-off, a link you paste every day. Start with one of these or write your own.
+        </p>
+      </div>
+      <div className="flex flex-wrap justify-center gap-1.5">
+        {EXAMPLES.map((e) => (
+          <Button key={e.trigger} variant="outline" size="sm" className="rounded-md" onClick={() => onAdd(e.text)}>
+            <IconPlus data-icon="inline-start" /> ;{e.trigger}
+          </Button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function SnippetRow({
+  snippet,
+  locked,
+  taken,
+  autoFocus,
+  onChange,
+  onDelete,
+}: {
+  snippet: settings.Snippet;
+  locked: boolean;
+  taken: string[];
+  autoFocus: boolean;
+  onChange: (patch: Partial<settings.Snippet>) => void;
+  onDelete: () => void;
+}) {
+  const [draft, setDraft] = useState<settings.Snippet | null>(null);
+  const timer = useRef<number | undefined>(undefined);
+  const value = draft ?? snippet;
+  const name = value.trigger;
+  const error = !TRIGGER.test(name)
+    ? "Letters and numbers only"
+    : taken.includes(name)
+      ? "Another Snippet has this name"
+      : null;
+
+  const save = (next: settings.Snippet) => {
+    setDraft(next);
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => {
+      const bad = !TRIGGER.test(next.trigger) || taken.includes(next.trigger);
+      // A bad name stays a draft on screen; the text still saves.
+      onChange(bad ? { text: next.text } : { trigger: next.trigger, text: next.text });
+      if (!bad) setDraft(null);
+    }, SAVE_AFTER_MS);
+  };
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  return (
+    <li className="flex flex-col gap-2 px-4 py-3.5 sm:flex-row sm:items-start sm:gap-4">
+      <div className="flex w-[168px] shrink-0 flex-col gap-1">
+        <div className="relative">
+          <span
+            aria-hidden
+            className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 font-mono text-[13px] text-muted-foreground"
+          >
+            {SNIPPET_MARK}
+          </span>
+          <Input
+            aria-label="Name"
+            value={name}
+            maxLength={24}
+            autoFocus={autoFocus}
+            spellCheck={false}
+            autoComplete="off"
+            aria-invalid={!!error}
+            onChange={(e) => save({ ...value, trigger: e.target.value.toLowerCase().replace(/\s/g, "") })}
+            className="pl-5 font-mono text-[13px]"
+          />
+        </div>
+        {error && <span className="text-[12px] text-destructive">{error}</span>}
+        {locked && !error && (
+          <span className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
+            <ProBadge /> Paused on free
+          </span>
+        )}
+      </div>
+      <Textarea
+        aria-label={`Text for ;${name}`}
+        value={value.text}
+        rows={2}
+        placeholder="What it types"
+        onChange={(e) => save({ ...value, text: e.target.value })}
+        className="min-h-9 flex-1 resize-y py-2 text-[13.5px] leading-5"
+      />
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label={`Delete ;${name}`}
+        className="self-end text-muted-foreground hover:text-destructive sm:mt-1 sm:self-start"
+        onClick={onDelete}
+      >
+        <IconTrash />
+      </Button>
+    </li>
+  );
+}

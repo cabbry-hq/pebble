@@ -16,7 +16,8 @@ export const Route = createFileRoute("/ai")({
       settings.openrouterModel,
       settings.highlightChanges,
       settings.writingMode,
-      settings.systemPrompt,
+      settings.styles,
+      settings.defaultStyleId,
     ]),
   component: AiPage,
 });

@@ -1,5 +1,5 @@
-import { IconAlertCircle, IconArrowBackUp, IconCircleCheckFilled, IconExternalLink } from "@tabler/icons-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { IconAlertCircle, IconCircleCheckFilled, IconExternalLink } from "@tabler/icons-react";
+import { useEffect, useId, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { ModelPicker } from "@/components/model-picker";
@@ -7,12 +7,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
 import { useAiStatus } from "@/lib/ai/use-ai-status";
 import { request } from "@/lib/messages";
 import * as settings from "@/lib/storage";
 import { useStored } from "@/lib/use-stored";
-import { cn } from "@/lib/utils";
 import { Group, PageHeader, Row } from "../layout";
 
 export function AiPage() {
@@ -36,9 +34,9 @@ export function AiPage() {
         </div>
       )}
       <ModelGroup />
+      <StyleGroup />
       <DisplayGroup />
       <CloseAfterGroup />
-      <PromptGroup />
     </>
   );
 }
@@ -285,54 +283,41 @@ function CloseAfterGroup() {
 
 // ---- System Prompt -------------------------------------------------------------
 
-/** Typing pauses this long before the System Prompt is saved. */
-const SAVE_AFTER_MS = 300;
 
-function PromptGroup() {
-  const [prompt, setPrompt] = useStored(settings.systemPrompt);
-  const [draft, setDraft] = useState<string | null>(null);
-  const timer = useRef<number | undefined>(undefined);
-  const value = draft ?? prompt ?? "";
-  const isDefault = value === settings.DEFAULT_SYSTEM_PROMPT;
-  const save = (next: string) => {
-    setDraft(next);
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => {
-      setPrompt(next);
-      setDraft(null);
-    }, SAVE_AFTER_MS);
-  };
+/** The Style rewrites use unless the Composer or a site picks another. */
+function StyleGroup() {
+  const [styles] = useStored(settings.styles);
+  const [defaultId, setDefaultId] = useStored(settings.defaultStyleId);
+  const all = styles ?? [];
+  const value = all.some((s) => s.id === defaultId) ? defaultId! : (all[0]?.id ?? "");
+  const items = Object.fromEntries(all.map((s) => [s.id, s.name || "Untitled"]));
   return (
     <Group
-      title="System Prompt"
-      description="Standing directions for every rewrite. An instruction you type in the Island is added on top of these."
+      title="Style"
+      description="Standing directions for every rewrite. An instruction you type in the Composer is added on top."
+      action={
+        <Link
+          to="/styles"
+          className="shrink-0 rounded-sm text-[13px] font-medium text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring dark:text-[oklch(0.78_0.12_256)]"
+        >
+          Edit Styles
+        </Link>
+      }
     >
-      <div className="flex flex-col">
-        <Textarea
-          aria-label="System Prompt"
-          value={value}
-          onChange={(e) => save(e.target.value)}
-          className={cn(
-            "min-h-[220px] resize-y rounded-none border-0 bg-transparent px-4 py-3.5 text-[14px] leading-6 shadow-none",
-            "focus-visible:ring-0 dark:bg-transparent",
-          )}
-        />
-        <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-2 text-[12px] text-muted-foreground">
-          <span>{draft !== null ? "Saving…" : "Saved"}</span>
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={isDefault}
-            onClick={() => {
-              window.clearTimeout(timer.current);
-              setDraft(null);
-              setPrompt(settings.DEFAULT_SYSTEM_PROMPT);
-            }}
-          >
-            <IconArrowBackUp data-icon="inline-start" /> Reset to default
-          </Button>
-        </div>
-      </div>
+      <Row label="Default Style" hint={all.find((s) => s.id === value)?.prompt.trim() || "No directions yet"}>
+        <Select value={value} onValueChange={(v) => v && setDefaultId(v)} items={items}>
+          <SelectTrigger className="w-[180px]" aria-label="Default Style">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {all.map((s) => (
+              <SelectItem key={s.id} value={s.id}>
+                {s.name || "Untitled"}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </Row>
     </Group>
   );
 }

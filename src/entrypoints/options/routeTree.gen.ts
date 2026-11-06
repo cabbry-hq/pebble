@@ -11,8 +11,13 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AiRouteImport } from './routes/ai'
+import { Route as BackupRouteImport } from './routes/backup'
 import { Route as GeneralRouteImport } from './routes/general'
 import { Route as KeyboardRouteImport } from './routes/keyboard'
+import { Route as LanguagesRouteImport } from './routes/languages'
+import { Route as ProRouteImport } from './routes/pro'
+import { Route as SnippetsRouteImport } from './routes/snippets'
+import { Route as StylesRouteImport } from './routes/styles'
 import { Route as WordsRouteImport } from './routes/words'
 
 const IndexRoute = IndexRouteImport.update({
@@ -25,6 +30,11 @@ const AiRoute = AiRouteImport.update({
   path: '/ai',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BackupRoute = BackupRouteImport.update({
+  id: '/backup',
+  path: '/backup',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const GeneralRoute = GeneralRouteImport.update({
   id: '/general',
   path: '/general',
@@ -33,6 +43,26 @@ const GeneralRoute = GeneralRouteImport.update({
 const KeyboardRoute = KeyboardRouteImport.update({
   id: '/keyboard',
   path: '/keyboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LanguagesRoute = LanguagesRouteImport.update({
+  id: '/languages',
+  path: '/languages',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProRoute = ProRouteImport.update({
+  id: '/pro',
+  path: '/pro',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SnippetsRoute = SnippetsRouteImport.update({
+  id: '/snippets',
+  path: '/snippets',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StylesRoute = StylesRouteImport.update({
+  id: '/styles',
+  path: '/styles',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WordsRoute = WordsRouteImport.update({
@@ -44,38 +74,89 @@ const WordsRoute = WordsRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/ai': typeof AiRoute
+  '/backup': typeof BackupRoute
   '/general': typeof GeneralRoute
   '/keyboard': typeof KeyboardRoute
+  '/languages': typeof LanguagesRoute
+  '/pro': typeof ProRoute
+  '/snippets': typeof SnippetsRoute
+  '/styles': typeof StylesRoute
   '/words': typeof WordsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/ai': typeof AiRoute
+  '/backup': typeof BackupRoute
   '/general': typeof GeneralRoute
   '/keyboard': typeof KeyboardRoute
+  '/languages': typeof LanguagesRoute
+  '/pro': typeof ProRoute
+  '/snippets': typeof SnippetsRoute
+  '/styles': typeof StylesRoute
   '/words': typeof WordsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/ai': typeof AiRoute
+  '/backup': typeof BackupRoute
   '/general': typeof GeneralRoute
   '/keyboard': typeof KeyboardRoute
+  '/languages': typeof LanguagesRoute
+  '/pro': typeof ProRoute
+  '/snippets': typeof SnippetsRoute
+  '/styles': typeof StylesRoute
   '/words': typeof WordsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/ai' | '/general' | '/keyboard' | '/words'
+  fullPaths:
+    | '/'
+    | '/ai'
+    | '/backup'
+    | '/general'
+    | '/keyboard'
+    | '/languages'
+    | '/pro'
+    | '/snippets'
+    | '/styles'
+    | '/words'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/ai' | '/general' | '/keyboard' | '/words'
-  id: '__root__' | '/' | '/ai' | '/general' | '/keyboard' | '/words'
+  to:
+    | '/'
+    | '/ai'
+    | '/backup'
+    | '/general'
+    | '/keyboard'
+    | '/languages'
+    | '/pro'
+    | '/snippets'
+    | '/styles'
+    | '/words'
+  id:
+    | '__root__'
+    | '/'
+    | '/ai'
+    | '/backup'
+    | '/general'
+    | '/keyboard'
+    | '/languages'
+    | '/pro'
+    | '/snippets'
+    | '/styles'
+    | '/words'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AiRoute: typeof AiRoute
+  BackupRoute: typeof BackupRoute
   GeneralRoute: typeof GeneralRoute
   KeyboardRoute: typeof KeyboardRoute
+  LanguagesRoute: typeof LanguagesRoute
+  ProRoute: typeof ProRoute
+  SnippetsRoute: typeof SnippetsRoute
+  StylesRoute: typeof StylesRoute
   WordsRoute: typeof WordsRoute
 }
 
@@ -95,6 +176,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AiRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/backup': {
+      id: '/backup'
+      path: '/backup'
+      fullPath: '/backup'
+      preLoaderRoute: typeof BackupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/general': {
       id: '/general'
       path: '/general'
@@ -107,6 +195,34 @@ declare module '@tanstack/react-router' {
       path: '/keyboard'
       fullPath: '/keyboard'
       preLoaderRoute: typeof KeyboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/languages': {
+      id: '/languages'
+      path: '/languages'
+      fullPath: '/languages'
+      preLoaderRoute: typeof LanguagesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pro': {
+      id: '/pro'
+      path: '/pro'
+      fullPath: '/pro'
+      preLoaderRoute: typeof ProRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/snippets': {
+      id: '/snippets'
+      path: '/snippets'
+      fullPath: '/snippets'
+      preLoaderRoute: typeof SnippetsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/styles': {
+      id: '/styles'
+      path: '/styles'
+      fullPath: '/styles'
+      preLoaderRoute: typeof StylesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/words': {
@@ -122,8 +238,13 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AiRoute: AiRoute,
+  BackupRoute: BackupRoute,
   GeneralRoute: GeneralRoute,
   KeyboardRoute: KeyboardRoute,
+  LanguagesRoute: LanguagesRoute,
+  ProRoute: ProRoute,
+  SnippetsRoute: SnippetsRoute,
+  StylesRoute: StylesRoute,
   WordsRoute: WordsRoute,
 }
 export const routeTree = rootRouteImport

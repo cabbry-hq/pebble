@@ -5,15 +5,16 @@ import { Button } from "@/components/ui/button";
 import { request } from "@/lib/messages";
 import { pageHost } from "@/lib/sites";
 import * as settings from "@/lib/storage";
+import { sitePitch, siteOf } from "@/lib/site-kinds";
 import {
   bump,
-  chatSite,
   keyOf,
   markDeclined,
   markShown,
   mayShow,
   packFor,
   repeatablePieces,
+  siteStyleMoment,
   THRESHOLDS,
   type TipId,
 } from "@/lib/tips";
@@ -43,6 +44,8 @@ export interface Tip {
   feature: ProFeature;
   /** The action's name once Pro is there ("Unlock and save" becomes "Save as a Style"). */
   then: string;
+  /** What the upgrade sheet leads with, when the Tip's own words say it better than the feature's. */
+  pitch?: { title: string; body: string };
   /** The settings page the action opens. */
   path: string;
 }
@@ -93,7 +96,7 @@ export function tipSignal(signal: TipSignal) {
 function worthCounting(signal: TipSignal): boolean {
   switch (signal.kind) {
     case "rewrite-applied":
-      return chatSite(pageHost()) !== null;
+      return siteOf(pageHost()) !== null;
     case "instruction":
       return signal.text.trim().length > 0;
     case "flagged":
@@ -117,20 +120,23 @@ async function consider(signal: TipSignal) {
 
   if (signal.kind === "rewrite-applied") {
     const host = pageHost();
-    const name = chatSite(host);
-    if (name && count(`rw:${host}`) >= THRESHOLDS.rewrites && mayShow(log, "site-style", now)) {
+    count(`rw:${host}`);
+    const moment = siteStyleMoment(log, host);
+    if (moment && mayShow(log, "site-style", now)) {
       const siteStyles = await settings.siteStyles.getValue();
+      const pitch = sitePitch(moment.here, moment.other);
       if (!siteStyles[host])
         tip = {
           id: "site-style",
           icon: IconPalette,
-          title: `A Style just for ${name}`,
-          body: `Rewrites on ${name} can sound like ${name}, and stay as they are everywhere else. No switching.`,
+          ...pitch,
           action: "Pick a Style",
           pro: !(await isPro()),
           feature: "site-styles",
           then: "Pick a Style",
-          path: `/styles?site=${encodeURIComponent(host)}`,
+          pitch,
+          // The Styles page sets the site up with a Style that suits its kind.
+          path: `/styles?site=${encodeURIComponent(host)}&kind=${moment.here.kind}`,
         };
     }
   } else if (signal.kind === "instruction") {
@@ -441,7 +447,7 @@ function UpgradeCard({ tip, onClose, onThen }: { tip: Tip; onClose: () => void; 
       className="pebble-tip fixed right-5 bottom-5 z-[2147483646] max-h-[calc(100vh-40px)] w-[400px] max-w-[calc(100vw-24px)] origin-bottom-right overflow-x-hidden overflow-y-auto rounded-2xl text-foreground outline-none"
       style={{ pointerEvents: "auto" }}
     >
-      <UpgradeSheet feature={tip.feature} mark={pebbleMark} onClose={onClose} then={{ label: tip.then, run: onThen }} />
+      <UpgradeSheet feature={tip.feature} pitch={tip.pitch} mark={pebbleMark} onClose={onClose} then={{ label: tip.then, run: onThen }} />
     </motion.div>
   );
 }

@@ -890,6 +890,28 @@ if (want("style")) {
   await page.keyboard.press("Tab");
   await expectStyle("Pro, Tab wraps", "Default");
   await page.keyboard.press("Escape");
+  // From a Tip on Slack: Styles gives the site the Style a chat suits, adding
+  // Casual from the starters when it isn't there; one already there is reused.
+  const siteTip = async (site, kind) => {
+    const opts = await ctx.newPage();
+    await opts.goto(`chrome-extension://${extId}/options.html#/styles?site=${site}&kind=${kind}`);
+    await wait(900);
+    const got = await sw.evaluate(async () => chrome.storage.local.get(["styles", "siteStyles"]));
+    await opts.close();
+    return got;
+  };
+  await sw.evaluate(() => chrome.storage.local.set({ siteStyles: {} }));
+  let got = await siteTip("app.slack.com", "chat");
+  const casualId = got.siteStyles["app.slack.com"];
+  log("style tip on Slack:", JSON.stringify(got.siteStyles), got.styles.map((s) => s.name).join(","));
+  if (got.styles.find((s) => s.id === casualId)?.name !== "Casual") throw new Error("style tip: Slack should get Casual");
+  await sw.evaluate(() => chrome.storage.local.set({ styles: [{ id: "default", name: "Default", prompt: "Fix grammar" }] }));
+  got = await siteTip("mail.google.com", "email");
+  const pro = got.styles.filter((s) => s.name === "Professional");
+  log("style tip on Gmail:", JSON.stringify(got.siteStyles), got.styles.map((s) => s.name).join(","));
+  if (pro.length !== 1 || got.siteStyles["mail.google.com"] !== pro[0].id) throw new Error("style tip: Gmail should get one Professional");
+  got = await siteTip("mail.google.com", "email");
+  if (got.styles.filter((s) => s.name === "Professional").length !== 1) throw new Error("style tip: a second visit adds nothing");
   await sw.evaluate(() => chrome.storage.local.set({ license: { paid: false }, siteStyles: {} }));
   await page.fill("#ta", "");
 }
@@ -1055,8 +1077,11 @@ if (want("tips")) {
   await wait(900);
   const saved2 = await sw.evaluate(async () => (await chrome.storage.local.get("snippets")).snippets.map((s) => s.text));
   expectTip("after Pro it saves the text", saved2.includes(email), true);
-  expectTip("and the sheet is gone", await sheetOnPage(), null);
+  // A tab in the background pauses animation; the sheet finishes leaving once it's back.
   await opts2.close();
+  await page.bringToFront();
+  for (let i = 0; i < 20 && (await sheetOnPage()); i++) await wait(100);
+  expectTip("and the sheet is gone", await sheetOnPage(), null);
   await sw.evaluate(() => chrome.storage.local.set({ license: { paid: false } }));
 
   // Turned off: nothing, however often.

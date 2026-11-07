@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { KeyCaps } from "@/lib/keys";
 import { FREE_LIMITS, usePro } from "@/lib/pro";
+import { KIND_VOICE } from "@/lib/site-kinds";
 import * as settings from "@/lib/storage";
 import { updateStored, useStored } from "@/lib/use-stored";
 import { cn } from "@/lib/utils";
@@ -46,7 +47,7 @@ const nameFrom = (prompt: string) => {
 const SAVE_AFTER_MS = 300;
 
 export function StylesPage() {
-  const { site, prompt: offered } = route.useSearch();
+  const { site, kind, prompt: offered } = route.useSearch();
   const [styles] = useStored(settings.styles);
   const [defaultId, setDefaultId] = useStored(settings.defaultStyleId);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -85,6 +86,27 @@ export function StylesPage() {
     took.current = true;
     if (!all.some((s) => s.prompt.trim() === offered.trim())) add({ name: nameFrom(offered), prompt: offered });
     history.replaceState(null, "", "#/styles");
+  });
+  // A tip sent a site and its kind (?site=&kind=): give the site the Style that
+  // suits it, adding that Style from the starters if it isn't there yet. The
+  // row is highlighted with its select, so another Style is one click away.
+  const [siteMap] = useStored(settings.siteStyles);
+  const placed = useRef(false);
+  useEffect(() => {
+    if (placed.current || !site || !kind || !HOST.test(site) || styles === undefined || siteMap === undefined || pro !== true) return;
+    placed.current = true;
+    history.replaceState(null, "", `#/styles?site=${encodeURIComponent(site)}`);
+    if (siteMap[site]) return;
+    const wanted = KIND_VOICE[kind].style;
+    let id = all.find((s) => s.name === wanted)?.id;
+    const starter = STARTERS.find((t) => t.name === wanted);
+    if (!id && starter) {
+      id = newId();
+      const style = { id, ...starter };
+      void updateStored(settings.styles, (cur) => [...cur, style]);
+    }
+    id ??= all.find((s) => s.id !== fallbackId)?.id ?? all[0]?.id;
+    if (id) void updateStored(settings.siteStyles, (cur) => ({ ...cur, [site]: id }));
   });
   /** Free: a paused Style takes the place of the last active one that isn't the default. */
   const swapIn = (i: number) => {
@@ -224,7 +246,7 @@ export function StylesPage() {
         />
       )}
 
-      <SiteStyles styles={all} focusSite={site} />
+      <SiteStyles styles={all} focusSite={site} prefill={kind ? undefined : site} />
     </>
   );
 }
@@ -333,11 +355,12 @@ function StyleEditor({
 const HOST = /^(?=.{1,253}$)([a-z0-9-]+\.)+[a-z]{2,}$/;
 
 /** Pro: a site's own Style, used in place of the default there. */
-function SiteStyles({ styles, focusSite }: { styles: settings.Style[]; focusSite?: string }) {
+function SiteStyles({ styles, focusSite, prefill }: { styles: settings.Style[]; focusSite?: string; prefill?: string }) {
   const [map, setMap] = useStored(settings.siteStyles);
   const [fallbackId] = useStored(settings.defaultStyleId);
   const pro = usePro();
-  const [draft, setDraft] = useState(focusSite ?? "");
+  // A site to set up goes in the box; one a tip already set up shows as its row.
+  const [draft, setDraft] = useState(prefill ?? "");
   const [error, setError] = useState<string | null>(null);
   const inputId = useId();
   const entries = Object.entries(map ?? {});

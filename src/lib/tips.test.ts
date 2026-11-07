@@ -3,7 +3,6 @@ import type { TipLog } from "./storage";
 import {
   AGAIN_AFTER_MS,
   bump,
-  chatSite,
   COOLDOWN_MS,
   GRACE_MS,
   keyOf,
@@ -12,8 +11,11 @@ import {
   mayShow,
   packFor,
   repeatablePieces,
+  siteStyleMoment,
   START,
+  THRESHOLDS,
 } from "./tips";
+import { siteOf, sitePitch } from "./site-kinds";
 
 const empty: TipLog = { shown: {}, declined: {}, counts: {} };
 const T0 = 1_700_000_000_000;
@@ -70,10 +72,35 @@ describe("bump", () => {
 
 describe("triggers", () => {
   it("knows chat and work sites by name", () => {
-    expect(chatSite("app.slack.com")).toBe("Slack");
-    expect(chatSite("www.linkedin.com")).toBe("LinkedIn");
-    expect(chatSite("notslack.com")).toBeNull();
-    expect(chatSite("example.com")).toBeNull();
+    expect(siteOf("app.slack.com")).toEqual({ name: "Slack", kind: "chat" });
+    expect(siteOf("www.linkedin.com")).toEqual({ name: "LinkedIn", kind: "sales" });
+    expect(siteOf("acme.zendesk.com")).toEqual({ name: "Zendesk", kind: "support" });
+    expect(siteOf("notslack.com")).toBeNull();
+    expect(siteOf("example.com")).toBeNull();
+  });
+
+  it("offers a Style per site across two voices, or on a site used heavily", () => {
+    const log = (counts: Record<string, number>): TipLog => ({ ...empty, counts: { [START]: T0, ...counts } });
+    // Slack alone, twice: nothing to set it against yet.
+    expect(siteStyleMoment(log({ "rw:app.slack.com": 2 }), "app.slack.com")).toBeNull();
+    // Slack and Gmail: casual against polished.
+    const both = siteStyleMoment(log({ "rw:app.slack.com": 2, "rw:mail.google.com": 1 }), "app.slack.com");
+    expect(both).toEqual({ here: { name: "Slack", kind: "chat" }, other: { name: "Gmail", kind: "email" } });
+    expect(sitePitch(both!.here, both!.other).body).toBe(
+      "Rewrites on Slack can stay casual while Gmail stays polished. Set once, no switching.",
+    );
+    // Gmail and LinkedIn sound alike: one Style already serves both.
+    expect(siteStyleMoment(log({ "rw:mail.google.com": 3, "rw:www.linkedin.com": 3 }), "mail.google.com")).toBeNull();
+    // Two Slack workspaces are the same site, not a contrast.
+    expect(siteStyleMoment(log({ "rw:a.slack.com": 3, "rw:b.slack.com": 3 }), "a.slack.com")).toBeNull();
+    // A support desk all day, with nothing else: heavy use is reason enough.
+    const desk = siteStyleMoment(log({ "rw:acme.zendesk.com": THRESHOLDS.rewritesOneSite }), "acme.zendesk.com");
+    expect(desk).toEqual({ here: { name: "Zendesk", kind: "support" }, other: null });
+    expect(sitePitch(desk!.here).body).toBe(
+      "Rewrites on Zendesk can sound warm and helpful, and stay as they are everywhere else.",
+    );
+    // Sites Pebble doesn't know never get it.
+    expect(siteStyleMoment(log({ "rw:example.com": 9 }), "example.com")).toBeNull();
   });
 
   it("finds emails and long lines, not short ones", () => {

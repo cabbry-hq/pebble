@@ -110,8 +110,11 @@ export function UpgradeSheet({
   onClose,
   then,
   mark,
+  pitch,
 }: {
   feature?: ProFeature;
+  /** Words for this moment in place of the feature's own ("A Style just for Slack"). */
+  pitch?: { title: string; body: string };
   onClose: () => void;
   /** Once Pro arrives: the step the writer was about to take, in place of "Done". */
   then?: { label: string; run: () => void };
@@ -123,8 +126,8 @@ export function UpgradeSheet({
   const rest = PRO_FEATURES.filter((f) => f.id !== feature);
   return (
     <>
-      <ProHero mark={mark} title={pro ? "You have Pebble Pro" : lead ? lead.title : "Pebble Pro"}>
-        {pro ? "Every Pro feature is on. Thank you for backing Pebble." : lead ? lead.body : "Make Pebble yours."}
+      <ProHero mark={mark} title={pro ? "You have Pebble Pro" : (pitch?.title ?? lead?.title ?? "Pebble Pro")}>
+        {pro ? "Every Pro feature is on. Thank you for backing Pebble." : (pitch?.body ?? lead?.body ?? "Make Pebble yours.")}
       </ProHero>
       <button
         type="button"

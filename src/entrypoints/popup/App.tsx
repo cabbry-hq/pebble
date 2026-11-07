@@ -14,7 +14,7 @@ import { request } from "@/lib/messages";
 import { PRICE, PRO_PITCH, usePro } from "@/lib/pro";
 import * as settings from "@/lib/storage";
 import { useStored } from "@/lib/use-stored";
-import { chatSite } from "@/lib/tips";
+import { sitePitch, siteOf } from "@/lib/site-kinds";
 import { cn } from "@/lib/utils";
 import { Elsewhere } from "./Elsewhere";
 import { Scene } from "./Scene";
@@ -54,17 +54,20 @@ export default function App() {
   // Asking the tab takes a moment; showing the wrong screen first would flash.
   if (!place || pro === undefined) return null;
 
-  if (upgrading)
+  if (upgrading) {
+    // On a site Pebble knows (Slack, Gmail, Zendesk…), a Style for it leads.
+    const known = host ? siteOf(host) : null;
     return (
       <main className="relative flex w-[340px] flex-col">
-        {/* On a chat or mail site, the feature that fits it leads. */}
         <UpgradeSheet
-          feature={host && chatSite(host) ? "site-styles" : undefined}
+          feature={known ? "site-styles" : undefined}
+          pitch={known ? sitePitch(known) : undefined}
           onClose={() => setUpgrading(false)}
           then={{ label: "Done", run: () => setUpgrading(false) }}
         />
       </main>
     );
+  }
 
   return (
     <main className="flex w-[340px] flex-col">

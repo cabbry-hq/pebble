@@ -1,4 +1,5 @@
 import type { TipLog } from "@/lib/storage";
+import { KIND_VOICE, type KnownSite, siteOf } from "@/lib/site-kinds";
 import { LANGUAGES } from "@/lib/words/languages";
 
 /**
@@ -26,8 +27,10 @@ export const START = "_start";
 
 /** How many times each trigger has to happen before its Tip is offered. */
 export const THRESHOLDS = {
-  /** Rewrites applied on one chat or work site. */
+  /** Rewrites applied on a known site, once another site in a different voice has some too. */
   rewrites: 2,
+  /** Rewrites applied on one known site with nothing to set it against (a support desk, all day). */
+  rewritesOneSite: 6,
   /** The same text typed and left in a field. */
   repeated: 3,
   /** Misspelt-looking words on a page in another language. */
@@ -69,25 +72,27 @@ export const markDeclined = (log: TipLog, id: TipId): TipLog => ({
   declined: { ...log.declined, [id]: (log.declined[id] ?? 0) + 1 },
 });
 
-/** Sites where a different voice is likely, by the name writers know them by. */
-const CHAT_SITES: [suffix: string, name: string][] = [
-  ["slack.com", "Slack"],
-  ["discord.com", "Discord"],
-  ["teams.microsoft.com", "Teams"],
-  ["teams.live.com", "Teams"],
-  ["linkedin.com", "LinkedIn"],
-  ["mail.google.com", "Gmail"],
-  ["outlook.live.com", "Outlook"],
-  ["outlook.office.com", "Outlook"],
-  ["web.whatsapp.com", "WhatsApp"],
-  ["web.telegram.org", "Telegram"],
-  ["x.com", "X"],
-  ["reddit.com", "Reddit"],
-  ["github.com", "GitHub"],
-];
-
-export function chatSite(host: string): string | null {
-  for (const [suffix, name] of CHAT_SITES) if (host === suffix || host.endsWith(`.${suffix}`)) return name;
+/**
+ * Whether a Style for this site would help now, and what to set it against.
+ * Best when the writer rewrites on two sites that sound different (Slack and
+ * Gmail): one Style can't suit both. Failing that, a site used heavily.
+ */
+export function siteStyleMoment(log: TipLog, host: string): { here: KnownSite; other: KnownSite | null } | null {
+  const here = siteOf(host);
+  if (!here) return null;
+  const mine = log.counts[`rw:${host}`] ?? 0;
+  let other: KnownSite | null = null;
+  let most = 0;
+  for (const [key, n] of Object.entries(log.counts)) {
+    if (!key.startsWith("rw:") || key === `rw:${host}` || n <= most) continue;
+    const site = siteOf(key.slice(3));
+    if (site && site.name !== here.name && KIND_VOICE[site.kind].register !== KIND_VOICE[here.kind].register) {
+      other = site;
+      most = n;
+    }
+  }
+  if (other && mine >= THRESHOLDS.rewrites) return { here, other };
+  if (mine >= THRESHOLDS.rewritesOneSite) return { here, other: null };
   return null;
 }
 

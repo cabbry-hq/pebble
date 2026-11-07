@@ -16,6 +16,12 @@
 /* `:host` so the tokens also exist inside the content script's shadow root. */
 :root,
 :host {
+  /*
+   * Says light out loud, like .dark says dark. Without it the browser falls
+   * back to the system's scheme, so with a dark OS and Pebble set to light,
+   * an SVG favicon that adapts (ChatGPT's) draws white on our light tile.
+   */
+  color-scheme: light;
   /* Preflight's html/:host font; without it the system stack wins. */
   --default-font-family: "Geist Variable", "Pebble Geist", ui-sans-serif, system-ui, sans-serif;
   --background: oklch(1 0 0);

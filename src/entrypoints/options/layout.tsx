@@ -189,11 +189,12 @@ export function ThemeSwitcher({ className }: { className?: string }) {
             <TabsTrigger
               key={v}
               value={v}
-              icon={<ThemeIcon className="size-3.5" stroke={1.75} />}
               title={label}
               className="px-1.5 py-1 [&>[data-tabs-label]]:text-foreground"
               indicatorClassName="bg-background shadow-[0_1px_2px_rgb(0_0_0/0.12),0_0_0_0.5px_rgb(0_0_0/0.06)] dark:bg-white/[0.13] dark:shadow-[inset_0_0_0_1px_rgb(255_255_255/0.07),0_1px_2px_rgb(0_0_0/0.4)]"
             >
+              {/* As content, not `icon`: that slot keeps a gap for a label, and these have none. */}
+              <ThemeIcon className="size-3.5" stroke={1.75} aria-hidden />
               <span className="sr-only">{label}</span>
             </TabsTrigger>
           ))}

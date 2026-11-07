@@ -19,6 +19,7 @@ import { KeyCaps } from "@/lib/keys";
 import { FREE_LIMITS, usePro } from "@/lib/pro";
 import { KIND_VOICE } from "@/lib/site-kinds";
 import * as settings from "@/lib/storage";
+import { STYLE_NAME_MAX } from "@/lib/style-name";
 import { updateStored, useStored } from "@/lib/use-stored";
 import { cn } from "@/lib/utils";
 import { Group, PageHeader, PANEL, Row } from "../layout";
@@ -56,6 +57,17 @@ const nameFrom = (prompt: string) => {
   name ||= words[0].slice(0, 28);
   return name.charAt(0).toUpperCase() + name.slice(1);
 };
+/**
+ * `name`, or "name 2", "name 3"… when a Style already has it, so a Style you
+ * add never shares a name in the Island's menu. Renaming one to a taken name
+ * is left to you.
+ */
+const unusedName = (name: string, all: settings.Style[]) => {
+  const taken = new Set(all.map((s) => s.name.trim().toLowerCase()));
+  let next = name;
+  for (let n = 2; taken.has(next.toLowerCase()); n++) next = `${name} ${n}`;
+  return next;
+};
 /** Typing pauses this long before a Style is saved. */
 const SAVE_AFTER_MS = 300;
 
@@ -75,7 +87,7 @@ export function StylesPage() {
   const add = (from?: Omit<settings.Style, "id">) => {
     if (atLimit) return upgrade("styles");
     const style = { id: newId(), name: from?.name ?? "New style", prompt: from?.prompt ?? "" };
-    void updateStored(settings.styles, (cur) => [...cur, style]);
+    void updateStored(settings.styles, (cur) => [...cur, { ...style, name: unusedName(style.name, cur) }]);
     setSelectedId(style.id);
   };
   const update = (id: string, patch: Partial<settings.Style>) =>
@@ -291,7 +303,7 @@ function StyleEditor({
         <input
           aria-label="Style name"
           value={value.name}
-          maxLength={32}
+          maxLength={STYLE_NAME_MAX}
           placeholder="Name this Style"
           spellCheck={false}
           onChange={(e) => save({ ...value, name: e.target.value })}

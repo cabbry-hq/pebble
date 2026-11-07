@@ -1,4 +1,6 @@
 import { TRIGGER } from "@/lib/snippets";
+import type { Style } from "@/lib/storage";
+import { fitStyleName } from "@/lib/style-name";
 import { LANGUAGES } from "@/lib/words/languages";
 
 /**
@@ -74,7 +76,7 @@ const VALID: Record<PortableKey, (v: unknown) => boolean> = {
     Array.isArray(v) &&
     v.length > 0 &&
     v.length <= 200 &&
-    v.every((s) => record(s) && str(s.id, 64) && str(s.name, 64) && str(s.prompt, 8000)) &&
+    v.every((s) => record(s) && str(s.id, 64) && str(s.name, 1000) && str(s.prompt, 8000)) &&
     unique(v.map((s) => s.id)),
   defaultStyleId: (v) => str(v, 64),
   siteStyles: (v) => record(v) && Object.entries(v).every(([host, id]) => host.length <= 253 && str(id, 64)),
@@ -108,6 +110,8 @@ const VALID: Record<PortableKey, (v: unknown) => boolean> = {
 export function clean(data: Record<string, unknown>): BackupFile["data"] {
   const out: BackupFile["data"] = {};
   for (const k of PORTABLE_KEYS) if (k in data && VALID[k](data[k])) out[k] = data[k];
+  // A long name is shortened rather than costing every Style its place.
+  if (out.styles) out.styles = (out.styles as Style[]).map((s) => ({ ...s, name: fitStyleName(s.name) }));
   return out;
 }
 

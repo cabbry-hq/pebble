@@ -278,7 +278,7 @@ if (want("ai")) {
   await page.keyboard.press("2");
   await wait(300);
   log("textarea now:", JSON.stringify(await page.inputValue("#ta")));
-  await page.keyboard.press("Escape"); // the list stays open after a Rewrite
+  await page.keyboard.press("Escape"); // a number closes the list; this Esc finds it gone
   await wait(200);
 
   log("== Tap → Composer");
@@ -544,14 +544,15 @@ if (want("swap")) {
   }
   const list = await texts();
   log("swap rewrites:", list);
-  await page.keyboard.press("1");
+  // The row's Replace button follows "Close the rewrites after" (off here).
+  await page.click("pebble-island >> [aria-label='Replace with Rewrite 1']");
   await wait(400);
   for (let t = 0; t < 2000 && !(await seen()); t += 100) await wait(100);
   const one = await page.inputValue("#ta");
   log("swap after 1:", JSON.stringify(one), "| island:", (await island())?.text.slice(0, 40));
-  if (!one.includes(list[0]) || !(await seen())) throw new Error("swap: 1 should apply and keep the list open");
+  if (!one.includes(list[0]) || !(await seen())) throw new Error("swap: Replace should apply and keep the list open");
   if (list.length > 1) {
-    await page.keyboard.press("2");
+    await page.click("pebble-island >> [aria-label='Replace with Rewrite 2']");
     await wait(400);
     const two = await page.inputValue("#ta");
     log("swap after 2:", JSON.stringify(two));
@@ -571,13 +572,13 @@ if (want("swap")) {
     if ((await island())?.text.includes("to refine")) break;
   }
   const rich = await texts();
-  await page.keyboard.press("1");
+  await page.click("pebble-island >> [aria-label='Replace with Rewrite 1']");
   await wait(500);
   for (let t = 0; t < 2000 && !(await seen()); t += 100) await wait(100);
   log("rich after 1:", JSON.stringify(await page.innerText("#pm")), "| shown:", await seen());
   if (!(await seen())) throw new Error("swap: the list should stay open over the rich editor");
   if (rich.length > 1) {
-    await page.keyboard.press("2");
+    await page.click("pebble-island >> [aria-label='Replace with Rewrite 2']");
     await wait(500);
     const now = await page.innerText("#pm");
     log("rich after 2:", JSON.stringify(now));
@@ -586,12 +587,19 @@ if (want("swap")) {
   await page.keyboard.press("Escape");
   await wait(300);
   await page.click("#ta");
-  // With "Close after replacing" on, it closes as before.
-  await sw.evaluate(() => chrome.storage.local.set({ closeRewritesAfter: ["replace"] }));
+  // A number (like Enter or a click on the Rewrite) closes the list even with the setting off.
   await page.fill("#ta", "i relly want to go their tommorow");
   await charge();
   await page.keyboard.press("1");
   for (let t = 0; t < 2000 && (await seen()); t += 100) await wait(100);
+  log("number with the setting off:", JSON.stringify(await page.inputValue("#ta")), "| shown:", await seen());
+  if (await seen()) throw new Error("swap: a number should always close the list");
+  // With "Close after replacing" on, the Replace button closes it too.
+  await sw.evaluate(() => chrome.storage.local.set({ closeRewritesAfter: ["replace"] }));
+  await page.fill("#ta", "i relly want to go their tommorow");
+  await charge();
+  await page.click("pebble-island >> [aria-label='Replace with Rewrite 1']");
+  for (let t = 0; t < 3000 && (await seen()); t += 100) await wait(100);
   log("close after replacing:", JSON.stringify(await page.inputValue("#ta")), "| shown:", await seen());
   if (await seen()) throw new Error("swap: with Close after replacing on, the list should close");
   await sw.evaluate(() => chrome.storage.local.set({ closeRewritesAfter: [] }));
@@ -804,10 +812,11 @@ if (want("anchor")) {
   await wait(300);
   await shot("65-three");
   await tabCycle("anchor", "ce");
-  // Using a Rewrite with the list left open: its number turns into a check.
+  // Using a Rewrite with the list left open (its Replace button, setting off):
+  // its number turns into a check.
   await sw.evaluate(() => chrome.storage.local.set({ closeRewritesAfter: [] }));
   await wait(300);
-  await page.keyboard.press("1");
+  await page.click("pebble-island >> [aria-label='Replace with Rewrite 1']");
   await wait(120);
   await shot("63-applied-mid");
   await wait(600);

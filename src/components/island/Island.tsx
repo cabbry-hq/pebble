@@ -273,7 +273,17 @@ export function Island({ controller }: { controller: IslandController }) {
       ? { bottom: Math.round(window.innerHeight - anchor.top + 8) }
       : { top: Math.round(anchor.top + anchor.height + 8) }
     : { top: -9999 };
-  const shown = isPositioned && !middlewareData.hide?.referenceHidden;
+  // Each session paints its hidden pose for a frame before it may show. Motion
+  // drops a change of target that lands before its first frame: a session
+  // positioned that fast (the anchor measured in the same frame) stayed at
+  // opacity 0, invisible but clickable, for the rest of its life.
+  const [painted, setPainted] = useState(-1);
+  useEffect(() => {
+    if (!visible) return;
+    const id = requestAnimationFrame(() => setPainted(session.id));
+    return () => cancelAnimationFrame(id);
+  }, [visible, session.id]);
+  const shown = painted === session.id && isPositioned && !middlewareData.hide?.referenceHidden;
 
   return (
     <MotionConfig reducedMotion="user">

@@ -948,7 +948,10 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
       const rewrite = s.rewrites[index];
       if (!rewrite || !field.current || !target.current) return false;
       const mode = chosen ?? prefs.current.writingMode;
-      const stay = !prefs.current.closeAfter.includes(mode);
+      // Enter, a number or a click on the Rewrite itself always closes the
+      // list. "Close the rewrites after" is for the row's Replace, Insert and
+      // Copy buttons, the ones that pass a mode.
+      const stay = chosen !== undefined && !prefs.current.closeAfter.includes(mode);
       // A Rewrite used is the moment a Tip about Styles might help.
       const used = () => (tipSignal({ kind: "rewrite-applied" }), true);
       // Close after the button's check has had its moment, unless something

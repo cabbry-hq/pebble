@@ -291,7 +291,7 @@ function CloseAfterGroup() {
   return (
     <Group
       title="Close the rewrites after"
-      description="For each way of using a rewrite. Esc or a click outside always closes them."
+      description="For the Replace, Insert and Copy buttons on each rewrite. Enter, a number or a click on the rewrite always closes them, and so do Esc and a click outside."
     >
       <Stage>
         <CloseStill highlight={highlight ?? true} />

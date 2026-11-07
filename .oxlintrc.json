@@ -62,7 +62,6 @@
       "files": [
         "e2e/run.mjs",
         "src/components/island/Island.tsx",
-        "src/components/island/use-island.ts",
         "src/components/island/tips.tsx",
         "src/components/motion/loader.tsx",
         "src/components/motion/tabs.tsx",

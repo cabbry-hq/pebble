@@ -819,8 +819,22 @@ if (want("anchor")) {
   });
   log("applied row shows:", mark);
   if (mark !== "Applied") throw new Error("anchor: the applied Rewrite should show a check");
+  // The footer's hints are buttons: "to refine" opens the Composer, "close" closes the Island.
+  const newest = (sel) => page.evaluate(`(() => { const all = document.querySelector("pebble-island").shadowRoot.querySelectorAll(".island"); return !!all[all.length - 1]?.querySelector(${JSON.stringify(sel)}); })()`);
+  await page.click("pebble-island >> button:has-text('to refine')");
+  for (let t = 0; t < 2000 && !(await newest("[aria-label=Instruction]")); t += 100) await wait(100);
+  log("refine clicked:", (await newest("[aria-label=Instruction]")) ? "Composer open" : "no Composer");
+  if (!(await newest("[aria-label=Instruction]"))) throw new Error("anchor: clicking to refine should open the Composer");
   await page.keyboard.press("Escape");
-  await wait(300);
+  await rewritesSettled();
+  await page.click("pebble-island >> button:has-text('close')");
+  let gone = false;
+  for (let t = 0; t < 2000 && !gone; t += 100) {
+    await wait(100);
+    gone = !(await island());
+  }
+  log("close clicked:", gone ? "Island closed" : "still open");
+  if (!gone) throw new Error("anchor: clicking close should close the Rewrites");
 }
 
 if (want("pagetheme")) {

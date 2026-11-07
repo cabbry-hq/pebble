@@ -267,6 +267,7 @@ function DemoIsland({
     submitInstruction() {},
     cancelComposer() {},
     backToRewrites() {},
+    refine() {},
     moveRewrite() {},
     applyRewrite: async () => true,
     openSettings() {},

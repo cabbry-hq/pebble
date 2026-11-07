@@ -414,6 +414,8 @@ const View = memo(function View({ controller }: { controller: IslandController }
           applied={state.kind === "rewrites" ? state.applied : undefined}
           streaming={state.kind === "generating"}
           onPick={controller.applyRewrite}
+          onRefine={controller.refine}
+          onClose={controller.dismiss}
         />
       ) : (
         <ChargeView ms={0} working />
@@ -1109,6 +1111,8 @@ function RewritesView({
   applied,
   streaming,
   onPick,
+  onRefine,
+  onClose,
 }: {
   rewrites: string[];
   chargeKey: ChargeKey;
@@ -1119,6 +1123,8 @@ function RewritesView({
   applied?: number;
   streaming: boolean;
   onPick: (i: number, mode?: WritingMode, linger?: number) => Promise<boolean>;
+  onRefine: () => void;
+  onClose: () => void;
 }) {
   const scrollerRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -1252,20 +1258,23 @@ function RewritesView({
           <KeyCaps hotkey="Enter" />
         </KbdGroup>
         <span>apply</span>
-        <span className="flex items-center gap-1.5 ml-auto">
+        <span className="flex items-center gap-0.5 -mr-1 ml-auto">
           {streaming ? (
-            <>
+            <span className="flex items-center gap-1.5 px-1">
               {/* Own presence: keeps the morph loop running even if this view is the first shown. */}
               <AnimatePresence>
                 <Loader key="writing" variant="morph" size={12} speed={0.6} label="Writing" className="text-primary" />
               </AnimatePresence>{" "}
               Writing…
-            </>
+            </span>
           ) : (
-            <>
-              Type or press <Kbd>{chargeKeyLabel(chargeKey)}</Kbd> to refine
-            </>
+            <button type="button" tabIndex={-1} onClick={onRefine} className={FOOTER_BUTTON}>
+              <Kbd>{chargeKeyLabel(chargeKey)}</Kbd> to refine
+            </button>
           )}
+          <button type="button" tabIndex={-1} onClick={onClose} className={FOOTER_BUTTON}>
+            <KeyCaps hotkey="Escape" /> close
+          </button>
         </span>
       </div>
     </div>

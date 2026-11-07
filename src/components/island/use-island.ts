@@ -71,6 +71,8 @@ export interface IslandController {
   cancelComposer(): void;
   /** From a Composer opened over Rewrites: back to that list. */
   backToRewrites(): void;
+  /** Over Rewrites: open the Composer to refine them (what the Charge key does there). */
+  refine(): void;
   moveRewrite(delta: number): void;
   /**
    * Write Rewrite `index` the way `mode` says (default: the Writing setting).
@@ -929,6 +931,10 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
     },
     backToRewrites() {
       controller.cancelComposer();
+    },
+    refine() {
+      const s = stateRef.current;
+      if (s.kind === "rewrites") openComposer(s);
     },
     moveRewrite(delta) {
       const s = stateRef.current;

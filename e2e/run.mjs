@@ -754,11 +754,15 @@ if (want("anchor")) {
   });
   log("composer:", `x${composer?.x} y${composer?.y}`, composer?.text.slice(0, 40));
   await shot("60-anchor-composer");
-  if (!composer?.text.includes("Back to rewrite")) throw new Error("anchor: the Composer did not open over the Rewrites");
+  if (!composer?.text.includes("Esc back")) throw new Error("anchor: the Composer did not open over the Rewrites");
   if (Math.abs(composer.x - rewrites.x) > 2 || Math.abs(composer.y - rewrites.y) > 2)
     throw new Error(`anchor: the Island moved from x${rewrites.x} y${rewrites.y} to x${composer.x} y${composer.y}`);
-  await page.keyboard.press("Escape");
-  await wait(200);
+  // Refining shows the Style picker too, and the back hint is a button.
+  if (!(await page.locator("pebble-island >> [data-style]").count())) throw new Error("anchor: the refining Composer should show the Style picker");
+  await page.click("pebble-island >> button:has-text('back')");
+  for (let i = 0; i < 20 && !(await island())?.text.includes("to refine"); i++) await wait(100);
+  log("back clicked:", (await island())?.text.slice(-30));
+  if (!(await island())?.text.includes("to refine")) throw new Error("anchor: clicking back should return to the Rewrites");
   await page.keyboard.press("Escape");
   await wait(300);
 }
@@ -1035,7 +1039,8 @@ if (want("stylemenu")) {
   if ((await chipBox()).name !== "Default") throw new Error("stylemenu: Tab should wrap to Default");
   // Esc in the menu closes only the menu.
   await page.click("pebble-island >> [data-style]");
-  await wait(300);
+  for (let t = 0; t < 2000 && (await page.evaluate(`${sr}.querySelectorAll('[role=menuitemradio]').length`)) !== 3; t += 50) await wait(50);
+  await wait(250);
   await page.keyboard.press("Escape");
   await menuGone();
   await wait(100);
@@ -1052,8 +1057,16 @@ if (want("stylemenu")) {
   await page.keyboard.press("Escape");
   await menuGone();
   await sw.evaluate(() => chrome.storage.local.set({ theme: "light" }));
-  await page.keyboard.press("Escape");
   await wait(300);
+  // The close hint is a button.
+  await page.click("pebble-island >> button:has-text('close')");
+  let closed = false;
+  for (let t = 0; t < 2000 && !closed; t += 100) {
+    await wait(100);
+    closed = await page.evaluate(`!${sr}.querySelector('[aria-label=Instruction]')`);
+  }
+  log("close clicked:", closed ? "Composer closed" : "still open");
+  if (!closed) throw new Error("stylemenu: clicking close should close the Composer");
   await sw.evaluate(() => chrome.storage.local.set({ license: { paid: false }, siteStyles: {} }));
   await page.fill("#ta", "");
 }

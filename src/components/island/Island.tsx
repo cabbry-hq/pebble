@@ -10,7 +10,6 @@ import {
 } from "@floating-ui/react-dom";
 import {
   IconAdjustmentsHorizontal,
-  IconArrowLeft,
   IconCheck,
   IconChevronDown,
   IconChevronLeft,
@@ -941,17 +940,7 @@ function ComposerView({
         className="block bg-transparent px-1.5 py-1 outline-none w-full text-[14px] text-foreground placeholder:text-muted-foreground leading-5 resize-none"
       />
       <div className="flex justify-between items-center px-1.5 text-[12px] text-muted-foreground">
-        {state.refining && (
-          <button
-            type="button"
-            onClick={onCancel}
-            className="-ml-1 flex items-center gap-1 rounded-md px-1 py-0.5 text-foreground/70 transition-[color,background-color] duration-150 hover:bg-foreground/[0.06] hover:text-foreground"
-          >
-            <IconArrowLeft className="size-3.5" stroke={2} />
-            Back to {state.refining.length === 1 ? "rewrite" : "rewrites"}
-          </button>
-        )}
-        {!state.refining && style && (
+        {style && (
           <StyleChip
             style={style}
             styles={styles}
@@ -961,14 +950,28 @@ function ComposerView({
             onEdit={onEditStyles}
           />
         )}
-        <span className="flex items-center gap-1.5 ml-auto">
-          <KeyCaps hotkey="Enter" capClassName={CAP} /> send
-          <KeyCaps hotkey="Escape" className="ml-1.5" capClassName={CAP} /> {state.refining ? "back" : "close"}
+        <span className="flex items-center gap-0.5 -mr-1 ml-auto">
+          <button
+            type="button"
+            tabIndex={-1}
+            onClick={() => onSubmit(draft)}
+            disabled={state.writing && !draft.trim()}
+            className={FOOTER_BUTTON}
+          >
+            <KeyCaps hotkey="Enter" capClassName={CAP} /> send
+          </button>
+          <button type="button" tabIndex={-1} onClick={onCancel} className={FOOTER_BUTTON}>
+            <KeyCaps hotkey="Escape" capClassName={CAP} /> {state.refining ? "back" : "close"}
+          </button>
         </span>
       </div>
     </div>
   );
 }
+
+/** Send and back/close: the key hint itself is the button. Pressing keeps focus in the Composer. */
+const FOOTER_BUTTON =
+  "flex items-center gap-1.5 rounded-md px-1 py-0.5 outline-none transition-[color,background-color] duration-150 enabled:hover:bg-foreground/[0.06] enabled:hover:text-foreground disabled:opacity-50";
 
 /** The Composer's keycaps: flat, so they sit in the footer rather than on it. */
 const CAP = "h-[18px] min-w-[18px] border-0 bg-foreground/[0.07] shadow-none dark:bg-white/[0.1]";
@@ -1033,7 +1036,8 @@ function StyleChip({
       open={open}
       onOpenChange={(open) => {
         setOpen(open);
-        onOpenChange(open ? () => setOpen(false) : null);
+        // Closed from outside (Esc goes to the Island first): back to the Composer's box.
+        onOpenChange(open ? () => (setOpen(false), input.current?.focus({ preventScroll: true })) : null);
         const el = layer.current;
         if (!open || !el) return;
         try {

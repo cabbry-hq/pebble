@@ -1106,6 +1106,8 @@ function StyleChip({
         <DropdownMenuItem onClick={onEdit} className="text-muted-foreground">
           <IconPalette stroke={1.75} />
           Edit Styles
+          {/* Leaves for the Styles page; in line with the Styles' check. */}
+          <IconChevronRight stroke={1.75} className="ms-auto rtl:-scale-x-100" />
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

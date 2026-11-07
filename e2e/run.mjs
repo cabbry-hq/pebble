@@ -39,14 +39,21 @@ page.on("console", (m) => m.type() === "error" && log("  [page error]", m.text()
 page.on("pageerror", (e) => log("  [pageerror]", e.message));
 await page.goto("http://localhost:8765/");
 
+// A view that has faded out can stay in the DOM a while (see Slot's
+// data-leaving), so the text is read from the live view only.
 const island = () =>
   page.evaluate(() => {
     const sr = document.querySelector("pebble-island")?.shadowRoot;
     const el = sr?.querySelector(".island");
     if (!el) return null;
     const r = el.getBoundingClientRect();
+    const live = [...(el.firstElementChild?.children ?? [])].filter((slot) => !slot.hasAttribute("data-leaving"));
     return {
-      text: el.innerText.replace(/\s+/g, " ").trim(),
+      text: live
+        .map((slot) => slot.innerText)
+        .join(" ")
+        .replace(/\s+/g, " ")
+        .trim(),
       x: Math.round(r.x),
       y: Math.round(r.y),
       w: Math.round(r.width),
@@ -1006,13 +1013,15 @@ if (want("anchor")) {
   await wait(40);
   await page.keyboard.up("Alt");
   await wait(700);
-  // The newest shell: the Rewrites' one may still be fading out.
+  // The newest shell's live view: the Rewrites may still be leaving.
   const composer = await page.evaluate(() => {
     const all = document.querySelector("pebble-island")?.shadowRoot?.querySelectorAll(".island") ?? [];
     const el = all[all.length - 1];
     if (!el) return null;
     const r = el.getBoundingClientRect();
-    return { text: el.innerText.replace(/\s+/g, " ").trim(), x: Math.round(r.x), y: Math.round(r.y) };
+    const live = [...(el.firstElementChild?.children ?? [])].filter((slot) => !slot.hasAttribute("data-leaving"));
+    const text = live.map((slot) => slot.innerText).join(" ");
+    return { text: text.replace(/\s+/g, " ").trim(), x: Math.round(r.x), y: Math.round(r.y) };
   });
   log("composer:", `x${composer?.x} y${composer?.y}`, composer?.text.slice(0, 40));
   await shot("60-anchor-composer");

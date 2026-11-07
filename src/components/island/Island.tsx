@@ -382,6 +382,10 @@ function Slot({ above, children }: { above: boolean; children: ReactNode }) {
       animate={{ opacity: 1 }}
       exit={{ opacity: 0, transition: { duration: 0.08, ease: EASE_OUT } }}
       transition={SWAP}
+      // Invisible within its 80ms fade, but Motion removes it only once the
+      // browser reports the fade finished, which Chromium can deliver ~600ms
+      // late. Marked so anything reading the Island can skip it.
+      data-leaving={isPresent ? undefined : ""}
       className={cn("w-max", !isPresent && cn("pointer-events-none absolute left-0", above ? "bottom-0" : "top-0"))}
     >
       {children}

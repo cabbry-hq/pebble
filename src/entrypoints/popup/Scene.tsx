@@ -28,15 +28,7 @@ export function Scene({
       <span className="pointer-events-none absolute -top-20 -left-12 size-56 rounded-full bg-[radial-gradient(closest-side,rgb(255_255_255/0.2),transparent)]" />
       <p className="relative text-[15px] leading-5 whitespace-nowrap text-white">
         {before && <span>{before} </span>}
-        <span className="relative">
-          {typed}
-          <span
-            className={cn(
-              "absolute inset-x-0 -bottom-[3px] h-0.5 rounded-full bg-white/60 transition-opacity duration-200",
-              !live && "opacity-0",
-            )}
-          />
-        </span>
+        <span>{typed}</span>
         <span className="ml-px inline-block h-[17px] w-[1.5px] translate-y-[3px] bg-white" />
       </p>
       {/* The Island runs off the right edge, fading rather than cut. */}

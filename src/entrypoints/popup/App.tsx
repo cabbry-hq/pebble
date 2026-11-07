@@ -89,7 +89,7 @@ export default function App() {
       <div className={cn("flex flex-col border-t border-border px-4 pt-1", pro ? "pb-2" : "pb-1")}>
         <SwitchRow
           label="Spelling suggestions"
-          hint={works ? "While you type" : "On every website"}
+          hint="On every website"
           checked={spelling}
           onChange={setCandidates}
         />
@@ -101,7 +101,7 @@ export default function App() {
         <button
           type="button"
           onClick={() => openSettings("/pro")}
-          className="group flex items-center gap-3 border-t border-border bg-muted/50 px-4 py-3 text-left outline-none transition-[background-color] duration-150 hover:bg-muted focus-visible:bg-muted dark:bg-white/[0.02] dark:hover:bg-white/[0.05]"
+          className="group flex items-center gap-3 border-t border-border bg-muted/50 px-4 py-3 text-left outline-none transition-[background-color] duration-150 hover:bg-muted focus-visible:bg-muted dark:bg-white/[0.04] dark:hover:bg-white/[0.07]"
         >
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="flex items-baseline gap-2">

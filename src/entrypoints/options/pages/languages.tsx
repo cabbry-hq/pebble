@@ -110,7 +110,6 @@ export function LanguagesPage() {
             </Row>
           );
         })}
-        {pro === false && <LockedNote feature="languages">18 more languages with Pebble Pro.</LockedNote>}
       </Group>
 
       <section className="flex flex-col gap-3" aria-labelledby="add-language">
@@ -137,6 +136,11 @@ export function LanguagesPage() {
           </div>
         </div>
         <ul className={PANEL} aria-label="Languages you can add">
+          {pro === false && (
+            <li>
+              <LockedNote feature="languages">18 more languages with Pebble Pro.</LockedNote>
+            </li>
+          )}
           {available.length === 0 && (
             <li className="px-4 py-6 text-center text-[13px] text-muted-foreground">
               {query ? `No language matches “${query}”.` : "Every language is added."}

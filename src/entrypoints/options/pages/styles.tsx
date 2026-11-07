@@ -72,13 +72,28 @@ export function StylesPage() {
     setSelectedId(left[0]?.id ?? null);
   };
   // A tip sent an instruction over (?prompt=): keep it as a Style once, then drop the param.
+  // At the free limit, ask for Pro once and hold on to it; buying then keeps it.
   const took = useRef(false);
+  const asked = useRef(false);
   useEffect(() => {
     if (took.current || !offered || styles === undefined || pro === undefined) return;
+    if (atLimit) {
+      if (!asked.current) upgrade("styles");
+      asked.current = true;
+      return;
+    }
     took.current = true;
     if (!all.some((s) => s.prompt.trim() === offered.trim())) add({ name: nameFrom(offered), prompt: offered });
     history.replaceState(null, "", "#/styles");
   });
+  /** Free: a paused Style takes the place of the last active one that isn't the default. */
+  const swapIn = (i: number) => {
+    const j = [...Array(FREE_LIMITS.styles).keys()].reverse().find((k) => all[k]?.id !== fallbackId);
+    if (j === undefined) return;
+    const next = [...all];
+    [next[i], next[j]] = [next[j]!, next[i]!];
+    setStyles(next);
+  };
   const unusedStarters = STARTERS.filter((t) => !all.some((s) => s.name === t.name));
 
   return (
@@ -93,7 +108,7 @@ export function StylesPage() {
           </Button>
         }
       >
-        Standing directions for rewrites. Switch Styles with <KeyCaps hotkey="Tab" className="align-[1px]" /> in the Composer, or give a site its own.
+        Standing directions for rewrites. Switch Styles with <KeyCaps hotkey="Tab" className="align-middle" /> in the Composer, or give a site its own.
       </PageHeader>
 
       <section className="flex flex-col gap-3" aria-label="Your Styles">
@@ -133,9 +148,19 @@ export function StylesPage() {
                       </span>
                     )}
                     {locked && (
-                      <span className="rounded-[5px] bg-foreground/[0.06] px-1.5 py-px text-[11px] font-medium text-muted-foreground">
-                        Paused on free
-                      </span>
+                      <>
+                        <span className="rounded-[5px] bg-foreground/[0.06] px-1.5 py-px text-[11px] font-medium text-muted-foreground">
+                          Paused on free
+                        </span>
+                        <button
+                          type="button"
+                          onClick={(e) => (e.stopPropagation(), swapIn(i))}
+                          onKeyDown={(e) => e.stopPropagation()}
+                          className="rounded-sm text-[12px] font-medium text-primary underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring dark:text-[oklch(0.78_0.12_256)]"
+                        >
+                          Use instead
+                        </button>
+                      </>
                     )}
                   </span>
                   <span className="truncate text-[12.5px] text-muted-foreground">
@@ -165,7 +190,7 @@ export function StylesPage() {
         {pro === false && (
           <p className="px-0.5 text-[12.5px] text-muted-foreground">
             {Math.min(all.length, FREE_LIMITS.styles)} of {FREE_LIMITS.styles} free Styles used.
-            {all.length > FREE_LIMITS.styles && " Delete one to use a paused Style, or "}
+            {all.length > FREE_LIMITS.styles && " Use a paused one instead of another, or "}
             {all.length > FREE_LIMITS.styles ? "" : " "}
             <button
               type="button"

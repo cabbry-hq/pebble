@@ -137,9 +137,9 @@ async function consider(signal: TipSignal) {
           title: "Keep this as a Style",
           quote: text,
           body: "You’ve asked for this a few times. As a Style it’s one Tab away in the Composer.",
-          ...(full
-            ? { action: "Unlock more Styles", pro: true, path: "/pro" }
-            : { action: "Save as a Style", path: `/styles?prompt=${encodeURIComponent(text.slice(0, 2000))}` }),
+          action: full ? "Unlock and save" : "Save as a Style",
+          pro: full,
+          path: `/styles?prompt=${encodeURIComponent(text.slice(0, 2000))}`,
         };
     }
   } else if (signal.kind === "flagged") {
@@ -170,9 +170,9 @@ async function consider(signal: TipSignal) {
           title: "Save repeated text",
           quote: text,
           body: "You’ve typed this a few times. Save it as a Snippet, then type ;name to bring it back.",
-          ...(full
-            ? { action: "Unlock more Snippets", pro: true, path: "/pro" }
-            : { action: "Save as a Snippet", path: `/snippets?text=${encodeURIComponent(text)}` }),
+          action: full ? "Unlock and save" : "Save as a Snippet",
+          pro: full,
+          path: `/snippets?text=${encodeURIComponent(text)}`,
         };
     }
   }
@@ -337,7 +337,20 @@ function TipCard({
             {clip(tip.quote)}
           </p>
         )}
-        <p className="text-[13px] leading-[1.45] text-pretty text-muted-foreground">{tip.body}</p>
+        <p className="text-[13px] leading-[1.45] text-pretty text-muted-foreground">
+          {tip.body.split(/(;name)/).map((part, i) =>
+            part === ";name" ? (
+              <kbd
+                key={i}
+                className="rounded-[4px] border border-border bg-foreground/[0.04] px-1 font-mono text-[12px] text-foreground"
+              >
+                ;name
+              </kbd>
+            ) : (
+              part
+            ),
+          )}
+        </p>
         <div className="mt-1.5 flex flex-wrap items-center gap-1">
           <Button size="sm" className="rounded-lg" onClick={onTake}>
             {tip.action}
@@ -348,7 +361,7 @@ function TipCard({
           <Button
             size="sm"
             variant="ghost"
-            className="ml-auto rounded-lg px-2 text-[12.5px] whitespace-nowrap text-muted-foreground"
+            className="-mr-2 ml-auto rounded-lg px-2 whitespace-nowrap text-muted-foreground"
             onClick={onTurnOff}
           >
             Turn off tips

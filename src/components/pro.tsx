@@ -135,10 +135,13 @@ export function ProHero({
   children,
   className,
   price = true,
+  aside,
 }: {
   title: string;
   children: ReactNode;
   className?: string;
+  /** Something to look at beside the words, where there's room. */
+  aside?: ReactNode;
   /** The "$4.99 once" chip; left off where a button already says the price. */
   price?: boolean;
 }) {
@@ -164,6 +167,7 @@ export function ProHero({
       </div>
       <h2 className="mt-4 text-[21px] leading-tight font-semibold tracking-[-0.02em] text-balance">{title}</h2>
       <p className="mt-1.5 max-w-[38ch] text-[13.5px] leading-[1.5] text-pretty text-white">{children}</p>
+      {aside}
     </div>
   );
 }
@@ -172,17 +176,20 @@ export function FeatureList({
   features = PRO_FEATURES,
   heading,
   className,
+  action,
 }: {
   features?: typeof PRO_FEATURES;
   heading?: string;
   className?: string;
+  /** Something to do with a feature, at the row's end. */
+  action?: (id: ProFeature) => ReactNode;
 }) {
   return (
     <div className={cn("flex flex-col gap-2", className)}>
       {heading && <h3 className="text-[12.5px] font-medium text-muted-foreground">{heading}</h3>}
       <ul className="flex flex-col gap-3">
         {features.map(({ id, icon: FeatureIcon, title, body }) => (
-          <li key={id} className="flex gap-3">
+          <li key={id} className="flex items-start gap-3">
             <span className="mt-px grid size-7 shrink-0 place-items-center rounded-lg bg-primary/[0.08] text-primary dark:bg-primary/[0.16] dark:text-[oklch(0.78_0.12_256)]">
               <FeatureIcon className="size-4" stroke={1.75} />
             </span>
@@ -190,6 +197,7 @@ export function FeatureList({
               <span className="text-[13.5px] font-medium">{title}</span>
               <span className="text-[12.5px] leading-[1.45] text-muted-foreground">{body}</span>
             </span>
+            {action && <span className="ml-auto shrink-0 self-center">{action(id)}</span>}
           </li>
         ))}
       </ul>
@@ -247,7 +255,7 @@ export function BuyButtons({
             <button
               type="button"
               onClick={() => void go("pro:restore")}
-              className="rounded-sm font-medium text-foreground underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+              className="rounded-sm font-medium text-foreground underline decoration-foreground/30 underline-offset-2 outline-none transition-[text-decoration-color] duration-150 hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring"
             >
               Restore a purchase
             </button>

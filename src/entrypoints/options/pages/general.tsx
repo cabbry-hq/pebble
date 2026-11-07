@@ -112,7 +112,8 @@ function SitesGroup() {
           or with <Shortcut hotkey={toggle} className="align-[1px]" />
         </>
       )}
-      .
+      {/* After the keys, a full stop would read as one more key. */}
+      {!toggle && "."}
     </>
   );
   // Nothing turned off: one quiet line, not an empty card.
@@ -135,7 +136,7 @@ function SitesGroup() {
               or with <Shortcut hotkey={toggle} className="align-[1px]" />
             </>
           )}
-          .
+          {!toggle && "."}
         </>
       }
     >

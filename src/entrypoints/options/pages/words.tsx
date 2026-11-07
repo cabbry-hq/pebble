@@ -175,7 +175,7 @@ export function WordsPage() {
 /** Teaches the other way in: learning a word right from the Island while typing. */
 function EmptyWords() {
   return (
-    <section className="flex flex-col items-center gap-5 rounded-2xl border border-dashed border-foreground/15 px-6 py-10 text-center">
+    <section className="flex flex-col items-center gap-5 rounded-2xl border border-dashed border-foreground/15 px-6 dark:border-foreground/25 py-10 text-center">
       <div className="flex flex-col items-center gap-3" aria-hidden>
         <div className="flex items-center gap-2 text-[13px] text-muted-foreground">
           <KeyCaps hotkey="Escape" />

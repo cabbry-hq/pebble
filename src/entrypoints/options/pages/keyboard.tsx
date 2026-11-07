@@ -177,7 +177,7 @@ const FIXED_REWRITES: { keys: string[][]; name: string; range?: boolean }[] = [
 function FixedKeysGroup() {
   return (
     <>
-      <Group title="While picking a suggestion" description="Only active after you press the Pick Mode shortcut, so numbers and Enter type normally the rest of the time. With Select the first suggestion on, Enter takes the first one without it.">
+      <Group title="While picking a suggestion" description="Only active after you press the Pick mode key, so numbers and Enter type normally the rest of the time. With “Select the first suggestion” on, Enter takes the first one without it.">
         {FIXED.map((row) => (
           <FixedRow key={row.name} {...row} />
         ))}

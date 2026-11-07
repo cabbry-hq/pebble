@@ -62,7 +62,7 @@ function SyncGroup() {
           <Row
             htmlFor={switchId}
             label="Sync across Chrome"
-            hint="Turn on Chrome sync for extensions on each computer you use."
+            hint="Words, Styles and Snippets, the same on every Chrome you sign in to. Needs Chrome sync on for extensions."
           >
             <Switch id={switchId} checked={on} onCheckedChange={setEnabled} />
           </Row>

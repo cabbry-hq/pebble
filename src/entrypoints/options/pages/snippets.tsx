@@ -32,10 +32,17 @@ export function SnippetsPage() {
     setSnippets([...all, snippet]);
     setFresh(snippet.id);
   };
-  // A tip sent text over (?text=): save it once, then drop the param.
+  // A tip sent text over (?text=): save it once, then drop the param. At the
+  // free limit, ask for Pro once and hold on to it; buying then saves it here.
   const took = useRef(false);
+  const asked = useRef(false);
   useEffect(() => {
-    if (took.current || !offered || snippets === undefined) return;
+    if (took.current || !offered || snippets === undefined || pro === undefined) return;
+    if (atLimit) {
+      if (!asked.current) upgrade("snippets");
+      asked.current = true;
+      return;
+    }
     took.current = true;
     if (!all.some((s) => s.text === offered)) add(offered);
     history.replaceState(null, "", "#/snippets");
@@ -198,7 +205,7 @@ function SnippetRow({
         rows={2}
         placeholder="What it types"
         onChange={(e) => save({ ...value, text: e.target.value })}
-        className="min-h-9 flex-1 resize-y py-2 text-[13.5px] leading-5"
+        className="min-h-9 flex-1 resize-y py-[7px] text-[13.5px] leading-5"
       />
       <Button
         variant="ghost"

@@ -156,6 +156,11 @@ function hasOwnSuggestions(el: HTMLElement | null): boolean {
   );
 }
 
+/** What the page is, for the model: its title and site. */
+function pageContext(): string {
+  return `${document.title} (${location.hostname})`;
+}
+
 /** A Style as the Composer lists it. A name of only spaces reads as no name. */
 export function styleChoice(st: { id: string; name: string }): { id: string; name: string } {
   return { id: st.id, name: st.name.trim() || "Untitled" };
@@ -164,6 +169,8 @@ export function styleChoice(st: { id: string; name: string }): { id: string; nam
 export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean } = {}): IslandController {
   const [state, setStateRaw] = useState<IslandState>({ kind: "hidden" });
   const [anchorTick, setAnchorTick] = useState(0);
+  /** Over a box with its own suggestions (a search box), the Island opens above it. */
+  const [preferAbove, setPreferAbove] = useState(false);
   const viewportListeners = useRef(new Set<(resized: boolean) => void>());
   const onViewportChange = useCallback((listener: (resized: boolean) => void) => {
     viewportListeners.current.add(listener);
@@ -233,7 +240,7 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
     closeAfter: [],
   });
   /** Where the highlight rests outside Pick Mode. */
-  const restingHighlight = () => (prefs.current.autoSelect ? 0 : -1);
+  const restingHighlight = useCallback(() => (prefs.current.autoSelect ? 0 : -1), []);
   /** The Rewrites a Composer was opened over, so it can go back to them. */
   const refineFrom = useRef<Extract<IslandState, { kind: "rewrites" }> | null>(null);
   /** Alt over Rewrites waits briefly, so Alt+Tab and friends don't open the Composer. */
@@ -241,8 +248,25 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
   const enabledRef = useRef(true);
   /** The last input in the Field: typed by the writer (trusted), and what it added. */
   const lastInput = useRef<{ trusted: boolean; data: string | null }>({ trusted: false, data: null });
-  /** `hide`, for the settings sync above it. */
-  const hideRef = useRef(() => {});
+
+  // ---- helpers ------------------------------------------------------------
+  const stopStream = useCallback(() => {
+    port.current?.disconnect();
+    port.current = null;
+  }, []);
+
+  const hide = useCallback(() => {
+    stopStream();
+    styleMenuClose.current = null;
+    window.clearTimeout(messageTimer.current);
+    if (charge.current) {
+      window.clearTimeout(charge.current.timer);
+      window.clearTimeout(charge.current.show);
+    }
+    charge.current = null;
+    applied.current = null;
+    setState({ kind: "hidden" });
+  }, [setState, stopStream]);
 
   // ---- settings -----------------------------------------------------------
   useEffect(() => {
@@ -251,7 +275,8 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
     // (the first waits on storage items' init), so only the newest one applies.
     let latest = 0;
     const sync = async () => {
-      const mine = ++latest;
+      latest += 1;
+      const mine = latest;
       const [
         [key, ms, sites, hist, candidates, rewrites, highlight, mode, autoSelect, closeAfter],
         [allStyles, defaultStyle, siteStyles, license, allSnippets],
@@ -296,7 +321,7 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
       setEnabled(enabledRef.current);
       // Off here: nothing stays up (or keeps its keys), except the "Off on…" note.
       const now = stateRef.current.kind;
-      if (!enabledRef.current && now !== "hidden" && now !== "message") hideRef.current();
+      if (!enabledRef.current && now !== "hidden" && now !== "message") hide();
       setHistory(hist);
     };
     void sync();
@@ -318,27 +343,7 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
       settings.snippets.watch(sync),
     ];
     return () => unwatch.forEach((u) => quietly(u));
-  }, [setState]);
-
-  // ---- helpers ------------------------------------------------------------
-  const stopStream = useCallback(() => {
-    port.current?.disconnect();
-    port.current = null;
-  }, []);
-
-  const hide = useCallback(() => {
-    stopStream();
-    styleMenuClose.current = null;
-    window.clearTimeout(messageTimer.current);
-    if (charge.current) {
-      window.clearTimeout(charge.current.timer);
-      window.clearTimeout(charge.current.show);
-    }
-    charge.current = null;
-    applied.current = null;
-    setState({ kind: "hidden" });
-  }, [setState, stopStream]);
-  hideRef.current = hide;
+  }, [hide, setState]);
 
   const showMessage = useCallback(
     (text: string, tone: "error" | "info") => {
@@ -350,6 +355,12 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
     },
     [setState],
   );
+
+  /** The Island points somewhere new: place it again, above a box that suggests on its own. */
+  const reanchor = useCallback((f: Field | null) => {
+    setAnchorTick((t) => t + 1);
+    setPreferAbove(hasOwnSuggestions(f?.el ?? null));
+  }, []);
 
   /**
    * Keep the Island where it is now, relative to the Field rather than the
@@ -380,8 +391,8 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
     const f = field.current;
     anchorFn.current = () => f?.caretRect() ?? null;
     if (f) pinAnchorToField(f);
-    setAnchorTick((t) => t + 1);
-  }, [pinAnchorToField]);
+    reanchor(f);
+  }, [pinAnchorToField, reanchor]);
 
   const analyze = useCallback(async () => {
     const f = field.current;
@@ -412,7 +423,7 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
         const box = f.el.getBoundingClientRect();
         return { left: r.left, top: box.top, height: box.height };
       };
-      if (!sameWord) setAnchorTick((t) => t + 1);
+      if (!sameWord) reanchor(f);
       setState({ kind: "candidates", word: at, candidates: list, highlight: restingHighlight(), picking: false });
     };
     if (snippet) {
@@ -444,7 +455,7 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
     if (result.candidates.some((c) => c.kind === "correction"))
       tipSignal({ kind: "flagged", lang: fieldLang(f.el) ?? "" });
     show(word, result.candidates);
-  }, [setState]);
+  }, [reanchor, restingHighlight, setState]);
 
   // ---- AI -------------------------------------------------------------------
   const startRequest = useCallback(
@@ -507,8 +518,6 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
     [anchorAtCaret, setState, showMessage, stopStream],
   );
 
-  const context = () => `${document.title} (${location.hostname})`;
-
   const openComposer = useCallback(
     (from: IslandState | null, draft = "") => {
       const f = field.current;
@@ -550,7 +559,7 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
     const req: RewriteRequest =
       s.kind === "rewrites" && lastRequest.current
         ? lastRequest.current // Charging over Rewrites asks again.
-        : { targetText: target.current!.text, context: context(), host: pageHost() };
+        : { targetText: target.current!.text, context: pageContext(), host: pageHost() };
     void startRequest({ ...req });
   }, [startRequest]);
 
@@ -800,7 +809,7 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
       cancelAnimationFrame(frame);
       window.clearTimeout(settleTimer);
     };
-  }, [analyze, cancelCharge, hide, openComposer, setState, shadowHost, startCharge]);
+  }, [analyze, cancelCharge, hide, openComposer, restingHighlight, setState, shadowHost, startCharge]);
 
   // ---- actions -----------------------------------------------------------------
   const accept = useCallback(
@@ -825,7 +834,7 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
     highlightChanges,
     learnable,
     noKeys: !!options.noKeys,
-    preferAbove: hasOwnSuggestions(field.current?.el ?? null),
+    preferAbove,
     history,
     styles,
     styleId,
@@ -886,7 +895,7 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
         if (d && word && word.start === d.start && word.word === d.word && performance.now() - d.at < LEARN_WINDOW_MS) {
           dismissed.current = { ...d, at: 0 };
           anchorFn.current = () => f!.wordRect(word);
-          setAnchorTick((t) => t + 1);
+          reanchor(f);
           setState({ kind: "learn", word: word.word, learned: false });
         }
         return;
@@ -927,7 +936,7 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
         targetText: target.current.text,
         instruction: trimmed || undefined,
         previous: s.refining ?? undefined,
-        context: context(),
+        context: pageContext(),
         styleId: styleIdRef.current,
         host: pageHost(),
       });

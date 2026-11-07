@@ -6,6 +6,7 @@ import {
   platform,
   shift,
   useFloating,
+  type Middleware,
   type VirtualElement,
 } from "@floating-ui/react-dom";
 import {
@@ -23,7 +24,6 @@ import {
   AnimatePresence,
   motion,
   MotionConfig,
-  motionValue,
   useIsPresent,
   useMotionValue,
   useReducedMotion,
@@ -33,6 +33,7 @@ import {
   memo,
   useCallback,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -105,6 +106,24 @@ function viewKey(state: IslandState): string {
   return state.kind === "charging" ? "charge" : state.kind;
 }
 
+/**
+ * Floating UI's view of the anchor as of its last placement: the box and the
+ * viewport's height, for pinning the shell's near edge. Placement runs on every
+ * change, scroll and resize, so the edge follows without the Island reading
+ * the page while it renders.
+ */
+interface AnchorBox {
+  top: number;
+  height: number;
+  viewport: number;
+}
+const anchorBox: Middleware = {
+  name: "anchorBox",
+  fn: ({ rects }) => ({
+    data: { top: rects.reference.y, height: rects.reference.height, viewport: window.innerHeight } satisfies AnchorBox,
+  }),
+};
+
 export function Island({ controller }: { controller: IslandController }) {
   const { state, anchorTick, onViewportChange } = controller;
   // Site on/off notices show even while the Island is turned off for this site.
@@ -119,21 +138,12 @@ export function Island({ controller }: { controller: IslandController }) {
     setSession({ id: visible ? session.id + 1 : session.id, visible });
   }
 
-  // Candidates changing as you type are keyboard-driven and constant: the shape
-  // snaps to fit. The spring is for shape changes the writer chose.
-  const prevKind = useRef(state.kind);
-  const typing = prevKind.current === "candidates" && state.kind === "candidates";
-  useEffect(() => {
-    prevKind.current = state.kind;
-  }, [state.kind]);
-  // Reduced motion snaps the shape too.
-  const reduceMotion = useReducedMotion();
-  const instant = typing || !!reduceMotion;
-  const instantRef = useRef(instant);
-  instantRef.current = instant;
-
+  // Floating UI asks where the anchor is from its own effects and observers;
+  // it gets the anchor of the last committed render.
   const anchorRef = useRef(controller.anchor);
-  anchorRef.current = controller.anchor;
+  useLayoutEffect(() => {
+    anchorRef.current = controller.anchor;
+  });
   const reference = useMemo<VirtualElement>(
     () => ({
       getBoundingClientRect() {
@@ -154,6 +164,7 @@ export function Island({ controller }: { controller: IslandController }) {
       flip({ padding: 8, fallbackPlacements: [controller.preferAbove ? "bottom-start" : "top-start"] }),
       shift({ padding: 8 }),
       hide({ strategy: "referenceHidden" }),
+      anchorBox,
     ],
     // The Island is a fixed, top-layer element: always measure against the viewport.
     platform: { ...platform, getOffsetParent: () => window },
@@ -170,106 +181,21 @@ export function Island({ controller }: { controller: IslandController }) {
   }, [anchorTick, state, visible, update]);
 
   // Scrolling and resizing reposition the shell without re-rendering the views:
-  // update() re-renders this component only when the position actually changed.
-  // A resize can leave y alone yet move the bottom-pinned edge, so it re-renders.
-  const [, setViewport] = useState(0);
+  // update() re-renders this component only when the placement actually changed
+  // (the viewport's height is part of it, for the bottom-pinned edge).
   useEffect(() => {
     if (!visible) return;
-    return onViewportChange((resized) => {
-      update();
-      if (resized) setViewport((t) => t + 1);
-    });
+    return onViewportChange(() => update());
   }, [visible, onViewportChange, update]);
 
-  const sizer = useRef<HTMLDivElement | null>(null);
-  // Per session, like setIsland: the Island leaving detaches its sizer after
-  // the next one has attached, and a plain ref would be nulled then, freezing
-  // the new shell mid-spring.
-  const setSizer = useMemo(() => {
-    let mine: HTMLDivElement | null = null;
-    return (el: HTMLDivElement | null) => {
-      if (el) sizer.current = mine = el;
-      else if (sizer.current === mine) sizer.current = null;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- one per session
-  }, [session.id]);
-
-  // The shell's size lives in motion values, one pair per session: springs and
-  // instant jumps go through the same values, so a jump can't be overwritten by
-  // a spring it interrupted, and the exiting shell keeps its own size.
-  const size = useMemo(
-    () => ({ width: motionValue(0), height: motionValue(0) }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- one per session
-    [session.id],
-  );
-  const sizeRef = useRef(size);
-  sizeRef.current = size;
-  const shellSize = useRef<{ width: number; height: number } | null>(null);
-  /**
-   * The Island is itself the popover: it lives in the top layer (above every
-   * z-index and the page's own dialogs) and its backdrop-filter can see the page.
-   * One callback per session, so the previous Island finishing its exit can't
-   * unregister the one that just appeared.
-   */
-  const setIsland = useMemo(() => {
-    let mine: HTMLElement | null = null;
-    return (el: HTMLDivElement | null) => {
-      if (el) {
-        mine = el;
-        shellSize.current = null;
-        refs.setFloating(el);
-        // Open before anything measures: a closed popover is display:none and
-        // its content measures 0×0.
-        try {
-          if (!el.matches(":popover-open")) el.showPopover();
-        } catch {
-          // No Popover API: fixed position and z-index still apply.
-        }
-      } else if (refs.floating.current === mine) {
-        refs.setFloating(null);
-      }
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- one per session
-  }, [refs, session.id]);
-
-  // Natural size of the current content. The shell opens at it, follows it
-  // instantly while typing and springs to it otherwise; no React render per change.
-  const measure = useCallback(() => {
-    const content = sizer.current;
-    if (!content) return;
-    const width = content.offsetWidth;
-    const height = content.offsetHeight;
-    const prev = shellSize.current;
-    if (prev && prev.width === width && prev.height === height) return;
-    shellSize.current = { width, height };
-    const { width: w, height: h } = sizeRef.current;
-    if (!prev || instantRef.current) {
-      w.jump(width);
-      h.jump(height);
-    } else {
-      animate(w, width, SHELL_SPRING);
-      animate(h, height, SHELL_SPRING);
-    }
-  }, []);
-  // Synchronous: measured before paint on every render, so the shell never shows
-  // a frame at the old size around new content.
-  useLayoutEffect(measure);
-  useEffect(() => {
-    const el = sizer.current;
-    if (!el) return;
-    const observer = new ResizeObserver(measure); // fonts loading, the Composer growing
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [measure, session.id]);
-
-  const anchor = controller.anchor();
   const above = placement.startsWith("top");
   // Pin the edge nearest the text, so growing never moves it: top edge below the
   // line, bottom edge above it.
-  const edge = anchor
+  const box = middlewareData.anchorBox as AnchorBox | undefined;
+  const edge = box
     ? above
-      ? { bottom: Math.round(window.innerHeight - anchor.top + 8) }
-      : { top: Math.round(anchor.top + anchor.height + 8) }
+      ? { bottom: Math.round(box.viewport - box.top + 8) }
+      : { top: Math.round(box.top + box.height + 8) }
     : { top: -9999 };
   // Each session paints its hidden pose for a frame before it may show. Motion
   // drops a change of target that lands before its first frame: a session
@@ -287,52 +213,158 @@ export function Island({ controller }: { controller: IslandController }) {
     <MotionConfig reducedMotion="user">
       <AnimatePresence>
         {visible && (
-          <motion.div
+          <Shell
             key={`island-${session.id}`}
-            ref={setIsland}
-            popover="manual"
-            initial={{ opacity: 0, scale: state.kind === "candidates" ? 1 : 0.96 }}
-            animate={{
-              opacity: shown ? 1 : 0,
-              scale: shown ? 1 : 0.96,
-            }}
-            exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.12, ease: EASE_OUT } }}
-            transition={{
-              opacity: { duration: state.kind === "candidates" ? 0.1 : 0.16, ease: EASE_OUT },
-              scale: { duration: 0.18, ease: EASE_OUT },
-            }}
-            style={{
-              borderRadius: RADIUS,
-              width: size.width,
-              height: size.height,
-              left: Math.round(x ?? 0),
-              ...edge,
-              transformOrigin: above ? "0% 100%" : "0% 0%",
-            }}
-            className={cn("island", state.kind === "message" && state.tone === "error" && "island-shake")}
-            onMouseDown={(e) => {
-              // Clicking the Island must not take focus from the Field (the Composer is the exception).
-              if (!(e.target instanceof HTMLTextAreaElement)) e.preventDefault();
-            }}
-            // The shadow root is open, so a page script can reach in and .click() a
-            // Rewrite or fake ArrowUp to read the Instruction history. Only the
-            // writer's own clicks and keys get past this point.
-            onClickCapture={stopFake}
-            onKeyDownCapture={stopFake}
-            onPointerDownCapture={stopFake}
-          >
-            {/* Anchored to the edge nearest the text, so content unfurls away from it. */}
-            <div ref={setSizer} className={cn("absolute left-0 w-max", above ? "bottom-0" : "top-0")}>
-              <AnimatePresence initial={false}>
-                <Slot key={viewKey(state)} above={above}>
-                  <View controller={controller} />
-                </Slot>
-              </AnimatePresence>
-            </div>
-          </motion.div>
+            controller={controller}
+            floating={refs}
+            shown={shown}
+            above={above}
+            left={Math.round(x ?? 0)}
+            edge={edge}
+          />
         )}
       </AnimatePresence>
     </MotionConfig>
+  );
+}
+
+/**
+ * One session's shell: its own element, size and measuring. The Island
+ * leaving keeps its shell (and the size it had) through the exit while the
+ * next session's opens beside it, so nothing here is shared between them.
+ */
+function Shell({
+  controller,
+  floating,
+  shown,
+  above,
+  left,
+  edge,
+}: {
+  controller: IslandController;
+  floating: ReturnType<typeof useFloating>["refs"];
+  shown: boolean;
+  above: boolean;
+  left: number;
+  edge: CSSProperties;
+}) {
+  const { state } = controller;
+  const reduce = useReducedMotion();
+  // The shell's size lives in motion values: springs and instant jumps go
+  // through the same values, so a jump can't be overwritten by a spring it
+  // interrupted.
+  const width = useMotionValue(0);
+  const height = useMotionValue(0);
+  const sizer = useRef<HTMLDivElement>(null);
+  const shellSize = useRef<{ width: number; height: number } | null>(null);
+  /** The kind of view last measured, to tell typing from a change of shape. */
+  const measuredKind = useRef(state.kind);
+
+  /**
+   * The Island is itself the popover: it lives in the top layer (above every
+   * z-index and the page's own dialogs) and its backdrop-filter can see the page.
+   * The shell leaving unregisters only itself, never the one that just appeared.
+   */
+  const element = useRef<HTMLDivElement | null>(null);
+  const setIsland = useCallback(
+    (el: HTMLDivElement | null) => {
+      if (el) {
+        element.current = el;
+        shellSize.current = null;
+        floating.setFloating(el);
+        // Open before anything measures: a closed popover is display:none and
+        // its content measures 0×0.
+        try {
+          if (!el.matches(":popover-open")) el.showPopover();
+        } catch {
+          // No Popover API: fixed position and z-index still apply.
+        }
+      } else if (floating.floating.current === element.current) {
+        floating.setFloating(null);
+      }
+    },
+    [floating],
+  );
+
+  // Natural size of the current content. The shell opens at it, follows it
+  // instantly while typing and springs to it otherwise; no React render per change.
+  const measure = useEffectEvent(() => {
+    const content = sizer.current;
+    if (!content) return;
+    const w = content.offsetWidth;
+    const h = content.offsetHeight;
+    const prev = shellSize.current;
+    if (prev && prev.width === w && prev.height === h) return;
+    shellSize.current = { width: w, height: h };
+    // Candidates changing as you type are keyboard-driven and constant: the
+    // shape snaps to fit. The spring is for shape changes the writer chose.
+    // Reduced motion snaps the shape too.
+    const typing = measuredKind.current === "candidates" && state.kind === "candidates";
+    if (!prev || typing || reduce) {
+      width.jump(w);
+      height.jump(h);
+    } else {
+      animate(width, w, SHELL_SPRING);
+      animate(height, h, SHELL_SPRING);
+    }
+  });
+  // Synchronous: measured before paint on every render, so the shell never shows
+  // a frame at the old size around new content.
+  useLayoutEffect(() => {
+    measure();
+    measuredKind.current = state.kind;
+  });
+  useEffect(() => {
+    const el = sizer.current;
+    if (!el) return;
+    const observer = new ResizeObserver(() => measure()); // fonts loading, the Composer growing
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <motion.div
+      ref={setIsland}
+      popover="manual"
+      initial={{ opacity: 0, scale: state.kind === "candidates" ? 1 : 0.96 }}
+      animate={{
+        opacity: shown ? 1 : 0,
+        scale: shown ? 1 : 0.96,
+      }}
+      exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.12, ease: EASE_OUT } }}
+      transition={{
+        opacity: { duration: state.kind === "candidates" ? 0.1 : 0.16, ease: EASE_OUT },
+        scale: { duration: 0.18, ease: EASE_OUT },
+      }}
+      style={{
+        borderRadius: RADIUS,
+        width,
+        height,
+        left,
+        ...edge,
+        transformOrigin: above ? "0% 100%" : "0% 0%",
+      }}
+      className={cn("island", state.kind === "message" && state.tone === "error" && "island-shake")}
+      onMouseDown={(e) => {
+        // Clicking the Island must not take focus from the Field (the Composer is the exception).
+        if (!(e.target instanceof HTMLTextAreaElement)) e.preventDefault();
+      }}
+      // The shadow root is open, so a page script can reach in and .click() a
+      // Rewrite or fake ArrowUp to read the Instruction history. Only the
+      // writer's own clicks and keys get past this point.
+      onClickCapture={stopFake}
+      onKeyDownCapture={stopFake}
+      onPointerDownCapture={stopFake}
+    >
+      {/* Anchored to the edge nearest the text, so content unfurls away from it. */}
+      <div ref={sizer} className={cn("absolute left-0 w-max", above ? "bottom-0" : "top-0")}>
+        <AnimatePresence initial={false}>
+          <Slot key={viewKey(state)} above={above}>
+            <View controller={controller} />
+          </Slot>
+        </AnimatePresence>
+      </div>
+    </motion.div>
   );
 }
 
@@ -473,16 +505,11 @@ function CandidatesView({
   const pillRef = useRef<HTMLDivElement>(null);
   const [edges, setEdges] = useState({ overflow: false, left: false, right: false, rtl: false });
 
-  const activeRef = useRef(active);
-  activeRef.current = active;
-  const reduceRef = useRef(reduce);
-  reduceRef.current = reduce;
-
   // The pill is a clip of the blue copy, measured off the real buttons. False
   // while there is nothing laid out to measure (the popover not shown yet).
   const pin = useCallback(
     (glide: boolean) => {
-      const item = rowRef.current?.children[activeRef.current] as HTMLElement | undefined;
+      const item = rowRef.current?.children[active] as HTMLElement | undefined;
       const wrap = wrapRef.current;
       if (!item || !wrap?.offsetWidth) return false;
       const to = [item.offsetLeft, item.offsetWidth, item.offsetTop, item.offsetHeight];
@@ -505,8 +532,13 @@ function CandidatesView({
       wasPicking.current = true;
       return true;
     },
-    [pillLeft, pillWidth, pillTop, pillHeight, pillOpacity],
+    [active, pillLeft, pillWidth, pillTop, pillHeight, pillOpacity],
   );
+  // First layout (the view can mount already in Pick Mode) or fonts loading:
+  // re-pin. Once the pill shows, the words changing under it glide it.
+  const repin = useEffectEvent(() => {
+    if (active >= 0) pin(wasPicking.current && !reduce);
+  });
 
   useLayoutEffect(() => {
     if (active < 0) {
@@ -542,9 +574,7 @@ function CandidatesView({
     if (!viewport || !row) return;
     const observer = new ResizeObserver(() => {
       measure();
-      // First layout (the view can mount already in Pick Mode) or fonts loading:
-      // re-pin. Once the pill shows, the words changing under it glide it.
-      if (activeRef.current >= 0) pin(wasPicking.current && !reduceRef.current);
+      repin();
     });
     observer.observe(viewport);
     observer.observe(row);
@@ -554,7 +584,7 @@ function CandidatesView({
       observer.disconnect();
       viewport.removeEventListener("scroll", measure);
     };
-  }, [measure, pin]);
+  }, [measure]);
 
   // The picked Candidate always scrolls into view, clear of the chevrons.
   useLayoutEffect(() => {
@@ -866,7 +896,8 @@ function ComposerView({
     let id = 0;
     const attempt = () => {
       take();
-      if ((el.getRootNode() as ShadowRoot).activeElement !== el && ++tries < 20) id = window.setTimeout(attempt, 16);
+      tries += 1;
+      if ((el.getRootNode() as ShadowRoot).activeElement !== el && tries < 20) id = window.setTimeout(attempt, 16);
     };
     attempt();
     return () => window.clearTimeout(id);
@@ -1017,9 +1048,8 @@ function StyleChip({
   const [home, setHome] = useState<Element | null>(null);
   useLayoutEffect(() => setHome(names.current?.closest(".island")?.parentElement ?? null), []);
   // Leaving with the menu open (the Composer sent or closed under it) closes it.
-  const reportOpen = useRef(onOpenChange);
-  reportOpen.current = onOpenChange;
-  useEffect(() => () => reportOpen.current(null), []);
+  const reportClosed = useEffectEvent(() => onOpenChange(null));
+  useEffect(() => () => reportClosed(), []);
   const [open, setOpen] = useState(false);
   // More Styles below the list's edge: its last row fades rather than ending mid-letter.
   const list = useRef<HTMLDivElement>(null);
@@ -1313,32 +1343,26 @@ function RewritesView({
 function useRowPill(listRef: RefObject<HTMLDivElement | null>, active: number, reduce: boolean) {
   const clipPath = useMotionValue("inset(0px 0px 100% 0px round 16px)");
   const opacity = useMotionValue(0);
-  const activeRef = useRef(active);
-  activeRef.current = active;
   const shown = useRef(false);
 
-  const pin = useCallback(
-    (glide: boolean) => {
-      const list = listRef.current;
-      const row =
-        activeRef.current >= 0 ? list?.querySelector<HTMLElement>(`[data-rewrite="${activeRef.current}"]`) : null;
-      if (!list || !row) {
-        if (shown.current) void animate(opacity, 0, { duration: reduce ? 0 : 0.15, ease: EASE_OUT });
-        shown.current = false;
-        return;
-      }
-      const bottom = list.offsetHeight - row.offsetTop - row.offsetHeight;
-      const value = `inset(${row.offsetTop}px 0px ${bottom}px 0px round 16px)`;
-      // Gliding between rows; appearing (or text reflowing) places it outright.
-      if (glide && shown.current && !reduce) void animate(clipPath, value, PICK_SPRING);
-      else clipPath.jump(value);
-      if (!shown.current) void animate(opacity, 1, { duration: reduce ? 0 : 0.15, ease: EASE_OUT });
-      shown.current = true;
-    },
-    [clipPath, listRef, opacity, reduce],
-  );
+  const pin = useEffectEvent((glide: boolean) => {
+    const list = listRef.current;
+    const row = active >= 0 ? list?.querySelector<HTMLElement>(`[data-rewrite="${active}"]`) : null;
+    if (!list || !row) {
+      if (shown.current) void animate(opacity, 0, { duration: reduce ? 0 : 0.15, ease: EASE_OUT });
+      shown.current = false;
+      return;
+    }
+    const bottom = list.offsetHeight - row.offsetTop - row.offsetHeight;
+    const value = `inset(${row.offsetTop}px 0px ${bottom}px 0px round 16px)`;
+    // Gliding between rows; appearing (or text reflowing) places it outright.
+    if (glide && shown.current && !reduce) void animate(clipPath, value, PICK_SPRING);
+    else clipPath.jump(value);
+    if (!shown.current) void animate(opacity, 1, { duration: reduce ? 0 : 0.15, ease: EASE_OUT });
+    shown.current = true;
+  });
 
-  useLayoutEffect(() => pin(true), [active, pin]);
+  useLayoutEffect(() => pin(true), [active]);
   // Streaming text and the change marks resize rows: follow without a glide.
   useLayoutEffect(() => {
     const list = listRef.current;
@@ -1346,7 +1370,7 @@ function useRowPill(listRef: RefObject<HTMLDivElement | null>, active: number, r
     const observer = new ResizeObserver(() => pin(false));
     observer.observe(list);
     return () => observer.disconnect();
-  }, [listRef, pin]);
+  }, [listRef]);
 
   return { clipPath, opacity };
 }

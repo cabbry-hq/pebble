@@ -81,7 +81,8 @@ function ChargeGroup() {
 function ShortcutsGroup() {
   const items = useAppHotkeyList();
   const { resetCustomHotkeys, customHotkeys } = useCustomHotkeys();
-  const changed = Object.keys(customHotkeys).length > 0;
+  // Only shortcuts that still exist: a saved key for a removed one changes nothing.
+  const changed = items.some(({ appHotkey }) => appHotkey.id in customHotkeys);
   return (
     <Group
       title="Shortcuts"

@@ -267,7 +267,6 @@ function DemoIsland({
     moveRewrite() {},
     applyRewrite: async () => true,
     openSettings() {},
-    toggleSite() {},
   };
   return createPortal(
     <div className={theme === "dark" ? "dark" : undefined} style={{ display: "contents", colorScheme: theme }}>

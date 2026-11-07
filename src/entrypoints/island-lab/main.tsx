@@ -98,7 +98,6 @@ function Lab() {
     moveRewrite() {},
     applyRewrite: async () => true,
     openSettings() {},
-    toggleSite() {},
   };
   const original = "original" in state ? state.original : "word" in state && typeof state.word === "object" ? state.word.word : "";
 

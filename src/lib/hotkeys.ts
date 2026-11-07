@@ -24,11 +24,6 @@ export const appHotkeys = defineAppHotkeys({
     meta: { name: "Dismiss the Island (twice to learn a word)", group: "Island" },
     options: inField,
   },
-  "site.toggle": {
-    hotkey: "Mod+Shift+[Period]",
-    meta: { name: "Turn on or off for this site", group: "Island" },
-    options: inField,
-  },
 });
 
 declare module "@tanstack/react-hotkeys" {

@@ -88,7 +88,6 @@ export interface IslandController {
   /** Tab / Shift+Tab in the Composer: the next or previous Style. */
   cycleStyle(delta: number): void;
   openSettings(): void;
-  toggleSite(): void;
 }
 
 const isPrintable = (e: KeyboardEvent) =>
@@ -983,15 +982,6 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
     openSettings() {
       void request("options:open", null);
       hide();
-    },
-    toggleSite() {
-      const host = pageHost();
-      void settings.disabledSites.getValue().then(async (sites) => {
-        const off = !sites.includes(host);
-        await settings.disabledSites.setValue(off ? [...sites, host] : sites.filter((s) => s !== host));
-        anchorAtCaret();
-        showMessage(off ? `Off on ${host}` : `On for ${host}`, "info");
-      });
     },
   };
   return controller;

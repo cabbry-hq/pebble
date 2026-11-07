@@ -1,4 +1,3 @@
-import { useAppHotkeys } from "@tanstack/react-hotkeys";
 import { getRouteApi } from "@tanstack/react-router";
 import { useEffect, useId } from "react";
 import { Button } from "@/components/ui/button";
@@ -6,7 +5,7 @@ import { Switch } from "@/components/ui/switch";
 import { CHARGE_KEY_LABELS } from "@/lib/keys";
 import * as settings from "@/lib/storage";
 import { useStored } from "@/lib/use-stored";
-import { Group, PageHeader, Row, Shortcut } from "../layout";
+import { Group, PageHeader, Row } from "../layout";
 import { Kbd } from "@/components/ui/kbd";
 
 const route = getRouteApi("/general");
@@ -102,20 +101,7 @@ function MoreGroup() {
 
 function SitesGroup() {
   const [sites, setSites] = useStored(settings.disabledSites);
-  const toggle = useAppHotkeys()["site.toggle"].hotkey;
-  const description = (
-    <>
-      Turn Pebble off for a site from the toolbar popup
-      {toggle && (
-        <>
-          {" "}
-          or with <Shortcut hotkey={toggle} className="align-[1px]" />
-        </>
-      )}
-      {/* After the keys, a full stop would read as one more key. */}
-      {!toggle && "."}
-    </>
-  );
+  const description = "Turn Pebble off for a site from the toolbar popup.";
   // Nothing turned off: one quiet line, not an empty card.
   if (sites && sites.length === 0)
     return (
@@ -127,18 +113,7 @@ function SitesGroup() {
   return (
     <Group
       title="Sites where Pebble is off"
-      description={
-        <>
-          Turn Pebble off for a site from the toolbar popup
-          {toggle && (
-            <>
-              {" "}
-              or with <Shortcut hotkey={toggle} className="align-[1px]" />
-            </>
-          )}
-          {!toggle && "."}
-        </>
-      }
+      description={description}
     >
       {(sites ?? []).map((site) => (
         <Row key={site} label={<span className="font-normal tabular-nums">{site}</span>}>

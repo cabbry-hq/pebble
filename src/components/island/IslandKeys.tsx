@@ -22,7 +22,6 @@ export function IslandKeys({ controller }: { controller: IslandController }) {
       !(controller.noKeys && (state.kind === "candidates" || state.kind === "hidden" || state.kind === "learn")) &&
       (state.kind !== "hidden" || controller.learnable),
   });
-  useHotkey(hotkeys["site.toggle"], real(() => controller.toggleSite()));
   // "Select the first suggestion": a Candidate is picked before Pick Mode, and
   // Enter takes it. Digits and Space still type, since Pick Mode hasn't started.
   useHotkey("Enter", real(() => controller.acceptHighlighted()), {

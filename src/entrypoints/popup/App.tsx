@@ -1,4 +1,4 @@
-import { IconArrowRight, IconSettings, IconWorld } from "@tabler/icons-react";
+import { IconArrowRight, IconWorld } from "@tabler/icons-react";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { browser } from "#imports";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
@@ -78,14 +78,8 @@ export default function App() {
             Pebble
             {pro && <ProBadge />}
           </h1>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Settings"
-            className="-mr-1 text-muted-foreground"
-            onClick={() => openSettings()}
-          >
-            <IconSettings stroke={1.75} />
+          <Button variant="link" size="sm" className="-mr-1 px-1" onClick={() => openSettings()}>
+            Settings
           </Button>
         </header>
 

@@ -15,8 +15,10 @@ export interface Mark {
   kind: MarkKind;
   /** What could replace the span, best first. Empty: nothing to offer. */
   candidates: Candidate[];
-  /** Grammar: a one-line reason, shown above the fixes. */
+  /** Grammar: Harper's one-line reason (read out by screen readers). */
   message?: string;
+  /** Grammar: what kind of slip, in a few plain words ("Verb form"), shown before the fixes. */
+  label?: string;
 }
 
 /** The language a text was checked as (null: none we cover, so no Marks), and its Marks. */

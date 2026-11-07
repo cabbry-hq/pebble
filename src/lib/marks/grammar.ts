@@ -24,8 +24,38 @@ const KINDS = new Set([
   "WordChoice",
 ]);
 
-/** Rules of other kinds that are mistakes too: "Its a nice day". */
-const EXTRA_RULES = new Set(["ItsContraction"]);
+/**
+ * Rules of other kinds that are mistakes too: "Its a nice day", "more
+ * smarter", "for all intensive purposes", "want to loose weight".
+ */
+const EXTRA_RULES = new Set(["ItsContraction", "AdjectiveDoubleDegree", "AllIntentsAndPurposes", "ToLoseTooLoose"]);
+
+/**
+ * The label before a grammar Mark's fixes: a few plain words for the kind of
+ * slip. Harper's own messages can read like a textbook ("The form of the verb
+ * must agree in grammatical number with the pronoun"); this says "Verb form".
+ */
+const RULE_LABELS: Record<string, string> = {
+  AnA: "a or an",
+  ItsContraction: "it's or its",
+  TheirToThere: "Wrong word",
+  ModalOf: "Wrong word",
+  NounVerbConfusion: "Wrong word",
+  ToLoseTooLoose: "Wrong word",
+  AdjectiveDoubleDegree: "Extra word",
+  AllIntentsAndPurposes: "Wrong phrase",
+};
+const KIND_LABELS: Record<string, string> = {
+  Agreement: "Verb form",
+  BoundaryError: "Spacing",
+  Eggcorn: "Wrong phrase",
+  Malapropism: "Wrong word",
+  Repetition: "Repeated word",
+  Typo: "Typo",
+  Usage: "Word choice",
+  WordChoice: "Word choice",
+};
+export const labelFor = (rule: string, kind: string): string => RULE_LABELS[rule] ?? KIND_LABELS[kind] ?? "Grammar";
 
 /**
  * Rules that misfired on correct writing, found by linting ~5,000 sentences
@@ -113,7 +143,15 @@ export async function grammarMarks(text: string): Promise<Mark[]> {
       const original = text.slice(start, end);
       const candidates = candidatesOf(lint, original);
       if (end <= start || !candidates.length) continue;
-      marks.push({ start, end, text: original, kind: "grammar", candidates, message: lint.message() });
+      marks.push({
+        start,
+        end,
+        text: original,
+        kind: "grammar",
+        candidates,
+        message: lint.message(),
+        label: labelFor(rule, lint.lint_kind()),
+      });
     }
   }
   return marks;

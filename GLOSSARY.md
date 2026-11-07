@@ -31,7 +31,7 @@ An underline under a word or phrase Pebble thinks is wrong: red for a misspellin
 _Avoid_: Squiggle, highlight, error, lint
 
 **Grammar Fix**:
-A Candidate that fixes a grammar slip a Mark points at ("their is" → "there is"). It may replace more than one word, or remove words ("the the" → "the").
+A Candidate that fixes a grammar slip a Mark points at ("their is" → "there is"). It may replace more than one word, or remove words ("the the" → "the"). The Island shows Grammar Fixes after a short label naming the kind of slip ("Verb form", "Repeated word", "Wrong word").
 _Avoid_: Suggestion, lint, correction
 
 **Pick Mode**:

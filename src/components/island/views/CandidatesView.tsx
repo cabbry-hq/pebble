@@ -203,6 +203,15 @@ export function CandidatesView({
   })`;
   return (
     <div className="relative flex h-11 max-w-[min(600px,calc(100vw-32px))] items-center">
+      {state.mark?.label && (
+        // What kind of grammar slip, in a few words; the listbox's name reads it out.
+        <span aria-hidden className="flex shrink-0 items-center gap-1.5 pl-1.5">
+          <span className="rounded-full bg-amber-500/15 px-2.5 py-1 text-[12px] leading-none font-medium whitespace-nowrap text-amber-800 dark:text-amber-300">
+            {state.mark.label}
+          </span>
+          <span className="h-[18px] w-px bg-border" />
+        </span>
+      )}
       {edges.overflow && (
         <button
           type="button"
@@ -230,10 +239,9 @@ export function CandidatesView({
                 state.candidates[0]?.kind === "snippet"
                   ? "Snippets"
                   : state.mark?.kind === "grammar"
-                    ? (state.mark.message ?? "Grammar suggestions")
+                    ? [state.mark.label, state.mark.message].filter(Boolean).join(". ") || "Grammar suggestions"
                     : "Spelling suggestions"
               }
-              title={state.mark?.message}
               className="flex items-center gap-0.5"
             >
               {state.candidates.map((c, i) => (

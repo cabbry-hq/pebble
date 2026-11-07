@@ -51,6 +51,15 @@ if (want("marks")) {
     await page.mouse.move(5, 5);
     await wait(900);
     log(`${id}: away:`, (await island())?.text ?? "(hidden)");
+    // A grammar Mark's fixes come after a label saying what kind of slip it is.
+    const g = m.find((x) => x.kind === "grammar");
+    await page.mouse.move(g.x + g.w / 2, g.y + g.h / 2);
+    await wait(500);
+    const grammarHelp = (await island())?.text ?? "(hidden)";
+    log(`${id}: grammar hover:`, grammarHelp);
+    if (!grammarHelp.startsWith("Wrong word")) throw new Error("grammar: expected the 'Wrong word' label first");
+    await page.mouse.move(5, 5);
+    await wait(900);
   }
   // Caret entry: arrow keys into "becuase" open the Island; Tab+Enter fixes it.
   await page.click("#ta");

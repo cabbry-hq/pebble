@@ -18,8 +18,10 @@ import {
   type TipId,
 } from "@/lib/tips";
 import { LANGUAGES } from "@/lib/words/languages";
-import { ProBadge } from "@/components/pro";
-import { FREE_LIMITS, isPro } from "@/lib/pro";
+import { ProBadge, UpgradeSheet } from "@/components/pro";
+import { FREE_LIMITS, isPro, type ProFeature } from "@/lib/pro";
+// Inlined: the page can't load the extension's own files, and a listed file would let any page detect Pebble.
+import pebbleMark from "../../../public/icon/96.png?inline";
 
 /**
  * Tips on the page: now and then, a short card about a feature that would
@@ -37,6 +39,10 @@ export interface Tip {
   action: string;
   /** The action leads to a Pro feature the writer doesn't have yet. */
   pro?: boolean;
+  /** That feature, which the upgrade sheet leads with. */
+  feature: ProFeature;
+  /** The action's name once Pro is there ("Unlock and save" becomes "Save as a Style"). */
+  then: string;
   /** The settings page the action opens. */
   path: string;
 }
@@ -122,6 +128,8 @@ async function consider(signal: TipSignal) {
           body: `Rewrites on ${name} can sound like ${name}, and stay as they are everywhere else. No switching.`,
           action: "Pick a Style",
           pro: !(await isPro()),
+          feature: "site-styles",
+          then: "Pick a Style",
           path: `/styles?site=${encodeURIComponent(host)}`,
         };
     }
@@ -139,6 +147,8 @@ async function consider(signal: TipSignal) {
           body: "You’ve asked for this a few times. As a Style it’s one Tab away in the Composer.",
           action: full ? "Unlock and save" : "Save as a Style",
           pro: full,
+          feature: "styles",
+          then: "Save as a Style",
           path: `/styles?prompt=${encodeURIComponent(text.slice(0, 2000))}`,
         };
     }
@@ -154,6 +164,8 @@ async function consider(signal: TipSignal) {
           body: `Pebble checks spelling in English. Add ${name} and it suggests ${name} words as well.`,
           action: `Add ${name}`,
           pro: !(await isPro()),
+          feature: "languages",
+          then: `Add ${name}`,
           path: `/languages?lang=${code}`,
         };
     }
@@ -172,6 +184,8 @@ async function consider(signal: TipSignal) {
           body: "You’ve typed this a few times. Save it as a Snippet, then type ;name to bring it back.",
           action: full ? "Unlock and save" : "Save as a Snippet",
           pro: full,
+          feature: "snippets",
+          then: "Save as a Snippet",
           path: `/snippets?text=${encodeURIComponent(text)}`,
         };
     }
@@ -228,6 +242,8 @@ function watchPage(): () => void {
 export function TipHost({ busy, enabled }: { busy: boolean; enabled: boolean }) {
   const waiting = useSyncExternalStore(subscribe, () => pending);
   const [tip, setTip] = useState<Tip | null>(null);
+  /** A Pro Tip taken up: the upgrade sheet, where the Tip was. */
+  const [upgrade, setUpgrade] = useState<Tip | null>(null);
   const busyRef = useRef(busy);
   busyRef.current = busy;
 
@@ -236,6 +252,7 @@ export function TipHost({ busy, enabled }: { busy: boolean; enabled: boolean }) 
     if (!enabled) {
       setPending(null);
       setTip(null);
+      setUpgrade(null);
       return;
     }
     return here() ? watchPage() : undefined;
@@ -243,7 +260,7 @@ export function TipHost({ busy, enabled }: { busy: boolean; enabled: boolean }) 
 
   // A Tip waits for typing to stop and the Island to close.
   useEffect(() => {
-    if (!waiting || tip) return;
+    if (!waiting || tip || upgrade) return;
     const since = Date.now();
     const id = window.setInterval(() => {
       if (Date.now() - since > WAIT_MS) return setPending(null);
@@ -253,7 +270,7 @@ export function TipHost({ busy, enabled }: { busy: boolean; enabled: boolean }) 
       void settings.tipLog.getValue().then((log) => settings.tipLog.setValue(markShown(log, waiting.id, Date.now())));
     }, 300);
     return () => window.clearInterval(id);
-  }, [waiting, tip]);
+  }, [waiting, tip, upgrade]);
 
   const close = (how: "taken" | "declined" | "off") => {
     if (!tip) return;
@@ -271,11 +288,25 @@ export function TipHost({ busy, enabled }: { busy: boolean; enabled: boolean }) 
           key={tip.id}
           tip={tip}
           onTake={() => {
-            void request("options:open", { path: tip.path });
+            // Pro needed: what it costs and what else comes with it, here,
+            // rather than a settings tab the writer didn't ask for.
+            if (tip.pro) setUpgrade(tip);
+            else void request("options:open", { path: tip.path });
             close("taken");
           }}
           onDecline={() => close("declined")}
           onTurnOff={() => close("off")}
+        />
+      )}
+      {upgrade && (
+        <UpgradeCard
+          key="upgrade"
+          tip={upgrade}
+          onClose={() => setUpgrade(null)}
+          onThen={() => {
+            void request("options:open", { path: upgrade.path });
+            setUpgrade(null);
+          }}
         />
       )}
     </AnimatePresence>
@@ -376,6 +407,41 @@ function TipCard({
           </Button>
         </div>
       </div>
+    </motion.div>
+  );
+}
+
+/**
+ * The upgrade sheet on the page, grown out of the Tip's corner. Not modal: the
+ * page stays usable, and Esc or the close button puts it away.
+ */
+function UpgradeCard({ tip, onClose, onThen }: { tip: Tip; onClose: () => void; onThen: () => void }) {
+  const reduce = useReducedMotion();
+  const card = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => {
+    // Opened by a click on the Tip, so the sheet can take focus from it.
+    card.current?.focus({ preventScroll: true });
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && closeRef.current();
+    document.addEventListener("keydown", onKey, true);
+    return () => document.removeEventListener("keydown", onKey, true);
+  }, []);
+  return (
+    <motion.div
+      ref={card}
+      tabIndex={-1}
+      role="dialog"
+      aria-label="Pebble Pro"
+      data-upgrade={tip.feature}
+      initial={reduce ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.96 }}
+      animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
+      exit={reduce ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.97 }}
+      transition={{ duration: 0.3, ease: [0.23, 1, 0.32, 1] }}
+      className="pebble-tip fixed right-5 bottom-5 z-[2147483646] max-h-[calc(100vh-40px)] w-[400px] max-w-[calc(100vw-24px)] origin-bottom-right overflow-x-hidden overflow-y-auto rounded-2xl text-foreground outline-none"
+      style={{ pointerEvents: "auto" }}
+    >
+      <UpgradeSheet feature={tip.feature} mark={pebbleMark} onClose={onClose} then={{ label: tip.then, run: onThen }} />
     </motion.div>
   );
 }

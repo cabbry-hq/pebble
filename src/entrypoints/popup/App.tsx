@@ -1,7 +1,7 @@
 import { browser } from "#imports";
 import { IconArrowRight, IconSettings, IconWorld } from "@tabler/icons-react";
 import { useEffect, useId, useState, type ReactNode } from "react";
-import { ProBadge } from "@/components/pro";
+import { ProBadge, UpgradeSheet } from "@/components/pro";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
@@ -14,6 +14,7 @@ import { request } from "@/lib/messages";
 import { PRICE, PRO_PITCH, usePro } from "@/lib/pro";
 import * as settings from "@/lib/storage";
 import { useStored } from "@/lib/use-stored";
+import { chatSite } from "@/lib/tips";
 import { cn } from "@/lib/utils";
 import { Elsewhere } from "./Elsewhere";
 import { Scene } from "./Scene";
@@ -31,6 +32,8 @@ export default function App() {
   const [candidates, setCandidates] = useStored(settings.candidatesEnabled);
   const [rewrites, setRewrites] = useStored(settings.rewritesEnabled);
   const pro = usePro();
+  /** The Pro row opens the upgrade sheet in the popup itself. */
+  const [upgrading, setUpgrading] = useState(false);
 
   useEffect(() => {
     void browser.tabs.query({ active: true, currentWindow: true }).then(async ([tab]) => {
@@ -50,6 +53,18 @@ export default function App() {
 
   // Asking the tab takes a moment; showing the wrong screen first would flash.
   if (!place || pro === undefined) return null;
+
+  if (upgrading)
+    return (
+      <main className="relative flex w-[340px] flex-col">
+        {/* On a chat or mail site, the feature that fits it leads. */}
+        <UpgradeSheet
+          feature={host && chatSite(host) ? "site-styles" : undefined}
+          onClose={() => setUpgrading(false)}
+          then={{ label: "Done", run: () => setUpgrading(false) }}
+        />
+      </main>
+    );
 
   return (
     <main className="flex w-[340px] flex-col">
@@ -100,7 +115,7 @@ export default function App() {
       {!pro && (
         <button
           type="button"
-          onClick={() => openSettings("/pro")}
+          onClick={() => setUpgrading(true)}
           className="group flex items-center gap-3 border-t border-border bg-muted/50 px-4 py-3 text-left outline-none transition-[background-color] duration-150 hover:bg-muted focus-visible:bg-muted dark:bg-white/[0.04] dark:hover:bg-white/[0.07]"
         >
           <span className="flex min-w-0 flex-1 flex-col">

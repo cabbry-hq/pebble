@@ -100,26 +100,45 @@ export function UpgradeProvider({ children }: { children: ReactNode }) {
   );
 }
 
-function UpgradeSheet({ feature, onClose }: { feature?: ProFeature; onClose: () => void }) {
+/**
+ * What Pro adds and the way to buy it, leading with the feature that was asked
+ * for. The settings pages show it as a dialog; the popup and a Tip on a page
+ * show it in place.
+ */
+export function UpgradeSheet({
+  feature,
+  onClose,
+  then,
+  mark,
+}: {
+  feature?: ProFeature;
+  onClose: () => void;
+  /** Once Pro arrives: the step the writer was about to take, in place of "Done". */
+  then?: { label: string; run: () => void };
+  /** The pebble mark's image, for pages where the extension's own paths don't load. */
+  mark?: string;
+}) {
   const pro = usePro();
   const lead = PRO_FEATURES.find((f) => f.id === feature);
   const rest = PRO_FEATURES.filter((f) => f.id !== feature);
   return (
     <>
-      <ProHero title={pro ? "You have Pebble Pro" : lead ? lead.title : "Pebble Pro"}>
+      <ProHero mark={mark} title={pro ? "You have Pebble Pro" : lead ? lead.title : "Pebble Pro"}>
         {pro ? "Every Pro feature is on. Thank you for backing Pebble." : lead ? lead.body : "Make Pebble yours."}
       </ProHero>
-      <Dialog.Close
+      <button
+        type="button"
+        onClick={onClose}
         aria-label="Close"
         className="absolute top-3 right-3 grid size-7 place-items-center rounded-md text-white/75 outline-none transition-[background-color,color] duration-150 hover:bg-white/15 hover:text-white focus-visible:ring-2 focus-visible:ring-white/70"
       >
         <IconX className="size-4" stroke={2} />
-      </Dialog.Close>
+      </button>
       <div className="flex flex-col gap-5 px-6 pt-5 pb-6">
         <FeatureList features={lead ? rest : PRO_FEATURES} heading={lead ? "Also in Pro" : undefined} />
         {pro ? (
-          <Button size="lg" className="w-full rounded-lg" onClick={onClose}>
-            Done
+          <Button size="lg" className="h-10 w-full rounded-lg text-[14px]" onClick={then?.run ?? onClose}>
+            {then?.label ?? "Done"}
           </Button>
         ) : (
           <BuyButtons />
@@ -136,6 +155,7 @@ export function ProHero({
   className,
   price = true,
   aside,
+  mark = "/icon/96.png",
 }: {
   title: string;
   children: ReactNode;
@@ -144,6 +164,7 @@ export function ProHero({
   aside?: ReactNode;
   /** The "$4.99 once" chip; left off where a button already says the price. */
   price?: boolean;
+  mark?: string;
 }) {
   return (
     <div
@@ -158,7 +179,7 @@ export function ProHero({
         className="pointer-events-none absolute -top-24 -left-16 -z-10 size-72 rounded-full bg-[radial-gradient(closest-side,rgb(255_255_255/0.16),transparent)]"
       />
       <div className="flex items-center gap-2.5">
-        <img src="/icon/96.png" alt="" className="size-9 drop-shadow-[0_6px_10px_rgb(8_20_63/0.35)]" />
+        <img src={mark} alt="" className="size-9 drop-shadow-[0_6px_10px_rgb(8_20_63/0.35)]" />
         {price && (
           <span className="flex h-6 items-center rounded-full bg-white/15 px-2.5 text-[12px] font-medium ring-1 ring-white/25 ring-inset">
             {PRICE} once

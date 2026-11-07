@@ -938,6 +938,13 @@ if (want("popup")) {
   expect("On clears it", await stored("disabledSites"), []);
   // Free: no select, a Pro mark instead.
   expect("free has no Style select", await pop.getByRole("combobox").count(), 0);
+  // The Pro row opens the upgrade sheet right in the popup, and Close comes back.
+  await pop.getByRole("button", { name: /Pebble Pro/ }).click();
+  await wait(200);
+  expect("Pro row opens the sheet", await pop.getByRole("button", { name: /Get Pebble Pro/ }).count(), 1);
+  await pop.getByRole("button", { name: "Close" }).click();
+  await wait(200);
+  expect("Close goes back", await pop.locator("#site-label").innerText(), "localhost");
   await pop.close();
 
   await sw.evaluate(() => chrome.storage.local.set({ license: { paid: true, source: "test" }, rewritesEnabled: true }));
@@ -1019,6 +1026,38 @@ if (want("tips")) {
   expectTip("Save as a Snippet saves it", saved, [email]);
   expectTip("and lands on Snippets", new URL(opts.url()).hash, "#/snippets");
   await opts.close();
+
+  // At the free limit, the Tip's Pro action opens the upgrade sheet on the page
+  // (no settings tab), and once Pro arrives it carries on to save the text.
+  await fresh();
+  await sw.evaluate(() =>
+    chrome.storage.local.set({
+      snippets: ["a", "b", "c"].map((t) => ({ id: t, trigger: `s${t}`, text: `saved ${t}` })),
+    }),
+  );
+  await wait(200);
+  for (let i = 0; i < 3; i++) await leaveWith(email);
+  await wait(2200);
+  expectTip("full: the Tip offers Pro", await tipOnPage(), "snippet");
+  const pagesBefore = ctx.pages().length;
+  await sr.getByRole("button", { name: "Unlock and save" }).click();
+  await wait(500);
+  const sheetOnPage = () =>
+    page.evaluate(() => document.querySelector("pebble-island")?.shadowRoot?.querySelector("[data-upgrade]")?.getAttribute("data-upgrade") ?? null);
+  expectTip("Unlock opens the sheet on the page", [await sheetOnPage(), ctx.pages().length], ["snippets", pagesBefore]);
+  await sw.evaluate(() => chrome.storage.local.set({ license: { paid: true, source: "test" } }));
+  await wait(300);
+  const sheet = page.locator("pebble-island").locator("[data-upgrade]");
+  const carried = ctx.waitForEvent("page");
+  await sheet.getByRole("button", { name: "Save as a Snippet" }).click();
+  const opts2 = await carried;
+  await opts2.waitForLoadState();
+  await wait(900);
+  const saved2 = await sw.evaluate(async () => (await chrome.storage.local.get("snippets")).snippets.map((s) => s.text));
+  expectTip("after Pro it saves the text", saved2.includes(email), true);
+  expectTip("and the sheet is gone", await sheetOnPage(), null);
+  await opts2.close();
+  await sw.evaluate(() => chrome.storage.local.set({ license: { paid: false } }));
 
   // Turned off: nothing, however often.
   await fresh();

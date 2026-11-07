@@ -763,6 +763,21 @@ if (want("anchor")) {
   for (let i = 0; i < 20 && !(await island())?.text.includes("to refine"); i++) await wait(100);
   log("back clicked:", (await island())?.text.slice(-30));
   if (!(await island())?.text.includes("to refine")) throw new Error("anchor: clicking back should return to the Rewrites");
+  // Using a Rewrite with the list left open: its number turns into a check.
+  await sw.evaluate(() => chrome.storage.local.set({ closeRewritesAfter: [] }));
+  await wait(300);
+  await page.keyboard.press("1");
+  await wait(120);
+  await shot("63-applied-mid");
+  await wait(600);
+  await shot("64-applied");
+  const mark = await page.evaluate(() => {
+    const all = document.querySelector("pebble-island").shadowRoot.querySelectorAll(".island");
+    const cell = all[all.length - 1]?.querySelector("[data-rewrite='0'] .sr-only");
+    return cell?.textContent ?? "(list closed)";
+  });
+  log("applied row shows:", mark);
+  if (mark !== "Applied") throw new Error("anchor: the applied Rewrite should show a check");
   await page.keyboard.press("Escape");
   await wait(300);
 }

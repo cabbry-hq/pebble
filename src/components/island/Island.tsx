@@ -1216,14 +1216,15 @@ function RewritesView({
                         active ? "font-medium text-foreground" : "text-muted-foreground",
                       )}
                     >
-                      {applied === i ? (
-                        <>
-                          <IconCheck aria-hidden size={12} stroke={2.5} className="inline text-primary" />
-                          <span className="sr-only">Applied</span>
-                        </>
-                      ) : (
-                        i + 1
-                      )}
+                      {/* The number turns into a check where the Rewrite went in, and back. */}
+                      <ActionSwapIcon value={applied === i ? "applied" : "index"} className="overflow-visible">
+                        {applied === i ? (
+                          <IconCheck aria-hidden size={12} stroke={2.5} className="text-primary" />
+                        ) : (
+                          <span aria-hidden>{i + 1}</span>
+                        )}
+                      </ActionSwapIcon>
+                      <span className="sr-only">{applied === i ? "Applied" : i + 1}</span>
                     </span>
                     {/* `anywhere`, not break-words: only it lets a long link shrink the row. */}
                     <span className="flex-1 min-w-0 text-[14px] leading-[1.5] whitespace-pre-wrap [overflow-wrap:anywhere]">

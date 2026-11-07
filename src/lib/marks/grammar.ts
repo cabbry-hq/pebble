@@ -1,6 +1,7 @@
 import { createBinaryModuleFromUrl, Dialect, LocalLinter, SuggestionKind, type Lint } from "harper.js";
 import { browser } from "#imports";
 import type { Candidate } from "@/lib/words/engine";
+import type { EnglishVariant } from "./dialect";
 import type { Mark } from "./types";
 
 /**
@@ -78,16 +79,29 @@ const OFF = [
   "OrthographicConsistency",
 ];
 
+const DIALECTS: Record<Exclude<EnglishVariant, "auto">, Dialect> = {
+  us: Dialect.American,
+  gb: Dialect.British,
+  au: Dialect.Australian,
+  ca: Dialect.Canadian,
+  in: Dialect.Indian,
+};
+
 let linter: Promise<LocalLinter> | null = null;
+let dialect: Dialect = Dialect.American;
+
+async function configure(l: LocalLinter) {
+  const config = await l.getLintConfig();
+  for (const rule of OFF) if (rule in config) config[rule] = false;
+  await l.setLintConfig(config);
+}
 
 function loadLinter(): Promise<LocalLinter> {
   linter ??= (async () => {
     const binary = createBinaryModuleFromUrl(browser.runtime.getURL("/harper/harper.wasm" as never), "full");
-    const l = new LocalLinter({ binary, dialect: Dialect.American });
+    const l = new LocalLinter({ binary, dialect });
     await l.setup();
-    const config = await l.getLintConfig();
-    for (const rule of OFF) if (rule in config) config[rule] = false;
-    await l.setLintConfig(config);
+    await configure(l);
     return l;
   })().catch((error: unknown) => {
     // A failed load (the worker stopping mid-fetch) must not stick.
@@ -95,6 +109,18 @@ function loadLinter(): Promise<LocalLinter> {
     throw error;
   });
   return linter;
+}
+
+/** The linter, set to `variant`'s rules (switching keeps the rules turned off). */
+async function linterFor(variant: Exclude<EnglishVariant, "auto">): Promise<LocalLinter> {
+  const l = await loadLinter();
+  const want = DIALECTS[variant];
+  if (want !== dialect) {
+    dialect = want;
+    await l.setDialect(want);
+    await configure(l);
+  }
+  return l;
 }
 
 /**
@@ -127,10 +153,10 @@ function candidatesOf(lint: Lint, original: string): Candidate[] {
   return out.slice(0, 4);
 }
 
-/** Grammar Marks for English `text`. */
-export async function grammarMarks(text: string): Promise<Mark[]> {
+/** Grammar Marks for English `text`, by the rules of one variant of English. */
+export async function grammarMarks(text: string, variant: Exclude<EnglishVariant, "auto"> = "us"): Promise<Mark[]> {
   if (!/\p{L}/u.test(text)) return [];
-  const l = await loadLinter();
+  const l = await linterFor(variant);
   const organized = await l.organizedLints(text, { language: "plaintext" });
   const at = scalarToUtf16(text);
   const marks: Mark[] = [];

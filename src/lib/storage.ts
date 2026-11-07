@@ -1,4 +1,5 @@
 import { browser, storage } from "#imports";
+import type { EnglishVariant } from "@/lib/marks/dialect";
 
 export type Provider = "chatgpt" | "openrouter";
 export type ReasoningEffort = "low" | "medium" | "high";
@@ -30,6 +31,11 @@ export type MarkStyle = "line" | "wavy" | "dots" | "tint";
 export const MARK_STYLES: readonly MarkStyle[] = ["line", "wavy", "dots", "tint"];
 export const markStyle = storage.defineItem<MarkStyle>("local:markStyle", {
   fallback: "line",
+});
+
+/** Which English the grammar rules follow; "auto" follows the page, then the browser. */
+export const englishVariant = storage.defineItem<EnglishVariant>("local:englishVariant", {
+  fallback: "auto",
 });
 
 /** Underline grammar slips too (English). */

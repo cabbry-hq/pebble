@@ -3,6 +3,7 @@ import { listModels } from "@/lib/ai/models";
 import { NotConfiguredError, streamRewrites } from "@/lib/ai/rewrite";
 import { aiStatus } from "@/lib/ai/status";
 import { checkText } from "@/lib/marks/check";
+import { englishVariant } from "@/lib/marks/dialect";
 import { grammarMarks } from "@/lib/marks/grammar";
 import { handleRequests, REWRITE_PORT, type RewriteEvent, type RewriteRequest } from "@/lib/messages";
 import { openPayment, openRestore, refreshLicense, startLicense } from "@/lib/pro/license";
@@ -97,11 +98,16 @@ export default defineBackground(() => {
       return analyzeAcross(word, list, primary);
     },
     "marks:check": async ({ text, lang }) => {
-      const [list, grammar] = await Promise.all([engines(), settings.grammarEnabled.getValue()]);
+      const [list, grammar, variant] = await Promise.all([
+        engines(),
+        settings.grammarEnabled.getValue(),
+        settings.englishVariant.getValue(),
+      ]);
+      const english = englishVariant(variant, lang, browser.i18n.getUILanguage());
       return checkText(text, lang, {
         engines: list,
         detect: (t) => browser.i18n.detectLanguage(t),
-        grammar: grammar ? grammarMarks : undefined,
+        grammar: grammar ? (t) => grammarMarks(t, english) : undefined,
       });
     },
     "words:learn": async ({ word }) => {

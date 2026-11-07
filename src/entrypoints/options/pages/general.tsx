@@ -5,12 +5,22 @@ import { Kbd } from "@/components/ui/kbd";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { CHARGE_KEY_LABELS } from "@/lib/keys";
+import { ENGLISH_VARIANTS, type EnglishVariant } from "@/lib/marks/dialect";
 import * as settings from "@/lib/storage";
 import { useStored } from "@/lib/use-stored";
 import { Group, PageHeader, Row } from "../layout";
 import { MARK_STYLE_LABELS, MarkSample } from "./mark-sample";
 
 const route = getRouteApi("/general");
+
+const ENGLISH_LABELS: Record<EnglishVariant, string> = {
+  auto: "Automatic",
+  us: "American",
+  gb: "British",
+  au: "Australian",
+  ca: "Canadian",
+  in: "Indian",
+};
 
 export function GeneralPage() {
   const { focus } = route.useSearch();
@@ -21,6 +31,7 @@ export function GeneralPage() {
   const [marks, setMarks] = useStored(settings.marksEnabled);
   const [grammar, setGrammar] = useStored(settings.grammarEnabled);
   const [markStyle, setMarkStyle] = useStored(settings.markStyle);
+  const [variant, setVariant] = useStored(settings.englishVariant);
   const spellingId = useId();
   const marksId = useId();
   const grammarId = useId();
@@ -97,6 +108,28 @@ export function GeneralPage() {
           hint="Also underline slips like “their is” or “he go”, in English. Checked on this device."
         >
           <Switch id={grammarId} checked={grammar ?? true} disabled={marks === false} onCheckedChange={setGrammar} />
+        </Row>
+        <Row
+          label="English"
+          hint="Whose grammar rules to follow. Automatic goes by the site's language, then your browser's."
+        >
+          <Select
+            value={variant ?? "auto"}
+            onValueChange={(v) => v && setVariant(v)}
+            items={ENGLISH_LABELS}
+            disabled={marks === false || grammar === false}
+          >
+            <SelectTrigger className="w-[200px]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {ENGLISH_VARIANTS.map((v) => (
+                <SelectItem key={v} value={v}>
+                  {ENGLISH_LABELS[v]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </Row>
         <Row
           htmlFor={rewritesId}

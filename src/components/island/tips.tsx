@@ -363,7 +363,8 @@ export function TipCard({
       animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
       exit={reduce ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.98 }}
       transition={{ duration: 0.28, ease: [0.23, 1, 0.32, 1] }}
-      className="pebble-tip fixed right-5 bottom-5 z-[2147483646] w-[360px] max-w-[calc(100vw-24px)] origin-bottom-right overflow-hidden rounded-2xl text-foreground"
+      dir="ltr"
+      className="pebble-tip fixed right-5 bottom-5 z-[2147483646] w-[360px] max-w-[calc(100vw-40px)] origin-bottom-right overflow-hidden rounded-2xl text-foreground"
       style={{ pointerEvents: "auto" }}
     >
       {/* One column: the title with its mark, then what was typed, why, and the choices. */}
@@ -372,13 +373,14 @@ export function TipCard({
           <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-primary/[0.1] text-primary dark:bg-primary/[0.18] dark:text-[oklch(0.8_0.11_256)]">
             <TipIcon className="size-4" stroke={1.75} />
           </span>
-          <p className="flex min-w-0 items-center gap-2 text-[14px] leading-[1.25] font-semibold tracking-[-0.01em]">
+          <p className="min-w-0 text-[14px] leading-[1.25] font-semibold tracking-[-0.01em]">
             {tip.title}
-            {tip.pro && <ProBadge />}
+            {/* In the line, so it follows the last word when the title wraps. */}
+            {tip.pro && <ProBadge className="ml-2 align-[1px]" />}
           </p>
         </div>
         {tip.quote && (
-          <p className="mt-0.5 line-clamp-2 border-l-2 text-pretty border-primary/35 pl-2.5 text-[13px] font-medium dark:border-[oklch(0.78_0.12_256)]/40">
+          <p className="mt-0.5 line-clamp-2 border-l-2 [overflow-wrap:anywhere] text-pretty border-primary/35 pl-2.5 text-[13px] font-medium dark:border-[oklch(0.78_0.12_256)]/40">
             {clip(tip.quote)}
           </p>
         )}
@@ -400,17 +402,15 @@ export function TipCard({
           <Button size="sm" className="rounded-lg" onClick={onTake}>
             {tip.action}
           </Button>
-          <Button size="sm" variant="ghost" className="ml-auto rounded-lg text-muted-foreground" onClick={onDecline}>
-            Not now
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            className="-mr-2 rounded-lg px-2 whitespace-nowrap text-muted-foreground"
-            onClick={onTurnOff}
-          >
-            Turn off tips
-          </Button>
+          {/* The two quiet choices wrap together, to the right. */}
+          <div className="-mr-2 ml-auto flex items-center gap-1">
+            <Button size="sm" variant="ghost" className="rounded-lg text-muted-foreground" onClick={onDecline}>
+              Not now
+            </Button>
+            <Button size="sm" variant="ghost" className="rounded-lg px-2 whitespace-nowrap text-muted-foreground" onClick={onTurnOff}>
+              Turn off tips
+            </Button>
+          </div>
         </div>
       </div>
     </motion.div>
@@ -444,7 +444,8 @@ export function UpgradeCard({ tip, onClose, onThen }: { tip: Tip; onClose: () =>
       animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
       exit={reduce ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.97 }}
       transition={{ duration: 0.3, ease: [0.23, 1, 0.32, 1] }}
-      className="pebble-tip fixed right-5 bottom-5 z-[2147483646] max-h-[calc(100vh-40px)] w-[400px] max-w-[calc(100vw-24px)] origin-bottom-right overflow-x-hidden overflow-y-auto rounded-2xl text-foreground outline-none"
+      dir="ltr"
+      className="pebble-tip fixed right-5 bottom-5 z-[2147483646] max-h-[calc(100vh-40px)] w-[400px] max-w-[calc(100vw-40px)] origin-bottom-right overflow-x-hidden overflow-y-auto rounded-2xl text-foreground outline-none"
       style={{ pointerEvents: "auto" }}
     >
       <UpgradeSheet feature={tip.feature} pitch={tip.pitch} mark={pebbleMark} onClose={onClose} then={{ label: tip.then, run: onThen }} />

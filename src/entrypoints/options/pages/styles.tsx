@@ -359,8 +359,14 @@ function SiteStyles({ styles, focusSite, prefill }: { styles: settings.Style[]; 
   const [map, setMap] = useStored(settings.siteStyles);
   const [fallbackId] = useStored(settings.defaultStyleId);
   const pro = usePro();
-  // A site to set up goes in the box; one a tip already set up shows as its row.
-  const [draft, setDraft] = useState(prefill ?? "");
+  // A site to set up goes in the box, unless it already has its row.
+  const [draft, setDraft] = useState("");
+  const seeded = useRef(false);
+  useEffect(() => {
+    if (seeded.current || !map || !prefill) return;
+    seeded.current = true;
+    if (!(prefill in map)) setDraft(prefill);
+  }, [map, prefill]);
   const [error, setError] = useState<string | null>(null);
   const inputId = useId();
   const entries = Object.entries(map ?? {});

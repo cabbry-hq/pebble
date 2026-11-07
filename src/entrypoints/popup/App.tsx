@@ -58,7 +58,7 @@ export default function App() {
     // On a site Pebble knows (Slack, Gmail, Zendesk…), a Style for it leads.
     const known = host ? siteOf(host) : null;
     return (
-      <main className="relative flex w-[340px] flex-col">
+      <main className="relative flex w-[340px] flex-col bg-background">
         <UpgradeSheet
           feature={known ? "site-styles" : undefined}
           pitch={known ? sitePitch(known) : undefined}

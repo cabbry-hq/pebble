@@ -137,15 +137,18 @@ export function UpgradeSheet({
       >
         <IconX className="size-4" stroke={2} />
       </button>
-      <div className="flex flex-col gap-5 px-6 pt-5 pb-6">
+      {/* The buy button stays in view on a short window; the list scrolls under it. */}
+      <div className="flex flex-col gap-4 bg-inherit px-6 pt-5">
         <FeatureList features={lead ? rest : PRO_FEATURES} heading={lead ? "Also in Pro" : undefined} />
-        {pro ? (
-          <Button size="lg" className="h-10 w-full rounded-lg text-[14px]" onClick={then?.run ?? onClose}>
-            {then?.label ?? "Done"}
-          </Button>
-        ) : (
-          <BuyButtons />
-        )}
+        <div className="sticky bottom-0 -mx-6 bg-inherit px-6 pt-1 pb-6">
+          {pro ? (
+            <Button size="lg" className="h-10 w-full rounded-lg text-[14px]" onClick={then?.run ?? onClose}>
+              {then?.label ?? "Done"}
+            </Button>
+          ) : (
+            <BuyButtons />
+          )}
+        </div>
       </div>
     </>
   );

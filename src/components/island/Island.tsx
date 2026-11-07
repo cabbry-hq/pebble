@@ -55,6 +55,11 @@ import { cn } from "@/lib/utils";
 import type { IslandState } from "./state";
 import type { IslandController } from "./use-island";
 
+/** A long Snippet name, cut so the preview of what it types keeps its room. */
+function shortName(name: string, max = 12): string {
+  return name.length > max ? `${name.slice(0, max - 1)}…` : name;
+}
+
 /**
  * The shell springs its real width and height toward the measured content
  * (like beui's and cult-ui's dynamic islands), instead of Motion's transform
@@ -561,9 +566,12 @@ function CandidatesView({
             {i + 1}
           </span>
           <span className={cn("text-[13px] leading-none font-medium", onBlue ? "text-white" : "text-muted-foreground")}>
-            ;{c.trigger}
+            {/* Isolated, so a right-to-left page can't move the ";" or reorder the chip. */}
+            <bdi>;{shortName(c.trigger ?? "")}</bdi>
           </span>
-          <span className="text-[15px] leading-none">{preview(c.word)}</span>
+          <span className="text-[15px] leading-none">
+            <bdi>{preview(c.word)}</bdi>
+          </span>
         </span>
       );
     }
@@ -628,6 +636,7 @@ function CandidatesView({
                   type="button"
                   role="option"
                   aria-selected={i === active}
+                  aria-label={c.kind === "snippet" ? `;${c.trigger} ${preview(c.word)}` : undefined}
                   onClick={() => onPick(i)}
                   className={cn(
                     item,

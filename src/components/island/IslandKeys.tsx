@@ -12,7 +12,8 @@ export function IslandKeys({ controller }: { controller: IslandController }) {
   const { state, enabled } = controller;
   const hotkeys = useAppHotkeys();
   // A site rule can leave Tab and Esc to the site's own fields (Sheets cells).
-  const candidates = enabled && state.kind === "candidates" && !controller.noKeys;
+  // Help opened by the pointer resting on a Mark leaves Tab and Enter to the page: the writer's hands are elsewhere.
+  const candidates = enabled && state.kind === "candidates" && !controller.noKeys && state.via !== "hover";
 
   useHotkey(
     hotkeys["candidates.next"],

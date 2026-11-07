@@ -176,7 +176,10 @@ export function CandidatesView({
           {i + 1}
         </span>
         <span className="text-[16px] leading-none">
-          {completion ? (
+          {c.word === "" ? (
+            // A grammar fix that takes the words out (a repeated "the the").
+            <span className={onBlue ? "text-white" : "text-muted-foreground"}>Remove</span>
+          ) : completion ? (
             <>
               <span className={onBlue ? "text-white" : "text-muted-foreground"}>{c.word.slice(0, typed.length)}</span>
               {c.word.slice(typed.length)}
@@ -223,7 +226,14 @@ export function CandidatesView({
             <div
               ref={rowRef}
               role="listbox"
-              aria-label={state.candidates[0]?.kind === "snippet" ? "Snippets" : "Spelling suggestions"}
+              aria-label={
+                state.candidates[0]?.kind === "snippet"
+                  ? "Snippets"
+                  : state.mark?.kind === "grammar"
+                    ? (state.mark.message ?? "Grammar suggestions")
+                    : "Spelling suggestions"
+              }
+              title={state.mark?.message}
               className="flex items-center gap-0.5"
             >
               {state.candidates.map((c, i) => (

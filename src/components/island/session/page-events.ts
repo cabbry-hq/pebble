@@ -42,6 +42,9 @@ export function listenToPage(s: IslandSession): () => void {
     if (!e.composedPath().includes(s.field.el)) return;
     s.lastInput = { trusted: e.isTrusted, data: (e as InputEvent).data ?? null };
     window.clearTimeout(settleTimer);
+    // Typing ends help for a Mark: the word at the caret takes over, after the usual pause.
+    const before = islandState(s);
+    if (before.kind === "candidates" && before.mark) hide(s);
     if (islandState(s).kind === "candidates") void analyze(s);
     else {
       s.analyzeSeq++; // drop any lookup still in flight for an older prefix
@@ -54,6 +57,8 @@ export function listenToPage(s: IslandSession): () => void {
     if (performance.now() - typedAt < 80) return;
     const st = islandState(s);
     if (st.kind !== "candidates" && st.kind !== "learn") return;
+    // Help for a Mark follows the Mark (the Marks controller closes it).
+    if (st.kind === "candidates" && st.mark) return;
     // Editors that re-apply the selection on their own (Medium does while
     // autosaving) fire this without the caret moving: keep the Island then.
     const word = s.field?.wordAtCaret();

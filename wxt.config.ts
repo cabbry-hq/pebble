@@ -1,3 +1,4 @@
+import { resolve } from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import type { Plugin as PostCssPlugin } from "postcss";
@@ -69,6 +70,13 @@ export default defineConfig({
   // Entrypoints, public assets and `@/` imports all live under src/.
   srcDir: "src",
   hooks: {
+    // Harper's WebAssembly (grammar Marks), copied from the package at build
+    // time rather than committed: 20 MB that changes with each Harper release.
+    "build:publicAssets"(wxt, files) {
+      // The package doesn't export the file, so it's found on disk.
+      const wasm = resolve(wxt.config.root, "node_modules/harper.js/dist/harper_wasm_bg.wasm");
+      files.push({ absoluteSrc: wasm, relativeDest: "harper/harper.wasm" });
+    },
     // The Island lab (worst-case fixtures) is a dev tool: never ship it.
     "entrypoints:resolved"(wxt, entrypoints) {
       if (wxt.config.mode !== "production") return;
@@ -87,5 +95,9 @@ export default defineConfig({
       "https://openrouter.ai/*",
     ],
     action: { default_title: "Pebble" },
+    // Harper (grammar Marks) is WebAssembly, compiled in the background worker.
+    content_security_policy: {
+      extension_pages: "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';",
+    },
   },
 });

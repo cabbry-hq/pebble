@@ -4,7 +4,7 @@ import { doubleMetaphone } from "double-metaphone";
 export interface Candidate {
   /** What goes into the text. */
   word: string;
-  kind: "correction" | "completion" | "snippet";
+  kind: "correction" | "completion" | "snippet" | "grammar";
   /** A Snippet's name, shown in place of the text it types. */
   trigger?: string;
 }

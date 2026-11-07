@@ -1,4 +1,5 @@
 import type { WordAtCaret } from "@/lib/field/field";
+import type { Mark } from "@/lib/marks/types";
 import type { Candidate } from "@/lib/words/engine";
 
 /** Every shape the Island can take. `hidden` is the only one with nothing on screen. */
@@ -11,6 +12,9 @@ export type IslandState =
       /** -1 until Pick Mode starts (0 from the start with "Select the first suggestion"). */
       highlight: number;
       picking: boolean;
+      /** Opened for a Mark in the text (the pointer rested on it, or the caret went in), not for the word being typed. */
+      mark?: Mark;
+      via?: "hover" | "caret";
     }
   | { kind: "learn"; word: string; learned: boolean }
   | { kind: "charging"; ms: number }

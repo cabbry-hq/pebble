@@ -27,6 +27,7 @@ export function watchSettings(s: IslandSession): () => void {
         writingMode,
         autoSelect,
         closeAfter,
+        marks,
       ],
       [allStyles, defaultStyle, siteStyles, license, allSnippets],
     ] = await Promise.all([
@@ -41,6 +42,7 @@ export function watchSettings(s: IslandSession): () => void {
         settings.writingMode.getValue(),
         settings.autoSelectFirst.getValue(),
         settings.closeRewritesAfter.getValue(),
+        settings.marksEnabled.getValue(),
       ]),
       Promise.all([
         settings.styles.getValue(),
@@ -61,7 +63,17 @@ export function watchSettings(s: IslandSession): () => void {
     const now = s.store.getState();
     // A list read again is a new array: keep the old one when nothing in it
     // changed, so the Island doesn't re-render for a setting it doesn't show.
-    const prefs = { chargeKey, chargeMs, candidates, rewrites, writingMode, autoSelect, closeAfter, highlightChanges };
+    const prefs = {
+      chargeKey,
+      chargeMs,
+      candidates,
+      marks,
+      rewrites,
+      writingMode,
+      autoSelect,
+      closeAfter,
+      highlightChanges,
+    };
     patch(s.store, {
       styles: sameStyles(now.styles, choices) ? now.styles : choices,
       prefs: samePrefs(now.prefs, prefs) ? now.prefs : prefs,
@@ -85,6 +97,7 @@ export function watchSettings(s: IslandSession): () => void {
     settings.writingMode.watch(sync),
     settings.autoSelectFirst.watch(sync),
     settings.closeRewritesAfter.watch(sync),
+    settings.marksEnabled.watch(sync),
     settings.styles.watch(sync),
     settings.defaultStyleId.watch(sync),
     settings.siteStyles.watch(sync),

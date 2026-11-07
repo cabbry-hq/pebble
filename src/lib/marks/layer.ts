@@ -1,0 +1,172 @@
+import type { FieldBox } from "@/lib/field/caret";
+import type { Mark } from "./types";
+
+/** A Mark and where it sits, in the Field's own coordinates (border-box corner, unscrolled). */
+export interface PlacedMark {
+  mark: Mark;
+  boxes: FieldBox[];
+}
+
+/** Room below the Field's text box for an underline on its last line. */
+const UNDERLINE_ROOM = 4;
+
+const CSS = `
+.pebble-marks { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 2147483646; }
+.pebble-marks .clip { position: absolute; left: 0; top: 0; overflow: hidden; contain: strict; }
+.pebble-marks .content { position: absolute; left: 0; top: 0; }
+.pebble-marks .box { position: absolute; }
+.pebble-marks .tint { position: absolute; inset: 0; border-radius: 3px; background: var(--tint); opacity: 0; transition: opacity 120ms ease-out; }
+.pebble-marks .bar { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 1px; background: var(--ink); transform-origin: 0 50%; animation: pebble-mark-in 220ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+.pebble-marks .spelling { --ink: rgb(229 72 77 / 0.85); --tint: rgb(229 72 77 / 0.14); }
+.pebble-marks .grammar { --ink: rgb(214 140 18 / 0.9); --tint: rgb(214 140 18 / 0.16); }
+.pebble-marks .active .tint { opacity: 1; }
+.pebble-marks .active .bar { background: color-mix(in srgb, var(--ink), black 18%); }
+@keyframes pebble-mark-in { from { transform: scaleX(0); opacity: 0; } to { transform: scaleX(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .pebble-marks .bar { animation: none; } .pebble-marks .tint { transition: none; } }
+`;
+
+/**
+ * The underlines, drawn over the page in Pebble's shadow root and never in
+ * the Field: the text, its undo and what gets sent stay exactly as written.
+ * The layer ignores the pointer (hover is found by position), so every
+ * click, selection and drag still reaches the page.
+ *
+ * Mark boxes are measured once per text or size change; scrolling only moves
+ * two transforms. The layer is clipped to the Field and to every scrolling
+ * box around it, so a scrolled-away line's Mark doesn't draw over the page.
+ */
+export class MarksLayer {
+  private readonly root: HTMLDivElement;
+  private readonly clip: HTMLDivElement;
+  private readonly content: HTMLDivElement;
+  private readonly shown = new Map<Mark, HTMLDivElement>();
+  private field: HTMLElement | null = null;
+  private clippers: Element[] = [];
+  private active: Mark | null = null;
+
+  constructor(shadow: ShadowRoot) {
+    const style = document.createElement("style");
+    style.textContent = CSS;
+    this.root = document.createElement("div");
+    this.root.className = "pebble-marks";
+    this.root.setAttribute("aria-hidden", "true");
+    this.clip = document.createElement("div");
+    this.clip.className = "clip";
+    this.content = document.createElement("div");
+    this.content.className = "content";
+    this.clip.append(this.content);
+    this.root.append(style, this.clip);
+    // First, so the Island (later in the shadow root) paints above the Marks.
+    shadow.prepend(this.root);
+  }
+
+  /** Show `placed` over `field`, keeping the elements of Marks already shown (no new entrance). */
+  show(field: HTMLElement, placed: PlacedMark[]): void {
+    if (field !== this.field) {
+      this.clear();
+      this.field = field;
+      this.clippers = clippingAncestors(field);
+    }
+    const keep = new Set(placed.map((p) => p.mark));
+    for (const [mark, el] of this.shown) {
+      if (keep.has(mark)) continue;
+      el.remove();
+      this.shown.delete(mark);
+    }
+    for (const { mark, boxes } of placed) {
+      let el = this.shown.get(mark);
+      if (!el) {
+        el = document.createElement("div");
+        el.className = mark.kind;
+        this.content.append(el);
+        this.shown.set(mark, el);
+      }
+      el.classList.toggle("active", mark === this.active);
+      drawBoxes(el, boxes);
+    }
+    this.place();
+  }
+
+  /** Follow the Field after the page or the Field scrolled or moved: transforms only. */
+  place(): void {
+    const field = this.field;
+    if (!field || !field.isConnected) return this.clear();
+    const r = field.getBoundingClientRect();
+    // The Field's text box, then cut down by each scrolling box around it and the viewport.
+    let left = r.left + field.clientLeft;
+    let top = r.top + field.clientTop;
+    let right = left + field.clientWidth;
+    let bottom = top + field.clientHeight + UNDERLINE_ROOM;
+    for (const c of this.clippers) {
+      const b = c.getBoundingClientRect();
+      left = Math.max(left, b.left + c.clientLeft);
+      top = Math.max(top, b.top + c.clientTop);
+      right = Math.min(right, b.left + c.clientLeft + c.clientWidth);
+      bottom = Math.min(bottom, b.top + c.clientTop + c.clientHeight);
+    }
+    right = Math.min(right, window.innerWidth);
+    bottom = Math.min(bottom, window.innerHeight);
+    const visible = right > left && bottom > top;
+    this.clip.style.display = visible ? "" : "none";
+    if (!visible) return;
+    this.clip.style.transform = `translate(${left}px, ${top}px)`;
+    this.clip.style.width = `${right - left}px`;
+    this.clip.style.height = `${bottom - top}px`;
+    this.content.style.transform = `translate(${r.left - left - field.scrollLeft}px, ${r.top - top - field.scrollTop}px)`;
+  }
+
+  /** Light up one Mark (hovered, or the one the Island is open for). */
+  setActive(mark: Mark | null): void {
+    if (mark === this.active) return;
+    this.shown.get(this.active!)?.classList.remove("active");
+    this.active = mark;
+    this.shown.get(mark!)?.classList.add("active");
+  }
+
+  clear(): void {
+    for (const el of this.shown.values()) el.remove();
+    this.shown.clear();
+    this.field = null;
+    this.clippers = [];
+    this.active = null;
+  }
+
+  destroy(): void {
+    this.clear();
+    this.root.remove();
+  }
+}
+
+/** One child per line the Mark covers, each a tint behind the word and a bar under it. */
+function drawBoxes(el: HTMLDivElement, boxes: FieldBox[]) {
+  while (el.childElementCount > boxes.length) el.lastElementChild!.remove();
+  boxes.forEach((b, i) => {
+    let box = el.children[i] as HTMLDivElement | undefined;
+    if (!box) {
+      box = document.createElement("div");
+      box.className = "box";
+      const tint = document.createElement("div");
+      tint.className = "tint";
+      const bar = document.createElement("div");
+      bar.className = "bar";
+      box.append(tint, bar);
+      el.append(box);
+    }
+    const s = box.style;
+    s.left = `${b.left}px`;
+    s.top = `${b.top}px`;
+    s.width = `${b.width}px`;
+    s.height = `${b.height}px`;
+  });
+}
+
+/** Ancestors that clip their content (scroll boxes and overflow: hidden), nearest first. */
+function clippingAncestors(el: HTMLElement): Element[] {
+  const out: Element[] = [];
+  for (let n = el.parentElement; n && n !== document.documentElement; n = n.parentElement) {
+    if (n === document.body) break;
+    const s = getComputedStyle(n);
+    if (s.overflowX !== "visible" || s.overflowY !== "visible") out.push(n);
+  }
+  return out;
+}

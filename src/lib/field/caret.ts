@@ -104,15 +104,56 @@ export function textControlCaretRect(el: HTMLInputElement | HTMLTextAreaElement,
   };
 }
 
-/** Marker offset inside the field (border included), from a styled copy of its text. */
-function measureMirror(
+/** A box in a field's own coordinates: from its border-box corner, unscrolled. */
+export interface FieldBox {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * Where each span of a text control's value sits (one box per line it covers),
+ * in the field's own coordinates. One layout of the mirror for every span.
+ */
+export function textControlSpanBoxes(
   el: HTMLInputElement | HTMLTextAreaElement,
-  position: number,
-  computed: CSSStyleDeclaration,
-  width: number,
-  font: string,
-): MirrorResult {
+  spans: readonly { start: number; end: number }[],
+): FieldBox[][] {
+  const computed = getComputedStyle(el);
   const div = getMirror();
+  styleMirror(div, el, computed);
+  const value = el.nodeName === "INPUT" ? el.value.replace(/\s/g, " ") : el.value;
+  const marks: HTMLSpanElement[] = [];
+  let at = 0;
+  for (const span of spans) {
+    if (span.start < at) {
+      marks.push(document.createElement("span"));
+      continue;
+    }
+    div.append(value.slice(at, span.start));
+    const s = document.createElement("span");
+    s.textContent = value.slice(span.start, span.end);
+    div.append(s);
+    marks.push(s);
+    at = span.end;
+  }
+  div.append(value.slice(at) || ".");
+  const origin = div.getBoundingClientRect();
+  const boxes = marks.map((s) =>
+    [...s.getClientRects()].map((r) => ({
+      left: r.left - origin.left,
+      top: r.top - origin.top,
+      width: r.width,
+      height: r.height,
+    })),
+  );
+  div.textContent = "";
+  return boxes;
+}
+
+/** Copy a text control's text styles onto the hidden mirror. */
+function styleMirror(div: HTMLDivElement, el: HTMLInputElement | HTMLTextAreaElement, computed: CSSStyleDeclaration) {
   const isInput = el.nodeName === "INPUT";
   const style = div.style;
   style.position = "fixed";
@@ -132,6 +173,19 @@ function measureMirror(
     style.whiteSpace = "pre-wrap";
     style.overflowWrap = "break-word";
   }
+}
+
+/** Marker offset inside the field (border included), from a styled copy of its text. */
+function measureMirror(
+  el: HTMLInputElement | HTMLTextAreaElement,
+  position: number,
+  computed: CSSStyleDeclaration,
+  width: number,
+  font: string,
+): MirrorResult {
+  const div = getMirror();
+  const isInput = el.nodeName === "INPUT";
+  styleMirror(div, el, computed);
 
   const text = el.value.slice(0, position);
   div.textContent = isInput ? text.replace(/\s/g, " ") : text;

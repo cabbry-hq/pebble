@@ -8,6 +8,8 @@ export interface IslandPrefs {
   chargeKey: ChargeKey;
   chargeMs: number;
   candidates: boolean;
+  /** Underline misspellings and grammar slips in the Field. */
+  marks: boolean;
   rewrites: boolean;
   writingMode: WritingMode;
   autoSelect: boolean;
@@ -51,6 +53,7 @@ const DEFAULT_PREFS: IslandPrefs = {
   chargeKey: "Alt",
   chargeMs: 1000,
   candidates: true,
+  marks: true,
   rewrites: true,
   writingMode: "replace",
   autoSelect: false,

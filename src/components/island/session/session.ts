@@ -1,6 +1,7 @@
 import type { browser } from "#imports";
 import type { CaretRect } from "@/lib/field/caret";
 import type { Field, TargetText } from "@/lib/field/field";
+import type { MarksController } from "@/lib/marks/controller";
 import type { RewriteRequest } from "@/lib/messages";
 import type { Snippet } from "@/lib/storage";
 import type { IslandState } from "../state";
@@ -59,6 +60,8 @@ export interface IslandSession {
   styleMenuClose: (() => void) | null;
   /** Called once per frame while the page scrolls or resizes. */
   readonly viewportListeners: Set<(resized: boolean) => void>;
+  /** The underlines in the focused Field (none where the shadow root is closed). */
+  marks: MarksController | null;
 }
 
 export function createSession(shadowHost: HTMLElement, noKeys: boolean): IslandSession {
@@ -85,6 +88,7 @@ export function createSession(shadowHost: HTMLElement, noKeys: boolean): IslandS
     snippets: [],
     styleMenuClose: null,
     viewportListeners: new Set(),
+    marks: null,
   };
 }
 

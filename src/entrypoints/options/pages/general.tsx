@@ -16,7 +16,11 @@ export function GeneralPage() {
   const [rewrites, setRewrites] = useStored(settings.rewritesEnabled);
   const [chargeKey] = useStored(settings.chargeKey);
   const [autoSelect, setAutoSelect] = useStored(settings.autoSelectFirst);
+  const [marks, setMarks] = useStored(settings.marksEnabled);
+  const [grammar, setGrammar] = useStored(settings.grammarEnabled);
   const spellingId = useId();
+  const marksId = useId();
+  const grammarId = useId();
   const autoSelectId = useId();
   const rewritesId = useId();
 
@@ -54,6 +58,20 @@ export function GeneralPage() {
             disabled={candidates === false}
             onCheckedChange={setAutoSelect}
           />
+        </Row>
+        <Row
+          htmlFor={marksId}
+          label="Underline mistakes"
+          hint="A line under misspelled words in the box you're writing in. Point at one, or move the caret into it, for fixes."
+        >
+          <Switch id={marksId} checked={marks ?? true} onCheckedChange={setMarks} />
+        </Row>
+        <Row
+          htmlFor={grammarId}
+          label="Grammar"
+          hint="Also underline slips like “their is” or “he go”, in English. Checked on this device."
+        >
+          <Switch id={grammarId} checked={grammar ?? true} disabled={marks === false} onCheckedChange={setGrammar} />
         </Row>
         <Row
           htmlFor={rewritesId}

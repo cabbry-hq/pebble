@@ -27,7 +27,8 @@ export function islandActions(s: IslandSession) {
     if (st.kind !== "candidates") return;
     const c = st.candidates[index];
     if (!c || !s.field) return;
-    s.field.replaceWord(st.word, c.word + suffix);
+    // A Mark sits mid-text: Space-accept takes the word without typing a space after it.
+    s.field.replaceWord(st.word, c.word + (st.mark ? "" : suffix));
     hide(s);
   };
 
@@ -99,6 +100,7 @@ export function islandActions(s: IslandSession) {
       const st = islandState(s);
       const f = s.field;
       if (st.kind === "candidates") {
+        if (st.mark) s.marks?.ignore(st.mark);
         s.dismissed = { word: st.word.word, start: st.word.start, at: performance.now() };
         hide(s);
         s.store.setState({ learnable: true });

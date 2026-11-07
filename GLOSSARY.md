@@ -26,6 +26,14 @@ _Avoid_: Fix, autocorrect
 A Candidate that finishes the word the writer has started.
 _Avoid_: Autocomplete, prediction
 
+**Mark**:
+An underline under a word or phrase Pebble thinks is wrong: red for a misspelling, amber for a grammar slip. Drawn over the page, never in the Field. Pointing at a Mark, or moving the caret into it, opens its fixes as Candidates; Esc there ignores it for the rest of the visit.
+_Avoid_: Squiggle, highlight, error, lint
+
+**Grammar Fix**:
+A Candidate that fixes a grammar slip a Mark points at ("their is" → "there is"). It may replace more than one word, or remove words ("the the" → "the").
+_Avoid_: Suggestion, lint, correction
+
 **Pick Mode**:
 The state, entered on purpose by the writer, in which the Island owns the keyboard so a Candidate can be chosen. Outside it, Candidates are only shown.
 _Avoid_: Selection mode, focus mode

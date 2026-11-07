@@ -20,6 +20,16 @@ export const candidatesEnabled = storage.defineItem<boolean>("local:candidatesEn
   fallback: true,
 });
 
+/** Underline misspelled words in the text (Marks). */
+export const marksEnabled = storage.defineItem<boolean>("local:marksEnabled", {
+  fallback: true,
+});
+
+/** Underline grammar slips too (English). */
+export const grammarEnabled = storage.defineItem<boolean>("local:grammarEnabled", {
+  fallback: true,
+});
+
 /** AI Rewrites on a Charge (and the Composer). */
 export const rewritesEnabled = storage.defineItem<boolean>("local:rewritesEnabled", {
   fallback: true,

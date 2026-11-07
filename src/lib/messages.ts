@@ -1,4 +1,5 @@
 import { browser } from "#imports";
+import type { MarksResult } from "@/lib/marks/types";
 import type { License, Provider } from "@/lib/storage";
 import type { SyncState } from "@/lib/sync";
 import type { Analysis } from "@/lib/words/engine";
@@ -8,6 +9,8 @@ export interface Requests {
   /** `lang`: the Field's or page's language, so its pack leads. */
   "words:analyze": { args: { word: string; lang?: string }; result: Analysis };
   "words:learn": { args: { word: string }; result: null };
+  /** Spelling and grammar Marks for a Field's text; `lang` as for words:analyze. */
+  "marks:check": { args: { text: string; lang?: string }; result: MarksResult };
   "ai:status": { args: null; result: AiStatus };
   "auth:chatgpt:signIn": { args: null; result: { email?: string } };
   "auth:chatgpt:signOut": { args: null; result: null };

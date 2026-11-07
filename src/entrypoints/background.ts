@@ -2,6 +2,8 @@ import { NotSignedInError, signIn } from "@/lib/ai/chatgpt";
 import { listModels } from "@/lib/ai/models";
 import { NotConfiguredError, streamRewrites } from "@/lib/ai/rewrite";
 import { aiStatus } from "@/lib/ai/status";
+import { checkText } from "@/lib/marks/check";
+import { grammarMarks } from "@/lib/marks/grammar";
 import { handleRequests, REWRITE_PORT, type RewriteEvent, type RewriteRequest } from "@/lib/messages";
 import { openPayment, openRestore, refreshLicense, startLicense } from "@/lib/pro/license";
 import * as settings from "@/lib/storage";
@@ -93,6 +95,14 @@ export default defineBackground(() => {
           list.map((e) => e.code),
         ) ?? "en";
       return analyzeAcross(word, list, primary);
+    },
+    "marks:check": async ({ text, lang }) => {
+      const [list, grammar] = await Promise.all([engines(), settings.grammarEnabled.getValue()]);
+      return checkText(text, lang, {
+        engines: list,
+        detect: (t) => browser.i18n.detectLanguage(t),
+        grammar: grammar ? grammarMarks : undefined,
+      });
     },
     "words:learn": async ({ word }) => {
       const words = await settings.personalWords.getValue();

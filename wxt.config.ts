@@ -42,6 +42,9 @@ const shadowRootDefaults = (): PostCssPlugin => ({
 export default defineConfig({
   modules: ["@wxt-dev/module-react"],
   react: {
+    // React Compiler, through plugin-react's native (oxc) port: memoises every
+    // component and hook at build time. Experimental upstream.
+    vite: { compiler: true },
     // Options page routes: generates routeTree.gen.ts and gives each page its
     // own chunk. It must transform route files before React's JSX plugin does.
     vitePluginsBefore: [

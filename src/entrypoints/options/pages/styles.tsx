@@ -284,15 +284,15 @@ function StyleEditor({
           )}
         />
         <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-2 text-[12px] text-muted-foreground">
-          <span className="flex items-center gap-3">
+          <span className="flex items-center gap-2">
             <span aria-live="polite">{draft ? "Saving…" : "Saved"}</span>
             {isDefault && (
-              <span className="flex items-center gap-1 text-foreground/70">
+              <span className="flex items-center gap-1 text-foreground/70 before:mr-1 before:text-muted-foreground before:content-['·']">
                 <IconCheck className="size-3.5" stroke={2} /> Your default
               </span>
             )}
           </span>
-          <span className="flex items-center gap-1">
+          <span className="-mr-3 flex items-center gap-1">
             {isOriginal && (
               <Button
                 variant="ghost"

@@ -1,7 +1,7 @@
 import { IconChevronRight, IconPalette, IconWorld } from "@tabler/icons-react";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { BuyButtons, FeatureList, PRO_FEATURES, ProHero } from "@/components/pro";
+import { BuyButtons, PRO_FEATURES, ProHero } from "@/components/pro";
 import { Button } from "@/components/ui/button";
 import { request } from "@/lib/messages";
 import { PRICE, PRO_PITCH, type ProFeature, usePro } from "@/lib/pro";
@@ -58,8 +58,12 @@ export function ProPage() {
             ))}
           </div>
         ) : (
-          <div className={cn(PANEL, "px-6 py-5")}>
-            <FeatureList />
+          <div className={PANEL}>
+            {PRO_FEATURES.map((f) => (
+              <div key={f.id} className="flex items-center gap-3 px-4 py-3">
+                <FeatureBody feature={f} />
+              </div>
+            ))}
           </div>
         )}
       </section>
@@ -80,7 +84,7 @@ export function ProPage() {
             </Faq>
             <Faq q="Who handles the payment?">ExtensionPay with Stripe. Pebble never sees your card.</Faq>
           </Group>
-          <div className={cn(PANEL, "px-6 py-4")}>
+          <div className={cn(PANEL, "px-4 py-4")}>
             <BuyButtons align="row" note="Yours for good, with every Pro feature added later." />
           </div>
         </>
@@ -95,7 +99,7 @@ const Value = ({ children }: { children: ReactNode }) => (
 
 function Faq({ q, children }: { q: string; children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-1 px-6 py-3.5">
+    <div className="flex flex-col gap-1 px-4 py-3.5">
       <span className="text-[13.5px] font-medium">{q}</span>
       <span className="text-[13px] leading-[1.5] text-pretty text-muted-foreground">{children}</span>
     </div>
@@ -111,8 +115,24 @@ const SET_UP: Record<ProFeature, "/styles" | "/snippets" | "/languages" | "/back
   sync: "/backup",
 };
 
+/** A Pro feature's icon, name and one line on it. */
+function FeatureBody({ feature: { icon: FeatureIcon, title, body } }: { feature: (typeof PRO_FEATURES)[number] }) {
+  return (
+    <>
+      <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-primary/[0.08] text-primary dark:bg-primary/[0.16] dark:text-[oklch(0.78_0.12_256)]">
+        <FeatureIcon className="size-4" stroke={1.75} />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="text-[13.5px] font-medium">{title}</span>
+        <span className="text-[12.5px] leading-[1.45] text-muted-foreground">{body}</span>
+      </span>
+    </>
+  );
+}
+
 /** A feature an owner has: what it is, what's in use, and the way to it. */
-function OwnedFeature({ feature: { id: feature, icon: FeatureIcon, title, body } }: { feature: (typeof PRO_FEATURES)[number] }) {
+function OwnedFeature({ feature: f }: { feature: (typeof PRO_FEATURES)[number] }) {
+  const feature = f.id;
   const [styles] = useStored(settings.styles);
   const [sites] = useStored(settings.siteStyles);
   const [snippets] = useStored(settings.snippets);
@@ -131,16 +151,10 @@ function OwnedFeature({ feature: { id: feature, icon: FeatureIcon, title, body }
       to={SET_UP[feature]}
       className="group flex items-center gap-3 px-4 py-3 outline-none transition-[background-color] duration-150 hover:bg-foreground/[0.025] focus-visible:bg-foreground/[0.035] dark:hover:bg-white/[0.03]"
     >
-      <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-primary/[0.08] text-primary dark:bg-primary/[0.16] dark:text-[oklch(0.78_0.12_256)]">
-        <FeatureIcon className="size-4" stroke={1.75} />
-      </span>
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="text-[13.5px] font-medium">{title}</span>
-        <span className="text-[12.5px] leading-[1.45] text-muted-foreground">{body}</span>
-      </span>
+      <FeatureBody feature={f} />
       <span className="flex shrink-0 items-center gap-0.5 text-[13px] text-muted-foreground tabular-nums transition-[color] duration-150 group-hover:text-foreground">
         {label}
-        <IconChevronRight className="size-3.5" stroke={2} />
+        <IconChevronRight className="-mr-1 size-3.5" stroke={2} />
       </span>
     </Link>
   );

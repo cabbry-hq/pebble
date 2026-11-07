@@ -333,7 +333,7 @@ function TipCard({
           </p>
         </div>
         {tip.quote && (
-          <p className="mt-0.5 line-clamp-2 border-l-2 text-balance border-primary/35 pl-2.5 text-[13px] font-medium dark:border-[oklch(0.78_0.12_256)]/40">
+          <p className="mt-0.5 line-clamp-2 border-l-2 text-pretty border-primary/35 pl-2.5 text-[13px] font-medium dark:border-[oklch(0.78_0.12_256)]/40">
             {clip(tip.quote)}
           </p>
         )}

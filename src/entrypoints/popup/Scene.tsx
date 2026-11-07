@@ -21,11 +21,11 @@ export function Scene({
   return (
     <div
       aria-hidden
-      className="relative h-[106px] overflow-hidden rounded-[18px] bg-[linear-gradient(135deg,#3F7DE6,#1D3C96)] px-5 pt-[21px]"
+      className="relative h-[106px] overflow-hidden rounded-[18px] bg-[linear-gradient(135deg,#2A5FCC,#1D3C96)] px-5 pt-[21px]"
     >
       <style>{SCENE_CSS}</style>
       {/* Light from the top-left, the way the pebble mark is lit. */}
-      <span className="pointer-events-none absolute -top-20 -left-12 size-56 rounded-full bg-[radial-gradient(closest-side,rgb(255_255_255/0.2),transparent)]" />
+      <span className="pointer-events-none absolute -top-20 -left-12 size-56 rounded-full bg-[radial-gradient(closest-side,rgb(255_255_255/0.09),transparent)]" />
       <p className="relative text-[15px] leading-5 whitespace-nowrap text-white">
         {before && <span>{before} </span>}
         <span>{typed}</span>

@@ -1,5 +1,6 @@
 import { textControlSpanBoxes, type CaretRect, type FieldBox } from "@/lib/field/caret";
 import { focusedEditable, type WordAtCaret } from "@/lib/field/field";
+import type { MarkStyle } from "@/lib/storage";
 import { MarksLayer, type PlacedMark } from "./layer";
 import { caretOffset, locate, rangeOf, readFieldText, type FieldText } from "./text";
 import type { Mark, MarksResult } from "./types";
@@ -80,6 +81,11 @@ export class MarksController {
     this.on = on;
     if (on) this.follow();
     else this.detach();
+  }
+
+  /** How Marks are drawn (a setting). */
+  setStyle(style: MarkStyle): void {
+    this.layer.setStyle(style);
   }
 
   /** The writer dismissed this Mark: don't show it (or its word) again here. */

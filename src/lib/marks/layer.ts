@@ -1,4 +1,5 @@
 import type { FieldBox } from "@/lib/field/caret";
+import type { MarkStyle } from "@/lib/storage";
 import type { Mark } from "./types";
 
 /** A Mark and where it sits, in the Field's own coordinates (border-box corner, unscrolled). */
@@ -10,19 +11,33 @@ export interface PlacedMark {
 /** Room below the Field's text box for an underline on its last line. */
 const UNDERLINE_ROOM = 4;
 
+const WAVE = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='4'%3E%3Cpath d='M0 3 Q1.5 0 3 3 T6 3' fill='none' stroke='black' stroke-width='1.3'/%3E%3C/svg%3E")`;
+
+/**
+ * One rule set per Mark Style (a setting); "line" is the default. Each draws
+ * its bar in `--bar`, which darkens on the active Mark.
+ */
 const CSS = `
 .pebble-marks { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 2147483646; }
 .pebble-marks .clip { position: absolute; left: 0; top: 0; overflow: hidden; contain: strict; }
 .pebble-marks .content { position: absolute; left: 0; top: 0; }
 .pebble-marks .box { position: absolute; }
 .pebble-marks .tint { position: absolute; inset: 0; border-radius: 3px; background: var(--tint); opacity: 0; transition: opacity 120ms ease-out; }
-.pebble-marks .bar { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 1px; background: var(--ink); transform-origin: 0 50%; animation: pebble-mark-in 220ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+.pebble-marks .bar { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 1px; background: var(--bar); transform-origin: 0 50%; animation: pebble-mark-in 220ms cubic-bezier(0.23, 1, 0.32, 1) backwards; }
 .pebble-marks .spelling { --ink: rgb(229 72 77 / 0.85); --tint: rgb(229 72 77 / 0.14); }
 .pebble-marks .grammar { --ink: rgb(214 140 18 / 0.9); --tint: rgb(214 140 18 / 0.16); }
+.pebble-marks .spelling, .pebble-marks .grammar { --bar: var(--ink); }
+.pebble-marks .active { --bar: color-mix(in srgb, var(--ink), black 18%); }
 .pebble-marks .active .tint { opacity: 1; }
-.pebble-marks .active .bar { background: color-mix(in srgb, var(--ink), black 18%); }
-@keyframes pebble-mark-in { from { transform: scaleX(0); opacity: 0; } to { transform: scaleX(1); opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .pebble-marks .bar { animation: none; } .pebble-marks .tint { transition: none; } }
+.pebble-marks[data-style="wavy"] .bar { bottom: -3px; height: 4px; border-radius: 0; -webkit-mask: ${WAVE} 0 0 / 6px 4px repeat-x; mask: ${WAVE} 0 0 / 6px 4px repeat-x; }
+.pebble-marks[data-style="dots"] .bar { bottom: -2px; height: 3px; border-radius: 0; background: radial-gradient(circle at 1.5px 1.5px, var(--bar) 1.2px, transparent 1.5px) 0 0 / 5px 3px repeat-x; }
+.pebble-marks[data-style="tint"] .tint { opacity: 0.8; animation: pebble-fade-in 220ms ease-out backwards; }
+.pebble-marks[data-style="tint"] .active .tint { opacity: 1; }
+.pebble-marks[data-style="tint"] .bar { bottom: 0; opacity: 0.6; border-radius: 0 0 3px 3px; }
+.pebble-marks[data-style="tint"] .active .bar { opacity: 1; }
+@keyframes pebble-mark-in { from { transform: scaleX(0); opacity: 0; } }
+@keyframes pebble-fade-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .pebble-marks .bar, .pebble-marks .tint { animation: none; } .pebble-marks .tint { transition: none; } }
 `;
 
 /**
@@ -113,6 +128,11 @@ export class MarksLayer {
     this.clip.style.width = `${right - left}px`;
     this.clip.style.height = `${bottom - top}px`;
     this.content.style.transform = `translate(${r.left - left - field.scrollLeft}px, ${r.top - top - field.scrollTop}px)`;
+  }
+
+  /** How the Marks are drawn: a solid line, a wavy line, dots, or a tinted word. */
+  setStyle(style: MarkStyle): void {
+    this.root.dataset.style = style;
   }
 
   /** Light up one Mark (hovered, or the one the Island is open for). */

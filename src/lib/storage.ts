@@ -25,6 +25,13 @@ export const marksEnabled = storage.defineItem<boolean>("local:marksEnabled", {
   fallback: true,
 });
 
+/** How a Mark is drawn: a solid line (the default), a wavy line, dots, or a tinted word. */
+export type MarkStyle = "line" | "wavy" | "dots" | "tint";
+export const MARK_STYLES: readonly MarkStyle[] = ["line", "wavy", "dots", "tint"];
+export const markStyle = storage.defineItem<MarkStyle>("local:markStyle", {
+  fallback: "line",
+});
+
 /** Underline grammar slips too (English). */
 export const grammarEnabled = storage.defineItem<boolean>("local:grammarEnabled", {
   fallback: true,

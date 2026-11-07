@@ -28,6 +28,7 @@ export function watchSettings(s: IslandSession): () => void {
         autoSelect,
         closeAfter,
         marks,
+        markStyle,
       ],
       [allStyles, defaultStyle, siteStyles, license, allSnippets],
     ] = await Promise.all([
@@ -43,6 +44,7 @@ export function watchSettings(s: IslandSession): () => void {
         settings.autoSelectFirst.getValue(),
         settings.closeRewritesAfter.getValue(),
         settings.marksEnabled.getValue(),
+        settings.markStyle.getValue(),
       ]),
       Promise.all([
         settings.styles.getValue(),
@@ -68,6 +70,7 @@ export function watchSettings(s: IslandSession): () => void {
       chargeMs,
       candidates,
       marks,
+      markStyle,
       rewrites,
       writingMode,
       autoSelect,
@@ -98,6 +101,7 @@ export function watchSettings(s: IslandSession): () => void {
     settings.autoSelectFirst.watch(sync),
     settings.closeRewritesAfter.watch(sync),
     settings.marksEnabled.watch(sync),
+    settings.markStyle.watch(sync),
     settings.styles.watch(sync),
     settings.defaultStyleId.watch(sync),
     settings.siteStyles.watch(sync),

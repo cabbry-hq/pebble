@@ -1,5 +1,5 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
-import type { ChargeKey, WritingMode } from "@/lib/storage";
+import type { ChargeKey, MarkStyle, WritingMode } from "@/lib/storage";
 import type { IslandState } from "../state";
 
 /** The settings the Island acts on, as last read from storage. */
@@ -10,6 +10,7 @@ export interface IslandPrefs {
   candidates: boolean;
   /** Underline misspellings and grammar slips in the Field. */
   marks: boolean;
+  markStyle: MarkStyle;
   rewrites: boolean;
   writingMode: WritingMode;
   autoSelect: boolean;
@@ -54,6 +55,7 @@ const DEFAULT_PREFS: IslandPrefs = {
   chargeMs: 1000,
   candidates: true,
   marks: true,
+  markStyle: "line",
   rewrites: true,
   writingMode: "replace",
   autoSelect: false,

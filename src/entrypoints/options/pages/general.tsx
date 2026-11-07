@@ -2,11 +2,13 @@ import { getRouteApi } from "@tanstack/react-router";
 import { useEffect, useId } from "react";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { CHARGE_KEY_LABELS } from "@/lib/keys";
 import * as settings from "@/lib/storage";
 import { useStored } from "@/lib/use-stored";
 import { Group, PageHeader, Row } from "../layout";
+import { MARK_STYLE_LABELS, MarkSample } from "./mark-sample";
 
 const route = getRouteApi("/general");
 
@@ -18,6 +20,7 @@ export function GeneralPage() {
   const [autoSelect, setAutoSelect] = useStored(settings.autoSelectFirst);
   const [marks, setMarks] = useStored(settings.marksEnabled);
   const [grammar, setGrammar] = useStored(settings.grammarEnabled);
+  const [markStyle, setMarkStyle] = useStored(settings.markStyle);
   const spellingId = useId();
   const marksId = useId();
   const grammarId = useId();
@@ -65,6 +68,28 @@ export function GeneralPage() {
           hint="A line under misspelled words in the box you're writing in. Point at one, or move the caret into it, for fixes."
         >
           <Switch id={marksId} checked={marks ?? true} onCheckedChange={setMarks} />
+        </Row>
+        <Row label="Underline style" hint="How the line under a mistake looks.">
+          <Select
+            value={markStyle ?? "line"}
+            onValueChange={(v) => v && setMarkStyle(v)}
+            items={MARK_STYLE_LABELS}
+            disabled={marks === false}
+          >
+            <SelectTrigger className="w-[200px]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {settings.MARK_STYLES.map((style) => (
+                <SelectItem key={style} value={style}>
+                  <span className="w-16">
+                    <MarkSample style={style} />
+                  </span>
+                  {MARK_STYLE_LABELS[style]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </Row>
         <Row
           htmlFor={grammarId}

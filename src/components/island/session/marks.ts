@@ -39,6 +39,7 @@ export function startMarks(s: IslandSession): () => void {
   const sync = () => {
     const { enabled, prefs } = s.store.getState();
     marks.setEnabled(enabled && prefs.marks);
+    marks.setStyle(prefs.markStyle);
   };
   sync();
   const unsubscribe = s.store.subscribe((now, before) => {

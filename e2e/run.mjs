@@ -714,6 +714,55 @@ if (want("reset")) {
   await shot("44-reset");
 }
 
+if (want("anchor")) {
+  // Rewrites, then the Composer over them, in a rich-text box: the Composer takes
+  // focus, the box loses its caret, and the Island must stay where it opened.
+  if (fs.existsSync(`${os.homedir()}/.codex/auth.json`)) {
+    const auth = JSON.parse(fs.readFileSync(`${os.homedir()}/.codex/auth.json`, "utf8")).tokens;
+    await sw.evaluate((t) => chrome.storage.local.set({
+      provider: "chatgpt",
+      chatgptCredentials: { accessToken: t.access_token, refreshToken: t.refresh_token, idToken: t.id_token, accountId: t.account_id },
+    }), auth);
+  }
+  await page.click("#ce");
+  await page.keyboard.press("Control+A");
+  await page.keyboard.press("Delete");
+  await page.keyboard.type("are you sure about that?", { delay: 10 });
+  await page.keyboard.press("Escape");
+  await wait(300);
+  await page.keyboard.down("Alt");
+  await wait(1100);
+  await page.keyboard.up("Alt");
+  for (let i = 0; i < 50; i++) {
+    await wait(300);
+    if ((await island())?.text.includes("to refine")) break;
+  }
+  await wait(600);
+  const rewrites = await island();
+  log("rewrites:", `x${rewrites?.x} y${rewrites?.y}`, rewrites?.text.slice(0, 40));
+  await page.keyboard.down("Alt");
+  await wait(40);
+  await page.keyboard.up("Alt");
+  await wait(700);
+  // The newest shell: the Rewrites' one may still be fading out.
+  const composer = await page.evaluate(() => {
+    const all = document.querySelector("pebble-island")?.shadowRoot?.querySelectorAll(".island") ?? [];
+    const el = all[all.length - 1];
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return { text: el.innerText.replace(/\s+/g, " ").trim(), x: Math.round(r.x), y: Math.round(r.y) };
+  });
+  log("composer:", `x${composer?.x} y${composer?.y}`, composer?.text.slice(0, 40));
+  await shot("60-anchor-composer");
+  if (!composer?.text.includes("Back to rewrite")) throw new Error("anchor: the Composer did not open over the Rewrites");
+  if (Math.abs(composer.x - rewrites.x) > 2 || Math.abs(composer.y - rewrites.y) > 2)
+    throw new Error(`anchor: the Island moved from x${rewrites.x} y${rewrites.y} to x${composer.x} y${composer.y}`);
+  await page.keyboard.press("Escape");
+  await wait(200);
+  await page.keyboard.press("Escape");
+  await wait(300);
+}
+
 if (want("pagetheme")) {
   // "Match site": the Island follows the page's own look, not the OS.
   await sw.evaluate(() => chrome.storage.local.set({ theme: "page" }));

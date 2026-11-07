@@ -335,19 +335,6 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
   );
 
   /**
-   * Point the Island at the caret, but only when it is opening. Within one
-   * visible session the anchor stays put (Candidates at the word start, then a
-   * Charge, the Composer, Rewrites), so the shape changes in place instead of
-   * jumping to the caret mid-morph.
-   */
-  const anchorAtCaret = useCallback(() => {
-    if (stateRef.current.kind !== "hidden") return;
-    const f = field.current;
-    anchorFn.current = () => f?.caretRect() ?? null;
-    setAnchorTick((t) => t + 1);
-  }, []);
-
-  /**
    * Keep the Island where it is now, relative to the Field rather than the
    * caret, so it scrolls with the page but ignores the caret moving under it.
    */
@@ -362,6 +349,22 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
       return { left: now.left + dx, top: now.top + dy, height: r.height };
     };
   }, []);
+
+  /**
+   * Point the Island at the caret, but only when it is opening. Within one
+   * visible session the anchor stays put (a Charge, then Rewrites, the Composer,
+   * Rewrites again), so the shape changes in place instead of jumping. The caret
+   * is read once and pinned to the Field: read live, it would follow focus into
+   * the Composer, where the Field has no caret and the Island fell back to the
+   * box's corner.
+   */
+  const anchorAtCaret = useCallback(() => {
+    if (stateRef.current.kind !== "hidden") return;
+    const f = field.current;
+    anchorFn.current = () => f?.caretRect() ?? null;
+    if (f) pinAnchorToField(f);
+    setAnchorTick((t) => t + 1);
+  }, [pinAnchorToField]);
 
   const analyze = useCallback(async () => {
     const f = field.current;

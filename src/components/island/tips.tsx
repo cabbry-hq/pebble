@@ -445,7 +445,7 @@ export function UpgradeCard({ tip, onClose, onThen }: { tip: Tip; onClose: () =>
       exit={reduce ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.97 }}
       transition={{ duration: 0.3, ease: [0.23, 1, 0.32, 1] }}
       dir="ltr"
-      className="pebble-tip fixed right-5 bottom-5 z-[2147483646] max-h-[calc(100vh-40px)] w-[400px] max-w-[calc(100vw-40px)] origin-bottom-right overflow-x-hidden overflow-y-auto rounded-2xl text-foreground outline-none"
+      className="pebble-tip fixed right-5 bottom-5 z-[2147483646] flex max-h-[calc(100vh-40px)] w-[400px] max-w-[calc(100vw-40px)] origin-bottom-right flex-col overflow-hidden rounded-2xl text-foreground outline-none"
       style={{ pointerEvents: "auto" }}
     >
       <UpgradeSheet feature={tip.feature} pitch={tip.pitch} mark={pebbleMark} onClose={onClose} then={{ label: tip.then, run: onThen }} />

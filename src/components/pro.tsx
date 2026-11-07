@@ -9,6 +9,7 @@ import {
   type Icon,
 } from "@tabler/icons-react";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
 import { request } from "@/lib/messages";
 import { FREE_LIMITS, PRICE, type ProFeature, usePro } from "@/lib/pro";
@@ -87,7 +88,7 @@ export function UpgradeProvider({ children }: { children: ReactNode }) {
           <Dialog.Backdrop className="fixed inset-0 z-50 bg-[oklch(0.15_0.02_265/0.38)] backdrop-blur-[2px] transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0" />
           <Dialog.Popup
             className={cn(
-              "fixed top-1/2 left-1/2 z-50 w-[min(440px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-2xl bg-card text-card-foreground outline-none",
+              "fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-32px)] w-[min(440px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl bg-card text-card-foreground outline-none",
               "shadow-[0_24px_64px_-16px_rgb(10_20_60/0.45),0_2px_8px_rgb(10_20_60/0.12)] ring-1 ring-foreground/[0.08]",
               "transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] data-[ending-style]:scale-[0.97] data-[ending-style]:opacity-0 data-[starting-style]:scale-[0.97] data-[starting-style]:opacity-0",
             )}
@@ -124,11 +125,19 @@ export function UpgradeSheet({
   const pro = usePro();
   const lead = PRO_FEATURES.find((f) => f.id === feature);
   const rest = PRO_FEATURES.filter((f) => f.id !== feature);
+  // Fills the height its host allows (a flex column with a max height). When
+  // that's short, the hero and list scroll and the buy button stays put; with
+  // room to spare there's no scrollbar at all.
   return (
-    <>
-      <ProHero mark={mark} title={pro ? "You have Pebble Pro" : (pitch?.title ?? lead?.title ?? "Pebble Pro")}>
-        {pro ? "Every Pro feature is on. Thank you for backing Pebble." : (pitch?.body ?? lead?.body ?? "Make Pebble yours.")}
-      </ProHero>
+    <div className="flex min-h-0 flex-col">
+      <ScrollArea className="peer/scroll flex min-h-0 flex-col">
+        <ProHero mark={mark} title={pro ? "You have Pebble Pro" : (pitch?.title ?? lead?.title ?? "Pebble Pro")}>
+          {pro ? "Every Pro feature is on. Thank you for backing Pebble." : (pitch?.body ?? lead?.body ?? "Make Pebble yours.")}
+        </ProHero>
+        <div className="px-6 pt-5 pb-1">
+          <FeatureList features={lead ? rest : PRO_FEATURES} heading={lead ? "Also in Pro" : undefined} />
+        </div>
+      </ScrollArea>
       <button
         type="button"
         onClick={onClose}
@@ -137,20 +146,17 @@ export function UpgradeSheet({
       >
         <IconX className="size-4" stroke={2} />
       </button>
-      {/* The buy button stays in view on a short window; the list scrolls under it. */}
-      <div className="flex flex-col gap-4 bg-inherit px-6 pt-5">
-        <FeatureList features={lead ? rest : PRO_FEATURES} heading={lead ? "Also in Pro" : undefined} />
-        <div className="sticky bottom-0 -mx-6 bg-inherit px-6 pt-1 pb-6">
-          {pro ? (
-            <Button size="lg" className="h-10 w-full rounded-lg text-[14px]" onClick={then?.run ?? onClose}>
-              {then?.label ?? "Done"}
-            </Button>
-          ) : (
-            <BuyButtons />
-          )}
-        </div>
+      {/* A hairline above the button only while the list runs on below it. */}
+      <div className="shrink-0 border-t border-transparent px-6 pt-4 pb-6 peer-data-[overflow-y-end]/scroll:border-border">
+        {pro ? (
+          <Button size="lg" className="h-10 w-full rounded-lg text-[14px]" onClick={then?.run ?? onClose}>
+            {then?.label ?? "Done"}
+          </Button>
+        ) : (
+          <BuyButtons />
+        )}
       </div>
-    </>
+    </div>
   );
 }
 

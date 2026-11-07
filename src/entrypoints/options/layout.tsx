@@ -1,5 +1,4 @@
 import {
-  IconAdjustmentsHorizontal,
   IconBook2,
   IconCloud,
   IconDeviceDesktop,
@@ -7,10 +6,11 @@ import {
   IconLanguage,
   IconMoon,
   IconPalette,
+  IconSettings2,
   IconSlash,
+  IconSparkle2,
   IconSparkles,
   IconSun,
-  IconWand,
   IconWorld,
   type Icon,
 } from "@tabler/icons-react";
@@ -31,8 +31,8 @@ type Page = { to: string; label: string; icon: Icon; pro?: boolean };
 /** The nav, in groups split by a hairline: writing, words, keys, account. */
 const SECTIONS: Page[][] = [
   [
-    { to: "/general", label: "General", icon: IconAdjustmentsHorizontal },
-    { to: "/ai", label: "AI rewrites", icon: IconWand },
+    { to: "/general", label: "General", icon: IconSettings2 },
+    { to: "/ai", label: "AI rewrites", icon: IconSparkle2 },
     { to: "/styles", label: "Styles", icon: IconPalette },
     { to: "/snippets", label: "Snippets", icon: IconSlash },
   ],

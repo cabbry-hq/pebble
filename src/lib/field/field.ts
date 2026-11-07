@@ -90,7 +90,7 @@ export function focusedEditable(): HTMLElement | null {
     while (host.parentElement?.isContentEditable) host = host.parentElement;
     return isEligible(host) ? host : null;
   }
-  return isEligible(active) ? (active as HTMLElement) : null;
+  return isEligible(active) ? (active) : null;
 }
 
 /** Insert text as if typed: keeps the page's undo stack and its input events. */

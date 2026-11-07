@@ -39,8 +39,8 @@ export function App() {
   const last = index === steps.length - 1;
   const continueRef = useRef<HTMLButtonElement>(null);
 
-  const next = () => (last ? void closeTab() : setStep(steps[index + 1]!));
-  const back = () => index > 0 && setStep(steps[index - 1]!);
+  const next = () => (last ? void closeTab() : setStep(steps[index + 1]));
+  const back = () => index > 0 && setStep(steps[index - 1]);
 
   // Enter continues from anywhere but a text box or a button (those keep their own Enter).
   const nextRef = useRef(next);
@@ -188,7 +188,7 @@ function AiStep({ onCommit }: { onCommit: () => void }) {
   const [enabled, setEnabled] = useStored(settings.rewritesEnabled);
   const [provider, setProvider] = useStored(settings.provider);
   if (enabled === undefined || provider === undefined) return <Heading id="ai-title" title="Where should rewrites come from?">{AI_LEAD}</Heading>;
-  const value: AiChoice = enabled === false ? "off" : (provider ?? "chatgpt");
+  const value: AiChoice = ! enabled ? "off" : (provider ?? "chatgpt");
   return (
     <>
       <Heading id="ai-title" title="Where should rewrites come from?">
@@ -455,7 +455,7 @@ function Choices<T extends string>({
       const { options, onChange } = optionsRef.current;
       if (!Number.isInteger(n) || n < 1 || n > options.length) return;
       e.preventDefault();
-      onChange(options[n - 1]!.value);
+      onChange(options[n - 1].value);
       refs.current[n - 1]?.focus();
     };
     window.addEventListener("keydown", onKey);
@@ -464,7 +464,7 @@ function Choices<T extends string>({
 
   const move = (from: number, delta: number) => {
     const i = (from + delta + options.length) % options.length;
-    onChange(options[i]!.value);
+    onChange(options[i].value);
     refs.current[i]?.focus();
   };
 

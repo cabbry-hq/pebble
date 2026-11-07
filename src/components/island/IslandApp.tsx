@@ -21,7 +21,7 @@ export function IslandApp({ host, noKeys = false }: { host: HTMLElement; noKeys?
   const [custom, setCustom] = useState<CustomHotkeys | undefined>(undefined);
   useEffect(() => {
     void settings.customHotkeys.getValue().then((v) => setCustom(v as CustomHotkeys));
-    const unwatch = settings.customHotkeys.watch((v) => setCustom((v ?? {}) as CustomHotkeys));
+    const unwatch = settings.customHotkeys.watch((v) => setCustom((v ?? {})));
     return () => quietly(unwatch);
   }, []);
 

@@ -45,14 +45,9 @@ const FIELD: CSSProperties = {
 };
 
 function Lab() {
-  const [p, setP] = useState(readParams);
+  // The toggles reload the page, so the Lab reads its params once.
+  const [p] = useState(readParams);
   const [tick, setTick] = useState(0);
-  const set = (patch: Partial<Params>) => {
-    const next = { ...p, ...patch };
-    writeParams(next);
-    setP(next);
-    setTick((t) => t + 1);
-  };
   useEffect(() => {
     document.documentElement.dir = p.rtl ? "rtl" : "ltr";
     document.body.style.background = p.dark ? "#16171a" : "#f5f5f4";

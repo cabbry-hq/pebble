@@ -26,7 +26,7 @@ function Root() {
   return (
     <HotkeysProvider
       appHotkeys={appHotkeys}
-      customHotkeys={custom as CustomHotkeys | undefined}
+      customHotkeys={custom}
       onCustomHotkeysChange={onCustomHotkeysChange}
     >
       <Shell>

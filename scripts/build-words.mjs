@@ -70,7 +70,7 @@ for (const word of dict) {
 const outDir = path.join(root, "public/words");
 fs.mkdirSync(outDir, { recursive: true });
 fs.writeFileSync(path.join(outDir, "ranked.txt"), ranked.join("\n"));
-fs.writeFileSync(path.join(outDir, "known.txt"), [...known].sort().join("\n"));
+fs.writeFileSync(path.join(outDir, "known.txt"), [...known].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)).join("\n"));
 fs.writeFileSync(
   path.join(outDir, "NOTICE.txt"),
   [

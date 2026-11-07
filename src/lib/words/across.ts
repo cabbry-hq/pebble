@@ -15,7 +15,7 @@ const PER_OTHER = 2;
  * language adds its best couple of Candidates.
  */
 export function analyzeAcross(word: string, engines: LanguageEngine[], primary?: string): Analysis {
-  if (engines.length === 1) return engines[0]!.engine.analyze(word);
+  if (engines.length === 1) return engines[0].engine.analyze(word);
   const ordered = [...engines].sort((a, b) => Number(b.code === primary) - Number(a.code === primary));
   const results = ordered.map(({ engine }) => engine.analyze(word));
   if (results.some((r) => !r.misspelled)) return { word, misspelled: false, candidates: [] };

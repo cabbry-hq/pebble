@@ -52,7 +52,7 @@ export function WordsPage() {
     const sorted = [...(words ?? [])].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
     for (const w of sorted) {
       if (q && !w.toLowerCase().includes(q)) continue;
-      const letter = w[0]!.toLocaleUpperCase();
+      const letter = w[0].toLocaleUpperCase();
       map.set(letter, [...(map.get(letter) ?? []), w]);
     }
     return [...map.entries()].sort(([a], [b]) => a.localeCompare(b));

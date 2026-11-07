@@ -26,7 +26,7 @@ const CHROMIUM =
     .find((p) => fs.existsSync(p));
 const ctx = await chromium.launchPersistentContext(profile, {
   executablePath: CHROMIUM,
-  headless: process.env.HEADED ? false : true,
+  headless: !process.env.HEADED,
   args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`],
   viewport: { width: 900, height: 760 },
   deviceScaleFactor: 2,
@@ -55,6 +55,8 @@ const rewritesSettled = async (ms = 20000) => {
 const tabCycle = async (label, fieldId) => {
   const last = () => `(() => { const all = document.querySelector("pebble-island").shadowRoot.querySelectorAll(".island"); return all[all.length - 1]; })()`;
   const highlighted = () => page.evaluate(`${last()}?.querySelector("[data-rewrite]:has([aria-selected=true])")?.getAttribute("data-rewrite") ?? null`);
+  // Headless can take a moment to mark the first one after the list lands.
+  for (let t = 0; t < 3000 && (await highlighted()) === null; t += 100) await wait(100);
   const count = await page.evaluate(`${last()}?.querySelectorAll("[data-rewrite]").length ?? 0`);
   const seen = [await highlighted()];
   for (let i = 0; i < count; i++) {
@@ -1087,7 +1089,7 @@ if (want("stylemenu")) {
   const after = await chipBox();
   log("chip while switching:", before.name, "→", after.name, "heights", heights.join(","));
   if (after.name !== "Professional") throw new Error("stylemenu: Tab should move to Professional");
-  if (heights.some((h) => h !== before.h)) throw new Error(`stylemenu: the chip changed height while switching (${before.h} → ${heights})`);
+  if (heights.some((h) => h !== before.h)) throw new Error(`stylemenu: the chip changed height while switching (${before.h} → ${heights.join(",")})`);
   await page.click("pebble-island >> [data-style]");
   for (let t = 0; t < 2000 && (await page.evaluate(`${sr}.querySelectorAll('[role=menuitemradio]').length`)) !== 3; t += 50) await wait(50);
   await wait(250); // the open animation

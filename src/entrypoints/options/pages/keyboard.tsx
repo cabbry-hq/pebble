@@ -41,7 +41,7 @@ function ChargeGroup() {
       description="Hold the key while the Island fills to get rewrites. Let go early to type an instruction instead."
     >
       <Row label="Charge key">
-        <Select value={key ?? "Alt"} onValueChange={(v) => v && setKey(v as settings.ChargeKey)} items={CHARGE_KEY_LABELS}>
+        <Select value={key ?? "Alt"} onValueChange={(v) => v && setKey(v)} items={CHARGE_KEY_LABELS}>
           <SelectTrigger className="w-[180px]">
             <SelectValue />
           </SelectTrigger>
@@ -96,7 +96,7 @@ function ShortcutsGroup() {
       {items.map(({ appHotkey }) => (
         <HotkeyRow
           key={appHotkey.id}
-          id={appHotkey.id as AppHotkeyId}
+          id={appHotkey.id}
           name={appHotkey.meta?.name ?? appHotkey.id}
           hotkey={appHotkey.hotkey}
           isDefault={!(appHotkey.id in customHotkeys)}

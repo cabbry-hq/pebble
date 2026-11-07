@@ -78,7 +78,7 @@ export class SortedWordSet {
     let hi = this.starts.length - 2;
     while (lo <= hi) {
       const mid = (lo + hi) >> 1;
-      const entry = this.text.slice(this.starts[mid]!, this.starts[mid + 1]! - 1);
+      const entry = this.text.slice(this.starts[mid], this.starts[mid + 1] - 1);
       if (entry === word) return true;
       if (entry < word) lo = mid + 1;
       else hi = mid - 1;
@@ -104,7 +104,7 @@ const SUB_COST = (() => {
   };
   const vowels = "aeiouy";
   for (const x of vowels) for (const y of vowels) if (x !== y) half(x, y);
-  for (const [x, y] of ["bd", "pq", "mn", "sz", "ck", "cs", "fv", "ij", "uw", "gj"]) half(x!, y!);
+  for (const [x, y] of ["bd", "pq", "mn", "sz", "ck", "cs", "fv", "ij", "uw", "gj"]) half(x, y);
   return table;
 })();
 
@@ -121,7 +121,7 @@ function baseOf(code: number): number {
 
 /** What swapping one letter for another costs. Accent slips cost half, like vowel swaps. */
 function subCost(a: number, b: number): number {
-  if (a < 128 && b < 128) return SUB_COST[a * 128 + b]!;
+  if (a < 128 && b < 128) return SUB_COST[a * 128 + b];
   if (a === b) return 0;
   return baseOf(a) === baseOf(b) ? 0.5 : 1;
 }
@@ -134,10 +134,10 @@ function subCost(a: number, b: number): number {
 export function editDistance(a: string, b: string, max: number): number {
   if (Math.abs(a.length - b.length) > max) return max + 1;
   const n = b.length;
-  if (ROWS[0]!.length <= n) ROWS = ROWS.map(() => new Float32Array(n + 16));
-  let prevPrev = ROWS[0]!;
-  let prev = ROWS[1]!;
-  let cur = ROWS[2]!;
+  if (ROWS[0].length <= n) ROWS = ROWS.map(() => new Float32Array(n + 16));
+  let prevPrev = ROWS[0];
+  let prev = ROWS[1];
+  let cur = ROWS[2];
   for (let j = 0; j <= n; j++) prev[j] = j;
   for (let i = 1; i <= a.length; i++) {
     const ac = a.charCodeAt(i - 1);
@@ -334,7 +334,7 @@ export class WordEngine {
     const [sound] = this.english ? doubleMetaphone(bare) : [""];
     const frequency = (rank: number) => -Math.log(rank + 2);
     const firstLetter = (w: string) => (w[0] === bare[0] ? 0.6 : 0);
-    const soundsAlike = (i: number) => !!sound && !!this.soundOf[i]?.includes(sound);
+    const soundsAlike = (i: number) => !!sound && (this.soundOf[i]?.includes(sound) ?? false);
 
     for (let len = bare.length - maxEdits; len <= bare.length + maxEdits; len++) {
       for (const i of this.byLength[len] ?? []) {

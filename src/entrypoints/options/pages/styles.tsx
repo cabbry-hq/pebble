@@ -49,7 +49,7 @@ const nameFrom = (prompt: string) => {
     if ((name + " " + w).trim().length > 28) break;
     name = (name + " " + w).trim();
   }
-  name ||= words[0]!.slice(0, 28);
+  name ||= words[0].slice(0, 28);
   return name.charAt(0).toUpperCase() + name.slice(1);
 };
 /** Typing pauses this long before a Style is saved. */
@@ -122,13 +122,13 @@ export function StylesPage() {
   const swapIn = (i: number) => {
     const j = [...Array(FREE_LIMITS.styles).keys()].reverse().find((k) => all[k]?.id !== fallbackId);
     if (j === undefined) return;
-    const [a, b] = [all[i]!.id, all[j]!.id];
+    const [a, b] = [all[i].id, all[j].id];
     void updateStored(settings.styles, (cur) => {
       const x = cur.findIndex((s) => s.id === a);
       const y = cur.findIndex((s) => s.id === b);
       if (x < 0 || y < 0) return cur;
       const next = [...cur];
-      [next[x], next[y]] = [next[y]!, next[x]!];
+      [next[x], next[y]] = [next[y], next[x]];
       return next;
     });
   };
@@ -382,7 +382,7 @@ function SiteStyles({ styles, focusSite, prefill }: { styles: settings.Style[]; 
     const host = draft.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
     if (!HOST.test(host)) return setError("Type a site like app.slack.com");
     const pick = styles.find((s) => s.id !== fallbackId) ?? styles[0];
-    if (pick) setMap({ ...(map ?? {}), [host]: map?.[host] ?? pick.id });
+    if (pick) setMap({ ...map, [host]: map?.[host] ?? pick.id });
     setDraft("");
     setError(null);
   };
@@ -408,7 +408,7 @@ function SiteStyles({ styles, focusSite, prefill }: { styles: settings.Style[]; 
               highlighted={host === focusSite}
             >
               <span className="flex items-center gap-1">
-                <Select value={styles.some((s) => s.id === id) ? id : (fallbackId ?? "")} onValueChange={(v) => v && setMap({ ...(map ?? {}), [host]: v })} items={items}>
+                <Select value={styles.some((s) => s.id === id) ? id : (fallbackId ?? "")} onValueChange={(v) => v && setMap({ ...map, [host]: v })} items={items}>
                   <SelectTrigger className="w-[180px]" aria-label={`Style on ${host}`}>
                     <SelectValue />
                   </SelectTrigger>
@@ -426,7 +426,7 @@ function SiteStyles({ styles, focusSite, prefill }: { styles: settings.Style[]; 
                   aria-label={`Stop using a Style on ${host}`}
                   className="text-muted-foreground hover:text-foreground"
                   onClick={() => {
-                    const next = { ...(map ?? {}) };
+                    const next = { ...map };
                     delete next[host];
                     setMap(next);
                   }}

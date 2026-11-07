@@ -139,9 +139,9 @@ function snippetAtCaret(f: Field): WordAtCaret | null {
     if (!sel?.isCollapsed || !anchor || anchor.nodeType !== Node.TEXT_NODE || !f.el.contains(anchor)) return null;
     [text, caret, node] = [anchor.textContent ?? "", sel.anchorOffset, anchor as Text];
   }
-  if (caret < text.length && /[\p{L}\p{N}]/u.test(text[caret]!)) return null; // mid-name
+  if (caret < text.length && /[\p{L}\p{N}]/u.test(text[caret])) return null; // mid-name
   let start = caret;
-  while (start > 0 && caret - start < 24 && /[\p{L}\p{N}]/u.test(text[start - 1]!)) start--;
+  while (start > 0 && caret - start < 24 && /[\p{L}\p{N}]/u.test(text[start - 1])) start--;
   if (text[start - 1] !== SNIPPET_MARK) return null;
   const before = text[start - 2];
   if (before && !/[\s([{"'“‘]/u.test(before)) return null;
@@ -217,14 +217,22 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
     fired: boolean;
   } | null>(null);
   const messageTimer = useRef<number | undefined>(undefined);
-  const prefs = useRef({
-    chargeKey: "Alt" as settings.ChargeKey,
+  const prefs = useRef<{
+    chargeKey: settings.ChargeKey;
+    chargeMs: number;
+    candidates: boolean;
+    rewrites: boolean;
+    writingMode: settings.WritingMode;
+    autoSelect: boolean;
+    closeAfter: settings.WritingMode[];
+  }>({
+    chargeKey: "Alt",
     chargeMs: 1000,
     candidates: true,
     rewrites: true,
-    writingMode: "replace" as settings.WritingMode,
+    writingMode: "replace",
     autoSelect: false,
-    closeAfter: [] as settings.WritingMode[],
+    closeAfter: [],
   });
   /** Where the highlight rests outside Pick Mode. */
   const restingHighlight = () => (prefs.current.autoSelect ? 0 : -1);
@@ -488,6 +496,8 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
         port.current = null;
         if (stateRef.current.kind === "generating") showMessage("The request stopped. Charge again.", "error");
       });
+      // A chrome.runtime.Port, not window.postMessage: it has no target origin.
+      // oxlint-disable-next-line unicorn/require-post-message-target-origin
       p.postMessage(req);
     },
     [anchorAtCaret, setState, showMessage, stopStream],
@@ -812,7 +822,7 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
     cycleStyle(delta) {
       if (styles.length < 2) return;
       const at = Math.max(0, styles.findIndex((st) => st.id === styleIdRef.current));
-      chooseStyle(styles[(at + delta + styles.length) % styles.length]!.id);
+      chooseStyle(styles[(at + delta + styles.length) % styles.length].id);
     },
     setStyle(id) {
       if (styles.some((st) => st.id === id)) chooseStyle(id);

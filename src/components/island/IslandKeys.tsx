@@ -95,7 +95,7 @@ function RewriteKeys({ controller, count }: { controller: IslandController; coun
     "Enter",
     real(() => {
       const s = controller.state;
-      if (s.kind === "rewrites") controller.applyRewrite(s.highlight);
+      if (s.kind === "rewrites") void controller.applyRewrite(s.highlight);
     }),
     fieldKeys,
   );

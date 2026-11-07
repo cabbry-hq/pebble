@@ -54,7 +54,9 @@ export function parseBackup(text: string): BackupFile {
   const f = file as Partial<BackupFile> | null;
   if (!f || f.app !== "pebble" || typeof f.data !== "object" || !f.data) throw new Error("That file isn't a Pebble backup.");
   if (f.version !== 1) throw new Error("That backup is from a newer Pebble. Update Pebble, then try again.");
-  return { app: "pebble", version: 1, exportedAt: String(f.exportedAt ?? ""), data: clean(f.data as Record<string, unknown>) };
+  // The file is untrusted JSON cast to the type: String() still turns a stray number into text.
+  // oxlint-disable-next-line typescript/no-unnecessary-type-conversion
+  return { app: "pebble", version: 1, exportedAt: String(f.exportedAt ?? ""), data: clean(f.data) };
 }
 
 const str = (v: unknown, max: number): v is string => typeof v === "string" && v.length <= max;

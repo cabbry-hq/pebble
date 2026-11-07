@@ -425,6 +425,8 @@ export function TabsList({
           if (event.target instanceof HTMLElement && event.target.getAttribute("role") === "tab") reveal(event.target);
         }}
       >
+        {/* The tabs inside take focus (one roving tab stop), not the list itself. */}
+        {/* oxlint-disable-next-line jsx-a11y/interactive-supports-focus */}
         <div {...props} ref={listRef} role="tablist" onKeyDown={onListKeyDown} className={cn(listClasses[variant], "w-max", tracked && "relative", className)}>
           {children}
         </div>

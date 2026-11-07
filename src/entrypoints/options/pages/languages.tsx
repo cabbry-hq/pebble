@@ -18,7 +18,7 @@ type Busy = Record<string, "installing" | "removing" | undefined>;
 export function LanguagesPage() {
   const pro = usePro();
   const [codes] = useStored(settings.languages);
-  const installed = codes ?? [];
+  const installed = useMemo(() => codes ?? [], [codes]);
   const [busy, setBusy] = useState<Busy>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   // Packs another device added through sync, not downloaded here yet.
@@ -34,7 +34,7 @@ export function LanguagesPage() {
     return () => {
       live = false;
     };
-  }, [pro, installed.join()]);
+  }, [pro, installed]);
 
   const run = async (code: string, kind: "lang:install" | "lang:remove") => {
     setBusy((b) => ({ ...b, [code]: kind === "lang:install" ? "installing" : "removing" }));

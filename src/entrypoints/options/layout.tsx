@@ -115,7 +115,6 @@ function Brand({ className }: { className?: string }) {
 }
 
 function NavLink({ page }: { page: Page }) {
-  const pro = usePro();
   const PageIcon = page.icon;
   return (
     // The active link gets aria-current="page" and data-status="active".

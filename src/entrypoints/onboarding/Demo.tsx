@@ -140,7 +140,7 @@ export function Demo() {
         await sleep(3400);
         await press("enter");
         setIsland(HIDDEN);
-        setText(REWRITES[0]!);
+        setText(REWRITES[0]);
         await sleep(2600);
       }
     };

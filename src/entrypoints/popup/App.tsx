@@ -267,7 +267,7 @@ function StyleRow({ host }: { host: string }) {
   const fallback = styles.find((s) => s.id === defaultId) ?? styles[0];
   const sameLabel = `Same as elsewhere`;
 
-  const current = styles.some((s) => s.id === siteStyles[host]) ? siteStyles[host]! : SAME;
+  const current = styles.some((s) => s.id === siteStyles[host]) ? siteStyles[host] : SAME;
   const items = {
     [SAME]: sameLabel,
     ...Object.fromEntries(styles.map((s) => [s.id, s.name || "Untitled"])),

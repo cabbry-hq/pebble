@@ -9,7 +9,7 @@ import {
   IconReplace,
   type Icon,
 } from "@tabler/icons-react";
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { ModelPicker } from "@/components/model-picker";
@@ -159,7 +159,7 @@ function ChatgptRows() {
           <Row label="Reasoning" hint="Medium balances quality and speed.">
             <Select
               value={effort ?? "medium"}
-              onValueChange={(v) => v && setEffort(v as settings.ReasoningEffort)}
+              onValueChange={(v) => v && setEffort(v)}
               items={{ low: "Low", medium: "Medium", high: "High" }}
             >
               <SelectTrigger className="w-[150px]">

@@ -59,6 +59,9 @@ export function MorphingModal({
     ).find((element) => element.dataset.view === viewId);
 
   // Name the dialog by the current view's first heading unless a label is set.
+  // After every render on purpose: views swap their content without a prop
+  // changing, and setting the same id again renders nothing.
+  // oxlint-disable-next-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
     if (!viewId || ariaLabel) return;
     const heading = currentView()?.querySelector<HTMLElement>(

@@ -42,5 +42,5 @@ export function packForLang(lang: string | undefined, installed: string[]): stri
     return installed.includes(exact) ? exact : installed.find((c) => c.startsWith("pt"));
   }
   if (base === "nb" || base === "nn") return installed.includes("no") ? "no" : undefined;
-  return installed.includes(base!) ? base : undefined;
+  return installed.includes(base) ? base : undefined;
 }

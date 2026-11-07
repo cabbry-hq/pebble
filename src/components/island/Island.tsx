@@ -836,7 +836,7 @@ function ChargeView({ ms, working }: { ms: number; working: boolean }) {
         </AnimatePresence>
       </span>
       <TextCascade
-        text={working ? WAITING[step]! : "Keep holding"}
+        text={working ? WAITING[step] : "Keep holding"}
         className="relative font-medium text-[13px] text-foreground/85 tracking-[0.01em]"
       />
     </div>
@@ -941,12 +941,12 @@ function ComposerView({
             e.preventDefault();
             const next = Math.min(historyIndex + 1, history.length - 1);
             setHistoryIndex(next);
-            setDraft(history[next]!);
+            setDraft(history[next]);
           } else if (e.key === "ArrowDown" && historyIndex >= 0) {
             e.preventDefault();
             const next = historyIndex - 1;
             setHistoryIndex(next);
-            setDraft(next < 0 ? "" : history[next]!);
+            setDraft(next < 0 ? "" : history[next]);
           }
         }}
         className="block bg-transparent px-1.5 py-1 outline-none w-full text-[14px] text-foreground placeholder:text-muted-foreground leading-5 resize-none"

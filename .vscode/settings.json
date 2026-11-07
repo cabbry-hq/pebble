@@ -1,0 +1,10 @@
+{
+  // Oxfmt formats on save; oxlint's safe fixes run on an explicit save.
+  "editor.defaultFormatter": "oxc.oxc-vscode",
+  "editor.formatOnSave": true,
+  "editor.codeActionsOnSave": {
+    "source.fixAll.oxc": "explicit"
+  },
+  // Class names inside these calls get Tailwind completions, like oxfmt sorts them.
+  "tailwindCSS.classFunctions": ["cn", "cva", "clsx"]
+}

@@ -26,8 +26,8 @@ export function diffWords(original: string, next: string): DiffPart[] {
     for (let j = n - 1; j >= 0; j--) {
       lcs[i * (n + 1) + j] =
         a[i] === b[j]
-          ? lcs[(i + 1) * (n + 1) + j + 1]! + 1
-          : Math.max(lcs[(i + 1) * (n + 1) + j]!, lcs[i * (n + 1) + j + 1]!);
+          ? lcs[(i + 1) * (n + 1) + j + 1] + 1
+          : Math.max(lcs[(i + 1) * (n + 1) + j], lcs[i * (n + 1) + j + 1]);
     }
   }
 
@@ -43,13 +43,13 @@ export function diffWords(original: string, next: string): DiffPart[] {
   let j = 0;
   while (j < n) {
     if (i < m && a[i] === b[j]) {
-      push(shown[j]!, false);
+      push(shown[j], false);
       i++;
       j++;
-    } else if (i < m && lcs[(i + 1) * (n + 1) + j]! >= lcs[i * (n + 1) + j + 1]!) {
+    } else if (i < m && lcs[(i + 1) * (n + 1) + j] >= lcs[i * (n + 1) + j + 1]) {
       i++;
     } else {
-      push(shown[j]!, true);
+      push(shown[j], true);
       j++;
     }
   }
@@ -59,6 +59,6 @@ export function diffWords(original: string, next: string): DiffPart[] {
     if (p.changed && !/[\p{L}\p{N}]/u.test(p.text)) return [{ text: p.text, changed: false }];
     if (!p.changed) return [p];
     const split = p.text.match(/^(.*?)(\s*)$/s)!;
-    return split[2] ? [{ text: split[1]!, changed: true }, { text: split[2], changed: false }] : [p];
+    return split[2] ? [{ text: split[1], changed: true }, { text: split[2], changed: false }] : [p];
   });
 }

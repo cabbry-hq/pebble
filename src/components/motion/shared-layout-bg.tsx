@@ -96,7 +96,7 @@ export const SharedLayoutBg = forwardRef<HTMLElement, SharedLayoutBgProps>(
         }>;
         // Children.toArray prefixes keys with ".$"; strip it so `activeKey` can
         // name an item by the key it was given.
-        const childKey = el.key ? String(el.key).replace(/^\.\$/, "") : `item-${index}`;
+        const childKey = el.key ? el.key.replace(/^\.\$/, "") : `item-${index}`;
         return cloneElement(
           el,
           {

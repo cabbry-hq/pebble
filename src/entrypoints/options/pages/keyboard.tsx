@@ -172,6 +172,7 @@ const FIXED: { keys: string[][]; name: string; range?: boolean }[] = [
 const FIXED_REWRITES: { keys: string[][]; name: string; range?: boolean }[] = [
   { keys: [["1"], ["3"]], name: "Apply a numbered rewrite", range: true },
   { keys: [["ArrowUp"], ["ArrowDown"]], name: "Move between rewrites" },
+  { keys: [["Tab"]], name: "Cycle through rewrites (Shift+Tab goes back)" },
   { keys: [["Enter"]], name: "Apply the highlighted rewrite" },
 ];
 

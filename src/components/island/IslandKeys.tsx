@@ -88,6 +88,9 @@ function RewriteKeys({ controller, count }: { controller: IslandController; coun
   }
   useHotkey("ArrowDown", real(() => controller.moveRewrite(1)), fieldKeys);
   useHotkey("ArrowUp", real(() => controller.moveRewrite(-1)), fieldKeys);
+  // Tab cycles too, round from the last back to the first, as in the Candidates.
+  useHotkey("Tab", real(() => controller.moveRewrite(1)), fieldKeys);
+  useHotkey("Shift+Tab", real(() => controller.moveRewrite(-1)), fieldKeys);
   useHotkey(
     "Enter",
     real(() => {

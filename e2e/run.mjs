@@ -46,6 +46,34 @@ const island = () => page.evaluate(() => {
   const r = el.getBoundingClientRect();
   return { text: el.innerText.replace(/\s+/g, " ").trim(), x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) };
 });
+// Wait until the newest shell shows just the Rewrites (no Composer still fading out).
+const rewritesSettled = async (ms = 20000) => {
+  const probe = `(() => { const all = document.querySelector("pebble-island")?.shadowRoot?.querySelectorAll(".island") ?? []; const el = all[all.length - 1]; return !!el && !!el.querySelector("[data-rewrite]") && !el.querySelector("textarea"); })()`;
+  for (let t = 0; t < ms && !(await page.evaluate(probe)); t += 100) await wait(100);
+};
+// Tab cycles through the Rewrites showing and wraps; Shift+Tab goes back. Focus stays in the field.
+const tabCycle = async (label, fieldId) => {
+  const last = () => `(() => { const all = document.querySelector("pebble-island").shadowRoot.querySelectorAll(".island"); return all[all.length - 1]; })()`;
+  const highlighted = () => page.evaluate(`${last()}?.querySelector("[data-rewrite]:has([aria-selected=true])")?.getAttribute("data-rewrite") ?? null`);
+  const count = await page.evaluate(`${last()}?.querySelectorAll("[data-rewrite]").length ?? 0`);
+  const seen = [await highlighted()];
+  for (let i = 0; i < count; i++) {
+    await page.keyboard.press("Tab");
+    await wait(80);
+    seen.push(await highlighted());
+  }
+  await page.keyboard.press("Shift+Tab");
+  await wait(80);
+  seen.push(await highlighted());
+  const start = Number(seen[0]);
+  const expected = [...Array(count + 1)].map((_, i) => String((start + i) % count)).concat(String((start + count - 1) % count));
+  log(`${label}: Tab over ${count} Rewrites:`, seen.join(" → "));
+  if (seen.join() !== expected.join()) throw new Error(`${label}: Tab should cycle the Rewrites (${expected.join(" → ")})`);
+  if ((await page.evaluate(() => document.activeElement?.id)) !== fieldId) throw new Error(`${label}: Tab must not move focus out of the field`);
+  // Back where it started.
+  await page.keyboard.press("Tab");
+  await wait(80);
+};
 const shot = (name) => page.screenshot({ path: path.join(SHOTS, `${name}.png`) });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -243,6 +271,7 @@ if (want("ai")) {
   }
   log("rewrites:", await island());
   await shot("09-rewrites");
+  await tabCycle("ai", "ta");
   await page.keyboard.press("ArrowDown");
   await wait(250);
   await shot("10-rewrites-highlight");
@@ -763,6 +792,18 @@ if (want("anchor")) {
   for (let i = 0; i < 20 && !(await island())?.text.includes("to refine"); i++) await wait(100);
   log("back clicked:", (await island())?.text.slice(-30));
   if (!(await island())?.text.includes("to refine")) throw new Error("anchor: clicking back should return to the Rewrites");
+  // Ask for several, so Tab has a list to cycle through: typing over the
+  // Rewrites opens the Composer with what's typed.
+  await rewritesSettled();
+  await page.keyboard.type("Give three clearly different versions", { delay: 20 });
+  await wait(200);
+  log("instruction:", await page.evaluate(() => [...document.querySelector("pebble-island").shadowRoot.querySelectorAll("[aria-label=Instruction]")].pop()?.value));
+  await page.keyboard.press("Enter");
+  await wait(500);
+  await rewritesSettled(30000);
+  await wait(300);
+  await shot("65-three");
+  await tabCycle("anchor", "ce");
   // Using a Rewrite with the list left open: its number turns into a check.
   await sw.evaluate(() => chrome.storage.local.set({ closeRewritesAfter: [] }));
   await wait(300);

@@ -87,7 +87,13 @@ export interface IslandController {
   styleId: string | undefined;
   /** Tab / Shift+Tab in the Composer: the next or previous Style. */
   cycleStyle(delta: number): void;
+  /** The Composer's Style menu: use this one. */
+  setStyle(id: string): void;
+  /** The Style menu opened (with the way to close it) or closed (null). While it's open, Esc closes it. */
+  styleMenu(close: (() => void) | null): void;
   openSettings(): void;
+  /** The Style menu's way out: the Styles page, in a new tab. */
+  openStyles(): void;
 }
 
 const isPrintable = (e: KeyboardEvent) =>
@@ -175,6 +181,7 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
   /** The Style a Composer starts on here: this site's, else the default. */
   const homeStyle = useRef<string | undefined>(undefined);
   const snippets = useRef<settings.Snippet[]>([]);
+  const styleMenuClose = useRef<(() => void) | null>(null);
   const chooseStyle = useCallback((id: string | undefined) => {
     styleIdRef.current = id;
     setStyleIdState(id);
@@ -312,6 +319,7 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
 
   const hide = useCallback(() => {
     stopStream();
+    styleMenuClose.current = null;
     window.clearTimeout(messageTimer.current);
     if (charge.current) {
       window.clearTimeout(charge.current.timer);
@@ -804,6 +812,12 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
       const at = Math.max(0, styles.findIndex((st) => st.id === styleIdRef.current));
       chooseStyle(styles[(at + delta + styles.length) % styles.length]!.id);
     },
+    setStyle(id) {
+      if (styles.some((st) => st.id === id)) chooseStyle(id);
+    },
+    styleMenu(close) {
+      styleMenuClose.current = close;
+    },
     next() {
       const s = stateRef.current;
       if (s.kind !== "candidates") return;
@@ -894,6 +908,14 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
       });
     },
     cancelComposer() {
+      // Esc comes here (the Island's Esc listener runs first and keeps the key
+      // to itself): with the Style menu open, it closes just the menu.
+      const closeMenu = styleMenuClose.current;
+      if (closeMenu) {
+        styleMenuClose.current = null;
+        closeMenu();
+        return;
+      }
       const back = refineFrom.current;
       refineFrom.current = null;
       if (back) {
@@ -984,6 +1006,10 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
     },
     openSettings() {
       void request("options:open", null);
+      hide();
+    },
+    openStyles() {
+      void request("options:open", { path: "/styles" });
       hide();
     },
   };

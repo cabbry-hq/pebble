@@ -9,8 +9,10 @@ import {
   type VirtualElement,
 } from "@floating-ui/react-dom";
 import {
+  IconAdjustmentsHorizontal,
   IconArrowLeft,
   IconCheck,
+  IconChevronDown,
   IconChevronLeft,
   IconChevronRight,
   IconCopy,
@@ -45,6 +47,16 @@ import {
 import { ActionSwapIcon } from "@/components/motion/action-swap";
 import { Loader } from "@/components/motion/loader";
 import { TextCascade } from "@/components/motion/text-cascade";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { createPortal } from "react-dom";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { diffWords } from "@/lib/diff";
 import { chargeKeyLabel, KeyCaps } from "@/lib/keys";
@@ -384,6 +396,9 @@ const View = memo(function View({ controller }: { controller: IslandController }
           styles={controller.styles}
           styleId={controller.styleId}
           onCycleStyle={controller.cycleStyle}
+          onChooseStyle={controller.setStyle}
+          onStyleMenu={controller.styleMenu}
+          onEditStyles={controller.openStyles}
           onSubmit={controller.submitInstruction}
           onCancel={controller.cancelComposer}
         />
@@ -747,6 +762,8 @@ const WAITING_STEP_MS = 5000;
 function ChargeView({ ms, working }: { ms: number; working: boolean }) {
   const [full, setFull] = useState(false);
   const [step, setStep] = useState(0);
+  const icon = useRef<HTMLSpanElement>(null);
+  const root = useShadowRootOf(icon);
   useLayoutEffect(() => {
     // Start from empty for one frame, then let the compositor run the fill.
     const id = requestAnimationFrame(() => setFull(true));
@@ -776,12 +793,12 @@ function ChargeView({ ms, working }: { ms: number; working: boolean }) {
       />
       {/* While waiting: a soft blue band sweeps across the pill (transform only). */}
       {working && <span aria-hidden className="island-sheen" />}
-      <span className="relative flex justify-center items-center size-4 text-primary">
+      <span ref={icon} className="relative flex justify-center items-center size-4 text-primary">
         {/* Not initial={false}: that is inherited by the Loader inside and would stop
             its endless morph loop from ever starting when the pill opens already
             waiting (sent from the Composer). This presence also shields it from
             the Island's own initial={false}. */}
-        <AnimatePresence mode="popLayout">
+        <AnimatePresence mode="popLayout" root={root}>
           {working ? (
             <motion.span
               key="loader"
@@ -822,6 +839,9 @@ function ComposerView({
   styles,
   styleId,
   onCycleStyle,
+  onChooseStyle,
+  onStyleMenu,
+  onEditStyles,
   onSubmit,
   onCancel,
 }: {
@@ -830,6 +850,9 @@ function ComposerView({
   styles: { id: string; name: string }[];
   styleId: string | undefined;
   onCycleStyle: (delta: number) => void;
+  onChooseStyle: (id: string) => void;
+  onStyleMenu: (close: (() => void) | null) => void;
+  onEditStyles: () => void;
   onSubmit: (instruction: string) => void;
   onCancel: () => void;
 }) {
@@ -929,7 +952,14 @@ function ComposerView({
           </button>
         )}
         {!state.refining && style && (
-          <StyleChip name={style.name} cycles={styles.length > 1} onClick={() => onCycleStyle(1)} />
+          <StyleChip
+            style={style}
+            styles={styles}
+            input={input}
+            onChoose={onChooseStyle}
+            onOpenChange={onStyleMenu}
+            onEdit={onEditStyles}
+          />
         )}
         <span className="flex items-center gap-1.5 ml-auto">
           <KeyCaps hotkey="Enter" capClassName={CAP} /> send
@@ -944,42 +974,125 @@ function ComposerView({
 const CAP = "h-[18px] min-w-[18px] border-0 bg-foreground/[0.07] shadow-none dark:bg-white/[0.1]";
 
 /**
- * The Style this request uses. Tab (or a click) moves to the next; the name
- * slides up as it changes, so the switch reads as one control turning.
+ * The shadow root `ref` renders in. Motion's popLayout writes the rule that
+ * takes a leaving element out of the layout into document.head unless told
+ * otherwise, and a shadow root can't see document.head.
  */
-function StyleChip({ name, cycles, onClick }: { name: string; cycles: boolean; onClick: () => void }) {
+function useShadowRootOf(ref: RefObject<Element | null>) {
+  const [root, setRoot] = useState<ShadowRoot | undefined>(undefined);
+  useLayoutEffect(() => {
+    const node = ref.current?.getRootNode();
+    if (node instanceof ShadowRoot) setRoot(node);
+  }, [ref]);
+  return root;
+}
+
+/**
+ * The Style this request uses. A click opens the list of Styles; Tab moves to
+ * the next one without it. The name slides up as it changes, so the switch
+ * reads as one control turning.
+ */
+function StyleChip({
+  style,
+  styles,
+  input,
+  onChoose,
+  onOpenChange,
+  onEdit,
+}: {
+  style: { id: string; name: string };
+  styles: { id: string; name: string }[];
+  /** Where focus goes back to when the menu closes. */
+  input: RefObject<HTMLTextAreaElement | null>;
+  onChoose: (id: string) => void;
+  /** Tells the Island the menu opened (and how to close it) or closed. */
+  onOpenChange: (close: (() => void) | null) => void;
+  onEdit: () => void;
+}) {
   const reduce = useReducedMotion();
+  const names = useRef<HTMLSpanElement>(null);
+  const root = useShadowRootOf(names);
+  /**
+   * The menu's own top-layer box. The Island clips what overflows it and sits
+   * in the top layer, above anything else on the page, so the menu opens in a
+   * popover of its own, shown after the Island so it lands above it. It lives
+   * beside the Island, not in it: placed inside, the menu would still measure
+   * the Island's clipped box as the room it has.
+   */
+  const layer = useRef<HTMLDivElement>(null);
+  const [home, setHome] = useState<Element | null>(null);
+  useLayoutEffect(() => setHome(names.current?.closest(".island")?.parentElement ?? null), []);
+  // Leaving with the menu open (the Composer sent or closed under it) closes it.
+  const reportOpen = useRef(onOpenChange);
+  reportOpen.current = onOpenChange;
+  useEffect(() => () => reportOpen.current(null), []);
+  const [open, setOpen] = useState(false);
   return (
-    <button
-      type="button"
-      tabIndex={-1}
-      disabled={!cycles}
-      onClick={onClick}
-      title={cycles ? "Next Style (Tab)" : undefined}
-      aria-label={cycles ? `Style: ${name}. Tab for the next one.` : `Style: ${name}`}
-      data-style={name}
-      className={cn(
-        "flex min-w-0 items-center gap-1.5 rounded-md py-0.5 text-foreground/75 outline-none transition-[color,background-color] duration-150 enabled:hover:bg-foreground/[0.08] enabled:hover:text-foreground",
-        cycles ? "bg-foreground/[0.05] px-1.5" : "-ml-1 px-1",
-      )}
+    <DropdownMenu
+      modal={false}
+      open={open}
+      onOpenChange={(open) => {
+        setOpen(open);
+        onOpenChange(open ? () => setOpen(false) : null);
+        const el = layer.current;
+        if (!open || !el) return;
+        try {
+          if (el.matches(":popover-open")) el.hidePopover();
+          el.showPopover();
+        } catch {
+          // No Popover API: the layer's z-index still applies.
+        }
+      }}
+      onOpenChangeComplete={(open) => {
+        if (open) return;
+        try {
+          layer.current?.hidePopover();
+        } catch {
+          // Already closed.
+        }
+      }}
     >
-      <IconPalette className="size-3.5 shrink-0 opacity-80" stroke={1.75} />
-      <span className="relative grid max-w-[11rem] overflow-hidden">
-        <AnimatePresence initial={false} mode="popLayout">
-          <motion.span
-            key={name}
-            initial={reduce ? { opacity: 0 } : { y: "70%", opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={reduce ? { opacity: 0 } : { y: "-70%", opacity: 0 }}
-            transition={{ duration: 0.18, ease: EASE_OUT }}
-            className="truncate font-medium whitespace-nowrap"
-          >
-            {name}
-          </motion.span>
-        </AnimatePresence>
-      </span>
-      {cycles && <KeyCaps hotkey="Tab" className="ml-0.5" capClassName={CAP} />}
-    </button>
+      <DropdownMenuTrigger
+        render={<button type="button" tabIndex={-1} />}
+        title={styles.length > 1 ? "Style (Tab for the next one)" : "Style"}
+        aria-label={`Style: ${style.name}`}
+        data-style={style.name}
+        className="flex min-w-0 items-center gap-1.5 rounded-md bg-foreground/[0.05] py-0.5 pr-1 pl-1.5 text-foreground/75 outline-none transition-[color,background-color] duration-150 hover:bg-foreground/[0.08] hover:text-foreground data-popup-open:bg-foreground/[0.08] data-popup-open:text-foreground"
+      >
+        <IconPalette className="size-3.5 shrink-0 opacity-80" stroke={1.75} />
+        <span ref={names} className="relative grid max-w-[11rem] overflow-hidden">
+          <AnimatePresence initial={false} mode="popLayout" root={root}>
+            <motion.span
+              key={style.name}
+              initial={reduce ? { opacity: 0 } : { y: "70%", opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={reduce ? { opacity: 0 } : { y: "-70%", opacity: 0 }}
+              transition={{ duration: 0.18, ease: EASE_OUT }}
+              // One cell for both names, so the leaving one never adds a line.
+              className="col-start-1 row-start-1 truncate font-medium whitespace-nowrap"
+            >
+              {style.name}
+            </motion.span>
+          </AnimatePresence>
+        </span>
+        <IconChevronDown className="size-3 shrink-0 opacity-60" stroke={2} />
+      </DropdownMenuTrigger>
+      {home && createPortal(<div ref={layer} popover="manual" className="pebble-layer" />, home)}
+      <DropdownMenuContent container={layer} positionMethod="fixed" sideOffset={6} finalFocus={input} className="min-w-48">
+        <DropdownMenuRadioGroup value={style.id} onValueChange={(id: string) => onChoose(id)}>
+          {styles.map((st) => (
+            <DropdownMenuRadioItem key={st.id} value={st.id} closeOnClick>
+              <span className="truncate">{st.name}</span>
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onClick={onEdit} className="text-muted-foreground">
+          <IconAdjustmentsHorizontal stroke={1.75} />
+          Edit Styles
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

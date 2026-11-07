@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { KeyCaps } from "@/lib/keys";
 import { FREE_LIMITS, usePro } from "@/lib/pro";
 import * as settings from "@/lib/storage";
-import { useStored } from "@/lib/use-stored";
+import { updateStored, useStored } from "@/lib/use-stored";
 import { cn } from "@/lib/utils";
 import { Group, PageHeader, PANEL, Row } from "../layout";
 
@@ -47,7 +47,7 @@ const SAVE_AFTER_MS = 300;
 
 export function StylesPage() {
   const { site, prompt: offered } = route.useSearch();
-  const [styles, setStyles] = useStored(settings.styles);
+  const [styles] = useStored(settings.styles);
   const [defaultId, setDefaultId] = useStored(settings.defaultStyleId);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const pro = usePro();
@@ -60,14 +60,14 @@ export function StylesPage() {
   const add = (from?: Omit<settings.Style, "id">) => {
     if (atLimit) return upgrade("styles");
     const style = { id: newId(), name: from?.name ?? "New style", prompt: from?.prompt ?? "" };
-    setStyles([...all, style]);
+    void updateStored(settings.styles, (cur) => [...cur, style]);
     setSelectedId(style.id);
   };
   const update = (id: string, patch: Partial<settings.Style>) =>
-    setStyles(all.map((s) => (s.id === id ? { ...s, ...patch } : s)));
+    void updateStored(settings.styles, (cur) => cur.map((s) => (s.id === id ? { ...s, ...patch } : s)));
   const remove = (id: string) => {
     const left = all.filter((s) => s.id !== id);
-    setStyles(left);
+    void updateStored(settings.styles, (cur) => cur.filter((s) => s.id !== id));
     if (fallbackId === id) setDefaultId(left[0]?.id ?? settings.DEFAULT_STYLE_ID);
     setSelectedId(left[0]?.id ?? null);
   };
@@ -90,9 +90,15 @@ export function StylesPage() {
   const swapIn = (i: number) => {
     const j = [...Array(FREE_LIMITS.styles).keys()].reverse().find((k) => all[k]?.id !== fallbackId);
     if (j === undefined) return;
-    const next = [...all];
-    [next[i], next[j]] = [next[j]!, next[i]!];
-    setStyles(next);
+    const [a, b] = [all[i]!.id, all[j]!.id];
+    void updateStored(settings.styles, (cur) => {
+      const x = cur.findIndex((s) => s.id === a);
+      const y = cur.findIndex((s) => s.id === b);
+      if (x < 0 || y < 0) return cur;
+      const next = [...cur];
+      [next[x], next[y]] = [next[y]!, next[x]!];
+      return next;
+    });
   };
   const unusedStarters = STARTERS.filter((t) => !all.some((s) => s.name === t.name));
 
@@ -210,6 +216,8 @@ export function StylesPage() {
           style={selected}
           isDefault={selected.id === fallbackId}
           canDelete={all.length > 1}
+          // Free: a paused Style can't be the default; rewrites wouldn't use it.
+          canBeDefault={pro !== false || all.indexOf(selected) < FREE_LIMITS.styles}
           onChange={(patch) => update(selected.id, patch)}
           onMakeDefault={() => setDefaultId(selected.id)}
           onDelete={() => remove(selected.id)}
@@ -225,6 +233,7 @@ function StyleEditor({
   style,
   isDefault,
   canDelete,
+  canBeDefault,
   onChange,
   onMakeDefault,
   onDelete,
@@ -232,6 +241,7 @@ function StyleEditor({
   style: settings.Style;
   isDefault: boolean;
   canDelete: boolean;
+  canBeDefault: boolean;
   onChange: (patch: Partial<settings.Style>) => void;
   onMakeDefault: () => void;
   onDelete: () => void;
@@ -303,7 +313,7 @@ function StyleEditor({
                 <IconArrowBackUp data-icon="inline-start" /> Reset
               </Button>
             )}
-            {!isDefault && (
+            {!isDefault && canBeDefault && (
               <Button variant="ghost" size="sm" onClick={onMakeDefault}>
                 <IconStar data-icon="inline-start" /> Make default
               </Button>

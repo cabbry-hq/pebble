@@ -784,6 +784,7 @@ if (want("snippets")) {
       snippets: [
         { id: "a", trigger: "addr", text: "221B Baker Street, London" },
         { id: "b", trigger: "add", text: "Adding this now" },
+        { id: "c", trigger: "mail2", text: "second@example.com" },
       ],
     }),
   );
@@ -814,7 +815,30 @@ if (want("snippets")) {
     await page.keyboard.press("Escape");
     await page.keyboard.press("ControlOrMeta+a");
     await page.keyboard.press("Backspace");
+    // Names take digits.
+    await page.keyboard.type("to ;mail2", { delay: 40 });
+    let digits = null;
+    for (let t = 0; t < 20 && !digits?.text.includes("second@"); t++) {
+      await wait(100);
+      digits = await island();
+    }
+    if (!digits?.text.includes("second@")) throw new Error(`snippets ${sel}: ;mail2 should offer its text`);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.press("Backspace");
+    await wait(200);
   }
+  // A page script writing ;addr and firing input itself never sees the Snippets.
+  await page.click("#ta");
+  await page.evaluate(() => {
+    const ta = document.querySelector("#ta");
+    ta.value = "Ship to ;addr";
+    ta.setSelectionRange(ta.value.length, ta.value.length);
+    ta.dispatchEvent(new InputEvent("input", { bubbles: true, data: "r", inputType: "insertText" }));
+  });
+  await wait(900);
+  if ((await island())?.text.includes("221B")) throw new Error("snippets: untrusted input should not list Snippets");
+  await page.fill("#ta", "");
   await sw.evaluate(() => chrome.storage.local.set({ snippets: [] }));
 }
 

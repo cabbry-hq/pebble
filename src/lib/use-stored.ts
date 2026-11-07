@@ -15,6 +15,23 @@ export async function preloadStored(items: Item<any>[]): Promise<void> {
   await Promise.all(items.map(async (item) => known.set(item, await item.getValue())));
 }
 
+let writes: Promise<unknown> = Promise.resolve();
+
+/**
+ * Change a stored list or record from its current value, one change at a
+ * time. For edits that land later (a debounced save): applied to what's
+ * stored then, so a Snippet added or deleted meanwhile isn't undone.
+ */
+export function updateStored<T>(item: Item<T>, change: (current: T) => T): Promise<void> {
+  const run = writes.then(async () => {
+    const next = change(await item.getValue());
+    known.set(item, next);
+    await item.setValue(next);
+  });
+  writes = run.catch(() => {});
+  return run;
+}
+
 /**
  * A storage item as React state. Changes from any page (popup, options, the
  * background) arrive through `watch`, so every surface stays in sync.

@@ -114,12 +114,31 @@ const TOO_LONG = (n: number) =>
  * `;name` at the caret: the word widened over the mark, so a Snippet replaces
  * both. The mark counts only at the start of a word (not in "a;b" or code).
  */
-function snippetWord(f: Field, w: WordAtCaret): WordAtCaret | null {
-  const text = w.node ? (w.node.textContent ?? "") : (f.el as HTMLTextAreaElement).value;
-  if (typeof text !== "string" || text[w.start - 1] !== SNIPPET_MARK) return null;
-  const before = text[w.start - 2];
+/**
+ * `;name` right before the caret, read on its own: Snippet names take digits,
+ * which the spelling word at the caret leaves out.
+ */
+function snippetAtCaret(f: Field): WordAtCaret | null {
+  let text: string;
+  let caret: number;
+  let node: Text | undefined;
+  if (f.el instanceof HTMLInputElement || f.el instanceof HTMLTextAreaElement) {
+    const { selectionStart: s, selectionEnd: e } = f.el;
+    if (s === null || s !== e) return null;
+    [text, caret] = [f.el.value, s];
+  } else {
+    const sel = window.getSelection();
+    const anchor = sel?.anchorNode;
+    if (!sel?.isCollapsed || !anchor || anchor.nodeType !== Node.TEXT_NODE || !f.el.contains(anchor)) return null;
+    [text, caret, node] = [anchor.textContent ?? "", sel.anchorOffset, anchor as Text];
+  }
+  if (caret < text.length && /[\p{L}\p{N}]/u.test(text[caret]!)) return null; // mid-name
+  let start = caret;
+  while (start > 0 && caret - start < 24 && /[\p{L}\p{N}]/u.test(text[start - 1]!)) start--;
+  if (text[start - 1] !== SNIPPET_MARK) return null;
+  const before = text[start - 2];
   if (before && !/[\s([{"'“‘]/u.test(before)) return null;
-  return { ...w, start: w.start - 1, word: SNIPPET_MARK + w.word };
+  return { word: text.slice(start - 1, caret), start: start - 1, end: caret, ...(node && { node }) };
 }
 
 /** The language the Field is written in, as the page marks it ("fr", "pt-BR"). */
@@ -206,6 +225,8 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
   /** Alt over Rewrites waits briefly, so Alt+Tab and friends don't open the Composer. */
   const altOverRewrites = useRef<number | undefined>(undefined);
   const enabledRef = useRef(true);
+  /** The last input in the Field: typed by the writer (trusted), and what it added. */
+  const lastInput = useRef<{ trusted: boolean; data: string | null }>({ trusted: false, data: null });
   /** `hide`, for the settings sync above it. */
   const hideRef = useRef(() => {});
 
@@ -348,10 +369,13 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
     if (!f || !enabledRef.current || !prefs.current.candidates) return;
     const s = stateRef.current.kind;
     if (s !== "hidden" && s !== "candidates" && s !== "learn") return;
-    let word = f.wordAtCaret();
     const seq = ++analyzeSeq.current;
-    const snippet = word && snippetWord(f, word);
-    if (snippet) word = snippet;
+    // Snippets only for what the writer typed: a page script setting the box's
+    // text can't make the Island list them.
+    const typed = lastInput.current;
+    const found = typed.trusted ? snippetAtCaret(f) : null;
+    const snippet = found && (!typed.data || found.word.endsWith(typed.data)) ? found : null;
+    const word = snippet ?? f.wordAtCaret();
     if (!word || (!snippet && word.word.length < 2)) {
       if (s === "candidates") setState({ kind: "hidden" });
       return;
@@ -581,6 +605,7 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
       if (!field.current || (e as InputEvent).isComposing) return;
       const path = e.composedPath();
       if (!path.includes(field.current.el)) return;
+      lastInput.current = { trusted: e.isTrusted, data: (e as InputEvent).data ?? null };
       window.clearTimeout(settleTimer);
       if (stateRef.current.kind === "candidates") void analyze();
       else {

@@ -33,7 +33,7 @@ export function IslandApp({ host, noKeys = false }: { host: HTMLElement; noKeys?
       {/* Tokens inherit through the DOM even into the top layer, so the theme class lives here. */}
       <div className={theme === "dark" ? "dark" : undefined} style={{ display: "contents", colorScheme: theme }}>
         <Island controller={controller} />
-        <TipHost busy={controller.state.kind !== "hidden"} />
+        <TipHost busy={controller.state.kind !== "hidden"} enabled={controller.enabled} />
       </div>
     </HotkeysProvider>
   );

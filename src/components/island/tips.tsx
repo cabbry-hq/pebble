@@ -225,13 +225,21 @@ function watchPage(): () => void {
  * text. It waits for a quiet moment (no typing, the Island closed) and never
  * takes focus.
  */
-export function TipHost({ busy }: { busy: boolean }) {
+export function TipHost({ busy, enabled }: { busy: boolean; enabled: boolean }) {
   const waiting = useSyncExternalStore(subscribe, () => pending);
   const [tip, setTip] = useState<Tip | null>(null);
   const busyRef = useRef(busy);
   busyRef.current = busy;
 
-  useEffect(() => (here() ? watchPage() : undefined), []);
+  // Pebble turned off on this site: nothing is counted and nothing shows.
+  useEffect(() => {
+    if (!enabled) {
+      setPending(null);
+      setTip(null);
+      return;
+    }
+    return here() ? watchPage() : undefined;
+  }, [enabled]);
 
   // A Tip waits for typing to stop and the Island to close.
   useEffect(() => {

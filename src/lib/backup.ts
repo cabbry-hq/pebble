@@ -1,3 +1,6 @@
+import { TRIGGER } from "@/lib/snippets";
+import { LANGUAGES } from "@/lib/words/languages";
+
 /**
  * The settings that make Pebble yours: what a backup holds and what sync
  * carries. Never sign-ins, keys, the purchase or Composer history.
@@ -51,9 +54,55 @@ export function parseBackup(text: string): BackupFile {
   const f = file as Partial<BackupFile> | null;
   if (!f || f.app !== "pebble" || typeof f.data !== "object" || !f.data) throw new Error("That file isn't a Pebble backup.");
   if (f.version !== 1) throw new Error("That backup is from a newer Pebble. Update Pebble, then try again.");
-  const data: BackupFile["data"] = {};
-  for (const k of PORTABLE_KEYS) if (k in f.data) data[k] = (f.data as Record<string, unknown>)[k];
-  return { app: "pebble", version: 1, exportedAt: String(f.exportedAt ?? ""), data };
+  return { app: "pebble", version: 1, exportedAt: String(f.exportedAt ?? ""), data: clean(f.data as Record<string, unknown>) };
+}
+
+const str = (v: unknown, max: number): v is string => typeof v === "string" && v.length <= max;
+const strings = (v: unknown, max: number, count: number): v is string[] =>
+  Array.isArray(v) && v.length <= count && v.every((x) => str(x, max));
+const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+const unique = (ids: string[]) => new Set(ids).size === ids.length;
+const CODES = new Set(LANGUAGES.map((l) => l.code));
+
+/** Whether a value has the shape its setting needs; anything else is left out, never stored. */
+const VALID: Record<PortableKey, (v: unknown) => boolean> = {
+  personalWords: (v) => strings(v, 64, 50_000),
+  styles: (v) =>
+    Array.isArray(v) &&
+    v.length > 0 &&
+    v.length <= 200 &&
+    v.every((s) => record(s) && str(s.id, 64) && str(s.name, 64) && str(s.prompt, 8000)) &&
+    unique(v.map((s) => s.id)),
+  defaultStyleId: (v) => str(v, 64),
+  siteStyles: (v) => record(v) && Object.entries(v).every(([host, id]) => host.length <= 253 && str(id, 64)),
+  snippets: (v) =>
+    Array.isArray(v) &&
+    v.length <= 1000 &&
+    v.every((s) => record(s) && str(s.id, 64) && typeof s.trigger === "string" && TRIGGER.test(s.trigger) && str(s.text, 10_000)) &&
+    unique(v.map((s) => s.id)),
+  languages: (v) => Array.isArray(v) && v.length <= LANGUAGES.length && v.every((c) => CODES.has(c)),
+  disabledSites: (v) => strings(v, 253, 10_000),
+  theme: (v) => v === "system" || v === "light" || v === "dark" || v === "page",
+  candidatesEnabled: (v) => typeof v === "boolean",
+  rewritesEnabled: (v) => typeof v === "boolean",
+  writingMode: (v) => v === "replace" || v === "insert" || v === "copy",
+  autoSelectFirst: (v) => typeof v === "boolean",
+  closeRewritesAfter: (v) => Array.isArray(v) && v.every((m) => m === "replace" || m === "insert" || m === "copy"),
+  highlightChanges: (v) => typeof v === "boolean",
+  chargeKey: (v) => v === "Alt" || v === "AltRight" || v === "Control",
+  chargeMs: (v) => typeof v === "number" && Number.isFinite(v) && v >= 100 && v <= 5000,
+  customHotkeys: (v) => record(v) && JSON.stringify(v).length <= 4000,
+  tipsEnabled: (v) => typeof v === "boolean",
+};
+
+/**
+ * The portable settings in `data` that have the right shape. A backup file or
+ * another device's sync can hold anything; only these reach storage.
+ */
+export function clean(data: Record<string, unknown>): BackupFile["data"] {
+  const out: BackupFile["data"] = {};
+  for (const k of PORTABLE_KEYS) if (k in data && VALID[k](data[k])) out[k] = data[k];
+  return out;
 }
 
 /** What a backup holds, in words: "42 words, 3 Styles, 2 Snippets". */

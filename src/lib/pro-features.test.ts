@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { describeBackup, makeBackup, parseBackup } from "./backup";
+import { clean, describeBackup, makeBackup, parseBackup } from "./backup";
+import { split, storedBytes } from "./sync-chunks";
 import { matchSnippets, preview, suggestTrigger } from "./snippets";
 import { analyzeAcross } from "./words/across";
 import { SortedWordSet, WordEngine } from "./words/engine";
@@ -90,5 +91,26 @@ describe("backup", () => {
     expect(() => parseBackup("{}")).toThrow("isn't a Pebble backup");
     expect(() => parseBackup("not json")).toThrow("isn't a Pebble backup");
     expect(() => parseBackup(JSON.stringify({ app: "pebble", version: 2, data: {} }))).toThrow("newer Pebble");
+  });
+});
+
+describe("restore and sync data", () => {
+  it("keeps only settings with the right shape", () => {
+    const data = clean({
+      styles: "broken",
+      snippets: [{ id: "a", trigger: "mail2", text: "x" }],
+      theme: "neon",
+      chargeMs: 800,
+      languages: ["es", "xx"],
+    });
+    expect(Object.keys(data)).toEqual(["snippets", "chargeMs"]);
+    expect(() => parseBackup(JSON.stringify({ app: "pebble", version: 1, data: { styles: "broken" } }))).not.toThrow();
+    expect(parseBackup(JSON.stringify({ app: "pebble", version: 1, data: { styles: "broken" } })).data).toEqual({});
+  });
+  it("cuts sync chunks by stored bytes, not characters", () => {
+    const text = JSON.stringify({ snippets: [{ text: "漢".repeat(3000) + "😀".repeat(500) }] });
+    const parts = split(text, 7000);
+    expect(parts.join("")).toBe(text);
+    for (const [i, p] of parts.entries()) expect(storedBytes(`pebble.sync.${i}`, p)).toBeLessThanOrEqual(8192);
   });
 });

@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { FREE_LIMITS, usePro } from "@/lib/pro";
 import { SNIPPET_MARK, suggestTrigger, TRIGGER } from "@/lib/snippets";
 import * as settings from "@/lib/storage";
-import { useStored } from "@/lib/use-stored";
+import { updateStored, useStored } from "@/lib/use-stored";
 import { cn } from "@/lib/utils";
 import { PageHeader, PANEL } from "../layout";
 
@@ -19,7 +19,7 @@ const newId = () => crypto.randomUUID().slice(0, 8);
 
 export function SnippetsPage() {
   const { text: offered } = route.useSearch();
-  const [snippets, setSnippets] = useStored(settings.snippets);
+  const [snippets] = useStored(settings.snippets);
   const pro = usePro();
   const upgrade = useUpgrade();
   const all = snippets ?? [];
@@ -29,7 +29,7 @@ export function SnippetsPage() {
   const add = (text = "") => {
     if (atLimit) return upgrade("snippets");
     const snippet = { id: newId(), trigger: suggestTrigger(text || "snip", all.map((s) => s.trigger)), text };
-    setSnippets([...all, snippet]);
+    void updateStored(settings.snippets, (cur) => [...cur, snippet]);
     setFresh(snippet.id);
   };
   // A tip sent text over (?text=): save it once, then drop the param. At the
@@ -49,7 +49,7 @@ export function SnippetsPage() {
   });
 
   const update = (id: string, patch: Partial<settings.Snippet>) =>
-    setSnippets(all.map((s) => (s.id === id ? { ...s, ...patch } : s)));
+    void updateStored(settings.snippets, (cur) => cur.map((s) => (s.id === id ? { ...s, ...patch } : s)));
 
   return (
     <>
@@ -78,7 +78,7 @@ export function SnippetsPage() {
               locked={pro === false && i >= FREE_LIMITS.snippets}
               taken={all.filter((o) => o.id !== s.id).map((o) => o.trigger)}
               onChange={(patch) => update(s.id, patch)}
-              onDelete={() => setSnippets(all.filter((o) => o.id !== s.id))}
+              onDelete={() => void updateStored(settings.snippets, (cur) => cur.filter((o) => o.id !== s.id))}
             />
           ))}
         </ul>
@@ -158,17 +158,32 @@ function SnippetRow({
       ? "Another Snippet has this name"
       : null;
 
+  const commit = (next: settings.Snippet) => {
+    const bad = !TRIGGER.test(next.trigger) || taken.includes(next.trigger);
+    // A bad name stays a draft on screen; the text still saves.
+    onChange(bad ? { text: next.text } : { trigger: next.trigger, text: next.text });
+    return bad;
+  };
   const save = (next: settings.Snippet) => {
     setDraft(next);
+    pending.current = next;
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => {
-      const bad = !TRIGGER.test(next.trigger) || taken.includes(next.trigger);
-      // A bad name stays a draft on screen; the text still saves.
-      onChange(bad ? { text: next.text } : { trigger: next.trigger, text: next.text });
-      if (!bad) setDraft(null);
+      pending.current = null;
+      if (!commit(next)) setDraft(null);
     }, SAVE_AFTER_MS);
   };
-  useEffect(() => () => window.clearTimeout(timer.current), []);
+  // Leaving the page mid-pause still saves.
+  const pending = useRef<settings.Snippet | null>(null);
+  const latest = useRef(commit);
+  latest.current = commit;
+  useEffect(
+    () => () => {
+      window.clearTimeout(timer.current);
+      if (pending.current) latest.current(pending.current);
+    },
+    [],
+  );
 
   return (
     <li className="flex flex-col gap-2 px-4 py-3.5 sm:flex-row sm:items-start sm:gap-4">

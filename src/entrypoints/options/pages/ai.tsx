@@ -9,6 +9,7 @@ import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAiStatus } from "@/lib/ai/use-ai-status";
 import { request } from "@/lib/messages";
+import { FREE_LIMITS, usePro } from "@/lib/pro";
 import * as settings from "@/lib/storage";
 import { useStored } from "@/lib/use-stored";
 import { Group, PageHeader, Row } from "../layout";
@@ -288,7 +289,9 @@ function CloseAfterGroup() {
 function StyleGroup() {
   const [styles] = useStored(settings.styles);
   const [defaultId, setDefaultId] = useStored(settings.defaultStyleId);
-  const all = styles ?? [];
+  const pro = usePro();
+  // Free: only the active Styles can be the default; rewrites don't use paused ones.
+  const all = pro === false ? (styles ?? []).slice(0, FREE_LIMITS.styles) : (styles ?? []);
   const value = all.some((s) => s.id === defaultId) ? defaultId! : (all[0]?.id ?? "");
   const items = Object.fromEntries(all.map((s) => [s.id, s.name || "Untitled"]));
   return (

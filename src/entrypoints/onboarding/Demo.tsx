@@ -225,12 +225,8 @@ function DemoIsland({
   tick: number;
   chargeKey: settings.ChargeKey;
 }) {
-  const shadow = useShadowMount("pebble-demo");
+  const shadow = useShadowMount("pebble-demo", { inert: true });
   const theme = useResolvedTheme();
-  useEffect(() => {
-    // Inert: clicks and focus pass it by, and it stays out of the reading order.
-    if (shadow) shadow.host.inert = true;
-  }, [shadow]);
 
   const viewport = useMemo(
     () => (listener: (resized: boolean) => void) => {

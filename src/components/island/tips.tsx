@@ -1,6 +1,6 @@
 import { IconBookmark, IconLanguage, IconPalette, IconSlash, type Icon } from "@tabler/icons-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
 import { ProBadge, UpgradeSheet } from "@/components/pro";
 import { Button } from "@/components/ui/button";
 import { request } from "@/lib/messages";
@@ -253,8 +253,7 @@ export function TipHost({ busy, enabled }: { busy: boolean; enabled: boolean }) 
   const [tip, setTip] = useState<Tip | null>(null);
   /** A Pro Tip taken up: the upgrade sheet, where the Tip was. */
   const [upgrade, setUpgrade] = useState<Tip | null>(null);
-  const busyRef = useRef(busy);
-  busyRef.current = busy;
+  const isBusy = useEffectEvent(() => busy);
 
   // Pebble turned off on this site: nothing is counted and nothing shows.
   useEffect(() => {
@@ -273,7 +272,7 @@ export function TipHost({ busy, enabled }: { busy: boolean; enabled: boolean }) 
     const since = Date.now();
     const id = window.setInterval(() => {
       if (Date.now() - since > WAIT_MS) return setPending(null);
-      if (busyRef.current || document.visibilityState !== "visible" || Date.now() - lastKeyAt < QUIET_MS) return;
+      if (isBusy() || document.visibilityState !== "visible" || Date.now() - lastKeyAt < QUIET_MS) return;
       setPending(null);
       setTip(waiting);
       void settings.tipLog.getValue().then((log) => settings.tipLog.setValue(markShown(log, waiting.id, Date.now())));
@@ -335,19 +334,18 @@ export function TipCard({
 }) {
   const reduce = useReducedMotion();
   const card = useRef<HTMLDivElement>(null);
-  const declineRef = useRef(onDecline);
-  declineRef.current = onDecline;
+  const decline = useEffectEvent(onDecline);
 
   // Esc puts it away (without stopping the page from seeing Esc too), and so
   // does time, unless the pointer or focus is on it.
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && declineRef.current();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && decline();
     document.addEventListener("keydown", onKey, true);
     const root = card.current?.getRootNode() as ShadowRoot | undefined;
     const timer = window.setInterval(() => {
       const el = card.current;
       if (!el || el.matches(":hover") || el.contains(root?.activeElement ?? null)) return;
-      declineRef.current();
+      decline();
     }, LINGER_MS);
     return () => {
       document.removeEventListener("keydown", onKey, true);
@@ -432,12 +430,11 @@ export function TipCard({
 export function UpgradeCard({ tip, onClose, onThen }: { tip: Tip; onClose: () => void; onThen: () => void }) {
   const reduce = useReducedMotion();
   const card = useRef<HTMLDivElement>(null);
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
+  const close = useEffectEvent(onClose);
   useEffect(() => {
     // Opened by a click on the Tip, so the sheet can take focus from it.
     card.current?.focus({ preventScroll: true });
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && closeRef.current();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
     document.addEventListener("keydown", onKey, true);
     return () => document.removeEventListener("keydown", onKey, true);
   }, []);

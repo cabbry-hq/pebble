@@ -9,7 +9,7 @@ import {
   IconX,
 } from "@tabler/icons-react";
 import { getRouteApi } from "@tanstack/react-router";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { LockedNote, ProBadge, useUpgrade } from "@/components/pro";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -121,14 +121,11 @@ export function StylesPage() {
     history.replaceState(null, "", `#/styles?site=${encodeURIComponent(site)}`);
     if (siteMap[site]) return;
     const wanted = KIND_VOICE[kind].style;
-    let id = all.find((s) => s.name === wanted)?.id;
+    const have = all.find((s) => s.name === wanted)?.id;
     const starter = STARTERS.find((t) => t.name === wanted);
-    if (!id && starter) {
-      id = newId();
-      const style = { id, ...starter };
-      void updateStored(settings.styles, (cur) => [...cur, style]);
-    }
-    id ??= all.find((s) => s.id !== fallbackId)?.id ?? all[0]?.id;
+    const added = !have && starter ? { id: newId(), ...starter } : undefined;
+    if (added) void updateStored(settings.styles, (cur) => [...cur, added]);
+    const id = have ?? added?.id ?? all.find((s) => s.id !== fallbackId)?.id ?? all[0]?.id;
     if (id) void updateStored(settings.siteStyles, (cur) => ({ ...cur, [site]: id }));
   });
   /** Free: a paused Style takes the place of the last active one that isn't the default. */
@@ -280,16 +277,11 @@ function StyleEditor({
     }, SAVE_AFTER_MS);
   };
   // Leaving the page (or this Style) mid-pause still saves.
-  const latest = useRef({ draft, onChange });
-  latest.current = { draft, onChange };
-  useEffect(
-    () => () => {
-      window.clearTimeout(timer.current);
-      const { draft: d, onChange: save } = latest.current;
-      if (d) save({ name: d.name, prompt: d.prompt });
-    },
-    [],
-  );
+  const flush = useEffectEvent(() => {
+    window.clearTimeout(timer.current);
+    if (draft) onChange({ name: draft.name, prompt: draft.prompt });
+  });
+  useEffect(() => () => flush(), []);
   const isOriginal = style.id === settings.DEFAULT_STYLE_ID;
 
   return (

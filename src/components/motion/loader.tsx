@@ -279,7 +279,7 @@ function Scramble({ size, speed, reduce }: PartProps) {
           s += i < reveal ? SCRAMBLE_TARGET[i] : SCRAMBLE_GLYPHS[Math.floor(Math.random() * SCRAMBLE_GLYPHS.length)];
         }
         setText(s);
-        tick++;
+        tick += 1;
       },
       (speed / SCRAMBLE_TARGET.length) * 1000 * 0.55,
     );

@@ -1,6 +1,6 @@
 import { IconArrowRight, IconPlus, IconTrash } from "@tabler/icons-react";
 import { getRouteApi } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { ProBadge, useUpgrade } from "@/components/pro";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -199,15 +199,11 @@ function SnippetRow({
   };
   // Leaving the page mid-pause still saves.
   const pending = useRef<settings.Snippet | null>(null);
-  const latest = useRef(commit);
-  latest.current = commit;
-  useEffect(
-    () => () => {
-      window.clearTimeout(timer.current);
-      if (pending.current) latest.current(pending.current);
-    },
-    [],
-  );
+  const flush = useEffectEvent(() => {
+    window.clearTimeout(timer.current);
+    if (pending.current) commit(pending.current);
+  });
+  useEffect(() => () => flush(), []);
 
   return (
     <li className="flex flex-col gap-2 sm:grid sm:grid-cols-[20px_168px_16px_minmax(0,1fr)_32px] sm:items-start sm:gap-x-3">

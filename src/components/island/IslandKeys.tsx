@@ -1,4 +1,4 @@
-import { HotkeysProvider, useAppHotkeys, useHotkey } from "@tanstack/react-hotkeys";
+import { HotkeysProvider, useAppHotkeys, useHotkey, useHotkeys } from "@tanstack/react-hotkeys";
 import type { IslandController } from "./use-island";
 
 /**
@@ -83,14 +83,14 @@ const DIGITS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"] as const;
 const fieldKeys = { ignoreInputs: false, capture: true } as const;
 
 function PickKeys({ controller, count }: { controller: IslandController; count: number }) {
-  for (const [i, digit] of DIGITS.entries()) {
-    // eslint-disable-next-line react-hooks/rules-of-hooks -- fixed-length list
-    useHotkey(
-      digit,
-      real(() => controller.pick(i)),
-      { ...fieldKeys, enabled: i < count },
-    );
-  }
+  useHotkeys(
+    DIGITS.map((digit, i) => ({
+      hotkey: digit,
+      callback: real(() => controller.pick(i)),
+      options: { enabled: i < count },
+    })),
+    fieldKeys,
+  );
   useHotkey(
     "Enter",
     real(() => controller.acceptHighlighted()),
@@ -122,14 +122,14 @@ function PickKeys({ controller, count }: { controller: IslandController; count: 
 }
 
 function RewriteKeys({ controller, count }: { controller: IslandController; count: number }) {
-  for (const [i, digit] of DIGITS.entries()) {
-    // eslint-disable-next-line react-hooks/rules-of-hooks -- fixed-length list
-    useHotkey(
-      digit,
-      real(() => controller.applyRewrite(i)),
-      { ...fieldKeys, enabled: i < count },
-    );
-  }
+  useHotkeys(
+    DIGITS.map((digit, i) => ({
+      hotkey: digit,
+      callback: real(() => controller.applyRewrite(i)),
+      options: { enabled: i < count },
+    })),
+    fieldKeys,
+  );
   useHotkey(
     "ArrowDown",
     real(() => controller.moveRewrite(1)),

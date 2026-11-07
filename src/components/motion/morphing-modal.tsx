@@ -2,7 +2,7 @@
 // beui.dev/components/motion/morphing-modal
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useLayoutEffect, useRef } from "react";
 import { EASE_OUT, SPRING_PANEL } from "@/lib/ease";
 import { focusablesIn, useFocusTrap } from "@/lib/hooks/use-focus-trap";
 import { PresenceGate } from "@/lib/presence-gate";
@@ -35,7 +35,6 @@ export function MorphingModal({
   const reduce = useReducedMotion();
   const panelRef = useRef<HTMLDivElement>(null);
   const uid = useId();
-  const [headingId, setHeadingId] = useState<string>();
 
   // Focus moves into the panel on open, Tab stays inside it, Escape closes,
   // and focus returns to the opener on close.
@@ -49,13 +48,14 @@ export function MorphingModal({
 
   // Name the dialog by the current view's first heading unless a label is set.
   // After every render on purpose: views swap their content without a prop
-  // changing, and setting the same id again renders nothing.
-  // oxlint-disable-next-line react-hooks/exhaustive-deps
+  // changing. Written straight to the panel, which React leaves this attribute to.
   useLayoutEffect(() => {
-    if (!viewId || ariaLabel) return;
-    const heading = currentView()?.querySelector<HTMLElement>("h1, h2, h3, h4, h5, h6");
+    const panel = panelRef.current;
+    if (!panel) return;
+    const heading = viewId && !ariaLabel ? currentView()?.querySelector<HTMLElement>("h1, h2, h3, h4, h5, h6") : null;
     if (heading && !heading.id) heading.id = `${uid}-${viewId}-title`;
-    setHeadingId(heading?.id);
+    if (heading) panel.setAttribute("aria-labelledby", heading.id);
+    else panel.removeAttribute("aria-labelledby");
   });
 
   // The focused control leaves with the old view, so a view change hands focus
@@ -131,7 +131,6 @@ export function MorphingModal({
                 role="dialog"
                 aria-modal="true"
                 aria-label={ariaLabel}
-                aria-labelledby={ariaLabel ? undefined : headingId}
                 tabIndex={-1}
                 layout
                 initial={{ opacity: 0, y: enterY, scale: enterScale }}

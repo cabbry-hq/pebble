@@ -14,7 +14,6 @@ import {
   type ReactNode,
   type Ref,
   useId,
-  useRef,
   useState,
 } from "react";
 import { SPRING_LAYOUT } from "@/lib/ease";
@@ -72,10 +71,6 @@ export const SharedLayoutBg = forwardRef<HTMLElement, SharedLayoutBgProps>(funct
   const activeId = activeKey !== undefined && activeKey !== null ? activeKey : hoverId;
   const uid = useId();
   const reduce = useReducedMotion();
-  // Focus leaving the list only clears the pill when the pointer is not
-  // still resting on an item.
-  const hovering = useRef(false);
-
   const renderedChildren = Children.toArray(children)
     .filter(isValidElement)
     .map((child, index) => {
@@ -95,7 +90,6 @@ export const SharedLayoutBg = forwardRef<HTMLElement, SharedLayoutBgProps>(funct
           className: cn("relative", el.props.className),
           onMouseEnter: () => {
             el.props.onMouseEnter?.();
-            hovering.current = true;
             setActiveId(childKey);
           },
           // Focus bubbles in React, so a link or button anywhere inside the
@@ -138,7 +132,6 @@ export const SharedLayoutBg = forwardRef<HTMLElement, SharedLayoutBgProps>(funct
     });
 
   const handleMouseLeave = (event: MouseEvent<HTMLElement>) => {
-    hovering.current = false;
     // Keep the pill on a focused item so keyboard position stays visible.
     if (!event.currentTarget.contains(document.activeElement)) setActiveId(null);
     onMouseLeave?.(event);
@@ -146,7 +139,10 @@ export const SharedLayoutBg = forwardRef<HTMLElement, SharedLayoutBgProps>(funct
 
   const handleBlur = (event: FocusEvent<HTMLElement>) => {
     const next = event.relatedTarget;
-    if (!hovering.current && !(next instanceof Node && event.currentTarget.contains(next))) setActiveId(null);
+    // Focus leaving the list only clears the pill when the pointer is not
+    // still resting on it.
+    if (!event.currentTarget.matches(":hover") && !(next instanceof Node && event.currentTarget.contains(next)))
+      setActiveId(null);
     onBlur?.(event);
   };
 

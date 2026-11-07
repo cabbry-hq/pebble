@@ -276,7 +276,7 @@ export function ActionSwapButton({
   variant = "secondary",
   size = "md",
   animation = "blur",
-  iconOnly = size === "icon",
+  iconOnly: iconOnlyProp,
   cycle = true,
   className,
   disabled,
@@ -284,6 +284,7 @@ export function ActionSwapButton({
   style,
   ...rest
 }: ActionSwapButtonProps) {
+  const iconOnly = iconOnlyProp ?? size === "icon";
   const reduce = useReducedMotion();
   const [internalValue, setInternalValue] = useState(defaultValue ?? items[0]?.id);
   const currentValue = value ?? internalValue;

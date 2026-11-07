@@ -86,11 +86,7 @@ function SyncGroup() {
                 disabled={syncing}
                 onClick={async () => {
                   setSyncing(true);
-                  try {
-                    await request("sync:now", null);
-                  } finally {
-                    setSyncing(false);
-                  }
+                  await request("sync:now", null).finally(() => setSyncing(false));
                 }}
               >
                 {syncing ? (

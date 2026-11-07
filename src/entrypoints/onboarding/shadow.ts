@@ -25,16 +25,20 @@ export function createShadowMount(tag: string): ShadowMount {
   return { host, shadow, mount };
 }
 
-/** A shadow mount that lives as long as the calling component. */
-export function useShadowMount(tag: string): ShadowMount | null {
+/**
+ * A shadow mount that lives as long as the calling component. An inert one is
+ * for show: clicks and focus pass it by, and it stays out of the reading order.
+ */
+export function useShadowMount(tag: string, { inert = false } = {}): ShadowMount | null {
   const [mounted, setMounted] = useState<ShadowMount | null>(null);
   useEffect(() => {
     const m = createShadowMount(tag);
+    m.host.inert = inert;
     setMounted(m);
     return () => {
       m.host.remove();
       setMounted(null);
     };
-  }, [tag]);
+  }, [tag, inert]);
   return mounted;
 }

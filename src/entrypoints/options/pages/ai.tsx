@@ -120,9 +120,8 @@ function ChatgptRows() {
       await request("auth:chatgpt:signIn", null);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setSigningIn(false);
     }
+    setSigningIn(false);
   };
 
   return (

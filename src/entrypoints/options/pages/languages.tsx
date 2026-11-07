@@ -23,6 +23,12 @@ const route = getRouteApi("/languages");
 
 type Busy = Record<string, "installing" | "removing" | undefined>;
 
+/** The same record without one language. */
+function without<T>(record: Record<string, T>, code: string): Record<string, T> {
+  const { [code]: _, ...rest } = record;
+  return rest;
+}
+
 export function LanguagesPage() {
   const pro = usePro();
   const [codes] = useStored(settings.languages);
@@ -49,15 +55,14 @@ export function LanguagesPage() {
 
   const run = async (code: string, kind: "lang:install" | "lang:remove") => {
     setBusy((b) => ({ ...b, [code]: kind === "lang:install" ? "installing" : "removing" }));
-    setErrors(({ [code]: _, ...rest }) => rest);
+    setErrors((x) => without(x, code));
     try {
       await request(kind, { code });
       setMissing((m) => m.filter((c) => c !== code));
     } catch (e) {
       setErrors((x) => ({ ...x, [code]: e instanceof Error ? e.message : "Something went wrong." }));
-    } finally {
-      setBusy(({ [code]: _, ...rest }) => rest);
     }
+    setBusy((b) => without(b, code));
   };
 
   const available = useMemo(() => {

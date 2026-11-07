@@ -7,7 +7,7 @@ import {
   IconPuzzle,
 } from "@tabler/icons-react";
 import { animate, AnimatePresence, motion, useReducedMotion, type AnimationPlaybackControls } from "motion/react";
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { browser } from "#imports";
 import { ModelPicker } from "@/components/model-picker";
 import { SharedLayoutBg } from "@/components/motion/shared-layout-bg";
@@ -43,14 +43,13 @@ export function App() {
   const back = () => index > 0 && setStep(steps[index - 1]);
 
   // Enter continues from anywhere but a text box or a button (those keep their own Enter).
-  const nextRef = useRef(next);
-  nextRef.current = next;
+  const continueOnEnter = useEffectEvent(next);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Enter" || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
       if (typing(e) || answersEnter(e)) return;
       e.preventDefault();
-      nextRef.current();
+      continueOnEnter();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -258,9 +257,8 @@ function ChatgptPanel() {
       await request("auth:chatgpt:signIn", null);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setSigningIn(false);
     }
+    setSigningIn(false);
   };
   return (
     <Panel>
@@ -458,19 +456,17 @@ function Choices<T extends string>({
   onCommit: () => void;
 }) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
-  const optionsRef = useRef({ options, onChange });
-  optionsRef.current = { options, onChange };
+  const pickByDigit = useEffectEvent((e: KeyboardEvent) => {
+    if (e.altKey || e.ctrlKey || e.metaKey || typing(e)) return;
+    const n = Number(e.key);
+    if (!Number.isInteger(n) || n < 1 || n > options.length) return;
+    e.preventDefault();
+    onChange(options[n - 1].value);
+    refs.current[n - 1]?.focus();
+  });
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.altKey || e.ctrlKey || e.metaKey || typing(e)) return;
-      const n = Number(e.key);
-      const { options, onChange } = optionsRef.current;
-      if (!Number.isInteger(n) || n < 1 || n > options.length) return;
-      e.preventDefault();
-      onChange(options[n - 1].value);
-      refs.current[n - 1]?.focus();
-    };
+    const onKey = (e: KeyboardEvent) => pickByDigit(e);
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);

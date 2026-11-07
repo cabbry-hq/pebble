@@ -39,6 +39,24 @@ const shadowRootDefaults = (): PostCssPlugin => ({
   },
 });
 
+/**
+ * onnxruntime-web points at its WebAssembly with `new URL(…, import.meta.url)`,
+ * which Vite turns into the file inlined as base64 in the bundled worker (twice:
+ * 40 MB). Pebble hands the runtime the file's bytes itself (src/lib/marks/model),
+ * so the reference only has to stay a string Vite leaves alone.
+ */
+const ortWasmByHand = () => ({
+  name: "pebble-ort-wasm-by-hand",
+  enforce: "pre" as const,
+  transform(code: string, id: string) {
+    if (!id.includes("onnxruntime-web/dist/")) return;
+    return code.replaceAll(
+      'new URL("ort-wasm-simd-threaded.wasm",import.meta.url)',
+      'new URL("ort-wasm-simd-threaded.wasm",self.location.href)',
+    );
+  },
+});
+
 // See https://wxt.dev/api/reference/wxt/interfaces/inlineconfig.html
 export default defineConfig({
   modules: ["@wxt-dev/module-react"],
@@ -61,7 +79,7 @@ export default defineConfig({
     disabled: true,
   },
   vite: () => ({
-    plugins: [tailwindcss()],
+    plugins: [tailwindcss(), ortWasmByHand()],
     css: { postcss: { plugins: [remToPx(), shadowRootDefaults()] } },
     // Chromium only (see manifest). Older targets make the CSS minifier rewrite
     // backdrop-filter to the -webkit- form Chrome ignores and flatten color-mix().
@@ -76,6 +94,9 @@ export default defineConfig({
       // The package doesn't export the file, so it's found on disk.
       const wasm = resolve(wxt.config.root, "node_modules/harper.js/dist/harper_wasm_bg.wasm");
       files.push({ absoluteSrc: wasm, relativeDest: "harper/harper.wasm" });
+      // onnxruntime-web's WebAssembly, for Pebble's own grammar model.
+      const ort = resolve(wxt.config.root, "node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm");
+      files.push({ absoluteSrc: ort, relativeDest: "ort/ort-wasm-simd-threaded.wasm" });
     },
     // The Island lab (worst-case fixtures) is a dev tool: never ship it.
     "entrypoints:resolved"(wxt, entrypoints) {

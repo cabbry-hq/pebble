@@ -40,6 +40,8 @@ const RULE_LABELS: Record<string, string> = {
   AnA: "a or an",
   ItsContraction: "it's or its",
   TheirToThere: "Wrong word",
+  ThereToTheir: "Wrong word",
+  ThenThan: "Wrong word",
   ModalOf: "Wrong word",
   NounVerbConfusion: "Wrong word",
   ToLoseTooLoose: "Wrong word",

@@ -25,6 +25,7 @@ Success means the writer fixes a word or a sentence without leaving the keyboard
 - **One floating Island follows the caret** and changes shape for each job: Candidates, the Charge meter, the Composer, or Rewrites. It never adds sidebars or panels. Marks are the one thing drawn in the text, and they are drawn over the page, never written into the Field.
 - **Spelling is local and phonetic** (Double Metaphone over a frequency list), so it is instant and private.
 - **Grammar is local too**: Harper (Apache-2.0, WebAssembly) checks English in the background worker, so nothing is sent anywhere. English spelling and grammar are free; other languages need a Language Pack (Pro).
+  - An extra grammar check (a setting, off for now) adds Pebble's own small model on top of Harper, also in the background worker: it catches mixed-up words ("then" for "than", "your" for "you're") and verbs that don't match their subject, which Harper's rules mostly miss. Where both mark the same words, Harper's Mark wins. It's trained by the pipeline on the `t3/grammar-student-model` branch (`ml/`), from Wikipedia, public-domain books and gpt-6-luna; never from Claude output.
 - **AI comes only on a deliberate hold of the Charge key** (Alt): a full Charge returns Rewrites, and a tap opens the Composer. The writer brings their own model (ChatGPT sign-in or an OpenRouter key).
 
 ## Operating Context

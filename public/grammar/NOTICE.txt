@@ -1,0 +1,16 @@
+Pebble's grammar model (model.int8.onnx, vocab.txt, labels.json)
+
+A token tagger fine-tuned by Pebble from ELECTRA-small
+(google/electra-small-discriminator, Copyright Google LLC, Apache License 2.0).
+vocab.txt is ELECTRA-small's WordPiece vocabulary, unchanged.
+
+Training and test text:
+- English Wikipedia: lead sections of random articles, through the MediaWiki API.
+  Text by Wikipedia contributors, CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).
+  No Wikipedia text is included in these files.
+- Project Gutenberg public-domain books (US public domain).
+- Sentences, error pairs and judgements written by OpenAI gpt-6-luna for Pebble.
+- Errors inserted by rules written for Pebble.
+
+No output of any Anthropic/Claude model was used as data, labels or judgements.
+The full record is ml/DATA.md in the training pipeline.

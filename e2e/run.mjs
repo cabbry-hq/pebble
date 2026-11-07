@@ -10,7 +10,18 @@ import { ctx, profile, server } from "./harness.mjs";
 // Step groups live in e2e/steps/, run in this order; each step runs when named or when none is.
 
 // One at a time: imported together, their top-level awaits would interleave.
-for (const group of ["fields", "connect", "rewrites", "swap", "charge", "page-look", "styles", "popup-tips", "marks"]) {
+for (const group of [
+  "fields",
+  "connect",
+  "rewrites",
+  "swap",
+  "charge",
+  "page-look",
+  "styles",
+  "popup-tips",
+  "marks",
+  "grammar-model",
+]) {
   await import(`./steps/${group}.mjs`);
 }
 

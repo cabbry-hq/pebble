@@ -17,17 +17,17 @@ import { cn } from "@/lib/utils";
 /** Each Pro feature as the upgrade sheet lists it. */
 export const PRO_FEATURES: { id: ProFeature; icon: Icon; title: string; body: string; free?: string }[] = [
   {
+    id: "site-styles",
+    icon: IconAppWindow,
+    title: "Styles per site",
+    body: "Slack gets casual and LinkedIn gets polished, without switching.",
+  },
+  {
     id: "styles",
     icon: IconPalette,
     title: "Unlimited Styles",
     body: "A Style for every kind of writing. Switch with Tab in the Composer.",
     free: `${FREE_LIMITS.styles} free`,
-  },
-  {
-    id: "site-styles",
-    icon: IconAppWindow,
-    title: "Styles per site",
-    body: "Slack gets casual and LinkedIn gets polished, without switching.",
   },
   {
     id: "languages",
@@ -145,14 +145,14 @@ export function ProHero({
   return (
     <div
       className={cn(
-        "relative isolate overflow-hidden bg-[linear-gradient(135deg,#4F8DF0_0%,#2A55C8_55%,#1D3C96_100%)] px-6 pt-7 pb-6 text-white",
+        "relative isolate overflow-hidden bg-[linear-gradient(135deg,#2F68D6_0%,#2450BE_55%,#1D3C96_100%)] px-6 pt-7 pb-6 text-white",
         className,
       )}
     >
       {/* Light from the top-left, the way the pebble mark is lit. */}
       <span
         aria-hidden
-        className="pointer-events-none absolute -top-24 -left-16 -z-10 size-72 rounded-full bg-[radial-gradient(closest-side,rgb(255_255_255/0.28),transparent)]"
+        className="pointer-events-none absolute -top-24 -left-16 -z-10 size-72 rounded-full bg-[radial-gradient(closest-side,rgb(255_255_255/0.16),transparent)]"
       />
       <div className="flex items-center gap-2.5">
         <img src="/icon/96.png" alt="" className="size-9 drop-shadow-[0_6px_10px_rgb(8_20_63/0.35)]" />
@@ -163,7 +163,7 @@ export function ProHero({
         )}
       </div>
       <h2 className="mt-4 text-[21px] leading-tight font-semibold tracking-[-0.02em] text-balance">{title}</h2>
-      <p className="mt-1.5 max-w-[38ch] text-[13.5px] leading-[1.5] text-pretty text-white/85">{children}</p>
+      <p className="mt-1.5 max-w-[38ch] text-[13.5px] leading-[1.5] text-pretty text-white">{children}</p>
     </div>
   );
 }
@@ -201,7 +201,14 @@ export function FeatureList({
  * Buy, and restore for someone who paid on another browser. The payment page
  * opens in a tab; the sheet notices the purchase by itself.
  */
-export function BuyButtons({ className, align = "center" }: { className?: string; align?: "center" | "start" }) {
+export function BuyButtons({
+  className,
+  align = "center",
+}: {
+  className?: string;
+  /** "row" puts the note beside the button, for a wide page. */
+  align?: "center" | "start" | "row";
+}) {
   const [state, setState] = useState<"idle" | "opening" | "waiting" | "error">("idle");
   const pro = usePro();
   const was = useRef(pro);
@@ -218,14 +225,15 @@ export function BuyButtons({ className, align = "center" }: { className?: string
     }
   };
   return (
-    <div className={cn("flex flex-col gap-2.5", className)}>
-      <Button size="lg" className="h-10 w-full rounded-lg text-[14px]" disabled={state === "opening"} onClick={() => void go("pro:buy")}>
+    <div className={cn("flex gap-2.5", align === "row" ? "flex-wrap items-center gap-x-5" : "flex-col", className)}>
+      <Button size="lg" className={cn("h-10 rounded-lg text-[14px]", align === "row" ? "px-5" : "w-full")} disabled={state === "opening"} onClick={() => void go("pro:buy")}>
         {state === "opening" ? "Opening checkout…" : `Get Pebble Pro for ${PRICE}`}
       </Button>
       <p
         className={cn(
           "flex flex-wrap items-center gap-x-1 text-[12.5px] text-muted-foreground",
           align === "center" ? "justify-center text-center" : "justify-start text-left",
+          align === "row" && "min-w-0 flex-1",
         )}
         aria-live="polite"
       >

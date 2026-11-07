@@ -19,7 +19,7 @@ import {
 } from "@/lib/tips";
 import { LANGUAGES } from "@/lib/words/languages";
 import { ProBadge } from "@/components/pro";
-import { isPro } from "@/lib/pro";
+import { FREE_LIMITS, isPro } from "@/lib/pro";
 
 /**
  * Tips on the page: now and then, a short card about a feature that would
@@ -129,6 +129,7 @@ async function consider(signal: TipSignal) {
     const text = signal.text.trim();
     if (text && count(`in:${keyOf(text.toLowerCase())}`) >= THRESHOLDS.instruction && mayShow(log, "instruction-style", now)) {
       const styles = await settings.styles.getValue();
+      const full = styles.length >= FREE_LIMITS.styles && !(await isPro());
       if (!styles.some((s) => s.prompt.trim().toLowerCase() === text.toLowerCase()))
         tip = {
           id: "instruction-style",
@@ -136,8 +137,9 @@ async function consider(signal: TipSignal) {
           title: "Keep this as a Style",
           quote: text,
           body: "You’ve asked for this a few times. As a Style it’s one Tab away in the Composer.",
-          action: "Save as a Style",
-          path: `/styles?prompt=${encodeURIComponent(text.slice(0, 2000))}`,
+          ...(full
+            ? { action: "Unlock more Styles", pro: true, path: "/pro" }
+            : { action: "Save as a Style", path: `/styles?prompt=${encodeURIComponent(text.slice(0, 2000))}` }),
         };
     }
   } else if (signal.kind === "flagged") {
@@ -160,6 +162,7 @@ async function consider(signal: TipSignal) {
     if (often.length && mayShow(log, "snippet", now)) {
       const saved = await settings.snippets.getValue();
       const text = often.find((p) => !saved.some((s) => s.text.includes(p)));
+      const full = saved.length >= FREE_LIMITS.snippets && !(await isPro());
       if (text)
         tip = {
           id: "snippet",
@@ -167,8 +170,9 @@ async function consider(signal: TipSignal) {
           title: "Save repeated text",
           quote: text,
           body: "You’ve typed this a few times. Save it as a Snippet, then type ;name to bring it back.",
-          action: "Save as a Snippet",
-          path: `/snippets?text=${encodeURIComponent(text)}`,
+          ...(full
+            ? { action: "Unlock more Snippets", pro: true, path: "/pro" }
+            : { action: "Save as a Snippet", path: `/snippets?text=${encodeURIComponent(text)}` }),
         };
     }
   }
@@ -314,48 +318,49 @@ function TipCard({
       animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
       exit={reduce ? { opacity: 0 } : { opacity: 0, y: 6, scale: 0.98 }}
       transition={{ duration: 0.28, ease: [0.23, 1, 0.32, 1] }}
-      className="pebble-tip fixed right-5 bottom-5 z-[2147483646] w-[340px] max-w-[calc(100vw-24px)] origin-bottom-right overflow-hidden rounded-2xl text-foreground"
+      className="pebble-tip fixed right-5 bottom-5 z-[2147483646] w-[360px] max-w-[calc(100vw-24px)] origin-bottom-right overflow-hidden rounded-2xl text-foreground"
       style={{ pointerEvents: "auto" }}
     >
-      <div className="flex gap-3 p-4 pb-3.5">
-        <span className="mt-px grid size-8 shrink-0 place-items-center rounded-[10px] bg-primary/[0.1] text-primary dark:bg-primary/[0.18] dark:text-[oklch(0.8_0.11_256)]">
-          <TipIcon className="size-[18px]" stroke={1.75} />
-        </span>
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <p className="flex items-center gap-2 pt-[7px] text-[14px] leading-[1.25] font-semibold tracking-[-0.01em]">
+      {/* One column: the title with its mark, then what was typed, why, and the choices. */}
+      <div className="flex flex-col gap-2 p-4">
+        <div className="flex items-center gap-2.5">
+          <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-primary/[0.1] text-primary dark:bg-primary/[0.18] dark:text-[oklch(0.8_0.11_256)]">
+            <TipIcon className="size-4" stroke={1.75} />
+          </span>
+          <p className="flex min-w-0 items-center gap-2 text-[14px] leading-[1.25] font-semibold tracking-[-0.01em]">
             {tip.title}
             {tip.pro && <ProBadge />}
           </p>
-          {tip.quote && (
-            <p className="mt-1 truncate rounded-md bg-foreground/[0.045] px-2 py-1 text-[13px] font-medium dark:bg-white/[0.06]">
-              {clip(tip.quote)}
-            </p>
-          )}
-          <p className="text-[13px] leading-[1.45] text-pretty text-muted-foreground">{tip.body}</p>
         </div>
-      </div>
-      {/* The full width, so the three choices sit on one line. */}
-      <div className="flex flex-wrap items-center gap-1 px-4 pb-4">
-            <Button size="sm" className="rounded-lg" onClick={onTake}>
-              {tip.action}
-            </Button>
-            <Button size="sm" variant="ghost" className="rounded-lg text-muted-foreground" onClick={onDecline}>
-              Not now
-            </Button>
-            <button
-              type="button"
-              onClick={onTurnOff}
-              className="ml-auto rounded-sm px-1 text-[12px] whitespace-nowrap text-muted-foreground outline-none transition-[color] duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              Turn off tips
-            </button>
+        {tip.quote && (
+          <p className="mt-0.5 truncate border-l-2 border-primary/35 pl-2.5 text-[13px] font-medium dark:border-[oklch(0.78_0.12_256)]/40">
+            {clip(tip.quote)}
+          </p>
+        )}
+        <p className="text-[13px] leading-[1.45] text-pretty text-muted-foreground">{tip.body}</p>
+        <div className="mt-1.5 flex flex-wrap items-center gap-1">
+          <Button size="sm" className="rounded-lg" onClick={onTake}>
+            {tip.action}
+          </Button>
+          <Button size="sm" variant="ghost" className="rounded-lg text-muted-foreground" onClick={onDecline}>
+            Not now
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="ml-auto rounded-lg px-2 text-[12.5px] whitespace-nowrap text-muted-foreground"
+            onClick={onTurnOff}
+          >
+            Turn off tips
+          </Button>
+        </div>
       </div>
     </motion.div>
   );
 }
 
 /** One line of what was typed, cut at a word rather than mid-word. */
-function clip(text: string, max = 38): string {
+function clip(text: string, max = 44): string {
   if (text.length <= max) return text;
   const cut = text.slice(0, max);
   const space = cut.lastIndexOf(" ");

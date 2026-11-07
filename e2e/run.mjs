@@ -970,7 +970,8 @@ if (want("tips")) {
   await shot("tips-snippet");
   const sr = page.locator("pebble-island").locator("[data-tip]");
   await sr.getByRole("button", { name: "Not now" }).first().click();
-  await wait(400);
+  // The card leaves with a short exit; under a full run that can take a beat longer.
+  for (let i = 0; i < 20 && (await tipOnPage()); i++) await wait(100);
   expectTip("Not now hides it", await tipOnPage(), null);
   const after = await sw.evaluate(async () => (await chrome.storage.local.get("tipLog")).tipLog);
   expectTip("Not now is remembered", [!!after.shown.snippet, after.declined.snippet], [true, 1]);

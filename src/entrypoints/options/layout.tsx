@@ -135,7 +135,8 @@ function PlanCard() {
   const upgrade = useUpgrade();
   const onPro = useRouterState({ select: (s) => s.location.pathname === "/pro" });
   if (pro === undefined) return null;
-  if (pro) {
+  // On the Pro page itself the card would only repeat it, so it's a place you are.
+  if (pro || onPro) {
     return (
       <Link to="/pro" className={cn(NAV_LINK, "h-auto py-2")}>
         <IconSparkles aria-hidden className="size-4 shrink-0 text-primary dark:text-[oklch(0.78_0.12_256)]" stroke={1.75} />
@@ -143,8 +144,6 @@ function PlanCard() {
       </Link>
     );
   }
-  // On the Pro page itself the card would only repeat it.
-  if (onPro) return null;
   return (
     <div className="flex flex-col gap-2.5 rounded-xl border border-border bg-card p-3.5 shadow-[0_1px_2px_rgb(0_0_0/0.04)]">
       <div className="flex flex-col gap-0.5">
@@ -192,7 +191,7 @@ export function ThemeSwitcher({ className }: { className?: string }) {
               icon={<ThemeIcon className="size-3.5" stroke={1.75} />}
               title={label}
               className="px-1.5 py-1 [&>[data-tabs-label]]:text-foreground"
-              indicatorClassName="bg-background shadow-[0_1px_2px_rgb(0_0_0/0.12),0_0_0_0.5px_rgb(0_0_0/0.06)] dark:bg-secondary"
+              indicatorClassName="bg-background shadow-[0_1px_2px_rgb(0_0_0/0.12),0_0_0_0.5px_rgb(0_0_0/0.06)] dark:bg-white/[0.13] dark:shadow-[inset_0_0_0_1px_rgb(255_255_255/0.07),0_1px_2px_rgb(0_0_0/0.4)]"
             >
               <span className="sr-only">{label}</span>
             </TabsTrigger>

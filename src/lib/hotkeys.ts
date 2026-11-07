@@ -11,12 +11,12 @@ const inField = { ignoreInputs: false, capture: true } as const;
 export const appHotkeys = defineAppHotkeys({
   "candidates.next": {
     hotkey: "Tab",
-    meta: { name: "Enter Pick Mode / next Candidate", group: "Candidates" },
+    meta: { name: "Pick mode / next suggestion", group: "Candidates" },
     options: inField,
   },
   "candidates.previous": {
     hotkey: "Shift+Tab",
-    meta: { name: "Previous Candidate", group: "Candidates" },
+    meta: { name: "Previous suggestion", group: "Candidates" },
     options: inField,
   },
   "island.dismiss": {

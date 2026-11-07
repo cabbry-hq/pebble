@@ -21,7 +21,7 @@ export function Scene({
   return (
     <div
       aria-hidden
-      className="relative h-[124px] overflow-hidden rounded-[18px] bg-[linear-gradient(135deg,#3F7DE6,#1D3C96)] px-5 pt-[27px]"
+      className="relative h-[106px] overflow-hidden rounded-[18px] bg-[linear-gradient(135deg,#3F7DE6,#1D3C96)] px-5 pt-[21px]"
     >
       <style>{SCENE_CSS}</style>
       {/* Light from the top-left, the way the pebble mark is lit. */}
@@ -40,7 +40,7 @@ export function Scene({
         <span className="ml-px inline-block h-[17px] w-[1.5px] translate-y-[3px] bg-white" />
       </p>
       {/* The Island runs off the right edge, fading rather than cut. */}
-      <div className="pebble-rise relative -mr-5 mt-2.5 [mask-image:linear-gradient(to_right,black_calc(100%-36px),transparent)]">
+      <div className="pebble-rise relative -mr-5 -mb-4 -ml-3 mt-[-6px] pt-4 pb-4 pl-3 [mask-image:linear-gradient(to_right,black_calc(100%-36px),transparent)]">
         <div
           className={cn(
             "flex h-10 w-max items-center gap-0.5 rounded-full bg-card p-0.5 text-foreground shadow-[0_10px_24px_-8px_rgb(8_20_63/0.55),0_1px_3px_rgb(8_20_63/0.25)]",
@@ -53,11 +53,11 @@ export function Scene({
               key={word}
               className={cn(
                 "flex h-9 items-baseline gap-1.5 rounded-full px-3 pt-[11px] leading-none whitespace-nowrap",
-                i === 0 && "bg-primary text-white",
+                i === 0 && "bg-foreground/[0.07] dark:bg-white/[0.1]",
               )}
             >
               <span
-                className={cn("text-[11px] tabular-nums", i === 0 ? "text-white/80" : "text-muted-foreground/75")}
+                className="text-[11px] text-muted-foreground/75 tabular-nums"
               >
                 {i + 1}
               </span>
@@ -67,7 +67,7 @@ export function Scene({
         </div>
         <span
           className={cn(
-            "absolute top-2.5 left-0 text-[13px] font-medium text-white/90 transition-opacity duration-200",
+            "absolute top-[26px] left-3 text-[13px] font-medium text-white/90 transition-opacity duration-200",
             live ? "opacity-0" : "opacity-100",
           )}
         >

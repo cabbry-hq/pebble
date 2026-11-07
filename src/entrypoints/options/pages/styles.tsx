@@ -1,7 +1,7 @@
 import { IconArrowBackUp, IconPlus, IconStar, IconStarFilled, IconTrash, IconX } from "@tabler/icons-react";
 import { getRouteApi } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState } from "react";
-import { LockedNote, useUpgrade } from "@/components/pro";
+import { LockedNote, ProBadge, useUpgrade } from "@/components/pro";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -89,6 +89,7 @@ export function StylesPage() {
           <Button onClick={() => add()} className="rounded-md">
             <IconPlus data-icon="inline-start" stroke={2} />
             New style
+            {atLimit && <ProBadge className="-mr-1 ml-0.5 bg-white/15 text-white ring-white/30 dark:text-white" />}
           </Button>
         }
       >
@@ -160,6 +161,21 @@ export function StylesPage() {
               </button>
             ))}
           </div>
+        )}
+        {pro === false && (
+          <p className="px-0.5 text-[12.5px] text-muted-foreground">
+            {Math.min(all.length, FREE_LIMITS.styles)} of {FREE_LIMITS.styles} free Styles used.
+            {all.length > FREE_LIMITS.styles && " Delete one to use a paused Style, or "}
+            {all.length > FREE_LIMITS.styles ? "" : " "}
+            <button
+              type="button"
+              onClick={() => upgrade("styles")}
+              className="rounded-sm font-medium text-primary underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring dark:text-[oklch(0.78_0.12_256)]"
+            >
+              {all.length > FREE_LIMITS.styles ? "get Pro" : "Unlimited with Pro"}
+            </button>
+            {all.length > FREE_LIMITS.styles && "."}
+          </p>
         )}
       </section>
 
@@ -257,7 +273,7 @@ function StyleEditor({
             )}
             {isDefault ? (
               // Already the default: a fact, not a greyed-out button.
-              <span className="flex h-7 items-center gap-1.5 px-2.5 text-[12.5px] font-medium text-muted-foreground">
+              <span className="flex h-7 items-center gap-1.5 px-2.5 text-sm font-medium text-muted-foreground">
                 <IconStarFilled className="size-3.5 text-primary dark:text-[oklch(0.78_0.12_256)]" /> Default Style
               </span>
             ) : (

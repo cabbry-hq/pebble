@@ -182,7 +182,7 @@ function SnippetRow({
             autoComplete="off"
             aria-invalid={!!error}
             onChange={(e) => save({ ...value, trigger: e.target.value.toLowerCase().replace(/\s/g, "") })}
-            className="pl-[18px] font-mono text-[13px]"
+            className="h-9 pl-[18px] font-mono text-[13px]"
           />
         </div>
         {error && <span className="text-[12px] text-destructive">{error}</span>}

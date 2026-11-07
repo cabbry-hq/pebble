@@ -89,12 +89,12 @@ export default function App() {
       <div className={cn("flex flex-col border-t border-border px-4 pt-1", pro ? "pb-2" : "pb-1")}>
         <SwitchRow
           label="Spelling suggestions"
-          hint="While you type"
+          hint={works ? "While you type" : "On every website"}
           checked={spelling}
           onChange={setCandidates}
         />
         <RewritesRow on={rewrites ?? true} onChange={setRewrites} />
-        {host && (rewrites ?? true) && <StyleRow host={host} pro={pro} />}
+        {host && pro && (rewrites ?? true) && <StyleRow host={host} />}
       </div>
 
       {!pro && (
@@ -156,7 +156,7 @@ function SiteRow({
               value={v}
               disabled={!ready}
               className="gap-1.5 rounded-[7px] px-2.5 py-1 text-[12.5px] disabled:pointer-events-none disabled:opacity-50 [&>[data-tabs-label]]:text-foreground"
-              indicatorClassName="rounded-[7px] bg-background shadow-[0_1px_2px_rgb(0_0_0/0.12),0_0_0_0.5px_rgb(0_0_0/0.06)] dark:bg-secondary"
+              indicatorClassName="rounded-[7px] bg-background shadow-[0_1px_2px_rgb(0_0_0/0.12),0_0_0_0.5px_rgb(0_0_0/0.06)] dark:bg-white/[0.13] dark:shadow-[inset_0_0_0_1px_rgb(255_255_255/0.07),0_1px_2px_rgb(0_0_0/0.4)]"
             >
               <span
                 aria-hidden
@@ -239,8 +239,8 @@ function RewritesRow({ on, onChange }: { on: boolean; onChange: (on: boolean) =>
 
 const SAME = "__same";
 
-/** Pro: the Style rewrites use on this site. Free: a way to find out. */
-function StyleRow({ host, pro }: { host: string; pro: boolean }) {
+/** Pro: the Style rewrites use on this site. */
+function StyleRow({ host }: { host: string }) {
   const [styles] = useStored(settings.styles);
   const [defaultId] = useStored(settings.defaultStyleId);
   const [siteStyles, setSiteStyles] = useStored(settings.siteStyles);
@@ -248,23 +248,6 @@ function StyleRow({ host, pro }: { host: string; pro: boolean }) {
 
   const fallback = styles.find((s) => s.id === defaultId) ?? styles[0];
   const sameLabel = `Same as elsewhere`;
-
-  if (!pro) {
-    return (
-      <Row
-        label={
-          <>
-            Style here <ProBadge />
-          </>
-        }
-        hint={<span className="truncate">A Style just for {host}</span>}
-      >
-        <Button size="sm" variant="outline" className="rounded-md" onClick={() => openSettings("/pro")}>
-          Unlock
-        </Button>
-      </Row>
-    );
-  }
 
   const current = styles.some((s) => s.id === siteStyles[host]) ? siteStyles[host]! : SAME;
   const items = {

@@ -75,14 +75,14 @@ function ModelGroup() {
             <TabsTrigger
               value="chatgpt"
               className="px-3 text-[13px] [&>[data-tabs-label]]:text-foreground"
-              indicatorClassName="bg-background shadow-[0_1px_2px_rgb(0_0_0/0.12),0_0_0_0.5px_rgb(0_0_0/0.06)] dark:bg-secondary"
+              indicatorClassName="bg-background shadow-[0_1px_2px_rgb(0_0_0/0.12),0_0_0_0.5px_rgb(0_0_0/0.06)] dark:bg-white/[0.13] dark:shadow-[inset_0_0_0_1px_rgb(255_255_255/0.07),0_1px_2px_rgb(0_0_0/0.4)]"
             >
               ChatGPT
             </TabsTrigger>
             <TabsTrigger
               value="openrouter"
               className="px-3 text-[13px] [&>[data-tabs-label]]:text-foreground"
-              indicatorClassName="bg-background shadow-[0_1px_2px_rgb(0_0_0/0.12),0_0_0_0.5px_rgb(0_0_0/0.06)] dark:bg-secondary"
+              indicatorClassName="bg-background shadow-[0_1px_2px_rgb(0_0_0/0.12),0_0_0_0.5px_rgb(0_0_0/0.06)] dark:bg-white/[0.13] dark:shadow-[inset_0_0_0_1px_rgb(255_255_255/0.07),0_1px_2px_rgb(0_0_0/0.4)]"
             >
               OpenRouter
             </TabsTrigger>
@@ -236,7 +236,7 @@ function DisplayGroup() {
                 key={m.value}
                 value={m.value}
                 className="px-3 text-[13px] [&>[data-tabs-label]]:text-foreground"
-                indicatorClassName="bg-background shadow-[0_1px_2px_rgb(0_0_0/0.12),0_0_0_0.5px_rgb(0_0_0/0.06)] dark:bg-secondary"
+                indicatorClassName="bg-background shadow-[0_1px_2px_rgb(0_0_0/0.12),0_0_0_0.5px_rgb(0_0_0/0.06)] dark:bg-white/[0.13] dark:shadow-[inset_0_0_0_1px_rgb(255_255_255/0.07),0_1px_2px_rgb(0_0_0/0.4)]"
               >
                 {m.label}
               </TabsTrigger>
@@ -298,7 +298,7 @@ function StyleGroup() {
       action={
         <Link
           to="/styles"
-          className="shrink-0 rounded-sm text-[13px] font-medium text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring dark:text-[oklch(0.78_0.12_256)]"
+          className="shrink-0 self-start rounded-sm text-[13px] leading-5 font-medium text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring dark:text-[oklch(0.78_0.12_256)]"
         >
           Edit Styles
         </Link>

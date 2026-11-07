@@ -96,7 +96,8 @@ export function WordsPage() {
           className="h-10 min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-muted-foreground"
         />
         <KeyCaps hotkey="Enter" className={cn("transition-opacity duration-150", draft.trim() ? "opacity-100" : "opacity-0")} />
-        <Button type="submit" disabled={!draft.trim()}>
+        {/* Empty, it waits in neutral rather than as a dimmed blue. */}
+        <Button type="submit" variant={draft.trim() ? "default" : "secondary"} disabled={!draft.trim()}>
           Add word
         </Button>
       </form>
@@ -192,7 +193,7 @@ function EmptyWords() {
       </div>
       <div className="flex max-w-[42ch] flex-col gap-1">
         <h2 className="text-[15px] font-semibold">No words yet</h2>
-        <p className="text-[14px] leading-[1.55] text-muted-foreground">
+        <p className="text-[14px] leading-[1.55] text-balance text-muted-foreground">
           While typing, press Esc twice on a word the Island keeps correcting and it offers to learn it. Or add one
           above.
         </p>

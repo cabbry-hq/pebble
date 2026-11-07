@@ -1,28 +1,17 @@
-import {
-  IconArrowBackUp,
-  IconPlayerPause,
-  IconPlus,
-  IconStar,
-  IconStarFilled,
-  IconTrash,
-  IconWorld,
-  IconX,
-} from "@tabler/icons-react";
+import { IconPlayerPause, IconPlus, IconStarFilled } from "@tabler/icons-react";
 import { getRouteApi } from "@tanstack/react-router";
-import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
-import { LockedNote, ProBadge, useUpgrade } from "@/components/pro";
+import { useEffect, useRef, useState } from "react";
+import { ProBadge, useUpgrade } from "@/components/pro";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
 import { KeyCaps } from "@/lib/keys";
 import { FREE_LIMITS, usePro } from "@/lib/pro";
 import { KIND_VOICE } from "@/lib/site-kinds";
 import * as settings from "@/lib/storage";
-import { STYLE_NAME_MAX } from "@/lib/style-name";
 import { updateStored, useStored } from "@/lib/use-stored";
 import { cn } from "@/lib/utils";
-import { Group, PageHeader, PANEL, Row } from "../layout";
+import { PageHeader } from "../layout";
+import { HOST, SiteStyles } from "./site-styles";
+import { StyleEditor } from "./style-editor";
 
 const route = getRouteApi("/styles");
 
@@ -68,8 +57,6 @@ const unusedName = (name: string, all: settings.Style[]) => {
   for (let n = 2; taken.has(next.toLowerCase()); n++) next = `${name} ${n}`;
   return next;
 };
-/** Typing pauses this long before a Style is saved. */
-const SAVE_AFTER_MS = 300;
 
 export function StylesPage() {
   const { site, kind, prompt: offered } = route.useSearch();
@@ -254,260 +241,5 @@ export function StylesPage() {
 
       <SiteStyles styles={all} focusSite={site} prefill={kind ? undefined : site} />
     </>
-  );
-}
-
-function StyleEditor({
-  style,
-  isDefault,
-  canDelete,
-  locked,
-  onChange,
-  onMakeDefault,
-  onDelete,
-  onUseInstead,
-}: {
-  style: settings.Style;
-  isDefault: boolean;
-  canDelete: boolean;
-  /** Free, past the limit: rewrites don't use it, and it can't be the default. */
-  locked: boolean;
-  onChange: (patch: Partial<settings.Style>) => void;
-  onMakeDefault: () => void;
-  onDelete: () => void;
-  onUseInstead: () => void;
-}) {
-  const [draft, setDraft] = useState<settings.Style | null>(null);
-  const timer = useRef<number | undefined>(undefined);
-  const value = draft ?? style;
-  const save = (next: settings.Style) => {
-    setDraft(next);
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => {
-      onChange({ name: next.name, prompt: next.prompt });
-      setDraft(null);
-    }, SAVE_AFTER_MS);
-  };
-  // Leaving the page (or this Style) mid-pause still saves.
-  const flush = useEffectEvent(() => {
-    window.clearTimeout(timer.current);
-    if (draft) onChange({ name: draft.name, prompt: draft.prompt });
-  });
-  useEffect(() => () => flush(), []);
-  const isOriginal = style.id === settings.DEFAULT_STYLE_ID;
-
-  return (
-    <div id="style-editor" className={PANEL}>
-      {/* The name is the card's title, edited in place; what the Style is to you sits beside it. */}
-      <div className="flex items-center gap-2 py-2 pr-2 pl-2">
-        <input
-          aria-label="Style name"
-          value={value.name}
-          maxLength={STYLE_NAME_MAX}
-          placeholder="Name this Style"
-          spellCheck={false}
-          onChange={(e) => save({ ...value, name: e.target.value })}
-          className={cn(
-            "h-9 min-w-0 flex-1 rounded-md bg-transparent px-2 text-[15px] font-semibold tracking-[-0.01em] outline-none",
-            "transition-[background-color] duration-150 placeholder:font-normal placeholder:text-muted-foreground",
-            "hover:bg-foreground/[0.035] focus-visible:bg-foreground/[0.035] focus-visible:ring-2 focus-visible:ring-ring",
-          )}
-        />
-        {isDefault ? (
-          <span className="flex h-7 shrink-0 items-center gap-1 rounded-full bg-primary/[0.09] px-2.5 text-[12px] font-medium text-primary dark:bg-primary/[0.18] dark:text-[oklch(0.8_0.11_256)]">
-            <IconStarFilled className="size-3" /> Your default
-          </span>
-        ) : (
-          !locked && (
-            <Button variant="outline" size="sm" onClick={onMakeDefault}>
-              <IconStar data-icon="inline-start" /> Make default
-            </Button>
-          )
-        )}
-        {canDelete && !isDefault && (
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={`Delete ${value.name || "this Style"}`}
-            className="text-muted-foreground hover:text-destructive"
-            onClick={onDelete}
-          >
-            <IconTrash />
-          </Button>
-        )}
-      </div>
-      {locked && (
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 bg-muted/55 px-4 py-2.5 text-[12.5px] text-muted-foreground dark:bg-foreground/[0.025]">
-          <IconPlayerPause className="size-3.5 shrink-0" stroke={2} />
-          <span>Paused on free, so rewrites don&apos;t use it.</span>
-          <button
-            type="button"
-            onClick={onUseInstead}
-            className="rounded-sm font-medium text-primary underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring dark:text-[oklch(0.78_0.12_256)]"
-          >
-            Use it instead of another
-          </button>
-        </div>
-      )}
-      <Textarea
-        aria-label={`Directions for ${value.name || "this Style"}`}
-        value={value.prompt}
-        placeholder="For example: Fix grammar. Keep it short and friendly."
-        onChange={(e) => save({ ...value, prompt: e.target.value })}
-        className={cn(
-          "min-h-[200px] resize-none rounded-none border-0 bg-transparent px-4 py-3.5 text-[14px] leading-6 shadow-none",
-          "focus-visible:ring-0 dark:bg-transparent",
-        )}
-      />
-      <div className="flex min-h-10 items-center justify-between gap-3 px-4 py-1.5 text-[12px] text-muted-foreground">
-        <span className="min-w-0 text-pretty">
-          <span aria-live="polite" className="text-foreground/70">
-            {draft ? "Saving…" : "Saved"}
-          </span>
-          <span className="hidden sm:inline"> · An instruction you type in the Composer is added on top.</span>
-        </span>
-        {isOriginal && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="-mr-2.5 shrink-0"
-            disabled={value.prompt === settings.DEFAULT_SYSTEM_PROMPT}
-            onClick={() => save({ ...value, prompt: settings.DEFAULT_SYSTEM_PROMPT })}
-          >
-            <IconArrowBackUp data-icon="inline-start" /> Reset
-          </Button>
-        )}
-      </div>
-    </div>
-  );
-}
-
-const HOST = /^(?=.{1,253}$)([a-z0-9-]+\.)+[a-z]{2,}$/;
-
-/** Pro: a site's own Style, used in place of the default there. */
-function SiteStyles({
-  styles,
-  focusSite,
-  prefill,
-}: {
-  styles: settings.Style[];
-  focusSite?: string;
-  prefill?: string;
-}) {
-  const [map, setMap] = useStored(settings.siteStyles);
-  const [fallbackId] = useStored(settings.defaultStyleId);
-  const pro = usePro();
-  // A site to set up goes in the box, unless it already has its row.
-  const [draft, setDraft] = useState("");
-  const seeded = useRef(false);
-  useEffect(() => {
-    if (seeded.current || !map || !prefill) return;
-    seeded.current = true;
-    if (!(prefill in map)) setDraft(prefill);
-  }, [map, prefill]);
-  const [error, setError] = useState<string | null>(null);
-  const inputId = useId();
-  const entries = Object.entries(map ?? {});
-  const items = Object.fromEntries(styles.map((s) => [s.id, s.name || "Untitled"]));
-
-  const addSite = () => {
-    const host = draft
-      .trim()
-      .toLowerCase()
-      .replace(/^https?:\/\//, "")
-      .replace(/\/.*$/, "");
-    if (!HOST.test(host)) return setError("Type a site like app.slack.com");
-    const pick = styles.find((s) => s.id !== fallbackId) ?? styles[0];
-    if (pick) setMap({ ...map, [host]: map?.[host] ?? pick.id });
-    setDraft("");
-    setError(null);
-  };
-
-  return (
-    <Group
-      title="Styles per site"
-      description="On these sites, rewrites follow their own Style instead of your default."
-    >
-      {pro === false ? (
-        <LockedNote feature="site-styles">
-          Pick a Style for any site you write on, and rewrites there use it without switching.
-        </LockedNote>
-      ) : (
-        <>
-          {entries.map(([host, id]) => (
-            <Row
-              key={host}
-              label={
-                <span className="flex min-w-0 items-center gap-2.5 font-normal">
-                  <IconWorld aria-hidden className="size-4 shrink-0 text-muted-foreground" stroke={1.75} />
-                  <span className="truncate">{host}</span>
-                </span>
-              }
-              highlighted={host === focusSite}
-            >
-              <span className="flex items-center gap-1">
-                <Select
-                  value={styles.some((s) => s.id === id) ? id : (fallbackId ?? "")}
-                  onValueChange={(v) => v && setMap({ ...map, [host]: v })}
-                  items={items}
-                >
-                  <SelectTrigger className="w-[180px]" aria-label={`Style on ${host}`}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {styles.map((s) => (
-                      <SelectItem key={s.id} value={s.id}>
-                        {s.name || "Untitled"}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={`Stop using a Style on ${host}`}
-                  className="text-muted-foreground hover:text-foreground"
-                  onClick={() => {
-                    const next = { ...map };
-                    delete next[host];
-                    setMap(next);
-                  }}
-                >
-                  <IconX />
-                </Button>
-              </span>
-            </Row>
-          ))}
-          <form
-            className="flex items-center gap-2 px-4 py-2.5"
-            onSubmit={(e) => {
-              e.preventDefault();
-              addSite();
-            }}
-          >
-            <label htmlFor={inputId} className="sr-only">
-              Site
-            </label>
-            <Input
-              id={inputId}
-              value={draft}
-              placeholder="Add a site, like app.slack.com"
-              spellCheck={false}
-              autoComplete="off"
-              aria-invalid={!!error}
-              onChange={(e) => {
-                setDraft(e.target.value);
-                setError(null);
-              }}
-              className="flex-1"
-            />
-            <Button type="submit" variant="outline" disabled={!draft.trim()}>
-              Add site
-            </Button>
-          </form>
-          {error && <p className="px-4 pb-3 text-[12.5px] text-destructive">{error}</p>}
-        </>
-      )}
-    </Group>
   );
 }

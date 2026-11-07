@@ -12,7 +12,7 @@ A card is one flat surface. Its content sits directly on it, grouped by spacing 
 
 A file holds at most 400 lines, so it stays one concern an agent can read whole. Split by what the code is (a view, a hook, a store, a group of e2e steps), each part in its own file beside the others, with the entry point re-exporting what callers already import. oxlint's `max-lines` enforces this in `pnpm check`.
 
-Files that were longer before the limit are listed in `.oxlintrc.json`. Working in one, move the part you touch out into its own file; once the file fits, take it off the list in the same commit.
+The one exception is code copied in as it ships (the beui Motion components in `src/components/motion/`), listed in `.oxlintrc.json` so it stays comparable with its source.
 
 ## Checks
 

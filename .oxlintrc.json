@@ -57,16 +57,9 @@
   },
   "overrides": [
     {
-      // Over 400 lines before the limit came in. Each shrinks as it's worked
-      // on and leaves this list once it fits; nothing new joins it.
-      "files": [
-        "e2e/run.mjs",
-        "src/components/island/tips.tsx",
-        "src/components/motion/loader.tsx",
-        "src/components/motion/tabs.tsx",
-        "src/entrypoints/onboarding/App.tsx",
-        "src/entrypoints/options/pages/styles.tsx"
-      ],
+      // Motion components copied in from beui, kept as they ship so updates
+      // can be compared with the original. Nothing else joins this list.
+      "files": ["src/components/motion/loader.tsx", "src/components/motion/tabs.tsx"],
       "rules": { "eslint/max-lines": "off" }
     },
     {

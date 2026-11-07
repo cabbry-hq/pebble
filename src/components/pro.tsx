@@ -176,13 +176,10 @@ export function FeatureList({
   features = PRO_FEATURES,
   heading,
   className,
-  action,
 }: {
   features?: typeof PRO_FEATURES;
   heading?: string;
   className?: string;
-  /** Something to do with a feature, at the row's end. */
-  action?: (id: ProFeature) => ReactNode;
 }) {
   return (
     <div className={cn("flex flex-col gap-2", className)}>
@@ -197,7 +194,6 @@ export function FeatureList({
               <span className="text-[13.5px] font-medium">{title}</span>
               <span className="text-[12.5px] leading-[1.45] text-muted-foreground">{body}</span>
             </span>
-            {action && <span className="ml-auto shrink-0 self-center">{action(id)}</span>}
           </li>
         ))}
       </ul>

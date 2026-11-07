@@ -61,7 +61,7 @@ function ModelGroup() {
           ) : (
             <span className="inline-flex items-center gap-1.5 text-foreground/80">
               <IconAlertCircle aria-hidden className="size-4 text-amber-600 dark:text-amber-400" stroke={2} />
-              {status.reason} to start.
+              Not connected yet.
             </span>
           )
         ) : (

@@ -145,7 +145,7 @@ function HotkeyRow({ id, name, hotkey, isDefault }: { id: AppHotkeyId; name: str
             else recorder.startRecording();
           }}
           className={cn(
-            "flex h-8 items-center justify-center rounded-lg px-1 text-[13px] ring-1 ring-foreground/10 outline-none",
+            "flex h-8 items-center justify-center rounded-lg px-1 text-[13px] ring-1 ring-transparent outline-none hover:ring-foreground/10",
             "transition-[background-color,box-shadow] duration-150 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring",
             recorder.isRecording && "bg-primary/10 ring-2 ring-primary dark:bg-primary/20",
           )}

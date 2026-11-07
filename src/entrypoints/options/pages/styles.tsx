@@ -1,4 +1,4 @@
-import { IconArrowBackUp, IconPlus, IconStar, IconTrash, IconX } from "@tabler/icons-react";
+import { IconArrowBackUp, IconCheck, IconPlus, IconStar, IconTrash, IconX } from "@tabler/icons-react";
 import { getRouteApi } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState } from "react";
 import { LockedNote, ProBadge, useUpgrade } from "@/components/pro";
@@ -284,7 +284,14 @@ function StyleEditor({
           )}
         />
         <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-2 text-[12px] text-muted-foreground">
-          <span aria-live="polite">{draft ? "Saving…" : "Saved"}</span>
+          <span className="flex items-center gap-3">
+            <span aria-live="polite">{draft ? "Saving…" : "Saved"}</span>
+            {isDefault && (
+              <span className="flex items-center gap-1 text-foreground/70">
+                <IconCheck className="size-3.5" stroke={2} /> Your default
+              </span>
+            )}
+          </span>
           <span className="flex items-center gap-1">
             {isOriginal && (
               <Button
@@ -296,10 +303,7 @@ function StyleEditor({
                 <IconArrowBackUp data-icon="inline-start" /> Reset
               </Button>
             )}
-            {isDefault ? (
-              // Already the default: a fact, not a greyed-out button.
-              <span className="flex h-7 items-center px-2.5 text-sm text-muted-foreground">Your default</span>
-            ) : (
+            {!isDefault && (
               <Button variant="ghost" size="sm" onClick={onMakeDefault}>
                 <IconStar data-icon="inline-start" /> Make default
               </Button>

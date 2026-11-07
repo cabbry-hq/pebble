@@ -557,10 +557,10 @@ function CandidatesView({
       // A Snippet shows its name, then the start of what it types.
       return (
         <span className="flex items-baseline gap-1.5 leading-none">
-          <span className={cn("tabular-nums text-[11px] leading-none", onBlue ? "text-white/85" : "text-muted-foreground")}>
+          <span className={cn("tabular-nums text-[11px] leading-none", onBlue ? "text-white" : "text-muted-foreground")}>
             {i + 1}
           </span>
-          <span className={cn("text-[13px] leading-none font-medium", onBlue ? "text-white/80" : "text-muted-foreground")}>
+          <span className={cn("text-[13px] leading-none font-medium", onBlue ? "text-white" : "text-muted-foreground")}>
             ;{c.trigger}
           </span>
           <span className="text-[15px] leading-none">{preview(c.word)}</span>
@@ -571,13 +571,13 @@ function CandidatesView({
     // One line box for both, so the number sits on the word's baseline.
     return (
       <span className="flex items-baseline gap-1.5 leading-none">
-        <span className={cn("tabular-nums text-[11px] leading-none", onBlue ? "text-white/85" : "text-muted-foreground")}>
+        <span className={cn("tabular-nums text-[11px] leading-none", onBlue ? "text-white" : "text-muted-foreground")}>
           {i + 1}
         </span>
         <span className="text-[16px] leading-none">
           {completion ? (
             <>
-              <span className={onBlue ? "text-white/70" : "text-muted-foreground"}>
+              <span className={onBlue ? "text-white" : "text-muted-foreground"}>
                 {c.word.slice(0, typed.length)}
               </span>
               {c.word.slice(typed.length)}
@@ -923,13 +923,16 @@ function ComposerView({
           <StyleChip name={style.name} cycles={styles.length > 1} onClick={() => onCycleStyle(1)} />
         )}
         <span className="flex items-center gap-1.5 ml-auto">
-          <KeyCaps hotkey="Enter" /> send
-          <KeyCaps hotkey="Escape" className="ml-1.5" /> {state.refining ? "back" : "close"}
+          <KeyCaps hotkey="Enter" capClassName={CAP} /> send
+          <KeyCaps hotkey="Escape" className="ml-1.5" capClassName={CAP} /> {state.refining ? "back" : "close"}
         </span>
       </div>
     </div>
   );
 }
+
+/** The Composer's keycaps: flat, so they sit in the footer rather than on it. */
+const CAP = "h-[18px] min-w-[18px] border-0 bg-foreground/[0.07] shadow-none dark:bg-white/[0.1]";
 
 /**
  * The Style this request uses. Tab (or a click) moves to the next; the name
@@ -948,7 +951,7 @@ function StyleChip({ name, cycles, onClick }: { name: string; cycles: boolean; o
       data-style={name}
       className={cn(
         "flex min-w-0 items-center gap-1.5 rounded-md py-0.5 text-foreground/75 outline-none transition-[color,background-color] duration-150 enabled:hover:bg-foreground/[0.08] enabled:hover:text-foreground",
-        cycles ? "-ml-0.5 bg-foreground/[0.05] px-1.5" : "-ml-1 px-1",
+        cycles ? "bg-foreground/[0.05] px-1.5" : "-ml-1 px-1",
       )}
     >
       <IconPalette className="size-3.5 shrink-0 opacity-80" stroke={1.75} />
@@ -966,7 +969,7 @@ function StyleChip({ name, cycles, onClick }: { name: string; cycles: boolean; o
           </motion.span>
         </AnimatePresence>
       </span>
-      {cycles && <KeyCaps hotkey="Tab" className="ml-0.5" capClassName="h-[18px] min-w-[18px] border-0 bg-foreground/[0.07] shadow-none dark:bg-white/[0.1]" />}
+      {cycles && <KeyCaps hotkey="Tab" className="ml-0.5" capClassName={CAP} />}
     </button>
   );
 }
@@ -1084,7 +1087,7 @@ function RewritesView({
                       className={cn(
                         "w-3 tabular-nums text-[12px] shrink-0",
                         TEXT_FADE,
-                        active ? "font-medium text-foreground" : "text-muted-foreground/70",
+                        active ? "font-medium text-foreground" : "text-muted-foreground",
                       )}
                     >
                       {applied === i ? (

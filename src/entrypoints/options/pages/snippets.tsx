@@ -205,7 +205,7 @@ function SnippetRow({
         rows={2}
         placeholder="What it types"
         onChange={(e) => save({ ...value, text: e.target.value })}
-        className="min-h-9 flex-1 resize-y py-[7px] text-[13.5px] leading-5"
+        className="min-h-9 flex-1 resize-none [field-sizing:content] py-[7px] text-[13.5px] leading-5"
       />
       <Button
         variant="ghost"

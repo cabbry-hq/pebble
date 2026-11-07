@@ -49,7 +49,7 @@ export function Scene({
               )}
             >
               <span
-                className="text-[11px] text-muted-foreground/75 tabular-nums"
+                className="text-[11px] text-muted-foreground tabular-nums"
               >
                 {i + 1}
               </span>

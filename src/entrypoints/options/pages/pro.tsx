@@ -1,7 +1,7 @@
 import { IconChevronRight, IconPalette, IconWorld } from "@tabler/icons-react";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { BuyButtons, FeatureList, ProHero } from "@/components/pro";
+import { BuyButtons, FeatureList, PRO_FEATURES, ProHero } from "@/components/pro";
 import { Button } from "@/components/ui/button";
 import { request } from "@/lib/messages";
 import { PRICE, PRO_PITCH, type ProFeature, usePro } from "@/lib/pro";
@@ -51,9 +51,17 @@ export function ProPage() {
       )}
       <section className="flex flex-col gap-3">
         <h2 className="text-[14px] font-semibold tracking-[-0.01em]">{pro ? "Included with Pro" : "What Pro adds"}</h2>
-        <div className={cn(PANEL, pro ? "px-4 py-4" : "px-6 py-5")}>
-          <FeatureList action={pro ? (id) => <SetUp feature={id} /> : undefined} />
-        </div>
+        {pro ? (
+          <div className={PANEL}>
+            {PRO_FEATURES.map((f) => (
+              <OwnedFeature key={f.id} feature={f} />
+            ))}
+          </div>
+        ) : (
+          <div className={cn(PANEL, "px-6 py-5")}>
+            <FeatureList />
+          </div>
+        )}
       </section>
 
       {!pro && (
@@ -103,8 +111,8 @@ const SET_UP: Record<ProFeature, "/styles" | "/snippets" | "/languages" | "/back
   sync: "/backup",
 };
 
-/** Where a feature stands for an owner: what's in use, or "Set up" if it's new. */
-function SetUp({ feature }: { feature: ProFeature }) {
+/** A feature an owner has: what it is, what's in use, and the way to it. */
+function OwnedFeature({ feature: { id: feature, icon: FeatureIcon, title, body } }: { feature: (typeof PRO_FEATURES)[number] }) {
   const [styles] = useStored(settings.styles);
   const [sites] = useStored(settings.siteStyles);
   const [snippets] = useStored(settings.snippets);
@@ -121,10 +129,19 @@ function SetUp({ feature }: { feature: ProFeature }) {
   return (
     <Link
       to={SET_UP[feature]}
-      className="flex items-center gap-0.5 rounded-sm text-[13px] font-medium text-muted-foreground tabular-nums outline-none transition-[color] duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+      className="group flex items-center gap-3 px-4 py-3 outline-none transition-[background-color] duration-150 hover:bg-foreground/[0.025] focus-visible:bg-foreground/[0.035] dark:hover:bg-white/[0.03]"
     >
-      {label}
-      <IconChevronRight className="size-3.5" stroke={2} />
+      <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-primary/[0.08] text-primary dark:bg-primary/[0.16] dark:text-[oklch(0.78_0.12_256)]">
+        <FeatureIcon className="size-4" stroke={1.75} />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="text-[13.5px] font-medium">{title}</span>
+        <span className="text-[12.5px] leading-[1.45] text-muted-foreground">{body}</span>
+      </span>
+      <span className="flex shrink-0 items-center gap-0.5 text-[13px] text-muted-foreground tabular-nums transition-[color] duration-150 group-hover:text-foreground">
+        {label}
+        <IconChevronRight className="size-3.5" stroke={2} />
+      </span>
     </Link>
   );
 }

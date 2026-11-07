@@ -287,3 +287,45 @@ export function fixture(view: ViewName, data: Dataset): IslandState {
       return { kind: "hidden" };
   }
 }
+
+type StyleChoice = { id: string; name: string };
+const style = (id: string, name: string): StyleChoice => ({ id, name });
+
+/**
+ * The Composer's Styles, as use-island hands them over (an empty name already
+ * reads "Untitled" there). The Styles page caps a name at 32 characters; a
+ * backup or another device's sync accepts 64 (backup.ts) and up to 200 Styles.
+ */
+export function styleFixture(data: Dataset): { styles: StyleChoice[]; styleId: string | undefined } {
+  switch (data) {
+    case "demo":
+      return { styles: [style("default", "Default"), style("pro", "Professional")], styleId: "pro" };
+    case "worst": {
+      const styles = [
+        style("default", "Default"),
+        // The Styles page's longest, selected: the chip's widest.
+        style("board", "For the board: formal, no jargon"),
+        // Arrived by sync, at backup.ts's 64.
+        style("synced", "Formal English for the Manchester client, British spelling"),
+        style("auto", "Fix grammar and make it warm"),
+        style("de", "Geschäftskorrespondenzvorlagen"),
+        style("ar", "رسمي للعملاء"),
+        style("bn", "আনুষ্ঠানিক"),
+        style("fox", "🦊 Playful"),
+        style("tldr", "TL;DR"),
+        // A name of only spaces passes the "Untitled" fallback.
+        style("blank", "   "),
+        // Copied, not yet renamed.
+        style("pro", "Professional"),
+        style("pro2", "Professional"),
+      ];
+      // A Pro writer with many: past the menu's room on a short screen.
+      for (let i = 1; i <= 28; i++) styles.push(style(`client-${i}`, `Client ${i}`));
+      return { styles, styleId: "board" };
+    }
+    case "empty":
+      return { styles: [], styleId: undefined };
+    case "one":
+      return { styles: [style("default", "Default")], styleId: "default" };
+  }
+}

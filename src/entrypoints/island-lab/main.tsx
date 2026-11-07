@@ -4,7 +4,7 @@ import ReactDOM from "react-dom/client";
 import { Island } from "@/components/island/Island";
 import { TipCard, UpgradeCard } from "@/components/island/tips";
 import type { IslandController } from "@/components/island/use-island";
-import { DATASETS, fixture, TIP_VIEWS, tipFixture, VIEWS, type Dataset, type ViewName } from "./fixtures";
+import { DATASETS, fixture, styleFixture, TIP_VIEWS, tipFixture, VIEWS, type Dataset, type ViewName } from "./fixtures";
 // Dev-only (dropped from production builds in wxt.config.ts): the real Island,
 // in a shadow root like on a site, fed fixture states behind a Demo / Worst
 // case toggle. Open chrome-extension://<id>/island-lab.html in a dev build.
@@ -60,6 +60,8 @@ function Lab() {
   }, []);
 
   const state = fixture(p.view, p.data);
+  const { styles, styleId: firstStyle } = styleFixture(p.data);
+  const [styleId, setStyleId] = useState(firstStyle);
   const controller: IslandController = {
     state,
     anchor: () => {
@@ -77,10 +79,16 @@ function Lab() {
     noKeys: false,
     preferAbove: false,
     history: [],
-    styles: [],
-    styleId: undefined,
-    cycleStyle() {},
-    setStyle() {},
+    styles,
+    styleId,
+    cycleStyle(delta) {
+      const at = Math.max(
+        0,
+        styles.findIndex((st) => st.id === styleId),
+      );
+      setStyleId(styles[(at + delta + styles.length) % styles.length]?.id);
+    },
+    setStyle: setStyleId,
     styleMenu() {},
     openStyles() {},
     next() {},

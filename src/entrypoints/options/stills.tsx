@@ -3,7 +3,7 @@
  * each setting shows where it takes effect. Drawn in HTML so they follow the
  * theme, and fed the same diff the Island uses to mark changed words.
  */
-import { IconArrowRight, IconCheck, IconClipboardCheck } from "@tabler/icons-react";
+import { IconArrowRight, IconClipboardCheck, IconCopy, IconCursorText, IconReplace } from "@tabler/icons-react";
 import { motion, useReducedMotion } from "motion/react";
 import { useMemo, type ReactNode } from "react";
 import { diffWords } from "@/lib/diff";
@@ -13,8 +13,8 @@ import { cn } from "@/lib/utils";
 const TYPED = "i relly want to go their tommorow";
 const REWRITES = ["I really want to go there tomorrow.", "I'd really like to go there tomorrow."];
 
-/** The Island's rewrites, in miniature. `applied` ticks the one already used. */
-function MiniIsland({ highlight, applied }: { highlight: boolean; applied?: boolean }) {
+/** The Island's rewrites, in miniature. */
+function MiniIsland({ highlight }: { highlight: boolean }) {
   return (
     <div className="w-full rounded-[18px] bg-popover p-1 shadow-[0_10px_28px_-10px_rgb(0_0_0/0.28),0_2px_6px_-2px_rgb(0_0_0/0.1)] ring-1 ring-foreground/[0.08] dark:ring-foreground/[0.12]">
       {REWRITES.map((text, i) => (
@@ -26,7 +26,7 @@ function MiniIsland({ highlight, applied }: { highlight: boolean; applied?: bool
           )}
         >
           <span className={cn("w-2.5 shrink-0 text-[11px] tabular-nums", i === 0 ? "font-medium text-foreground" : "text-muted-foreground")}>
-            {applied && i === 0 ? <IconCheck className="inline size-3 text-primary" stroke={2.5} /> : i + 1}
+            {i + 1}
           </span>
           <span className="min-w-0">{highlight ? <Marked text={text} /> : text}</span>
         </div>
@@ -128,26 +128,23 @@ export function ModeStill({ mode, highlight }: { mode: WritingMode; highlight: b
   );
 }
 
-/** After using a rewrite: the Island still open beside the text, or gone. */
-export function CloseStill({ highlight }: { highlight: boolean }) {
+/** The end of a hovered rewrite, zoomed in: its Replace, Insert and Copy buttons. */
+export function RowButtonsStill() {
   return (
-    <div className="mx-auto grid max-w-[560px] items-start gap-6 sm:grid-cols-2">
-      <Figure caption="Off: the rewrites stay open, so you can try another in its place">
-        <div className="flex w-full flex-col gap-2">
-          <MiniField>{REWRITES[0]}</MiniField>
-          <MiniIsland highlight={highlight} applied />
-        </div>
-      </Figure>
-      <Figure caption="On: they close as soon as you use one">
-        <div className="flex w-full flex-col gap-2">
-          <MiniField>
-            {REWRITES[0]}
-            <Caret />
-          </MiniField>
-          {/* The space the Island took, left empty. */}
-          <div className="h-[72px] rounded-[18px] border border-dashed border-foreground/[0.12]" />
-        </div>
-      </Figure>
+    <div className="mx-auto w-fit max-w-full rounded-[24px] bg-popover p-1.5 shadow-[0_10px_28px_-10px_rgb(0_0_0/0.28),0_2px_6px_-2px_rgb(0_0_0/0.1)] ring-1 ring-foreground/[0.08] dark:ring-foreground/[0.12]">
+      <div className="flex items-center gap-3 rounded-[19px] bg-foreground/[0.06] py-2 ps-4 pe-2">
+        {/* The rewrite runs on off the picture's edge. */}
+        <span className="whitespace-nowrap text-[17px] text-foreground/80 [mask-image:linear-gradient(to_right,transparent,black_60%)] rtl:[mask-image:linear-gradient(to_left,transparent,black_60%)]">
+          go there tomorrow.
+        </span>
+        <span className="flex gap-1">
+          {[IconReplace, IconCursorText, IconCopy].map((Glyph, i) => (
+            <span key={i} className="grid size-11 place-items-center rounded-full text-muted-foreground">
+              <Glyph size={22} stroke={1.75} />
+            </span>
+          ))}
+        </span>
+      </div>
     </div>
   );
 }

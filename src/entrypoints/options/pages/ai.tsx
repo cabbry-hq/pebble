@@ -23,7 +23,7 @@ import * as settings from "@/lib/storage";
 import { useStored } from "@/lib/use-stored";
 import { cn } from "@/lib/utils";
 import { Group, PageHeader, PANEL, Row, Stage } from "../layout";
-import { CloseStill, ModeStill } from "../stills";
+import { ModeStill, RowButtonsStill } from "../stills";
 
 export function AiPage() {
   const [enabled] = useStored(settings.rewritesEnabled);
@@ -285,7 +285,6 @@ const CLOSE_AFTER: { mode: settings.WritingMode; label: string; icon: Icon }[] =
 
 function CloseAfterGroup() {
   const [closeAfter, setCloseAfter] = useStored(settings.closeRewritesAfter);
-  const [highlight] = useStored(settings.highlightChanges);
   const id = useId();
   const on = closeAfter ?? [];
   return (
@@ -294,7 +293,7 @@ function CloseAfterGroup() {
       description="For the Replace, Insert and Copy buttons on each rewrite. Enter, a number or a click on the rewrite always closes them, and so do Esc and a click outside."
     >
       <Stage>
-        <CloseStill highlight={highlight ?? true} />
+        <RowButtonsStill />
       </Stage>
       {CLOSE_AFTER.map(({ mode, label, icon }) => (
         <Row key={mode} htmlFor={`${id}-${mode}`} label={<ModeLabel icon={icon}>{label}</ModeLabel>}>

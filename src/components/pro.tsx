@@ -21,7 +21,7 @@ export const PRO_FEATURES: { id: ProFeature; icon: Icon; title: string; body: st
     id: "site-styles",
     icon: IconWorld,
     title: "Styles per site",
-    body: "Slack gets casual and LinkedIn gets polished, without switching.",
+    body: "Pick a Style for any site you write on: casual for chat, polished for email.",
   },
   {
     id: "styles",

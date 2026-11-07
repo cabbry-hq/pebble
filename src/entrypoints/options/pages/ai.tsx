@@ -1,4 +1,14 @@
-import { IconAlertCircle, IconCircleCheckFilled, IconExternalLink } from "@tabler/icons-react";
+import {
+  IconAlertCircle,
+  IconChevronRight,
+  IconCircleCheckFilled,
+  IconCopy,
+  IconExternalLink,
+  IconPalette,
+  IconReplace,
+  IconTextPlus,
+  type Icon,
+} from "@tabler/icons-react";
 import { useEffect, useId, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
@@ -9,10 +19,11 @@ import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAiStatus } from "@/lib/ai/use-ai-status";
 import { request } from "@/lib/messages";
-import { FREE_LIMITS, usePro } from "@/lib/pro";
 import * as settings from "@/lib/storage";
 import { useStored } from "@/lib/use-stored";
-import { Group, PageHeader, Row } from "../layout";
+import { cn } from "@/lib/utils";
+import { Group, PageHeader, PANEL, Row, Stage } from "../layout";
+import { CloseStill, ModeStill } from "../stills";
 
 export function AiPage() {
   const [enabled] = useStored(settings.rewritesEnabled);
@@ -35,7 +46,7 @@ export function AiPage() {
         </div>
       )}
       <ModelGroup />
-      <StyleGroup />
+      <StyleLink />
       <DisplayGroup />
       <CloseAfterGroup />
     </>
@@ -216,11 +227,21 @@ function OpenRouterRows() {
 
 // ---- Showing Rewrites ------------------------------------------------------------
 
-const WRITING_MODES: { value: settings.WritingMode; label: string; hint: string }[] = [
-  { value: "replace", label: "Replace", hint: "The rewrite takes the place of your text." },
-  { value: "insert", label: "Insert", hint: "The rewrite goes in at the caret; your text stays." },
-  { value: "copy", label: "Copy", hint: "The rewrite is copied to the clipboard; the page is left alone." },
+const WRITING_MODES: { value: settings.WritingMode; label: string; hint: string; icon: Icon }[] = [
+  { value: "replace", label: "Replace", hint: "The rewrite takes the place of your text.", icon: IconReplace },
+  { value: "insert", label: "Insert", hint: "The rewrite goes in at the caret; your text stays.", icon: IconTextPlus },
+  { value: "copy", label: "Copy", hint: "The rewrite is copied to the clipboard; the page is left alone.", icon: IconCopy },
 ];
+
+/** A row label with the writing mode's icon before it. */
+function ModeLabel({ icon: ModeIcon, children }: { icon: Icon; children: string }) {
+  return (
+    <span className="flex items-center gap-2.5">
+      <ModeIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" stroke={1.75} />
+      {children}
+    </span>
+  );
+}
 
 function DisplayGroup() {
   const [highlight, setHighlight] = useStored(settings.highlightChanges);
@@ -228,7 +249,10 @@ function DisplayGroup() {
   const id = useId();
   const current = WRITING_MODES.find((m) => m.value === (mode ?? "replace"))!;
   return (
-    <Group title="Using rewrites">
+    <Group title="Using rewrites" description="What happens when you pick a rewrite in the Island.">
+      <Stage>
+        <ModeStill mode={current.value} highlight={highlight ?? true} />
+      </Stage>
       <Row label="Writing mode" hint={current.hint}>
         <Tabs variant="segment" value={current.value} onValueChange={(v) => setMode(v as settings.WritingMode)}>
           <TabsList aria-label="Writing mode" className="bg-muted">
@@ -236,6 +260,7 @@ function DisplayGroup() {
               <TabsTrigger
                 key={m.value}
                 value={m.value}
+                icon={<m.icon className="size-3.5" stroke={1.75} />}
                 className="px-3 text-[13px] [&>[data-tabs-label]]:text-foreground"
                 indicatorClassName="bg-background shadow-[0_1px_2px_rgb(0_0_0/0.12),0_0_0_0.5px_rgb(0_0_0/0.06)] dark:bg-white/[0.13] dark:shadow-[inset_0_0_0_1px_rgb(255_255_255/0.07),0_1px_2px_rgb(0_0_0/0.4)]"
               >
@@ -252,23 +277,27 @@ function DisplayGroup() {
   );
 }
 
-const CLOSE_AFTER: { mode: settings.WritingMode; label: string }[] = [
-  { mode: "replace", label: "Replacing your text" },
-  { mode: "insert", label: "Inserting at the caret" },
-  { mode: "copy", label: "Copying" },
+const CLOSE_AFTER: { mode: settings.WritingMode; label: string; icon: Icon }[] = [
+  { mode: "replace", label: "Replacing your text", icon: IconReplace },
+  { mode: "insert", label: "Inserting at the caret", icon: IconTextPlus },
+  { mode: "copy", label: "Copying", icon: IconCopy },
 ];
 
 function CloseAfterGroup() {
   const [closeAfter, setCloseAfter] = useStored(settings.closeRewritesAfter);
+  const [highlight] = useStored(settings.highlightChanges);
   const id = useId();
   const on = closeAfter ?? [];
   return (
     <Group
       title="Close the rewrites after"
-      description="Left off, the rewrites stay open after you use one, so you can try another in its place. Esc or a click outside closes them."
+      description="For each way of using a rewrite. Esc or a click outside always closes them."
     >
-      {CLOSE_AFTER.map(({ mode, label }) => (
-        <Row key={mode} htmlFor={`${id}-${mode}`} label={label}>
+      <Stage>
+        <CloseStill highlight={highlight ?? true} />
+      </Stage>
+      {CLOSE_AFTER.map(({ mode, label, icon }) => (
+        <Row key={mode} htmlFor={`${id}-${mode}`} label={<ModeLabel icon={icon}>{label}</ModeLabel>}>
           <Switch
             id={`${id}-${mode}`}
             checked={on.includes(mode)}
@@ -282,45 +311,46 @@ function CloseAfterGroup() {
   );
 }
 
-// ---- System Prompt -------------------------------------------------------------
+// ---- Style ---------------------------------------------------------------------
 
-
-/** The Style rewrites use unless the Composer or a site picks another. */
-function StyleGroup() {
+/** The Style rewrites follow, as a way to the Styles page where it's chosen and edited. */
+function StyleLink() {
   const [styles] = useStored(settings.styles);
-  const [defaultId, setDefaultId] = useStored(settings.defaultStyleId);
-  const pro = usePro();
-  // Free: only the active Styles can be the default; rewrites don't use paused ones.
-  const all = pro === false ? (styles ?? []).slice(0, FREE_LIMITS.styles) : (styles ?? []);
-  const value = all.some((s) => s.id === defaultId) ? defaultId! : (all[0]?.id ?? "");
-  const items = Object.fromEntries(all.map((s) => [s.id, s.name || "Untitled"]));
+  const [defaultId] = useStored(settings.defaultStyleId);
+  const [siteMap] = useStored(settings.siteStyles);
+  if (!styles) return null;
+  const current = styles.find((s) => s.id === (defaultId ?? settings.DEFAULT_STYLE_ID)) ?? styles[0];
+  const sites = Object.keys(siteMap ?? {}).length;
   return (
-    <Group
-      title="Style"
-      description="Standing directions for every rewrite. An instruction you type in the Composer is added on top."
-      action={
-        <Link
-          to="/styles"
-          className="shrink-0 self-start rounded-sm text-[13px] leading-5 font-medium text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring dark:text-[oklch(0.78_0.12_256)]"
-        >
-          Edit Styles
-        </Link>
-      }
-    >
-      <Row label="Default Style" hint={all.find((s) => s.id === value)?.prompt.trim() || "No directions yet"}>
-        <Select value={value} onValueChange={(v) => v && setDefaultId(v)} items={items}>
-          <SelectTrigger className="w-[180px]" aria-label="Default Style">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {all.map((s) => (
-              <SelectItem key={s.id} value={s.id}>
-                {s.name || "Untitled"}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </Row>
-    </Group>
+    <section className="flex flex-col gap-3">
+      <h2 className="text-[14px] font-semibold tracking-[-0.01em]">Style</h2>
+      <Link
+        to="/styles"
+        className={cn(
+          PANEL,
+          "group/style flex-row items-center gap-3.5 divide-y-0 px-4 py-3.5 outline-none transition-[background-color] duration-150",
+          "hover:bg-foreground/[0.02] focus-visible:ring-2 focus-visible:ring-ring",
+        )}
+      >
+        <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-primary/[0.09] text-primary dark:bg-primary/[0.18] dark:text-[oklch(0.8_0.11_256)]">
+          <IconPalette className="size-[18px]" stroke={1.75} />
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="truncate text-[13.5px] font-medium">
+            Rewrites follow <span className="text-primary dark:text-[oklch(0.8_0.11_256)]">{current?.name || "Untitled"}</span>
+          </span>
+          <span className="text-[12.5px] leading-[18px] text-pretty text-muted-foreground">
+            {sites > 0
+              ? `${sites === 1 ? "One site has a Style of its own" : `${sites} sites have their own Style`}. Choose and edit Styles.`
+              : "Choose another Style, edit its directions, or give a site its own."}
+          </span>
+        </span>
+        <IconChevronRight
+          aria-hidden
+          className="size-4 shrink-0 text-muted-foreground transition-transform duration-150 group-hover/style:translate-x-0.5 group-hover/style:text-foreground"
+          stroke={2}
+        />
+      </Link>
+    </section>
   );
 }

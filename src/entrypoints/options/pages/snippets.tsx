@@ -69,10 +69,20 @@ export function SnippetsPage() {
       {all.length === 0 ? (
         <EmptySnippets onAdd={add} />
       ) : (
-        <ul className={PANEL} aria-label="Your Snippets">
+        <section className="flex flex-col gap-2">
+          {/* Column labels over the fields they name; rows carry their own aria-labels. */}
+          <div aria-hidden className={cn(ROW_GRID, "hidden text-[12px] font-medium text-muted-foreground sm:grid")}>
+            <span />
+            <span className="px-0.5">Name</span>
+            <span />
+            <span className="px-0.5">What it types</span>
+            <span />
+          </div>
+          <ol className="flex flex-col gap-2" aria-label="Your Snippets">
           {all.map((s, i) => (
             <SnippetRow
               key={s.id}
+              index={i + 1}
               snippet={s}
               autoFocus={s.id === fresh}
               locked={pro === false && i >= FREE_LIMITS.snippets}
@@ -81,7 +91,8 @@ export function SnippetsPage() {
               onDelete={() => void updateStored(settings.snippets, (cur) => cur.filter((o) => o.id !== s.id))}
             />
           ))}
-        </ul>
+          </ol>
+        </section>
       )}
       {pro === false && (
         <p className="-mt-6 text-[12.5px] text-muted-foreground">
@@ -98,6 +109,9 @@ export function SnippetsPage() {
     </>
   );
 }
+
+/** Number, name, arrow, text, delete: the labels share the rows' columns (SnippetRow). */
+const ROW_GRID = "grid grid-cols-[20px_168px_16px_minmax(0,1fr)_32px] items-start gap-x-3";
 
 const EXAMPLES = [
   { trigger: "addr", text: "221B Baker Street, London NW1 6XE" },
@@ -134,6 +148,7 @@ function EmptySnippets({ onAdd }: { onAdd: (text?: string) => void }) {
 }
 
 function SnippetRow({
+  index,
   snippet,
   locked,
   taken,
@@ -141,6 +156,7 @@ function SnippetRow({
   onChange,
   onDelete,
 }: {
+  index: number;
   snippet: settings.Snippet;
   locked: boolean;
   taken: string[];
@@ -186,8 +202,11 @@ function SnippetRow({
   );
 
   return (
-    <li className="flex flex-col gap-2 px-4 py-3.5 sm:flex-row sm:items-start sm:gap-4">
-      <div className="flex w-[168px] shrink-0 flex-col gap-1">
+    <li className="flex flex-col gap-2 sm:grid sm:grid-cols-[20px_168px_16px_minmax(0,1fr)_32px] sm:items-start sm:gap-x-3">
+      <span aria-hidden className="hidden h-9 items-center justify-end text-[12.5px] text-muted-foreground tabular-nums sm:flex">
+        {index}
+      </span>
+      <div className="flex flex-col gap-1">
         <div className="relative">
           <span
             aria-hidden
@@ -214,6 +233,10 @@ function SnippetRow({
           </span>
         )}
       </div>
+      {/* The name becomes the text: the arrow says so. */}
+      <span aria-hidden className="hidden h-9 items-center justify-center text-muted-foreground sm:flex">
+        <IconArrowRight className="size-4" stroke={1.75} />
+      </span>
       <Textarea
         aria-label={`Text for ;${name}`}
         value={value.text}

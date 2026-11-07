@@ -12,6 +12,7 @@ import {
   IconSlash,
   IconSparkles,
   IconSun,
+  IconWand,
   IconWorld,
   type Icon,
 } from "@tabler/icons-react";
@@ -31,7 +32,7 @@ type Page = { to: string; label: string; icon: Icon; pro?: boolean };
 const SECTIONS: Page[][] = [
   [
     { to: "/general", label: "General", icon: IconAdjustmentsHorizontal },
-    { to: "/ai", label: "AI rewrites", icon: IconSparkles },
+    { to: "/ai", label: "AI rewrites", icon: IconWand },
     { to: "/styles", label: "Styles", icon: IconPalette },
     { to: "/snippets", label: "Snippets", icon: IconSlash },
   ],
@@ -217,6 +218,19 @@ export function PageHeader({ title, children, action }: { title: string; childre
 /** The panel every settings list sits on: one flat surface, rows split by hairlines. */
 export const PANEL =
   "flex flex-col divide-y divide-border overflow-hidden rounded-xl border border-border bg-card shadow-[0_1px_2px_rgb(0_0_0/0.035)] dark:shadow-none";
+
+/**
+ * A picture inside a panel: its own ground, full-bleed between the panel's
+ * hairlines, showing what the settings below it do. Decorative to assistive
+ * tech; the rows say the same in words.
+ */
+export function Stage({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <div aria-hidden className={cn("bg-muted/55 px-5 py-6 dark:bg-foreground/[0.025]", className)}>
+      {children}
+    </div>
+  );
+}
 
 /** A titled list of settings rows: one panel per concern, never nested. */
 export function Group({

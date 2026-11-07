@@ -95,10 +95,16 @@ export function WordsPage() {
           aria-describedby={error ? `${inputId}-error` : undefined}
           className="h-10 min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-muted-foreground"
         />
-        <KeyCaps hotkey="Enter" className={cn("transition-opacity duration-150", draft.trim() ? "opacity-100" : "opacity-0")} />
-        {/* Empty, it waits in neutral rather than as a dimmed blue. */}
-        <Button type="submit" variant={draft.trim() ? "default" : "secondary"} disabled={!draft.trim()}>
+        {/* Empty, it waits in neutral rather than as a dimmed blue. The key that also adds rides inside. */}
+        <Button type="submit" variant={draft.trim() ? "default" : "secondary"} disabled={!draft.trim()} className="gap-2 pr-1.5">
           Add word
+          <KeyCaps
+            hotkey="Enter"
+            capClassName={cn(
+              "h-5 min-w-5 shadow-none",
+              draft.trim() && "border-white/25 border-b-white/40 bg-white/15 text-white dark:border-white/25 dark:border-b-white/40 dark:bg-white/15 dark:text-white",
+            )}
+          />
         </Button>
       </form>
       {error && (

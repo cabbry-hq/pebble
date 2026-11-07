@@ -3,10 +3,10 @@ import {
   IconChevronRight,
   IconCircleCheckFilled,
   IconCopy,
+  IconCursorText,
   IconExternalLink,
   IconPalette,
   IconReplace,
-  IconTextPlus,
   type Icon,
 } from "@tabler/icons-react";
 import { useEffect, useId, useState } from "react";
@@ -229,7 +229,7 @@ function OpenRouterRows() {
 
 const WRITING_MODES: { value: settings.WritingMode; label: string; hint: string; icon: Icon }[] = [
   { value: "replace", label: "Replace", hint: "The rewrite takes the place of your text.", icon: IconReplace },
-  { value: "insert", label: "Insert", hint: "The rewrite goes in at the caret; your text stays.", icon: IconTextPlus },
+  { value: "insert", label: "Insert", hint: "The rewrite goes in at the caret; your text stays.", icon: IconCursorText },
   { value: "copy", label: "Copy", hint: "The rewrite is copied to the clipboard; the page is left alone.", icon: IconCopy },
 ];
 
@@ -279,7 +279,7 @@ function DisplayGroup() {
 
 const CLOSE_AFTER: { mode: settings.WritingMode; label: string; icon: Icon }[] = [
   { mode: "replace", label: "Replacing your text", icon: IconReplace },
-  { mode: "insert", label: "Inserting at the caret", icon: IconTextPlus },
+  { mode: "insert", label: "Inserting at the caret", icon: IconCursorText },
   { mode: "copy", label: "Copying", icon: IconCopy },
 ];
 

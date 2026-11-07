@@ -110,7 +110,11 @@ export function Demo() {
         await type("", FIRST, whileTyping);
         await sleep(900);
         await press("tab");
-        setIsland({ ...(whileTyping(FIRST) as Extract<IslandState, { kind: "candidates" }>), highlight: 0, picking: true });
+        setIsland({
+          ...(whileTyping(FIRST) as Extract<IslandState, { kind: "candidates" }>),
+          highlight: 0,
+          picking: true,
+        });
         await sleep(650);
         await press("enter");
         setText(FIXED);
@@ -169,14 +173,31 @@ export function Demo() {
       </div>
       <div aria-hidden className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px] text-muted-foreground">
         <span className="flex items-center gap-1.5">
-          <KeyCaps hotkey="Tab" capClassName={cn("transition-[background-color,color,border-color] duration-150", pressed === "tab" && CAP_DOWN)} />
+          <KeyCaps
+            hotkey="Tab"
+            capClassName={cn(
+              "transition-[background-color,color,border-color] duration-150",
+              pressed === "tab" && CAP_DOWN,
+            )}
+          />
           <span>then</span>
-          <KeyCaps hotkey="Enter" capClassName={cn("transition-[background-color,color,border-color] duration-150", pressed === "enter" && CAP_DOWN)} />
+          <KeyCaps
+            hotkey="Enter"
+            capClassName={cn(
+              "transition-[background-color,color,border-color] duration-150",
+              pressed === "enter" && CAP_DOWN,
+            )}
+          />
           <span>fixes a spelling</span>
         </span>
         <span className="flex items-center gap-1.5">
           <span>Hold</span>
-          <Kbd className={cn("transition-[background-color,color,border-color] duration-150", pressed === "charge" && CAP_DOWN)}>
+          <Kbd
+            className={cn(
+              "transition-[background-color,color,border-color] duration-150",
+              pressed === "charge" && CAP_DOWN,
+            )}
+          >
             {chargeKeyLabel(key)}
           </Kbd>
           <span>to rewrite</span>
@@ -187,7 +208,8 @@ export function Demo() {
   );
 }
 
-const CAP_DOWN = "border-primary bg-primary text-primary-foreground dark:border-primary dark:bg-primary dark:text-primary-foreground";
+const CAP_DOWN =
+  "border-primary bg-primary text-primary-foreground dark:border-primary dark:bg-primary dark:text-primary-foreground";
 
 /** The real Island component, fed a scripted state. It never takes input. */
 function DemoIsland({

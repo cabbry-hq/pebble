@@ -1,5 +1,5 @@
-import type { TipLog } from "@/lib/storage";
 import { KIND_VOICE, type KnownSite, siteOf } from "@/lib/site-kinds";
+import type { TipLog } from "@/lib/storage";
 import { LANGUAGES } from "@/lib/words/languages";
 
 /**

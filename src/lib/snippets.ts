@@ -25,8 +25,7 @@ export function preview(text: string, max = 28): string {
 /** A name for new text: its first word, letters only, made unique. */
 export function suggestTrigger(text: string, taken: string[]): string {
   const email = text.match(/^[^@\s]+@/);
-  const base =
-    (email ? "mail" : (text.toLowerCase().match(/[\p{L}\p{N}]+/u)?.[0] ?? "snip")).slice(0, 8) || "snip";
+  const base = (email ? "mail" : (text.toLowerCase().match(/[\p{L}\p{N}]+/u)?.[0] ?? "snip")).slice(0, 8) || "snip";
   let name = base;
   for (let n = 2; taken.includes(name); n++) name = `${base}${n}`;
   return name;

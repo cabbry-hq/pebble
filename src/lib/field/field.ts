@@ -90,7 +90,7 @@ export function focusedEditable(): HTMLElement | null {
     while (host.parentElement?.isContentEditable) host = host.parentElement;
     return isEligible(host) ? host : null;
   }
-  return isEligible(active) ? (active) : null;
+  return isEligible(active) ? active : null;
 }
 
 /** Insert text as if typed: keeps the page's undo stack and its input events. */
@@ -141,9 +141,7 @@ class TextControlField implements Field {
     this.el.setSelectionRange(start, end);
     if (insertText(text)) return;
     this.el.setRangeText(text, start, end, "end");
-    this.el.dispatchEvent(
-      new InputEvent("input", { bubbles: true, inputType: "insertReplacementText", data: text }),
-    );
+    this.el.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertReplacementText", data: text }));
   }
 
   replaceWord(word: WordAtCaret, text: string) {
@@ -210,7 +208,11 @@ function breaksLine(el: Element): boolean {
 function neighbourChar(host: HTMLElement, node: Node, dir: -1 | 1): string {
   const walker = document.createTreeWalker(host, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
   walker.currentNode = node;
-  for (let n = dir < 0 ? walker.previousNode() : walker.nextNode(); n; n = dir < 0 ? walker.previousNode() : walker.nextNode()) {
+  for (
+    let n = dir < 0 ? walker.previousNode() : walker.nextNode();
+    n;
+    n = dir < 0 ? walker.previousNode() : walker.nextNode()
+  ) {
     if (n instanceof Element) {
       if (breaksLine(n)) return "";
       continue;

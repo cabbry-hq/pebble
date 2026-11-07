@@ -11,17 +11,17 @@ are in this folder; rebuild them with `pnpm build && node store/capture.mjs`
 
 ## Store listing tab
 
-| Field | Value |
-|---|---|
-| Name | Pebble (from the manifest) |
-| Summary | Spelling help while you type on any site, plus AI rewrites on a held key. (from the manifest, 132 characters at most) |
-| Category | Productivity › Tools |
-| Language | English |
-| Store icon | `icon-128.png` (the same file as `public/icon/128.png`: 96 px artwork inside 16 px of transparent padding) |
-| Screenshots | `screenshot-1.png` … `screenshot-5.png`, 1280×800, in that order |
-| Small promo tile | `promo-small-440x280.png` |
-| Marquee promo tile | `promo-marquee-1400x560.png` (only used if the store features Pebble) |
-| Homepage / support URL | Optional. The GitHub repo works for both. |
+| Field                  | Value                                                                                                                 |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Name                   | Pebble (from the manifest)                                                                                            |
+| Summary                | Spelling help while you type on any site, plus AI rewrites on a held key. (from the manifest, 132 characters at most) |
+| Category               | Productivity › Tools                                                                                                  |
+| Language               | English                                                                                                               |
+| Store icon             | `icon-128.png` (the same file as `public/icon/128.png`: 96 px artwork inside 16 px of transparent padding)            |
+| Screenshots            | `screenshot-1.png` … `screenshot-5.png`, 1280×800, in that order                                                      |
+| Small promo tile       | `promo-small-440x280.png`                                                                                             |
+| Marquee promo tile     | `promo-marquee-1400x560.png` (only used if the store features Pebble)                                                 |
+| Homepage / support URL | Optional. The GitHub repo works for both.                                                                             |
 
 ### Description
 
@@ -53,13 +53,13 @@ Pebble helps people write in text fields on websites: it suggests spelling corre
 
 **Permission justifications**
 
-| Permission | Justification |
-|---|---|
-| `storage` | Saves the user's settings, personal word list, recent instructions and AI sign-in on their device. |
-| `tabs` | Opens the welcome page after install and the ChatGPT sign-in page, notices when sign-in finishes in that tab and closes it, and reads the current tab's address so the toolbar button can turn Pebble off for that site. |
-| Host permission (content script on all sites) | Spelling suggestions and rewrites work in any text field the user types in, so the script that shows them runs on every site. It reads only the field being typed in. |
-| `https://chatgpt.com/*`, `https://auth.openai.com/*` | Signing in with the user's ChatGPT account and sending their text to it when they ask for a rewrite. |
-| `https://openrouter.ai/*` | Listing OpenRouter models and sending the user's text to the model they chose, when they ask for a rewrite. |
+| Permission                                           | Justification                                                                                                                                                                                                            |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `storage`                                            | Saves the user's settings, personal word list, recent instructions and AI sign-in on their device.                                                                                                                       |
+| `tabs`                                               | Opens the welcome page after install and the ChatGPT sign-in page, notices when sign-in finishes in that tab and closes it, and reads the current tab's address so the toolbar button can turn Pebble off for that site. |
+| Host permission (content script on all sites)        | Spelling suggestions and rewrites work in any text field the user types in, so the script that shows them runs on every site. It reads only the field being typed in.                                                    |
+| `https://chatgpt.com/*`, `https://auth.openai.com/*` | Signing in with the user's ChatGPT account and sending their text to it when they ask for a rewrite.                                                                                                                     |
+| `https://openrouter.ai/*`                            | Listing OpenRouter models and sending the user's text to the model they chose, when they ask for a rewrite.                                                                                                              |
 
 **Remote code:** No, I am not using remote code. (All code is in the package; the AI providers return text only.)
 

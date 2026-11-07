@@ -7,8 +7,8 @@ import { TipHost } from "@/components/island/tips";
 import { useIsland } from "@/components/island/use-island";
 import { quietly } from "@/lib/extension-context";
 import { appHotkeys } from "@/lib/hotkeys";
-import { useResolvedTheme } from "@/lib/theme";
 import * as settings from "@/lib/storage";
+import { useResolvedTheme } from "@/lib/theme";
 
 /**
  * The live Island: watches the focused Field, talks to the word engine and the
@@ -21,7 +21,7 @@ export function IslandApp({ host, noKeys = false }: { host: HTMLElement; noKeys?
   const [custom, setCustom] = useState<CustomHotkeys | undefined>(undefined);
   useEffect(() => {
     void settings.customHotkeys.getValue().then((v) => setCustom(v as CustomHotkeys));
-    const unwatch = settings.customHotkeys.watch((v) => setCustom((v ?? {})));
+    const unwatch = settings.customHotkeys.watch((v) => setCustom(v ?? {}));
     return () => quietly(unwatch);
   }, []);
 

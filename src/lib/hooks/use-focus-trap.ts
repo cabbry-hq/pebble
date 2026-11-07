@@ -7,9 +7,9 @@ const FOCUSABLE =
 
 /** Elements inside `container` that Tab can reach, in DOM order. */
 export function focusablesIn(container: Element | null) {
-  return Array.from(
-    container?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [],
-  ).filter((element) => element.tabIndex >= 0 && !element.closest("[inert]"));
+  return Array.from(container?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []).filter(
+    (element) => element.tabIndex >= 0 && !element.closest("[inert]"),
+  );
 }
 
 /**
@@ -35,11 +35,7 @@ export interface FocusTrapOptions {
  * Give the panel `tabIndex={-1}` so it can take focus when it holds nothing
  * focusable.
  */
-export function useFocusTrap(
-  open: boolean,
-  panel: RefObject<HTMLElement | null>,
-  { onEscape }: FocusTrapOptions = {},
-) {
+export function useFocusTrap(open: boolean, panel: RefObject<HTMLElement | null>, { onEscape }: FocusTrapOptions = {}) {
   const escapeRef = useRef(onEscape);
   useLayoutEffect(() => {
     escapeRef.current = onEscape;
@@ -50,19 +46,14 @@ export function useFocusTrap(
     const self = {};
     traps.push(self);
     const innermost = () => traps[traps.length - 1] === self;
-    const returnFocus =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
-    const focusables = () => focusablesIn(panel.current);    const focusFirst = () =>
-      (focusables()[0] ?? panel.current)?.focus({ preventScroll: true });
+    const returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const focusables = () => focusablesIn(panel.current);
+    const focusFirst = () => (focusables()[0] ?? panel.current)?.focus({ preventScroll: true });
     if (!panel.current.contains(document.activeElement)) focusFirst();
 
     const onFocus = (event: FocusEvent) => {
-      if (!innermost() || !panel.current || panel.current.closest("[inert]"))
-        return;
-      if (event.target instanceof Node && !panel.current.contains(event.target))
-        focusFirst();
+      if (!innermost() || !panel.current || panel.current.closest("[inert]")) return;
+      if (event.target instanceof Node && !panel.current.contains(event.target)) focusFirst();
     };
     const onKey = (event: KeyboardEvent) => {
       if (!innermost() || event.defaultPrevented) return;
@@ -93,8 +84,7 @@ export function useFocusTrap(
       document.removeEventListener("focusin", onFocus);
       document.removeEventListener("keydown", onKey);
       traps.splice(traps.indexOf(self), 1);
-      if (returnFocus?.isConnected && !returnFocus.closest("[inert]"))
-        returnFocus.focus({ preventScroll: true });
+      if (returnFocus?.isConnected && !returnFocus.closest("[inert]")) returnFocus.focus({ preventScroll: true });
     };
   }, [open, panel]);
 }

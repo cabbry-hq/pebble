@@ -21,7 +21,10 @@ const schema = z.object({
 
 export class NotConfiguredError extends Error {}
 
-async function resolveModel(): Promise<{ model: LanguageModel; providerOptions: Record<string, Record<string, string | boolean>> }> {
+async function resolveModel(): Promise<{
+  model: LanguageModel;
+  providerOptions: Record<string, Record<string, string | boolean>>;
+}> {
   const status = await aiStatus();
   if (!status.ready) throw new NotConfiguredError(status.reason);
   if (status.provider === "chatgpt") {

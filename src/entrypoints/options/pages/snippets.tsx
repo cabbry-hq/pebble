@@ -28,7 +28,14 @@ export function SnippetsPage() {
 
   const add = (text = "") => {
     if (atLimit) return upgrade("snippets");
-    const snippet = { id: newId(), trigger: suggestTrigger(text || "snip", all.map((s) => s.trigger)), text };
+    const snippet = {
+      id: newId(),
+      trigger: suggestTrigger(
+        text || "snip",
+        all.map((s) => s.trigger),
+      ),
+      text,
+    };
     void updateStored(settings.snippets, (cur) => [...cur, snippet]);
     setFresh(snippet.id);
   };
@@ -63,7 +70,8 @@ export function SnippetsPage() {
           </Button>
         }
       >
-        Text you type often, a name away. Type <Kbd>{SNIPPET_MARK}</Kbd> and the name in any box, then pick it like a word.
+        Text you type often, a name away. Type <Kbd>{SNIPPET_MARK}</Kbd> and the name in any box, then pick it like a
+        word.
       </PageHeader>
 
       {all.length === 0 ? (
@@ -79,18 +87,18 @@ export function SnippetsPage() {
             <span />
           </div>
           <ol className="flex flex-col gap-2" aria-label="Your Snippets">
-          {all.map((s, i) => (
-            <SnippetRow
-              key={s.id}
-              index={i + 1}
-              snippet={s}
-              autoFocus={s.id === fresh}
-              locked={pro === false && i >= FREE_LIMITS.snippets}
-              taken={all.filter((o) => o.id !== s.id).map((o) => o.trigger)}
-              onChange={(patch) => update(s.id, patch)}
-              onDelete={() => void updateStored(settings.snippets, (cur) => cur.filter((o) => o.id !== s.id))}
-            />
-          ))}
+            {all.map((s, i) => (
+              <SnippetRow
+                key={s.id}
+                index={i + 1}
+                snippet={s}
+                autoFocus={s.id === fresh}
+                locked={pro === false && i >= FREE_LIMITS.snippets}
+                taken={all.filter((o) => o.id !== s.id).map((o) => o.trigger)}
+                onChange={(patch) => update(s.id, patch)}
+                onDelete={() => void updateStored(settings.snippets, (cur) => cur.filter((o) => o.id !== s.id))}
+              />
+            ))}
           </ol>
         </section>
       )}
@@ -203,7 +211,10 @@ function SnippetRow({
 
   return (
     <li className="flex flex-col gap-2 sm:grid sm:grid-cols-[20px_168px_16px_minmax(0,1fr)_32px] sm:items-start sm:gap-x-3">
-      <span aria-hidden className="hidden h-9 items-center justify-end text-[12.5px] text-muted-foreground tabular-nums sm:flex">
+      <span
+        aria-hidden
+        className="hidden h-9 items-center justify-end text-[12.5px] text-muted-foreground tabular-nums sm:flex"
+      >
         {index}
       </span>
       <div className="flex flex-col gap-1">
@@ -243,7 +254,7 @@ function SnippetRow({
         rows={2}
         placeholder="What it types"
         onChange={(e) => save({ ...value, text: e.target.value })}
-        className="min-h-9 flex-1 resize-none [field-sizing:content] py-[7px] text-[13.5px] leading-5"
+        className="[field-sizing:content] min-h-9 flex-1 resize-none py-[7px] text-[13.5px] leading-5"
       />
       <Button
         variant="ghost"

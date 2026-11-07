@@ -2,7 +2,16 @@
 // beui.dev/components/motion/tabs
 
 import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
-import { cancelFrame, frame, motion, MotionConfig, useReducedMotion, useSpring, type MotionValue, type Transition } from "motion/react";
+import {
+  cancelFrame,
+  frame,
+  motion,
+  MotionConfig,
+  useReducedMotion,
+  useSpring,
+  type MotionValue,
+  type Transition,
+} from "motion/react";
 import {
   createContext,
   useCallback,
@@ -163,7 +172,23 @@ export function Tabs({
       tabId,
       panelId,
     }),
-    [current, icons, layoutId, setValue, variant, track, placed, tabStop, registerTab, unregisterTab, panels, registerPanel, unregisterPanel, tabId, panelId],
+    [
+      current,
+      icons,
+      layoutId,
+      setValue,
+      variant,
+      track,
+      placed,
+      tabStop,
+      registerTab,
+      unregisterTab,
+      panels,
+      registerPanel,
+      unregisterPanel,
+      tabId,
+      panelId,
+    ],
   );
   return (
     <MotionConfig transition={reduce ? { duration: 0 } : transition}>
@@ -215,24 +240,31 @@ export function TabsList({
     // Modern browsers expose negative scrollLeft in RTL. Clamp rubber-banding.
     const fromLeft = Math.max(0, Math.min(max, rtl ? max + viewport.scrollLeft : viewport.scrollLeft));
     const next = { overflow, left: fromLeft > 1, right: fromLeft < max - 1 };
-    setEdges((previous) => previous.overflow === next.overflow && previous.left === next.left && previous.right === next.right ? previous : next);
+    setEdges((previous) =>
+      previous.overflow === next.overflow && previous.left === next.left && previous.right === next.right
+        ? previous
+        : next,
+    );
   }, []);
 
-  const reveal = useCallback((tab: HTMLElement | null) => {
-    const viewport = viewportRef.current;
-    if (!viewport || !tab) return;
-    const frame = viewport.getBoundingClientRect();
-    const item = tab.getBoundingClientRect();
-    const max = Math.max(0, viewport.scrollWidth - viewport.clientWidth);
-    const rtl = getComputedStyle(viewport).direction === "rtl";
-    const fromLeft = Math.max(0, Math.min(max, rtl ? max + viewport.scrollLeft : viewport.scrollLeft));
-    // Keep the selected/focused label clear of the arrows over the faded edges.
-    const left = frame.left + (fromLeft > 1 ? 36 : 0);
-    const right = frame.right - (fromLeft < max - 1 ? 36 : 0);
-    const delta = item.left < left ? item.left - left : item.right > right ? item.right - right : 0;
-    // Scroll only this viewport; scrollIntoView can also move the whole page.
-    if (delta) viewport.scrollBy({ left: delta, behavior: reduce ? "instant" : "smooth" });
-  }, [reduce]);
+  const reveal = useCallback(
+    (tab: HTMLElement | null) => {
+      const viewport = viewportRef.current;
+      if (!viewport || !tab) return;
+      const frame = viewport.getBoundingClientRect();
+      const item = tab.getBoundingClientRect();
+      const max = Math.max(0, viewport.scrollWidth - viewport.clientWidth);
+      const rtl = getComputedStyle(viewport).direction === "rtl";
+      const fromLeft = Math.max(0, Math.min(max, rtl ? max + viewport.scrollLeft : viewport.scrollLeft));
+      // Keep the selected/focused label clear of the arrows over the faded edges.
+      const left = frame.left + (fromLeft > 1 ? 36 : 0);
+      const right = frame.right - (fromLeft < max - 1 ? 36 : 0);
+      const delta = item.left < left ? item.left - left : item.right > right ? item.right - right : 0;
+      // Scroll only this viewport; scrollIntoView can also move the whole page.
+      if (delta) viewport.scrollBy({ left: delta, behavior: reduce ? "instant" : "smooth" });
+    },
+    [reduce],
+  );
 
   useLayoutEffect(() => {
     const root = rootRef.current;
@@ -343,7 +375,10 @@ export function TabsList({
         if (label.style.clipPath !== clips[index]) label.style.clipPath = clips[index];
       });
       frames += 1;
-      stillFrames = previous && Math.abs(pill.left - previous.left) < 0.01 && Math.abs(pill.right - previous.right) < 0.01 ? stillFrames + 1 : 0;
+      stillFrames =
+        previous && Math.abs(pill.left - previous.left) < 0.01 && Math.abs(pill.right - previous.right) < 0.01
+          ? stillFrames + 1
+          : 0;
       previous = { left: pill.left, right: pill.right };
       if (reduce || (frames > 2 && stillFrames >= 2)) cancelFrame(syncClips);
     };
@@ -401,15 +436,31 @@ export function TabsList({
 
   const scroll = (direction: number) => {
     const viewport = viewportRef.current;
-    if (viewport) viewport.scrollBy({ left: direction * viewport.clientWidth * 0.8, behavior: reduce ? "instant" : "smooth" });
+    if (viewport)
+      viewport.scrollBy({ left: direction * viewport.clientWidth * 0.8, behavior: reduce ? "instant" : "smooth" });
   };
-  const controlClass = "absolute inset-y-0 z-20 inline-flex w-9 items-center justify-center text-foreground transition-opacity hover:opacity-70 focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-0";
+  const controlClass =
+    "absolute inset-y-0 z-20 inline-flex w-9 items-center justify-center text-foreground transition-opacity hover:opacity-70 focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-0";
   const surfaceClass = variant === "pill" ? "rounded-full bg-card" : variant === "segment" ? "rounded-lg bg-card" : "";
 
   return (
-    <div ref={rootRef} className={cn("relative isolate flex w-full max-w-full min-w-0 items-center", edges.overflow && surfaceClass, wrapperClassName)}>
+    <div
+      ref={rootRef}
+      className={cn(
+        "relative isolate flex w-full max-w-full min-w-0 items-center",
+        edges.overflow && surfaceClass,
+        wrapperClassName,
+      )}
+    >
       {edges.overflow && (
-        <button type="button" aria-label="Scroll tabs left" aria-controls={viewportId} disabled={!edges.left} onClick={() => scroll(-1)} className={cn(controlClass, "left-0 rounded-l-full")}>
+        <button
+          type="button"
+          aria-label="Scroll tabs left"
+          aria-controls={viewportId}
+          disabled={!edges.left}
+          onClick={() => scroll(-1)}
+          className={cn(controlClass, "left-0 rounded-l-full")}
+        >
           <IconChevronLeft size={20} aria-hidden="true" />
         </button>
       )}
@@ -417,28 +468,54 @@ export function TabsList({
         ref={viewportRef}
         id={viewportId}
         layoutScroll
-        className={cn("w-full min-w-0 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", edges.overflow && "[border-radius:inherit]")}
-        style={edges.overflow ? {
-          maskImage: `linear-gradient(to right, ${edges.left ? "transparent, black 40px" : "black, black 0px"}, ${edges.right ? "black calc(100% - 40px), transparent" : "black 100%"})`,
-        } : undefined}
+        className={cn(
+          "w-full min-w-0 [scrollbar-width:none] overflow-x-auto [&::-webkit-scrollbar]:hidden",
+          edges.overflow && "[border-radius:inherit]",
+        )}
+        style={
+          edges.overflow
+            ? {
+                maskImage: `linear-gradient(to right, ${edges.left ? "transparent, black 40px" : "black, black 0px"}, ${edges.right ? "black calc(100% - 40px), transparent" : "black 100%"})`,
+              }
+            : undefined
+        }
         onFocusCapture={(event) => {
           if (event.target instanceof HTMLElement && event.target.getAttribute("role") === "tab") reveal(event.target);
         }}
       >
         {/* The tabs inside take focus (one roving tab stop), not the list itself. */}
         {/* oxlint-disable-next-line jsx-a11y/interactive-supports-focus */}
-        <div {...props} ref={listRef} role="tablist" onKeyDown={onListKeyDown} className={cn(listClasses[variant], "w-max", tracked && "relative", className)}>
+        <div
+          {...props}
+          ref={listRef}
+          role="tablist"
+          onKeyDown={onListKeyDown}
+          className={cn(listClasses[variant], "w-max", tracked && "relative", className)}
+        >
           {children}
         </div>
       </motion.div>
       {edges.overflow && edges.left && (
-        <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 z-10 w-10 rounded-l-[inherit] backdrop-blur-[2px] [mask-image:linear-gradient(to_right,black,transparent)]" />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 left-0 z-10 w-10 rounded-l-[inherit] [mask-image:linear-gradient(to_right,black,transparent)] backdrop-blur-[2px]"
+        />
       )}
       {edges.overflow && edges.right && (
-        <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 z-10 w-10 rounded-r-[inherit] backdrop-blur-[2px] [mask-image:linear-gradient(to_left,black,transparent)]" />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 right-0 z-10 w-10 rounded-r-[inherit] [mask-image:linear-gradient(to_left,black,transparent)] backdrop-blur-[2px]"
+        />
       )}
       {edges.overflow && (
-        <button type="button" aria-label="Scroll tabs right" aria-controls={viewportId} disabled={!edges.right} onClick={() => scroll(1)} className={cn(controlClass, "right-0 rounded-r-full")}>
+        <button
+          type="button"
+          aria-label="Scroll tabs right"
+          aria-controls={viewportId}
+          disabled={!edges.right}
+          onClick={() => scroll(1)}
+          className={cn(controlClass, "right-0 rounded-r-full")}
+        >
           <IconChevronRight size={20} aria-hidden="true" />
         </button>
       )}
@@ -531,7 +608,7 @@ export function TabsTrigger({
     children
   );
   // React owns the initial mask only; TabsList synchronizes subsequent masks.
-  const [initialClip] = useState(() => active ? "inset(0)" : "inset(0 100% 0 0)");
+  const [initialClip] = useState(() => (active ? "inset(0)" : "inset(0 100% 0 0)"));
 
   if (variant === "underline") {
     return (
@@ -547,21 +624,18 @@ export function TabsTrigger({
           if (!event.defaultPrevented) setValue(value);
         }}
         className={cn(
-          "relative isolate px-3 pb-2.5 pt-1 -mb-px text-sm font-medium transition-colors min-h-[44px] inline-flex items-center whitespace-nowrap shrink-0",
+          "relative isolate -mb-px inline-flex min-h-[44px] shrink-0 items-center px-3 pt-1 pb-2.5 text-sm font-medium whitespace-nowrap transition-colors",
           active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
           className,
         )}
       >
         {content}
         {active ? (
-        <motion.span
-          layoutId={layoutId}
-          layout
-          className={cn(
-            "absolute bottom-0 left-0 right-0 h-px bg-primary",
-            indicatorClassName,
-          )}
-        />
+          <motion.span
+            layoutId={layoutId}
+            layout
+            className={cn("absolute right-0 bottom-0 left-0 h-px bg-primary", indicatorClassName)}
+          />
         ) : null}
       </button>
     );
@@ -592,11 +666,7 @@ export function TabsTrigger({
           layoutId={layoutId}
           layout
           style={{ borderRadius: variant === "pill" ? 9999 : 8 }}
-          className={cn(
-            "absolute inset-0 bg-primary",
-            radius,
-            indicatorClassName,
-          )}
+          className={cn("absolute inset-0 bg-primary", radius, indicatorClassName)}
         />
       ) : null}
       <button
@@ -612,7 +682,7 @@ export function TabsTrigger({
           if (!event.defaultPrevented) setValue(value);
         }}
         className={cn(
-          "relative z-10 inline-flex items-center justify-center whitespace-nowrap bg-transparent px-3.5 py-1.5 text-sm font-medium outline-none",
+          "relative z-10 inline-flex items-center justify-center bg-transparent px-3.5 py-1.5 text-sm font-medium whitespace-nowrap outline-none",
           "text-muted-foreground hover:text-foreground",
           radius,
           className,
@@ -623,7 +693,7 @@ export function TabsTrigger({
           data-tabs-label=""
           aria-hidden="true"
           inert
-          className="pointer-events-none absolute inset-0 inline-flex items-center justify-center text-primary-foreground [gap:inherit] [padding:inherit]"
+          className="pointer-events-none absolute inset-0 inline-flex items-center justify-center [gap:inherit] [padding:inherit] text-primary-foreground"
           style={{ clipPath: initialClip }}
         >
           {content}
@@ -633,7 +703,15 @@ export function TabsTrigger({
   );
 }
 
-export function TabsContent({ value, children, className }: { value: string; children: ReactNode; className?: string }) {
+export function TabsContent({
+  value,
+  children,
+  className,
+}: {
+  value: string;
+  children: ReactNode;
+  className?: string;
+}) {
   const { value: current, registerPanel, unregisterPanel, tabId, panelId } = useTabs();
   const reduce = useReducedMotion();
   const active = current === value;
@@ -665,7 +743,7 @@ export function TabsContent({ value, children, className }: { value: string; chi
       initial={{ opacity: 0, y: reduce ? 0 : 4 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.18, ease: EASE_OUT }}
-      className={cn("mt-4 outline-none focus-visible:ring-2 focus-visible:ring-ring/40 rounded-md", className)}
+      className={cn("mt-4 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/40", className)}
     >
       {children}
     </motion.div>

@@ -37,7 +37,7 @@ export function Practice({ placeholder }: { placeholder: string }) {
       placeholder={placeholder}
       spellCheck={false}
       rows={4}
-      className="-mx-6 block w-[calc(100%+3rem)] resize-none border-y border-border bg-transparent px-6 py-4 text-[16px] leading-6 outline-none transition-[border-color] duration-150 placeholder:text-muted-foreground focus:border-ring sm:-mx-8 sm:w-[calc(100%+4rem)] sm:px-8"
+      className="-mx-6 block w-[calc(100%+3rem)] resize-none border-y border-border bg-transparent px-6 py-4 text-[16px] leading-6 transition-[border-color] duration-150 outline-none placeholder:text-muted-foreground focus:border-ring sm:-mx-8 sm:w-[calc(100%+4rem)] sm:px-8"
     />
   );
 }

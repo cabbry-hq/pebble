@@ -1,7 +1,3 @@
-// Dev-only (dropped from production builds in wxt.config.ts): the real Island,
-// in a shadow root like on a site, fed fixture states behind a Demo / Worst
-// case toggle. Open chrome-extension://<id>/island-lab.html in a dev build.
-import islandCss from "../content/style.css?inline";
 import geistFont from "@fontsource-variable/geist/files/geist-latin-wght-normal.woff2?inline";
 import { useEffect, useState, type CSSProperties } from "react";
 import ReactDOM from "react-dom/client";
@@ -9,6 +5,10 @@ import { Island } from "@/components/island/Island";
 import { TipCard, UpgradeCard } from "@/components/island/tips";
 import type { IslandController } from "@/components/island/use-island";
 import { DATASETS, fixture, TIP_VIEWS, tipFixture, VIEWS, type Dataset, type ViewName } from "./fixtures";
+// Dev-only (dropped from production builds in wxt.config.ts): the real Island,
+// in a shadow root like on a site, fed fixture states behind a Demo / Worst
+// case toggle. Open chrome-extension://<id>/island-lab.html in a dev build.
+import islandCss from "../content/style.css?inline";
 
 type Params = { view: ViewName; data: Dataset; dark: boolean; rtl: boolean };
 
@@ -98,19 +98,29 @@ function Lab() {
     applyRewrite: async () => true,
     openSettings() {},
   };
-  const original = "original" in state ? state.original : "word" in state && typeof state.word === "object" ? state.word.word : "";
+  const original =
+    "original" in state ? state.original : "word" in state && typeof state.word === "object" ? state.word.word : "";
 
   return (
     <>
       <div id="field" style={{ ...FIELD, background: p.dark ? "#1f2024" : "#fff" }}>
         {original.split("\n")[0]}
       </div>
-      <div className={p.dark ? "dark" : undefined} style={{ display: "contents", colorScheme: p.dark ? "dark" : "light" }}>
+      <div
+        className={p.dark ? "dark" : undefined}
+        style={{ display: "contents", colorScheme: p.dark ? "dark" : "light" }}
+      >
         {/* Keyed per fixture: a fresh Island, like each real session. */}
         {p.view === "upgrade" ? (
           <UpgradeCard key={p.data} tip={tipFixture(p.view, p.data)} onClose={() => {}} onThen={() => {}} />
         ) : TIP_VIEWS.includes(p.view) ? (
-          <TipCard key={`${p.view}-${p.data}`} tip={tipFixture(p.view, p.data)} onTake={() => {}} onDecline={() => {}} onTurnOff={() => {}} />
+          <TipCard
+            key={`${p.view}-${p.data}`}
+            tip={tipFixture(p.view, p.data)}
+            onTake={() => {}}
+            onDecline={() => {}}
+            onTurnOff={() => {}}
+          />
         ) : (
           <Island key={`${p.view}-${p.data}`} controller={controller} />
         )}
@@ -139,7 +149,14 @@ function Toggles() {
     boxShadow: active ? "0 1px 2px rgba(0,0,0,.2)" : "none",
     cursor: "pointer",
   });
-  const track: CSSProperties = { display: "flex", gap: 2, padding: 3, background: "#ddd", borderRadius: 8, flexWrap: "wrap" };
+  const track: CSSProperties = {
+    display: "flex",
+    gap: 2,
+    padding: 3,
+    background: "#ddd",
+    borderRadius: 8,
+    flexWrap: "wrap",
+  };
   return (
     <div
       dir="ltr"

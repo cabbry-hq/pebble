@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { siteOf, sitePitch } from "./site-kinds";
 import type { TipLog } from "./storage";
 import {
   AGAIN_AFTER_MS,
@@ -15,7 +16,6 @@ import {
   START,
   THRESHOLDS,
 } from "./tips";
-import { siteOf, sitePitch } from "./site-kinds";
 
 const empty: TipLog = { shown: {}, declined: {}, counts: {} };
 const T0 = 1_700_000_000_000;
@@ -105,10 +105,7 @@ describe("triggers", () => {
 
   it("finds emails and long lines, not short ones", () => {
     const text = "Hi Sam,\nMail: Inj@Example.com\nBest regards from the whole support team at Pebble\nok";
-    expect(repeatablePieces(text)).toEqual([
-      "inj@example.com",
-      "Best regards from the whole support team at Pebble",
-    ]);
+    expect(repeatablePieces(text)).toEqual(["inj@example.com", "Best regards from the whole support team at Pebble"]);
     expect(repeatablePieces("short line\nanother")).toEqual([]);
   });
 

@@ -20,8 +20,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
-const FREQ_URL =
-  "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/en/en_50k.txt";
+const FREQ_URL = "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/en/en_50k.txt";
 
 /** Rare short dictionary words are far more often typos ("wat", "wen", "sed"). */
 const SHORT = 4;
@@ -30,9 +29,7 @@ const SHORT_MAX_RANK = 9000;
 /** Non-dictionary words this common (names, "ok", "tv") are not flagged. */
 const NON_DICT_MAX_RANK = 10000;
 
-const freqText = process.argv[2]
-  ? fs.readFileSync(process.argv[2], "utf8")
-  : await (await fetch(FREQ_URL)).text();
+const freqText = process.argv[2] ? fs.readFileSync(process.argv[2], "utf8") : await (await fetch(FREQ_URL)).text();
 
 const dict = new Set(
   fs

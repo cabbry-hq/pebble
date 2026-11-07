@@ -1,6 +1,6 @@
-import { browser } from "#imports";
 import { IconAlertCircle, IconDownload, IconLoader2, IconRefresh, IconUpload } from "@tabler/icons-react";
 import { useId, useRef, useState } from "react";
+import { browser } from "#imports";
 import { LockedNote } from "@/components/pro";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -146,14 +146,21 @@ function FileGroup() {
   };
 
   return (
-    <Group title="Backup file" description="A file with your words, Styles, Snippets and settings. Sign-ins and keys stay out of it.">
+    <Group
+      title="Backup file"
+      description="A file with your words, Styles, Snippets and settings. Sign-ins and keys stay out of it."
+    >
       <Row label="Export" hint="Save a copy to your computer.">
         <Button size="sm" variant="outline" onClick={() => void exportNow()}>
           <IconDownload data-icon="inline-start" /> Export
         </Button>
       </Row>
       {pending ? (
-        <div className="flex flex-col gap-3 bg-primary/[0.04] px-4 py-3.5 dark:bg-primary/[0.08]" role="alertdialog" aria-labelledby="restore-title">
+        <div
+          className="flex flex-col gap-3 bg-primary/[0.04] px-4 py-3.5 dark:bg-primary/[0.08]"
+          role="alertdialog"
+          aria-labelledby="restore-title"
+        >
           <div className="flex flex-col gap-0.5">
             <span id="restore-title" className="text-[13.5px] font-medium">
               Restore this backup?

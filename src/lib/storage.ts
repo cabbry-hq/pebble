@@ -85,10 +85,9 @@ export interface ChatgptCredentials {
   email?: string;
 }
 
-export const chatgptCredentials = storage.defineItem<ChatgptCredentials | null>(
-  "local:chatgptCredentials",
-  { fallback: null },
-);
+export const chatgptCredentials = storage.defineItem<ChatgptCredentials | null>("local:chatgptCredentials", {
+  fallback: null,
+});
 
 /** Before Styles: the one System Prompt. Read once, to seed the default Style. */
 export const systemPrompt = storage.defineItem<string>("local:systemPrompt", {
@@ -115,10 +114,7 @@ export const personalWords = storage.defineItem<string[]>("local:personalWords",
 });
 
 /** The writer's rebound hotkeys (TanStack `CustomHotkeys`), keyed by app hotkey id. */
-export const customHotkeys = storage.defineItem<Record<string, unknown>>(
-  "local:customHotkeys",
-  { fallback: {} },
-);
+export const customHotkeys = storage.defineItem<Record<string, unknown>>("local:customHotkeys", { fallback: {} });
 
 /** Recent Instructions, newest first, for ↑ in the Composer. */
 export const instructionHistory = storage.defineItem<string[]>("local:instructionHistory", {

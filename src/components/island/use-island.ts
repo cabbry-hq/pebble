@@ -1,22 +1,16 @@
-import { browser } from "#imports";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { browser } from "#imports";
+import { contextAlive, quietly } from "@/lib/extension-context";
 import type { CaretRect } from "@/lib/field/caret";
 import { fieldFor, focusedEditable, type Field, type TargetText, type WordAtCaret } from "@/lib/field/field";
-import {
-  MAX_TARGET_CHARS,
-  request,
-  REWRITE_PORT,
-  type RewriteEvent,
-  type RewriteRequest,
-} from "@/lib/messages";
-import { contextAlive, quietly } from "@/lib/extension-context";
-import * as settings from "@/lib/storage";
-import { pageHost } from "@/lib/sites";
-import { tipSignal } from "./tips";
+import { MAX_TARGET_CHARS, request, REWRITE_PORT, type RewriteEvent, type RewriteRequest } from "@/lib/messages";
 import { FREE_LIMITS } from "@/lib/pro/plan";
+import { pageHost } from "@/lib/sites";
 import { matchSnippets, SNIPPET_MARK } from "@/lib/snippets";
+import * as settings from "@/lib/storage";
 import type { Candidate } from "@/lib/words/engine";
 import type { IslandState } from "./state";
+import { tipSignal } from "./tips";
 
 /** How long the second Esc has to offer "Learn this word". */
 const LEARN_WINDOW_MS = 2500;
@@ -98,8 +92,7 @@ export interface IslandController {
   openStyles(): void;
 }
 
-const isPrintable = (e: KeyboardEvent) =>
-  e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey;
+const isPrintable = (e: KeyboardEvent) => e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey;
 
 function matchesChargeKey(e: KeyboardEvent, key: settings.ChargeKey): boolean {
   if (key === "AltRight") return e.code === "AltRight";
@@ -259,16 +252,16 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
         [allStyles, defaultStyle, siteStyles, license, allSnippets],
       ] = await Promise.all([
         Promise.all([
-        settings.chargeKey.getValue(),
-        settings.chargeMs.getValue(),
-        settings.disabledSites.getValue(),
-        settings.instructionHistory.getValue(),
-        settings.candidatesEnabled.getValue(),
-        settings.rewritesEnabled.getValue(),
-        settings.highlightChanges.getValue(),
-        settings.writingMode.getValue(),
-        settings.autoSelectFirst.getValue(),
-        settings.closeRewritesAfter.getValue(),
+          settings.chargeKey.getValue(),
+          settings.chargeMs.getValue(),
+          settings.disabledSites.getValue(),
+          settings.instructionHistory.getValue(),
+          settings.candidatesEnabled.getValue(),
+          settings.rewritesEnabled.getValue(),
+          settings.highlightChanges.getValue(),
+          settings.writingMode.getValue(),
+          settings.autoSelectFirst.getValue(),
+          settings.closeRewritesAfter.getValue(),
         ]),
         Promise.all([
           settings.styles.getValue(),
@@ -286,7 +279,11 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
         name: st.name || "Untitled",
       }));
       const site = paid ? siteStyles[host] : undefined;
-      homeStyle.current = (choices.find((c) => c.id === site) ?? choices.find((c) => c.id === defaultStyle) ?? choices[0])?.id;
+      homeStyle.current = (
+        choices.find((c) => c.id === site) ??
+        choices.find((c) => c.id === defaultStyle) ??
+        choices[0]
+      )?.id;
       setStyles(choices);
       snippets.current = paid ? allSnippets : allSnippets.slice(0, FREE_LIMITS.snippets);
       prefs.current = { chargeKey: key, chargeMs: ms, candidates, rewrites, writingMode: mode, autoSelect, closeAfter };
@@ -419,7 +416,10 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
     if (snippet) {
       const found = matchSnippets(snippet.word.slice(SNIPPET_MARK.length), snippets.current);
       if (found.length) {
-        show(snippet, found.map((sn) => ({ word: sn.text, kind: "snippet", trigger: sn.trigger })));
+        show(
+          snippet,
+          found.map((sn) => ({ word: sn.text, kind: "snippet", trigger: sn.trigger })),
+        );
       } else if (s === "candidates") setState({ kind: "hidden" });
       return;
     }
@@ -439,7 +439,8 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
       if (now === "candidates") setState({ kind: "hidden" });
       return;
     }
-    if (result.candidates.some((c) => c.kind === "correction")) tipSignal({ kind: "flagged", lang: fieldLang(f.el) ?? "" });
+    if (result.candidates.some((c) => c.kind === "correction"))
+      tipSignal({ kind: "flagged", lang: fieldLang(f.el) ?? "" });
     show(word, result.candidates);
   }, [setState]);
 
@@ -487,7 +488,8 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
         } else {
           port.current = null;
           p.disconnect();
-          if (event.code === "not-configured" || event.code === "auth") setState({ kind: "connect", reason: event.message });
+          if (event.code === "not-configured" || event.code === "auth")
+            setState({ kind: "connect", reason: event.message });
           else showMessage(event.message, "error");
         }
       });
@@ -582,7 +584,13 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
       anchorAtCaret();
       setState({ kind: "charging", ms: Math.max(ms - ALT_SETTLE_MS, 100) });
     }, ALT_SETTLE_MS);
-    charge.current = { timer: window.setTimeout(fireCharge, ms), show, started: performance.now(), before, fired: false };
+    charge.current = {
+      timer: window.setTimeout(fireCharge, ms),
+      show,
+      started: performance.now(),
+      before,
+      fired: false,
+    };
     return true;
   }, [anchorAtCaret, fireCharge, openComposer, setState]);
 
@@ -821,7 +829,10 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
     styleId,
     cycleStyle(delta) {
       if (styles.length < 2) return;
-      const at = Math.max(0, styles.findIndex((st) => st.id === styleIdRef.current));
+      const at = Math.max(
+        0,
+        styles.findIndex((st) => st.id === styleIdRef.current),
+      );
       chooseStyle(styles[(at + delta + styles.length) % styles.length].id);
     },
     setStyle(id) {
@@ -975,7 +986,8 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
       // on while the clipboard was busy, so only mark the list it came from.
       const mark = () => {
         const now = stateRef.current;
-        if (now.kind === "rewrites" && now.rewrites === s.rewrites) setState({ ...now, applied: index, highlight: index });
+        if (now.kind === "rewrites" && now.rewrites === s.rewrites)
+          setState({ ...now, applied: index, highlight: index });
       };
       if (mode === "copy") {
         try {
@@ -985,7 +997,7 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
           showMessage("The page blocked copying. Try Replace or Insert.", "error");
           return false;
         }
-        if (stay) return mark(), used();
+        if (stay) return (mark(), used());
         target.current = null;
         // The keys have no check to show, so they say it in words.
         if (linger) close();

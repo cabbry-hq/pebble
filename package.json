@@ -1,8 +1,8 @@
 {
   "name": "pebble",
-  "description": "Spelling help while you type on any site, plus AI rewrites on a held key.",
-  "private": true,
   "version": "0.0.0",
+  "private": true,
+  "description": "Spelling help while you type on any site, plus AI rewrites on a held key.",
   "type": "module",
   "scripts": {
     "dev": "wxt",

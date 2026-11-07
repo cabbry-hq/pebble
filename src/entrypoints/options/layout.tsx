@@ -1,5 +1,3 @@
-import type { Hotkey } from "@tanstack/react-hotkeys";
-import { Link, useRouterState } from "@tanstack/react-router";
 import {
   IconAdjustmentsHorizontal,
   IconBook2,
@@ -16,6 +14,8 @@ import {
   IconWorld,
   type Icon,
 } from "@tabler/icons-react";
+import type { Hotkey } from "@tanstack/react-hotkeys";
+import { Link, useRouterState } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { ProBadge, UpgradeProvider, useUpgrade } from "@/components/pro";
@@ -61,29 +61,29 @@ export function Shell({ children }: { children: ReactNode }) {
       <div className="flex min-h-dvh bg-background">
         {/* The ground runs the page's full height; the nav inside stays in view. */}
         <div className="hidden w-[236px] shrink-0 border-r border-border bg-sidebar md:block">
-        <aside className="sticky top-0 flex h-dvh flex-col px-3 pt-5 pb-4">
-          <Brand className="px-2.5" />
-          <nav aria-label="Settings" className="mt-6 flex flex-col">
-            {SECTIONS.map((section, i) => (
-              <div key={i} className={cn("flex flex-col gap-px", i > 0 && "mt-2.5 border-t border-border pt-2.5")}>
-                {section.map((page) => (
-                  <NavLink key={page.to} page={page} />
-                ))}
-              </div>
-            ))}
-          </nav>
-          <div className="mt-auto flex flex-col gap-4">
-            <PlanCard />
-            <ThemeSwitcher className="px-1" />
-          </div>
-        </aside>
+          <aside className="sticky top-0 flex h-dvh flex-col px-3 pt-5 pb-4">
+            <Brand className="px-2.5" />
+            <nav aria-label="Settings" className="mt-6 flex flex-col">
+              {SECTIONS.map((section, i) => (
+                <div key={i} className={cn("flex flex-col gap-px", i > 0 && "mt-2.5 border-t border-border pt-2.5")}>
+                  {section.map((page) => (
+                    <NavLink key={page.to} page={page} />
+                  ))}
+                </div>
+              ))}
+            </nav>
+            <div className="mt-auto flex flex-col gap-4">
+              <PlanCard />
+              <ThemeSwitcher className="px-1" />
+            </div>
+          </aside>
         </div>
 
         <div className="flex min-w-0 flex-1 flex-col">
           {/* Narrow windows: brand, then the pages as a row. */}
           <header className="flex flex-col gap-3 border-b border-border bg-sidebar px-5 pt-4 pb-2 md:hidden">
             <Brand />
-            <nav aria-label="Settings" className="-mx-5 flex gap-1 overflow-x-auto px-5 [scrollbar-width:none]">
+            <nav aria-label="Settings" className="-mx-5 flex [scrollbar-width:none] gap-1 overflow-x-auto px-5">
               {SECTIONS.flat().map((page) => (
                 <NavLink key={page.to} page={page} />
               ))}
@@ -139,7 +139,11 @@ function PlanCard() {
   if (pro || onPro) {
     return (
       <Link to="/pro" className={cn(NAV_LINK, "h-auto py-2")}>
-        <IconSparkles aria-hidden className="size-4 shrink-0 text-primary dark:text-[oklch(0.78_0.12_256)]" stroke={1.75} />
+        <IconSparkles
+          aria-hidden
+          className="size-4 shrink-0 text-primary dark:text-[oklch(0.78_0.12_256)]"
+          stroke={1.75}
+        />
         <span className="flex-1">Pebble Pro</span>
       </Link>
     );
@@ -158,7 +162,7 @@ function PlanCard() {
         </Button>
         <Link
           to="/pro"
-          className="rounded-sm px-1 text-[12.5px] text-muted-foreground outline-none transition-[color] duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          className="rounded-sm px-1 text-[12.5px] text-muted-foreground transition-[color] duration-150 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
         >
           Learn more
         </Link>
@@ -208,7 +212,9 @@ export function PageHeader({ title, children, action }: { title: string; childre
     <header className="flex items-end justify-between gap-6">
       <div className="flex min-w-0 flex-col gap-1.5">
         <h1 className="text-[22px] leading-tight font-semibold tracking-[-0.022em] text-balance">{title}</h1>
-        {children && <p className="max-w-[62ch] text-[13.5px] leading-[1.55] text-pretty text-muted-foreground">{children}</p>}
+        {children && (
+          <p className="max-w-[62ch] text-[13.5px] leading-[1.55] text-pretty text-muted-foreground">{children}</p>
+        )}
       </div>
       {action && <div className="shrink-0">{action}</div>}
     </header>

@@ -33,7 +33,8 @@ export const STARTERS: Omit<settings.Style, "id">[] = [
   },
   {
     name: "Casual",
-    prompt: "Fix grammar and spelling, but keep it relaxed and conversational, like a quick chat message. Don't make it formal.",
+    prompt:
+      "Fix grammar and spelling, but keep it relaxed and conversational, like a quick chat message. Don't make it formal.",
   },
   { name: "Shorter", prompt: "Fix grammar and make it shorter. Cut filler and repetition, but keep every point." },
   { name: "Friendly", prompt: "Fix grammar and make it warm and friendly, without piling on exclamation marks." },
@@ -43,7 +44,10 @@ const newId = () => crypto.randomUUID().slice(0, 8);
 
 /** A Style's name from its instruction: the first few words, capitalised. */
 const nameFrom = (prompt: string) => {
-  const words = prompt.trim().replace(/[.!?]+$/, "").split(/\s+/);
+  const words = prompt
+    .trim()
+    .replace(/[.!?]+$/, "")
+    .split(/\s+/);
   let name = "";
   for (const w of words) {
     if ((name + " " + w).trim().length > 28) break;
@@ -103,7 +107,16 @@ export function StylesPage() {
   const [siteMap] = useStored(settings.siteStyles);
   const placed = useRef(false);
   useEffect(() => {
-    if (placed.current || !site || !kind || !HOST.test(site) || styles === undefined || siteMap === undefined || pro !== true) return;
+    if (
+      placed.current ||
+      !site ||
+      !kind ||
+      !HOST.test(site) ||
+      styles === undefined ||
+      siteMap === undefined ||
+      pro !== true
+    )
+      return;
     placed.current = true;
     history.replaceState(null, "", `#/styles?site=${encodeURIComponent(site)}`);
     if (siteMap[site]) return;
@@ -146,7 +159,8 @@ export function StylesPage() {
           </Button>
         }
       >
-        Standing directions for rewrites. Switch Styles with <KeyCaps hotkey="Tab" className="align-middle" /> in the Composer, or give a site its own.
+        Standing directions for rewrites. Switch Styles with <KeyCaps hotkey="Tab" className="align-middle" /> in the
+        Composer, or give a site its own.
       </PageHeader>
 
       {/* Which Style: a chip each, then starters to add. The card below edits the chosen one. */}
@@ -173,7 +187,13 @@ export function StylesPage() {
                 )}
               >
                 {isDefault && (
-                  <IconStarFilled aria-label="Default" className={cn("size-3 shrink-0", active ? "text-white/85" : "text-primary dark:text-[oklch(0.8_0.11_256)]")} />
+                  <IconStarFilled
+                    aria-label="Default"
+                    className={cn(
+                      "size-3 shrink-0",
+                      active ? "text-white/85" : "text-primary dark:text-[oklch(0.8_0.11_256)]",
+                    )}
+                  />
                 )}
                 {locked && <IconPlayerPause aria-label="Paused" className="size-3.5 shrink-0" stroke={2} />}
                 <span className="truncate">{style.name || "Untitled"}</span>
@@ -187,7 +207,7 @@ export function StylesPage() {
                 type="button"
                 title={`Add the ${t.name} Style`}
                 onClick={() => add(t)}
-                className="flex h-8 items-center gap-1 rounded-full border border-dashed border-foreground/20 px-3 text-[13px] text-muted-foreground outline-none transition-[border-color,color] duration-150 hover:border-foreground/35 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex h-8 items-center gap-1 rounded-full border border-dashed border-foreground/20 px-3 text-[13px] text-muted-foreground transition-[border-color,color] duration-150 outline-none hover:border-foreground/35 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <IconPlus className="size-3.5" stroke={2} />
                 {t.name}
@@ -361,7 +381,15 @@ function StyleEditor({
 const HOST = /^(?=.{1,253}$)([a-z0-9-]+\.)+[a-z]{2,}$/;
 
 /** Pro: a site's own Style, used in place of the default there. */
-function SiteStyles({ styles, focusSite, prefill }: { styles: settings.Style[]; focusSite?: string; prefill?: string }) {
+function SiteStyles({
+  styles,
+  focusSite,
+  prefill,
+}: {
+  styles: settings.Style[];
+  focusSite?: string;
+  prefill?: string;
+}) {
   const [map, setMap] = useStored(settings.siteStyles);
   const [fallbackId] = useStored(settings.defaultStyleId);
   const pro = usePro();
@@ -379,7 +407,11 @@ function SiteStyles({ styles, focusSite, prefill }: { styles: settings.Style[]; 
   const items = Object.fromEntries(styles.map((s) => [s.id, s.name || "Untitled"]));
 
   const addSite = () => {
-    const host = draft.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+    const host = draft
+      .trim()
+      .toLowerCase()
+      .replace(/^https?:\/\//, "")
+      .replace(/\/.*$/, "");
     if (!HOST.test(host)) return setError("Type a site like app.slack.com");
     const pick = styles.find((s) => s.id !== fallbackId) ?? styles[0];
     if (pick) setMap({ ...map, [host]: map?.[host] ?? pick.id });
@@ -393,7 +425,9 @@ function SiteStyles({ styles, focusSite, prefill }: { styles: settings.Style[]; 
       description="On these sites, rewrites follow their own Style instead of your default."
     >
       {pro === false ? (
-        <LockedNote feature="site-styles">Pick a Style for any site you write on, and rewrites there use it without switching.</LockedNote>
+        <LockedNote feature="site-styles">
+          Pick a Style for any site you write on, and rewrites there use it without switching.
+        </LockedNote>
       ) : (
         <>
           {entries.map(([host, id]) => (
@@ -408,7 +442,11 @@ function SiteStyles({ styles, focusSite, prefill }: { styles: settings.Style[]; 
               highlighted={host === focusSite}
             >
               <span className="flex items-center gap-1">
-                <Select value={styles.some((s) => s.id === id) ? id : (fallbackId ?? "")} onValueChange={(v) => v && setMap({ ...map, [host]: v })} items={items}>
+                <Select
+                  value={styles.some((s) => s.id === id) ? id : (fallbackId ?? "")}
+                  onValueChange={(v) => v && setMap({ ...map, [host]: v })}
+                  items={items}
+                >
                   <SelectTrigger className="w-[180px]" aria-label={`Style on ${host}`}>
                     <SelectValue />
                   </SelectTrigger>

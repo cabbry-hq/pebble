@@ -1,9 +1,9 @@
-import { chromium } from "playwright-core";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
+import { chromium } from "playwright-core";
 
 // Chrome Web Store screenshots, taken from the built extension on store/scenes.html.
 //   pnpm build && node store/capture.mjs [1 2 3 4 5 tiles]
@@ -44,7 +44,12 @@ await sw.evaluate(
     chrome.storage.local.set({
       provider: "chatgpt",
       writingMode: "replace",
-      chatgptCredentials: { accessToken: t.access_token, refreshToken: t.refresh_token, idToken: t.id_token, accountId: t.account_id },
+      chatgptCredentials: {
+        accessToken: t.access_token,
+        refreshToken: t.refresh_token,
+        idToken: t.id_token,
+        accountId: t.account_id,
+      },
     }),
   auth,
 );
@@ -73,7 +78,12 @@ const preset = async (text) => {
 const untilRewrites = async () => {
   for (let i = 0; i < 80; i++) {
     await wait(300);
-    const done = await page.evaluate(() => !!document.querySelector("pebble-island")?.shadowRoot?.querySelector("[aria-label=Rewrites]:not([aria-busy=true])"));
+    const done = await page.evaluate(
+      () =>
+        !!document
+          .querySelector("pebble-island")
+          ?.shadowRoot?.querySelector("[aria-label=Rewrites]:not([aria-busy=true])"),
+    );
     if (done) return wait(900); // let the shell settle
   }
   throw new Error("no Rewrites");
@@ -82,14 +92,22 @@ const save = async (n) => {
   const raw = path.join(os.tmpdir(), `pebble-store-${n}.png`);
   await page.screenshot({ path: raw });
   const out = path.join(OUT, `screenshot-${n}.png`);
-  execFileSync("python3", ["-c", `from PIL import Image\nImage.open(${JSON.stringify(raw)}).convert("RGB").resize((1280, 800), Image.LANCZOS).save(${JSON.stringify(out)})`]);
+  execFileSync("python3", [
+    "-c",
+    `from PIL import Image\nImage.open(${JSON.stringify(raw)}).convert("RGB").resize((1280, 800), Image.LANCZOS).save(${JSON.stringify(out)})`,
+  ]);
   console.log("saved", path.relative(ROOT, out));
 };
 
-const DOC = "the new design is almost finished but we still need to test it on smaller screens. i think we can ship it next week if every thing goes well\n";
+const DOC =
+  "the new design is almost finished but we still need to test it on smaller screens. i think we can ship it next week if every thing goes well\n";
 const shots = {
   async 1() {
-    await open("mail", "Fix a word without leaving the keyboard", "Suggestions appear under the word you’re typing. Tab picks one, Enter puts it in.");
+    await open(
+      "mail",
+      "Fix a word without leaving the keyboard",
+      "Suggestions appear under the word you’re typing. Tab picks one, Enter puts it in.",
+    );
     await preset("Hi Sam,\n\nThanks for sending the notes over. I’ll be a few minutes late on Thursday ");
     await page.keyboard.type("becuase", { delay: 60 });
     await wait(700);
@@ -97,19 +115,31 @@ const shots = {
     await wait(700);
   },
   async 2() {
-    await open("chat", "Spell it the way it sounds", "Corrections come from a word list on your computer, so they’re instant and work offline.");
+    await open(
+      "chat",
+      "Spell it the way it sounds",
+      "Corrections come from a word list on your computer, so they’re instant and work offline.",
+    );
     await preset("Yes! Loved the ");
     await page.keyboard.type("fizics", { delay: 60 });
     await wait(900);
   },
   async 3() {
-    await open("doc", "Hold Alt to rewrite", "A short hold sends the text to your own ChatGPT or OpenRouter account. Nothing is sent until you do.");
+    await open(
+      "doc",
+      "Hold Alt to rewrite",
+      "A short hold sends the text to your own ChatGPT or OpenRouter account. Nothing is sent until you do.",
+    );
     await preset(DOC);
     await page.keyboard.down("Alt");
     await wait(620);
   },
   async 4() {
-    await open("doc", "Pick the version you like", "The words each rewrite changed are marked. Press a number to use one.");
+    await open(
+      "doc",
+      "Pick the version you like",
+      "The words each rewrite changed are marked. Press a number to use one.",
+    );
     await preset(DOC);
     // Asked for several through the Composer: the list is the point of this shot.
     await page.keyboard.down("Alt");
@@ -149,7 +179,10 @@ const tile = async (name, width, height, scale = 1) => {
   const raw = path.join(os.tmpdir(), `pebble-store-${name}.png`);
   await page.screenshot({ path: raw });
   const out = path.join(OUT, `promo-${name}-${width}x${height}.png`);
-  execFileSync("python3", ["-c", `from PIL import Image\nImage.open(${JSON.stringify(raw)}).convert("RGB").resize((${width}, ${height}), Image.LANCZOS).save(${JSON.stringify(out)})`]);
+  execFileSync("python3", [
+    "-c",
+    `from PIL import Image\nImage.open(${JSON.stringify(raw)}).convert("RGB").resize((${width}, ${height}), Image.LANCZOS).save(${JSON.stringify(out)})`,
+  ]);
   console.log("saved", path.relative(ROOT, out));
   await page.setViewportSize({ width: 1024, height: 640 });
 };

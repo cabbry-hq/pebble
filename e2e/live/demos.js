@@ -8,7 +8,12 @@ const SITES = [
   { name: "CKEditor 5", url: "https://ckeditor.com/ckeditor-5/demo/feature-rich/", sel: ".ck-editor__editable" },
   { name: "TinyMCE (iframe)", url: "https://www.tiny.cloud/docs/tinymce/latest/basic-example/", sel: "body#tinymce" },
   { name: "CodeMirror (should stay off)", url: "https://codemirror.net/", sel: ".cm-content", off: true },
-  { name: "Monaco (should stay off)", url: "https://microsoft.github.io/monaco-editor/playground.html", sel: ".monaco-editor textarea, .monaco-editor .view-lines", off: true },
+  {
+    name: "Monaco (should stay off)",
+    url: "https://microsoft.github.io/monaco-editor/playground.html",
+    sel: ".monaco-editor textarea, .monaco-editor .view-lines",
+    off: true,
+  },
 ];
 const results = [];
 for (const site of SITES) {
@@ -19,9 +24,17 @@ for (const site of SITES) {
     let target = null;
     for (const frame of page.frames()) {
       const el = await frame.$(site.sel).catch(() => null);
-      if (el && (await el.isVisible().catch(() => false))) { target = { frame, el }; break; }
+      if (el && (await el.isVisible().catch(() => false))) {
+        target = { frame, el };
+        break;
+      }
     }
-    if (!target) { r.error = "editor not found"; results.push(r); await page.close(); continue; }
+    if (!target) {
+      r.error = "editor not found";
+      results.push(r);
+      await page.close();
+      continue;
+    }
     r.frame = target.frame === page.mainFrame() ? "main" : "iframe";
     await target.el.click({ timeout: 5000, force: true });
     await page.keyboard.press("Control+End");

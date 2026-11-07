@@ -86,7 +86,12 @@ export const KIND_VOICE: Record<SiteKind, { register: string; can: string; does:
   chat: { register: "casual", can: "stay casual", does: "stays casual", style: "Casual" },
   social: { register: "casual", can: "sound relaxed", does: "sounds relaxed", style: "Casual" },
   email: { register: "formal", can: "stay polished", does: "stays polished", style: "Professional" },
-  sales: { register: "formal", can: "sound clear and confident", does: "sounds clear and confident", style: "Professional" },
+  sales: {
+    register: "formal",
+    can: "sound clear and confident",
+    does: "sounds clear and confident",
+    style: "Professional",
+  },
   freelance: {
     register: "formal",
     can: "sound professional to clients",
@@ -94,13 +99,24 @@ export const KIND_VOICE: Record<SiteKind, { register: string; can: string; does:
     style: "Professional",
   },
   support: { register: "support", can: "sound warm and helpful", does: "sounds warm and helpful", style: "Friendly" },
-  work: { register: "work", can: "stay short and to the point", does: "stays short and to the point", style: "Shorter" },
+  work: {
+    register: "work",
+    can: "stay short and to the point",
+    does: "stays short and to the point",
+    style: "Shorter",
+  },
 };
 
 /** The pitch for a Style on this site, set against another where it's known. */
 export function sitePitch(here: KnownSite, other?: KnownSite | null): { title: string; body: string } {
   const title = `A Style just for ${here.name}`;
   return other
-    ? { title, body: `Rewrites on ${here.name} can ${KIND_VOICE[here.kind].can} while ${other.name} ${KIND_VOICE[other.kind].does}. Set once, no switching.` }
-    : { title, body: `Rewrites on ${here.name} can ${KIND_VOICE[here.kind].can}, and stay as they are everywhere else.` };
+    ? {
+        title,
+        body: `Rewrites on ${here.name} can ${KIND_VOICE[here.kind].can} while ${other.name} ${KIND_VOICE[other.kind].does}. Set once, no switching.`,
+      }
+    : {
+        title,
+        body: `Rewrites on ${here.name} can ${KIND_VOICE[here.kind].can}, and stay as they are everywhere else.`,
+      };
 }

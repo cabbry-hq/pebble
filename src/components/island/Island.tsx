@@ -42,6 +42,7 @@ import {
   type RefObject,
   type SyntheticEvent,
 } from "react";
+import { createPortal } from "react-dom";
 import { ActionSwapIcon } from "@/components/motion/action-swap";
 import { Loader } from "@/components/motion/loader";
 import { TextCascade } from "@/components/motion/text-cascade";
@@ -54,14 +55,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { createPortal } from "react-dom";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { diffWords } from "@/lib/diff";
 import { chargeKeyLabel, KeyCaps } from "@/lib/keys";
-import type { ChargeKey, WritingMode } from "@/lib/storage";
-import type { Candidate } from "@/lib/words/engine";
 import { preview } from "@/lib/snippets";
+import type { ChargeKey, WritingMode } from "@/lib/storage";
 import { cn } from "@/lib/utils";
+import type { Candidate } from "@/lib/words/engine";
 import type { IslandState } from "./state";
 import type { IslandController } from "./use-island";
 
@@ -108,8 +108,7 @@ function viewKey(state: IslandState): string {
 export function Island({ controller }: { controller: IslandController }) {
   const { state, anchorTick, onViewportChange } = controller;
   // Site on/off notices show even while the Island is turned off for this site.
-  const visible =
-    state.kind !== "hidden" && !isEmpty(state) && (controller.enabled || state.kind === "message");
+  const visible = state.kind !== "hidden" && !isEmpty(state) && (controller.enabled || state.kind === "message");
 
   // A new session each time the Island appears: a fresh element, fresh size and
   // fresh placement, never the leftovers of the one that just faded out.
@@ -310,10 +309,7 @@ export function Island({ controller }: { controller: IslandController }) {
               ...edge,
               transformOrigin: above ? "0% 100%" : "0% 0%",
             }}
-            className={cn(
-              "island",
-              state.kind === "message" && state.tone === "error" && "island-shake",
-            )}
+            className={cn("island", state.kind === "message" && state.tone === "error" && "island-shake")}
             onMouseDown={(e) => {
               // Clicking the Island must not take focus from the Field (the Composer is the exception).
               if (!(e.target instanceof HTMLTextAreaElement)) e.preventDefault();
@@ -326,7 +322,7 @@ export function Island({ controller }: { controller: IslandController }) {
             onPointerDownCapture={stopFake}
           >
             {/* Anchored to the edge nearest the text, so content unfurls away from it. */}
-            <div ref={setSizer} className={cn("left-0 absolute w-max", above ? "bottom-0" : "top-0")}>
+            <div ref={setSizer} className={cn("absolute left-0 w-max", above ? "bottom-0" : "top-0")}>
               <AnimatePresence initial={false}>
                 <Slot key={viewKey(state)} above={above}>
                   <View controller={controller} />
@@ -354,10 +350,7 @@ function Slot({ above, children }: { above: boolean; children: ReactNode }) {
       animate={{ opacity: 1 }}
       exit={{ opacity: 0, transition: { duration: 0.08, ease: EASE_OUT } }}
       transition={SWAP}
-      className={cn(
-        "w-max",
-        !isPresent && cn("left-0 absolute pointer-events-none", above ? "bottom-0" : "top-0"),
-      )}
+      className={cn("w-max", !isPresent && cn("pointer-events-none absolute left-0", above ? "bottom-0" : "top-0"))}
     >
       {children}
     </motion.div>
@@ -579,7 +572,8 @@ function CandidatesView({
 
   const scroll = (direction: number) => {
     const viewport = viewportRef.current;
-    if (viewport) viewport.scrollBy({ left: direction * viewport.clientWidth * 0.7, behavior: reduce ? "instant" : "smooth" });
+    if (viewport)
+      viewport.scrollBy({ left: direction * viewport.clientWidth * 0.7, behavior: reduce ? "instant" : "smooth" });
   };
 
   const label = (c: Candidate, i: number, onBlue: boolean) => {
@@ -587,7 +581,9 @@ function CandidatesView({
       // A Snippet shows its name, then the start of what it types.
       return (
         <span className="flex items-baseline gap-1.5 leading-none">
-          <span className={cn("tabular-nums text-[11px] leading-none", onBlue ? "text-white" : "text-muted-foreground")}>
+          <span
+            className={cn("text-[11px] leading-none tabular-nums", onBlue ? "text-white" : "text-muted-foreground")}
+          >
             {i + 1}
           </span>
           <span className={cn("text-[13px] leading-none font-medium", onBlue ? "text-white" : "text-muted-foreground")}>
@@ -604,15 +600,13 @@ function CandidatesView({
     // One line box for both, so the number sits on the word's baseline.
     return (
       <span className="flex items-baseline gap-1.5 leading-none">
-        <span className={cn("tabular-nums text-[11px] leading-none", onBlue ? "text-white" : "text-muted-foreground")}>
+        <span className={cn("text-[11px] leading-none tabular-nums", onBlue ? "text-white" : "text-muted-foreground")}>
           {i + 1}
         </span>
         <span className="text-[16px] leading-none">
           {completion ? (
             <>
-              <span className={onBlue ? "text-white" : "text-muted-foreground"}>
-                {c.word.slice(0, typed.length)}
-              </span>
+              <span className={onBlue ? "text-white" : "text-muted-foreground"}>{c.word.slice(0, typed.length)}</span>
               {c.word.slice(typed.length)}
             </>
           ) : (
@@ -625,15 +619,15 @@ function CandidatesView({
 
   const item = "flex items-center px-3 rounded-full h-9 whitespace-nowrap";
   const arrow = cn(
-    "absolute inset-y-0 z-20 grid place-items-center w-9 outline-none text-muted-foreground hover:text-foreground",
-    "transition-[opacity,color] duration-150 disabled:opacity-0 disabled:pointer-events-none",
+    "absolute inset-y-0 z-20 grid w-9 place-items-center text-muted-foreground outline-none hover:text-foreground",
+    "transition-[opacity,color] duration-150 disabled:pointer-events-none disabled:opacity-0",
   );
   // The side with more Candidates is clear under its chevron, then fades in.
   const mask = `linear-gradient(to right, ${edges.left ? "transparent 36px, #000 68px" : "#000 0px"}, ${
     edges.right ? "#000 calc(100% - 68px), transparent calc(100% - 36px)" : "#000 100%"
   })`;
   return (
-    <div className="relative flex items-center max-w-[min(600px,calc(100vw-32px))] h-11">
+    <div className="relative flex h-11 max-w-[min(600px,calc(100vw-32px))] items-center">
       {edges.overflow && (
         <button
           type="button"
@@ -649,12 +643,17 @@ function CandidatesView({
       )}
       <div
         ref={viewportRef}
-        className="min-w-0 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="min-w-0 [scrollbar-width:none] overflow-x-auto overscroll-x-contain [&::-webkit-scrollbar]:hidden"
         style={edges.overflow ? { maskImage: mask } : undefined}
       >
-        <div className="px-1 w-max">
+        <div className="w-max px-1">
           <div ref={wrapRef} className="relative">
-            <div ref={rowRef} role="listbox" aria-label={state.candidates[0]?.kind === "snippet" ? "Snippets" : "Spelling suggestions"} className="flex items-center gap-0.5">
+            <div
+              ref={rowRef}
+              role="listbox"
+              aria-label={state.candidates[0]?.kind === "snippet" ? "Snippets" : "Spelling suggestions"}
+              className="flex items-center gap-0.5"
+            >
               {state.candidates.map((c, i) => (
                 <button
                   key={c.trigger ?? c.word}
@@ -665,7 +664,7 @@ function CandidatesView({
                   onClick={() => onPick(i)}
                   className={cn(
                     item,
-                    "outline-none text-foreground transition-[background-color] duration-150",
+                    "text-foreground transition-[background-color] duration-150 outline-none",
                     // In Pick Mode the blue is the only highlight.
                     active < 0 && "hover:bg-foreground/[0.07] dark:hover:bg-foreground/[0.11]",
                   )}
@@ -710,34 +709,26 @@ function CandidatesView({
   );
 }
 
-function LearnView({
-  word,
-  learned,
-  onLearn,
-}: {
-  word: string;
-  learned: boolean;
-  onLearn: () => void;
-}) {
+function LearnView({ word, learned, onLearn }: { word: string; learned: boolean; onLearn: () => void }) {
   return (
     // A very long word is cut in the middle of the pill; it is right there in the field.
-    <div className="flex items-center gap-2 pr-1.5 pl-3.5 max-w-[min(420px,calc(100vw-32px))] h-10 text-[14px] whitespace-nowrap">
+    <div className="flex h-10 max-w-[min(420px,calc(100vw-32px))] items-center gap-2 pr-1.5 pl-3.5 text-[14px] whitespace-nowrap">
       {learned ? (
         <span className="flex min-w-0 font-medium">
           <span className="me-1 shrink-0">Learned</span>
-          <span className="text-primary truncate">{word}</span>
+          <span className="truncate text-primary">{word}</span>
         </span>
       ) : (
         <>
           <span className="flex min-w-0">
             <span className="me-1 shrink-0">Learn</span>
-            <span className="font-semibold truncate">{word}</span>
+            <span className="truncate font-semibold">{word}</span>
             <span className="shrink-0">?</span>
           </span>
           <button
             type="button"
             onClick={onLearn}
-            className="flex items-center gap-1.5 bg-primary px-2.5 rounded-[12px] h-7 font-medium text-[13px] text-primary-foreground shrink-0"
+            className="flex h-7 shrink-0 items-center gap-1.5 rounded-[12px] bg-primary px-2.5 text-[13px] font-medium text-primary-foreground"
           >
             Learn
             <KeyCaps
@@ -759,14 +750,7 @@ function LearnView({
  * never jumps sideways; the shell simply springs to the new label's width.
  */
 /** Shown in turn, every 5s, while a request takes a while. All fit the pill's fixed width. */
-const WAITING = [
-  "Rewriting",
-  "Reading it",
-  "Finding words",
-  "Polishing",
-  "Nearly there",
-  "Still writing",
-];
+const WAITING = ["Rewriting", "Reading it", "Finding words", "Polishing", "Nearly there", "Still writing"];
 const WAITING_STEP_MS = 5000;
 
 function ChargeView({ ms, working }: { ms: number; working: boolean }) {
@@ -782,19 +766,16 @@ function ChargeView({ ms, working }: { ms: number; working: boolean }) {
   useEffect(() => {
     if (!working) return;
     // Cycle through the messages once, then stay on the last.
-    const id = window.setInterval(
-      () => setStep((n) => Math.min(n + 1, WAITING.length - 1)),
-      WAITING_STEP_MS,
-    );
+    const id = window.setInterval(() => setStep((n) => Math.min(n + 1, WAITING.length - 1)), WAITING_STEP_MS);
     return () => window.clearInterval(id);
   }, [working]);
   return (
     // Fixed width: holding and waiting are the same pill, only the words change.
-    <div className="relative flex items-center gap-2.5 pr-4 pl-3.5 w-[172px] h-10">
+    <div className="relative flex h-10 w-[172px] items-center gap-2.5 pr-4 pl-3.5">
       {/* A rounded clip that opens left to right: the fill's leading edge stays a pill. */}
       <span
         aria-hidden
-        className="absolute inset-0 bg-primary/15 dark:bg-primary/30 charge-fill"
+        className="charge-fill absolute inset-0 bg-primary/15 dark:bg-primary/30"
         style={{
           clipPath: `inset(0 ${full || working ? 0 : 100}% 0 0 round 999px)`,
           opacity: working ? 0 : 1,
@@ -803,7 +784,7 @@ function ChargeView({ ms, working }: { ms: number; working: boolean }) {
       />
       {/* While waiting: a soft blue band sweeps across the pill (transform only). */}
       {working && <span aria-hidden className="island-sheen" />}
-      <span ref={icon} className="relative flex justify-center items-center size-4 text-primary">
+      <span ref={icon} className="relative flex size-4 items-center justify-center text-primary">
         {/* Not initial={false}: that is inherited by the Loader inside and would stop
             its endless morph loop from ever starting when the pill opens already
             waiting (sent from the Composer). This presence also shields it from
@@ -817,19 +798,13 @@ function ChargeView({ ms, working }: { ms: number; working: boolean }) {
               animate={{ opacity: 1, scale: 1 }}
               transition={SWAP}
             >
-              <Loader
-                variant="morph"
-                size={16}
-                speed={0.6}
-                label="Rewriting"
-                className="text-primary"
-              />
+              <Loader variant="morph" size={16} speed={0.6} label="Rewriting" className="text-primary" />
             </motion.span>
           ) : (
             <motion.span
               key="dot"
               aria-hidden
-              className="bg-primary rounded-full size-2"
+              className="size-2 rounded-full bg-primary"
               exit={{ opacity: 0, scale: 1.6, transition: SWAP }}
             />
           )}
@@ -837,7 +812,7 @@ function ChargeView({ ms, working }: { ms: number; working: boolean }) {
       </span>
       <TextCascade
         text={working ? WAITING[step] : "Keep holding"}
-        className="relative font-medium text-[13px] text-foreground/85 tracking-[0.01em]"
+        className="relative text-[13px] font-medium tracking-[0.01em] text-foreground/85"
       />
     </div>
   );
@@ -912,14 +887,18 @@ function ComposerView({
   }, [draft]);
 
   return (
-        <div className="relative flex flex-col gap-1.5 p-2 w-[min(420px,calc(100vw-32px))]">
+    <div className="relative flex w-[min(420px,calc(100vw-32px))] flex-col gap-1.5 p-2">
       {sheen && <span aria-hidden className="island-sheen island-sheen-once" onAnimationEnd={() => setSheen(false)} />}
       <textarea
         ref={input}
         rows={1}
         value={draft}
         placeholder={
-          state.refining ? "How should these change?" : state.writing ? "What should it write?" : "Tell it what you want…"
+          state.refining
+            ? "How should these change?"
+            : state.writing
+              ? "What should it write?"
+              : "Tell it what you want…"
         }
         aria-label="Instruction"
         onChange={(e) => {
@@ -949,9 +928,9 @@ function ComposerView({
             setDraft(next < 0 ? "" : history[next]);
           }
         }}
-        className="block bg-transparent px-1.5 py-1 outline-none w-full text-[14px] text-foreground placeholder:text-muted-foreground leading-5 resize-none"
+        className="block w-full resize-none bg-transparent px-1.5 py-1 text-[14px] leading-5 text-foreground outline-none placeholder:text-muted-foreground"
       />
-      <div className="flex justify-between items-center px-1.5 text-[12px] text-muted-foreground">
+      <div className="flex items-center justify-between px-1.5 text-[12px] text-muted-foreground">
         {style && (
           <StyleChip
             style={style}
@@ -962,7 +941,7 @@ function ComposerView({
             onEdit={onEditStyles}
           />
         )}
-        <span className="flex items-center gap-0.5 -mr-1 ml-auto">
+        <span className="-mr-1 ml-auto flex items-center gap-0.5">
           <button
             type="button"
             tabIndex={-1}
@@ -1073,7 +1052,7 @@ function StyleChip({
         title={styles.length > 1 ? "Style (Tab for the next one)" : "Style"}
         aria-label={`Style: ${style.name}`}
         data-style={style.name}
-        className="flex min-w-0 items-center gap-1.5 rounded-md bg-foreground/[0.05] py-0.5 pr-1 pl-1.5 text-foreground/75 outline-none transition-[color,background-color] duration-150 hover:bg-foreground/[0.08] hover:text-foreground data-popup-open:bg-foreground/[0.08] data-popup-open:text-foreground"
+        className="flex min-w-0 items-center gap-1.5 rounded-md bg-foreground/[0.05] py-0.5 pr-1 pl-1.5 text-foreground/75 transition-[color,background-color] duration-150 outline-none hover:bg-foreground/[0.08] hover:text-foreground data-popup-open:bg-foreground/[0.08] data-popup-open:text-foreground"
       >
         <IconPalette className="size-3.5 shrink-0 opacity-80" stroke={1.75} />
         <span ref={names} className="relative grid max-w-[11rem] overflow-hidden">
@@ -1094,7 +1073,13 @@ function StyleChip({
         <IconChevronDown className="size-3 shrink-0 opacity-60" stroke={2} />
       </DropdownMenuTrigger>
       {home && createPortal(<div ref={layer} popover="manual" className="pebble-layer" />, home)}
-      <DropdownMenuContent container={layer} positionMethod="fixed" sideOffset={6} finalFocus={input} className="min-w-48">
+      <DropdownMenuContent
+        container={layer}
+        positionMethod="fixed"
+        sideOffset={6}
+        finalFocus={input}
+        className="min-w-48"
+      >
         <DropdownMenuRadioGroup value={style.id} onValueChange={(id: string) => onChoose(id)}>
           {styles.map((st) => (
             <DropdownMenuRadioItem key={st.id} value={st.id} closeOnClick>
@@ -1154,7 +1139,8 @@ function RewritesView({
     const box = row.getBoundingClientRect();
     const top = frame.top + REVEAL_ROOM;
     const bottom = frame.bottom - REVEAL_ROOM;
-    const delta = box.top < top ? box.top - top : box.bottom > bottom ? Math.min(box.bottom - bottom, box.top - top) : 0;
+    const delta =
+      box.top < top ? box.top - top : box.bottom > bottom ? Math.min(box.bottom - bottom, box.top - top) : 0;
     // Scroll only the list; scrollIntoView could also scroll the page.
     if (delta) scroller.scrollBy({ top: delta, behavior: reduce ? "instant" : "smooth" });
   }, [highlight, reduce]);
@@ -1189,13 +1175,13 @@ function RewritesView({
       role="listbox"
       aria-label="Rewrites"
       aria-busy={streaming}
-      className="flex flex-col p-1.5 w-[min(520px,calc(100vw-32px))]"
+      className="flex w-[min(520px,calc(100vw-32px))] flex-col p-1.5"
     >
       {/* The fade shows there is more above or below (shadcn's scroll-fade). */}
       <div
         ref={scrollerRef}
         // Never sideways: the text wraps anywhere. (overflow-y alone would make x scrollable too.)
-        className="max-h-[min(52vh,420px)] overflow-x-hidden overflow-y-auto overscroll-contain scroll-fade-y [scrollbar-width:thin]"
+        className="max-h-[min(52vh,420px)] scroll-fade-y [scrollbar-width:thin] overflow-x-hidden overflow-y-auto overscroll-contain"
         style={
           {
             "--scroll-fade-t": ends.top ? "var(--_scroll-fade-size-t)" : "0px",
@@ -1224,12 +1210,12 @@ function RewritesView({
                   role="option"
                   aria-selected={active}
                   onClick={() => !streaming && void onPick(i)}
-                  className="flex px-3 py-2.5 rounded-[16px] outline-none w-full text-start"
+                  className="flex w-full rounded-[16px] px-3 py-2.5 text-start outline-none"
                 >
-                  <span className="flex items-baseline gap-2.5 w-full min-w-0">
+                  <span className="flex w-full min-w-0 items-baseline gap-2.5">
                     <span
                       className={cn(
-                        "w-3 tabular-nums text-[12px] shrink-0",
+                        "w-3 shrink-0 text-[12px] tabular-nums",
                         TEXT_FADE,
                         active ? "font-medium text-foreground" : "text-muted-foreground",
                       )}
@@ -1245,9 +1231,9 @@ function RewritesView({
                       <span className="sr-only">{applied === i ? "Applied" : i + 1}</span>
                     </span>
                     {/* `anywhere`, not break-words: only it lets a long link shrink the row. */}
-                    <span className="flex-1 min-w-0 text-[14px] leading-[1.5] whitespace-pre-wrap [overflow-wrap:anywhere]">
+                    <span className="min-w-0 flex-1 text-[14px] leading-[1.5] [overflow-wrap:anywhere] whitespace-pre-wrap">
                       {/* Room for the row buttons on the first line only; later lines use the full width. */}
-                      <span aria-hidden className="float-end w-[88px] h-[21px]" />
+                      <span aria-hidden className="float-end h-[21px] w-[88px]" />
                       {/* Fresh text from an empty box has nothing to compare against. */}
                       {highlightChanges && !streaming && original.trim() ? (
                         <Diffed original={original} text={text} />
@@ -1270,7 +1256,7 @@ function RewritesView({
           <KeyCaps hotkey="Enter" />
         </KbdGroup>
         <span>apply</span>
-        <span className="flex items-center gap-0.5 -mr-1 ml-auto">
+        <span className="-mr-1 ml-auto flex items-center gap-0.5">
           {streaming ? (
             <span className="flex items-center gap-1.5 px-1">
               {/* Own presence: keeps the morph loop running even if this view is the first shown. */}
@@ -1348,8 +1334,18 @@ const REVEAL_ROOM = 40;
 const CLOSE_AFTER_MS = 520;
 
 const ROW_ACTIONS: { mode: WritingMode; label: string; name: (n: number) => string; icon: ReactNode }[] = [
-  { mode: "replace", label: "Replace", name: (n) => `Replace with Rewrite ${n}`, icon: <IconReplace size={16} stroke={1.75} /> },
-  { mode: "insert", label: "Insert at cursor", name: (n) => `Insert Rewrite ${n} at the cursor`, icon: <IconCursorText size={16} stroke={1.75} /> },
+  {
+    mode: "replace",
+    label: "Replace",
+    name: (n) => `Replace with Rewrite ${n}`,
+    icon: <IconReplace size={16} stroke={1.75} />,
+  },
+  {
+    mode: "insert",
+    label: "Insert at cursor",
+    name: (n) => `Insert Rewrite ${n} at the cursor`,
+    icon: <IconCursorText size={16} stroke={1.75} />,
+  },
   { mode: "copy", label: "Copy", name: (n) => `Copy Rewrite ${n}`, icon: <IconCopy size={16} stroke={1.75} /> },
 ];
 
@@ -1369,11 +1365,11 @@ function RowActions({ n, onAct }: { n: number; onAct: (mode: WritingMode) => Pro
   return (
     <div
       className={cn(
-        "top-[7px] end-2 absolute flex gap-0.5",
-        "group-hover/row:opacity-100 group-hover/row:scale-100 focus-within:opacity-100 focus-within:scale-100",
-        "transition-[opacity,scale] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] origin-right rtl:origin-left",
+        "absolute end-2 top-[7px] flex gap-0.5",
+        "group-hover/row:scale-100 group-hover/row:opacity-100 focus-within:scale-100 focus-within:opacity-100",
+        "origin-right transition-[opacity,scale] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] rtl:origin-left",
         // The check stays up for its moment even after the pointer leaves.
-        done ? "opacity-100 scale-100" : "opacity-0 scale-95",
+        done ? "scale-100 opacity-100" : "scale-95 opacity-0",
       )}
     >
       {ROW_ACTIONS.map(({ mode, label, name, icon }) => (
@@ -1385,8 +1381,8 @@ function RowActions({ n, onAct }: { n: number; onAct: (mode: WritingMode) => Pro
           disabled={done !== null}
           onClick={() => void onAct(mode).then((ok) => ok && setDone(mode))}
           className={cn(
-            "place-items-center grid rounded-full outline-none size-7 text-muted-foreground",
-            "hover:bg-foreground/[0.07] dark:hover:bg-foreground/[0.11] hover:text-foreground focus-visible:text-foreground",
+            "grid size-7 place-items-center rounded-full text-muted-foreground outline-none",
+            "hover:bg-foreground/[0.07] hover:text-foreground focus-visible:text-foreground dark:hover:bg-foreground/[0.11]",
             "transition-[color,background-color] duration-150",
             done === mode && "text-foreground",
           )}
@@ -1407,10 +1403,7 @@ function Diffed({ original, text }: { original: string; text: string }) {
     <>
       {parts.map((p, i) =>
         p.changed ? (
-          <mark
-            key={i}
-            className="bg-primary/[0.13] dark:bg-primary/[0.3] px-px rounded-[4px] text-inherit"
-          >
+          <mark key={i} className="rounded-[4px] bg-primary/[0.13] px-px text-inherit dark:bg-primary/[0.3]">
             {p.text}
           </mark>
         ) : (
@@ -1424,12 +1417,12 @@ function Diffed({ original, text }: { original: string; text: string }) {
 function ConnectView({ reason, onOpen }: { reason: string; onOpen: () => void }) {
   return (
     // A reason too long for a narrow window wraps; the button keeps its line.
-    <div className="flex items-center gap-3 py-1.5 pr-1.5 pl-3.5 max-w-[min(420px,calc(100vw-32px))] min-h-10 text-[14px]">
+    <div className="flex min-h-10 max-w-[min(420px,calc(100vw-32px))] items-center gap-3 py-1.5 pr-1.5 pl-3.5 text-[14px]">
       <span className="min-w-0 leading-[1.35]">{reason}</span>
       <button
         type="button"
         onClick={onOpen}
-        className="bg-primary px-2.5 rounded-[12px] h-7 font-medium text-[13px] text-primary-foreground whitespace-nowrap shrink-0"
+        className="h-7 shrink-0 rounded-[12px] bg-primary px-2.5 text-[13px] font-medium whitespace-nowrap text-primary-foreground"
       >
         Open settings
       </button>
@@ -1442,12 +1435,10 @@ function MessageView({ text, tone }: { text: string; tone: "error" | "info" }): 
     <div
       role={tone === "error" ? "alert" : "status"}
       // Up to three lines: a model error has to be readable, and there is no hover to reveal it.
-      className="flex items-start gap-2 px-3.5 py-[9px] max-w-[min(420px,calc(100vw-32px))] font-medium text-[13px] leading-[18px]"
+      className="flex max-w-[min(420px,calc(100vw-32px))] items-start gap-2 px-3.5 py-[9px] text-[13px] leading-[18px] font-medium"
     >
-      {tone === "error" && (
-        <span aria-hidden className="bg-destructive mt-[6px] rounded-full size-1.5 shrink-0" />
-      )}
-      <span className="min-w-0 line-clamp-3 [overflow-wrap:anywhere]">{text}</span>
+      {tone === "error" && <span aria-hidden className="mt-[6px] size-1.5 shrink-0 rounded-full bg-destructive" />}
+      <span className="line-clamp-3 min-w-0 [overflow-wrap:anywhere]">{text}</span>
     </div>
   );
 }

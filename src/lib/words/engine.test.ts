@@ -12,7 +12,10 @@ beforeAll(() => {
 });
 
 const top = (word: string, n = 3) =>
-  engine.analyze(word).candidates.slice(0, n).map((c) => c.word);
+  engine
+    .analyze(word)
+    .candidates.slice(0, n)
+    .map((c) => c.word);
 
 describe("editDistance", () => {
   it("counts an adjacent swap as one edit", () => {

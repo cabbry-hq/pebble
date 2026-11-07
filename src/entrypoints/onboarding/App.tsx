@@ -1,4 +1,3 @@
-import { browser } from "#imports";
 import {
   IconAlertCircle,
   IconChevronLeft,
@@ -9,8 +8,9 @@ import {
 } from "@tabler/icons-react";
 import { animate, AnimatePresence, motion, useReducedMotion, type AnimationPlaybackControls } from "motion/react";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { SharedLayoutBg } from "@/components/motion/shared-layout-bg";
+import { browser } from "#imports";
 import { ModelPicker } from "@/components/model-picker";
+import { SharedLayoutBg } from "@/components/motion/shared-layout-bg";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CHARGE_KEY_LABELS, isMac, KeyCaps } from "@/lib/keys";
@@ -106,7 +106,7 @@ export function App() {
               ref={continueRef}
               type="button"
               onClick={next}
-              className="flex h-10 items-center gap-2.5 rounded-full bg-foreground pr-2 pl-4.5 text-[14px] font-medium text-background outline-none transition-[background-color,translate] duration-150 hover:bg-foreground/85 focus-visible:ring-3 focus-visible:ring-ring/40 active:translate-y-px"
+              className="flex h-10 items-center gap-2.5 rounded-full bg-foreground pr-2 pl-4.5 text-[14px] font-medium text-background transition-[background-color,translate] duration-150 outline-none hover:bg-foreground/85 focus-visible:ring-3 focus-visible:ring-ring/40 active:translate-y-px"
             >
               {step === "welcome" ? "Get started" : last ? "Done" : "Continue"}
               <KeyCaps
@@ -125,7 +125,14 @@ export function App() {
 function Progress({ count, index }: { count: number; index: number }) {
   return (
     <div className="flex items-center gap-3">
-      <div role="progressbar" aria-valuemin={1} aria-valuemax={count} aria-valuenow={index + 1} aria-label="Setup" className="flex gap-1.5">
+      <div
+        role="progressbar"
+        aria-valuemin={1}
+        aria-valuemax={count}
+        aria-valuenow={index + 1}
+        aria-label="Setup"
+        className="flex gap-1.5"
+      >
         {Array.from({ length: count }, (_, i) => (
           <span
             key={i}
@@ -187,8 +194,13 @@ type AiChoice = settings.Provider | "off";
 function AiStep({ onCommit }: { onCommit: () => void }) {
   const [enabled, setEnabled] = useStored(settings.rewritesEnabled);
   const [provider, setProvider] = useStored(settings.provider);
-  if (enabled === undefined || provider === undefined) return <Heading id="ai-title" title="Where should rewrites come from?">{AI_LEAD}</Heading>;
-  const value: AiChoice = ! enabled ? "off" : (provider ?? "chatgpt");
+  if (enabled === undefined || provider === undefined)
+    return (
+      <Heading id="ai-title" title="Where should rewrites come from?">
+        {AI_LEAD}
+      </Heading>
+    );
+  const value: AiChoice = !enabled ? "off" : (provider ?? "chatgpt");
   return (
     <>
       <Heading id="ai-title" title="Where should rewrites come from?">
@@ -215,7 +227,8 @@ function AiStep({ onCommit }: { onCommit: () => void }) {
   );
 }
 
-const AI_LEAD = "Hold a key in any text box and Pebble offers three rewrites of what you wrote. Spelling help works either way.";
+const AI_LEAD =
+  "Hold a key in any text box and Pebble offers three rewrites of what you wrote. Spelling help works either way.";
 
 /** The chosen answer's details, on the card itself under a hairline. */
 function Panel({ children }: { children: ReactNode }) {
@@ -569,7 +582,7 @@ function AutoHeight({ children, className }: { children: ReactNode; className?: 
   }, [reduce]);
   return (
     // clip, with a margin: focus rings on the edge rows stay whole.
-    <div ref={outer} className={cn("[overflow-clip-margin:8px] overflow-clip", className)}>
+    <div ref={outer} className={cn("overflow-clip [overflow-clip-margin:8px]", className)}>
       <div ref={inner}>{children}</div>
     </div>
   );
@@ -581,7 +594,8 @@ function typing(e: KeyboardEvent): boolean {
   if (!(target instanceof HTMLElement)) return false;
   // Inside a shadow root (the Island's Composer), closest() can't see the host.
   if (target.getRootNode() instanceof ShadowRoot) return true;
-  if (target.isContentEditable || target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return true;
+  if (target.isContentEditable || target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement)
+    return true;
   return target.closest("[role=listbox],[role=menu],[role=combobox]") !== null;
 }
 

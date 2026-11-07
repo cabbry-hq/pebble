@@ -1,3 +1,4 @@
+import { IconArrowBackUp } from "@tabler/icons-react";
 import {
   useAppHotkeyList,
   useCustomHotkeys,
@@ -5,13 +6,12 @@ import {
   type AppHotkeyId,
   type Hotkey,
 } from "@tanstack/react-hotkeys";
-import { IconArrowBackUp } from "@tabler/icons-react";
 import { useRef, useState } from "react";
+import { InlineSlider } from "@/components/motion/range-slider-inline";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { InlineSlider } from "@/components/motion/range-slider-inline";
-import * as settings from "@/lib/storage";
 import { CHARGE_KEY_LABELS, KeyCaps } from "@/lib/keys";
+import * as settings from "@/lib/storage";
 import { useStored } from "@/lib/use-stored";
 import { cn } from "@/lib/utils";
 import { Group, PageHeader, Row, Shortcut } from "../layout";
@@ -88,8 +88,8 @@ function ShortcutsGroup() {
       title="Shortcuts"
       description={
         <>
-          While recording, <KeyCaps hotkey="Escape" /> cancels and <KeyCaps hotkey="Backspace" />{" "}
-          leaves the action without a shortcut.
+          While recording, <KeyCaps hotkey="Escape" /> cancels and <KeyCaps hotkey="Backspace" /> leaves the action
+          without a shortcut.
         </>
       }
     >
@@ -113,7 +113,17 @@ function ShortcutsGroup() {
   );
 }
 
-function HotkeyRow({ id, name, hotkey, isDefault }: { id: AppHotkeyId; name: string; hotkey: Hotkey | null; isDefault: boolean }) {
+function HotkeyRow({
+  id,
+  name,
+  hotkey,
+  isDefault,
+}: {
+  id: AppHotkeyId;
+  name: string;
+  hotkey: Hotkey | null;
+  isDefault: boolean;
+}) {
   const { setCustomHotkey, resetCustomHotkey } = useCustomHotkeys();
   const [rejection, setRejection] = useState<string | null>(null);
   const recorder = useHotkeyRecorder({
@@ -133,7 +143,12 @@ function HotkeyRow({ id, name, hotkey, isDefault }: { id: AppHotkeyId; name: str
     <Row label={name} hint={rejection ? <span className="text-destructive">{rejection}</span> : undefined}>
       <div className="flex shrink-0 items-center gap-1.5">
         {!isDefault && (
-          <Button variant="ghost" size="icon-sm" aria-label={`Restore the default shortcut for ${name}`} onClick={() => resetCustomHotkey(id)}>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={`Restore the default shortcut for ${name}`}
+            onClick={() => resetCustomHotkey(id)}
+          >
             <IconArrowBackUp />
           </Button>
         )}
@@ -179,12 +194,18 @@ const FIXED_REWRITES: { keys: string[][]; name: string; range?: boolean }[] = [
 function FixedKeysGroup() {
   return (
     <>
-      <Group title="While picking a suggestion" description="Only active after you press the Pick mode key, so numbers and Enter type normally the rest of the time. With “Select the first suggestion” on, Enter takes the first one without it.">
+      <Group
+        title="While picking a suggestion"
+        description="Only active after you press the Pick mode key, so numbers and Enter type normally the rest of the time. With “Select the first suggestion” on, Enter takes the first one without it."
+      >
         {FIXED.map((row) => (
           <FixedRow key={row.name} {...row} />
         ))}
       </Group>
-      <Group title="While rewrites are showing" description="Typing anything else turns the Island into an instruction box to refine them.">
+      <Group
+        title="While rewrites are showing"
+        description="Typing anything else turns the Island into an instruction box to refine them."
+      >
         {FIXED_REWRITES.map((row) => (
           <FixedRow key={row.name} {...row} />
         ))}

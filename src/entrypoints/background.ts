@@ -1,13 +1,8 @@
-import { listModels } from "@/lib/ai/models";
 import { NotSignedInError, signIn } from "@/lib/ai/chatgpt";
+import { listModels } from "@/lib/ai/models";
 import { NotConfiguredError, streamRewrites } from "@/lib/ai/rewrite";
 import { aiStatus } from "@/lib/ai/status";
-import {
-  handleRequests,
-  REWRITE_PORT,
-  type RewriteEvent,
-  type RewriteRequest,
-} from "@/lib/messages";
+import { handleRequests, REWRITE_PORT, type RewriteEvent, type RewriteRequest } from "@/lib/messages";
 import { openPayment, openRestore, refreshLicense, startLicense } from "@/lib/pro/license";
 import * as settings from "@/lib/storage";
 import { startSync, syncNow } from "@/lib/sync";
@@ -48,7 +43,11 @@ async function engines(): Promise<LanguageEngine[]> {
   const [codes, license] = await Promise.all([settings.languages.getValue(), settings.license.getValue()]);
   if (license.paid) {
     for (const code of codes) {
-      if (!packs.has(code)) packs.set(code, loadPack(code).catch(() => null));
+      if (!packs.has(code))
+        packs.set(
+          code,
+          loadPack(code).catch(() => null),
+        );
       const engine = await packs.get(code)!;
       if (engine) list.push({ code, engine });
     }
@@ -88,7 +87,11 @@ export default defineBackground(() => {
   handleRequests({
     "words:analyze": async ({ word, lang }) => {
       const list = await engines();
-      const primary = packForLang(lang, list.map((e) => e.code)) ?? "en";
+      const primary =
+        packForLang(
+          lang,
+          list.map((e) => e.code),
+        ) ?? "en";
       return analyzeAcross(word, list, primary);
     },
     "words:learn": async ({ word }) => {

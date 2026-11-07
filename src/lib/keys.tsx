@@ -1,4 +1,3 @@
-import { formatForDisplay, type Hotkey } from "@tanstack/react-hotkeys";
 import {
   IconArrowBarToRight,
   IconArrowDown,
@@ -10,6 +9,7 @@ import {
   IconSpace,
   type Icon,
 } from "@tabler/icons-react";
+import { formatForDisplay, type Hotkey } from "@tanstack/react-hotkeys";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { cn } from "@/lib/utils";
 
@@ -44,7 +44,15 @@ export function keyLabel(hotkey: Hotkey): string {
 }
 
 /** One keycap per key of a hotkey: icons for glyph keys, text for the rest. */
-export function KeyCaps({ hotkey, className, capClassName }: { hotkey: Hotkey; className?: string; capClassName?: string }) {
+export function KeyCaps({
+  hotkey,
+  className,
+  capClassName,
+}: {
+  hotkey: Hotkey;
+  className?: string;
+  capClassName?: string;
+}) {
   return (
     <KbdGroup className={className} aria-label={keyLabel(hotkey)}>
       {parts(hotkey).map((k, i) => {

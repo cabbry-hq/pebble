@@ -1,5 +1,5 @@
-import { Link, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
 import { IconAlertCircle } from "@tabler/icons-react";
+import { Link, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "./layout";
 

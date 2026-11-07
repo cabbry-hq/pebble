@@ -27,16 +27,47 @@ const MAX_CANDIDATES = 6;
  * rare words, so the contraction wins.
  */
 const CONTRACTIONS: Record<string, string> = {
-  dont: "don't", doesnt: "doesn't", didnt: "didn't", cant: "can't", wont: "won't",
-  isnt: "isn't", arent: "aren't", wasnt: "wasn't", werent: "weren't",
-  hasnt: "hasn't", havent: "haven't", hadnt: "hadn't", couldnt: "couldn't",
-  wouldnt: "wouldn't", shouldnt: "shouldn't", mustnt: "mustn't", neednt: "needn't",
-  im: "I'm", ive: "I've", youre: "you're", youve: "you've", youll: "you'll",
-  youd: "you'd", theyre: "they're", theyve: "they've", theyll: "they'll",
-  theyd: "they'd", weve: "we've", thats: "that's", whats: "what's",
-  theres: "there's", heres: "here's", wheres: "where's", whos: "who's",
-  hows: "how's", shes: "she's", hes: "he's", itll: "it'll", lets: "let's",
-  aint: "ain't", yall: "y'all",
+  dont: "don't",
+  doesnt: "doesn't",
+  didnt: "didn't",
+  cant: "can't",
+  wont: "won't",
+  isnt: "isn't",
+  arent: "aren't",
+  wasnt: "wasn't",
+  werent: "weren't",
+  hasnt: "hasn't",
+  havent: "haven't",
+  hadnt: "hadn't",
+  couldnt: "couldn't",
+  wouldnt: "wouldn't",
+  shouldnt: "shouldn't",
+  mustnt: "mustn't",
+  neednt: "needn't",
+  im: "I'm",
+  ive: "I've",
+  youre: "you're",
+  youve: "you've",
+  youll: "you'll",
+  youd: "you'd",
+  theyre: "they're",
+  theyve: "they've",
+  theyll: "they'll",
+  theyd: "they'd",
+  weve: "we've",
+  thats: "that's",
+  whats: "what's",
+  theres: "there's",
+  heres: "here's",
+  wheres: "where's",
+  whos: "who's",
+  hows: "how's",
+  shes: "she's",
+  hes: "he's",
+  itll: "it'll",
+  lets: "let's",
+  aint: "ain't",
+  yall: "y'all",
 };
 /**
  * Contractions aren't in the ranked list, so they're scored as if they were
@@ -45,9 +76,7 @@ const CONTRACTIONS: Record<string, string> = {
 const CONTRACTION_RANK = 100;
 /** A typed apostrophe says a contraction was meant: "ins't", "does'nt". */
 const APOSTROPHE_BONUS = 3;
-const CONTRACTION_SPELLINGS = new Set(
-  Object.values(CONTRACTIONS).map((w) => w.toLowerCase()),
-);
+const CONTRACTION_SPELLINGS = new Set(Object.values(CONTRACTIONS).map((w) => w.toLowerCase()));
 
 /**
  * A large sorted word list kept as one string plus line offsets, so the
@@ -242,9 +271,7 @@ export class WordEngine {
         else this.bySound.set(key, [i]);
       }
     });
-    this.alphabetical = this.ranked
-      .map((_, i) => i)
-      .sort((a, b) => (this.ranked[a] < this.ranked[b] ? -1 : 1));
+    this.alphabetical = this.ranked.map((_, i) => i).sort((a, b) => (this.ranked[a] < this.ranked[b] ? -1 : 1));
   }
 
   /** Words from the Personal Word List: always known, offered like common words. */
@@ -278,9 +305,7 @@ export class WordEngine {
 
     const casing = casingOf(word);
     const corrections = this.corrections(lower);
-    const completions = this.completions(lower).filter(
-      (w) => !corrections.includes(w),
-    );
+    const completions = this.completions(lower).filter((w) => !corrections.includes(w));
     const words = [
       ...corrections.slice(0, MAX_CORRECTIONS).map((w) => ({ w, kind: "correction" as const })),
       ...completions.slice(0, MAX_COMPLETIONS).map((w) => ({ w, kind: "completion" as const })),
@@ -313,9 +338,7 @@ export class WordEngine {
       if (!w.startsWith(prefix)) break;
       if (w.length > prefix.length) hits.push(i);
     }
-    const personal = [...this.personal].filter(
-      (w) => w.startsWith(prefix) && w.length > prefix.length,
-    );
+    const personal = [...this.personal].filter((w) => w.startsWith(prefix) && w.length > prefix.length);
     return [...personal, ...hits.sort((a, b) => a - b).map((i) => this.ranked[i])];
   }
 
@@ -341,10 +364,7 @@ export class WordEngine {
         const w = this.ranked[i];
         const d = editDistance(bare, w, maxEdits);
         if (d > maxEdits) continue;
-        bump(
-          w,
-          frequency(i) - (d - 1) * 3.2 + firstLetter(w) + (soundsAlike(i) ? 3.2 : 0),
-        );
+        bump(w, frequency(i) - (d - 1) * 3.2 + firstLetter(w) + (soundsAlike(i) ? 3.2 : 0));
       }
     }
 

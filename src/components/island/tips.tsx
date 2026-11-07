@@ -1,11 +1,13 @@
 import { IconBookmark, IconLanguage, IconPalette, IconSlash, type Icon } from "@tabler/icons-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { ProBadge, UpgradeSheet } from "@/components/pro";
 import { Button } from "@/components/ui/button";
 import { request } from "@/lib/messages";
+import { FREE_LIMITS, isPro, type ProFeature } from "@/lib/pro";
+import { sitePitch, siteOf } from "@/lib/site-kinds";
 import { pageHost } from "@/lib/sites";
 import * as settings from "@/lib/storage";
-import { sitePitch, siteOf } from "@/lib/site-kinds";
 import {
   bump,
   keyOf,
@@ -19,8 +21,6 @@ import {
   type TipId,
 } from "@/lib/tips";
 import { LANGUAGES } from "@/lib/words/languages";
-import { ProBadge, UpgradeSheet } from "@/components/pro";
-import { FREE_LIMITS, isPro, type ProFeature } from "@/lib/pro";
 // Inlined: the page can't load the extension's own files, and a listed file would let any page detect Pebble.
 import pebbleMark from "../../../public/icon/96.png?inline";
 
@@ -106,7 +106,6 @@ function worthCounting(signal: TipSignal): boolean {
   }
 }
 
-
 async function consider(signal: TipSignal) {
   if (!(await settings.tipsEnabled.getValue())) return;
   let log = await settings.tipLog.getValue();
@@ -141,7 +140,11 @@ async function consider(signal: TipSignal) {
     }
   } else if (signal.kind === "instruction") {
     const text = signal.text.trim();
-    if (text && count(`in:${keyOf(text.toLowerCase())}`) >= THRESHOLDS.instruction && mayShow(log, "instruction-style", now)) {
+    if (
+      text &&
+      count(`in:${keyOf(text.toLowerCase())}`) >= THRESHOLDS.instruction &&
+      mayShow(log, "instruction-style", now)
+    ) {
       const styles = await settings.styles.getValue();
       const full = styles.length >= FREE_LIMITS.styles && !(await isPro());
       if (!styles.some((s) => s.prompt.trim().toLowerCase() === text.toLowerCase()))
@@ -380,7 +383,7 @@ export function TipCard({
           </p>
         </div>
         {tip.quote && (
-          <p className="mt-0.5 line-clamp-2 border-l-2 [overflow-wrap:anywhere] text-pretty border-primary/35 pl-2.5 text-[13px] font-medium dark:border-[oklch(0.78_0.12_256)]/40">
+          <p className="mt-0.5 line-clamp-2 border-l-2 border-primary/35 pl-2.5 text-[13px] font-medium text-pretty [overflow-wrap:anywhere] dark:border-[oklch(0.78_0.12_256)]/40">
             {clip(tip.quote)}
           </p>
         )}
@@ -407,7 +410,12 @@ export function TipCard({
             <Button size="sm" variant="ghost" className="rounded-lg text-muted-foreground" onClick={onDecline}>
               Not now
             </Button>
-            <Button size="sm" variant="ghost" className="rounded-lg px-2 whitespace-nowrap text-muted-foreground" onClick={onTurnOff}>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="rounded-lg px-2 whitespace-nowrap text-muted-foreground"
+              onClick={onTurnOff}
+            >
               Turn off tips
             </Button>
           </div>
@@ -448,7 +456,13 @@ export function UpgradeCard({ tip, onClose, onThen }: { tip: Tip; onClose: () =>
       className="pebble-tip fixed right-5 bottom-5 z-[2147483646] flex max-h-[calc(100vh-40px)] w-[400px] max-w-[calc(100vw-40px)] origin-bottom-right flex-col overflow-hidden rounded-2xl text-foreground outline-none"
       style={{ pointerEvents: "auto" }}
     >
-      <UpgradeSheet feature={tip.feature} pitch={tip.pitch} mark={pebbleMark} onClose={onClose} then={{ label: tip.then, run: onThen }} />
+      <UpgradeSheet
+        feature={tip.feature}
+        pitch={tip.pitch}
+        mark={pebbleMark}
+        onClose={onClose}
+        then={{ label: tip.then, run: onThen }}
+      />
     </motion.div>
   );
 }

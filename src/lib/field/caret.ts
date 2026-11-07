@@ -4,13 +4,42 @@
  * text up to the caret, and a marker span shows where the caret would be.
  */
 const MIRRORED = [
-  "direction", "boxSizing", "width", "height", "overflowX", "overflowY",
-  "borderTopWidth", "borderRightWidth", "borderBottomWidth", "borderLeftWidth", "borderStyle",
-  "paddingTop", "paddingRight", "paddingBottom", "paddingLeft",
-  "fontStyle", "fontVariant", "fontWeight", "fontStretch", "fontSize", "fontSizeAdjust",
-  "lineHeight", "fontFamily", "fontFeatureSettings", "fontKerning",
-  "textAlign", "textTransform", "textIndent", "textDecoration",
-  "letterSpacing", "wordSpacing", "tabSize", "whiteSpace", "wordWrap", "wordBreak", "overflowWrap",
+  "direction",
+  "boxSizing",
+  "width",
+  "height",
+  "overflowX",
+  "overflowY",
+  "borderTopWidth",
+  "borderRightWidth",
+  "borderBottomWidth",
+  "borderLeftWidth",
+  "borderStyle",
+  "paddingTop",
+  "paddingRight",
+  "paddingBottom",
+  "paddingLeft",
+  "fontStyle",
+  "fontVariant",
+  "fontWeight",
+  "fontStretch",
+  "fontSize",
+  "fontSizeAdjust",
+  "lineHeight",
+  "fontFamily",
+  "fontFeatureSettings",
+  "fontKerning",
+  "textAlign",
+  "textTransform",
+  "textIndent",
+  "textDecoration",
+  "letterSpacing",
+  "wordSpacing",
+  "tabSize",
+  "whiteSpace",
+  "wordWrap",
+  "wordBreak",
+  "overflowWrap",
 ] as const;
 
 let mirror: HTMLDivElement | null = null;
@@ -53,10 +82,7 @@ interface MirrorResult {
 let last: MirrorResult | null = null;
 
 /** Viewport rectangle of the caret at `position` in a text control. */
-export function textControlCaretRect(
-  el: HTMLInputElement | HTMLTextAreaElement,
-  position: number,
-): CaretRect {
+export function textControlCaretRect(el: HTMLInputElement | HTMLTextAreaElement, position: number): CaretRect {
   const computed = getComputedStyle(el);
   const box = el.getBoundingClientRect();
   const width = el.clientWidth;
@@ -100,7 +126,8 @@ function measureMirror(
   if (isInput) {
     style.whiteSpace = "pre";
     style.height = computed.height;
-    style.lineHeight = computed.height !== "auto" && computed.lineHeight === "normal" ? computed.height : computed.lineHeight;
+    style.lineHeight =
+      computed.height !== "auto" && computed.lineHeight === "normal" ? computed.height : computed.lineHeight;
   } else {
     style.whiteSpace = "pre-wrap";
     style.overflowWrap = "break-word";

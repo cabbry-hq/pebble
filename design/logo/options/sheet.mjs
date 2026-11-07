@@ -1,7 +1,9 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 // Builds sheet.html (all four options at real sizes) and renders sheet.png.
 //   node design/logo/options/sheet.mjs
 import { chromium } from "playwright-core";
-import fs from "node:fs"; import os from "node:os"; import path from "node:path";
 const dir = import.meta.dirname;
 const opts = [
   ["1-refit", "1 · Refit", "Today's mark, shrunk to the 96px tile with 16px padding. Least change."],
@@ -11,7 +13,8 @@ const opts = [
 ];
 const uri = (f) => `data:image/svg+xml;base64,${fs.readFileSync(path.join(dir, f)).toString("base64")}`;
 const card = ([id, name, note]) => {
-  const big = uri(`${id}/logo.svg`), small = uri(`${id}/small.svg`);
+  const big = uri(`${id}/logo.svg`),
+    small = uri(`${id}/small.svg`);
   const sizes = (bg, fg) => `<div class="sizes" style="background:${bg};color:${fg}">
       <figure><img src="${small}" width="16" height="16"><figcaption>16</figcaption></figure>
       <figure><img src="${small}" width="32" height="32"><figcaption>32</figcaption></figure>
@@ -36,7 +39,11 @@ const html = `<!doctype html><html><head><meta charset="utf-8"><title>Icon optio
 </style></head><body><main>${opts.map(card).join("")}</main>
 <footer>Red dashes: Chrome's 96×96 artwork area inside the 128 icon (16px transparent padding). 16 and 32 are the toolbar sizes and fill their square; 48 and 128 keep the padding.</footer></body></html>`;
 fs.writeFileSync(path.join(dir, "sheet.html"), html);
-const exe = fs.readdirSync(path.join(os.homedir(), ".cache/ms-playwright")).filter((d) => d.startsWith("chromium-")).map((d) => path.join(os.homedir(), ".cache/ms-playwright", d, "chrome-linux64/chrome")).find((p) => fs.existsSync(p));
+const exe = fs
+  .readdirSync(path.join(os.homedir(), ".cache/ms-playwright"))
+  .filter((d) => d.startsWith("chromium-"))
+  .map((d) => path.join(os.homedir(), ".cache/ms-playwright", d, "chrome-linux64/chrome"))
+  .find((p) => fs.existsSync(p));
 const browser = await chromium.launch({ executablePath: exe });
 const page = await browser.newPage({ viewport: { width: 1320, height: 800 }, deviceScaleFactor: 2 });
 await page.setContent(html);

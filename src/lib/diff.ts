@@ -59,6 +59,11 @@ export function diffWords(original: string, next: string): DiffPart[] {
     if (p.changed && !/[\p{L}\p{N}]/u.test(p.text)) return [{ text: p.text, changed: false }];
     if (!p.changed) return [p];
     const split = p.text.match(/^(.*?)(\s*)$/s)!;
-    return split[2] ? [{ text: split[1], changed: true }, { text: split[2], changed: false }] : [p];
+    return split[2]
+      ? [
+          { text: split[1], changed: true },
+          { text: split[2], changed: false },
+        ]
+      : [p];
   });
 }

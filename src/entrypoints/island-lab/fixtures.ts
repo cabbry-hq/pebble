@@ -75,8 +75,7 @@ Thanks,
 Aleksandra`;
 
 /** The writer also writes Bengali (a real Rewrite from the screenshot that started this). */
-const BENGALI =
-  "বিনম্র শ্রদ্ধা ও কৃতজ্ঞতার সঙ্গে জানাচ্ছি যে আগামী শুক্রবারের মধ্যে চূড়ান্ত খসড়াটি পাঠিয়ে দেওয়া হবে।";
+const BENGALI = "বিনম্র শ্রদ্ধা ও কৃতজ্ঞতার সঙ্গে জানাচ্ছি যে আগামী শুক্রবারের মধ্যে চূড়ান্ত খসড়াটি পাঠিয়ে দেওয়া হবে।";
 
 /** One unbreakable token: a pasted link with no spaces. */
 const URL_ONLY =
@@ -268,7 +267,12 @@ export function fixture(view: ViewName, data: Dataset): IslandState {
     case "connect":
       return {
         kind: "connect",
-        reason: { demo: "Sign in with ChatGPT", worst: "The model refused the key or sign-in.", empty: "", one: "Add an OpenRouter key" }[data],
+        reason: {
+          demo: "Sign in with ChatGPT",
+          worst: "The model refused the key or sign-in.",
+          empty: "",
+          one: "Add an OpenRouter key",
+        }[data],
       };
     case "message": {
       const m: Record<Dataset, { text: string; tone: "error" | "info" }> = {

@@ -1,5 +1,5 @@
-import type { WxtStorageItem } from "#imports";
 import { useCallback, useEffect, useState } from "react";
+import type { WxtStorageItem } from "#imports";
 
 type Item<T> = WxtStorageItem<T, Record<string, unknown>>;
 

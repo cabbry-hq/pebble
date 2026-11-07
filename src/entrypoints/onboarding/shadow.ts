@@ -1,6 +1,6 @@
-import islandCss from "../content/style.css?inline";
 import { useEffect, useState } from "react";
 import { loadIslandFont } from "@/components/island/IslandApp";
+import islandCss from "../content/style.css?inline";
 
 export interface ShadowMount {
   host: HTMLElement;

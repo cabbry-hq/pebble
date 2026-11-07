@@ -1,7 +1,7 @@
 import { browser } from "#imports";
 import { clean, PORTABLE_KEYS, type PortableKey } from "@/lib/backup";
-import { split, storedBytes } from "@/lib/sync-chunks";
 import * as settings from "@/lib/storage";
+import { split, storedBytes } from "@/lib/sync-chunks";
 
 /**
  * Background only. Pro: the portable settings ride chrome.storage.sync, which
@@ -54,7 +54,6 @@ function serial<T>(job: () => Promise<T>): Promise<T> {
   return run;
 }
 
-
 async function device(): Promise<string> {
   let id = await deviceId.getValue();
   if (!id) {
@@ -105,7 +104,11 @@ async function pull(): Promise<Blob | null> {
 }
 
 async function push(): Promise<void> {
-  const [values, mine, me] = await Promise.all([browser.storage.local.get([...PORTABLE_KEYS]), stamps.getValue(), device()]);
+  const [values, mine, me] = await Promise.all([
+    browser.storage.local.get([...PORTABLE_KEYS]),
+    stamps.getValue(),
+    device(),
+  ]);
   const blob: Blob = { keys: {} };
   for (const k of PORTABLE_KEYS) if (k in values) blob.keys[k] = { v: values[k], at: mine[k] ?? 0 };
   const parts = split(JSON.stringify(blob), CHUNK);
@@ -113,7 +116,8 @@ async function push(): Promise<void> {
   const chunks: Record<string, string> = {};
   parts.forEach((part, i) => (chunks[`${PREFIX}${i}`] = part));
   const total = Object.entries(chunks).reduce((n, [k, v]) => n + storedBytes(k, v), 0);
-  if (total > MAX_BYTES) throw new Error("Too much to sync: Chrome sync holds about 100 KB. Remove some words or Snippets.");
+  if (total > MAX_BYTES)
+    throw new Error("Too much to sync: Chrome sync holds about 100 KB. Remove some words or Snippets.");
   const before = (await browser.storage.sync.get(META))[META] as Meta | undefined;
   await browser.storage.sync.set({ ...chunks, [META]: { chunks: count, at: Date.now(), device: me } satisfies Meta });
   const stale = Array.from({ length: Math.max(0, (before?.chunks ?? 0) - count) }, (_, i) => `${PREFIX}${count + i}`);
@@ -121,25 +125,29 @@ async function push(): Promise<void> {
 }
 
 /** Pull what's newer elsewhere, then push only if this device has something newer still. */
-const exchange = () => serial(async () => {
-  try {
-    const remote = await pull();
-    // Settings never changed since install (or from before sync) carry no time.
-    // What this device has and the other devices didn't send counts as new.
-    const [values, mine] = await Promise.all([browser.storage.local.get([...PORTABLE_KEYS]), stamps.getValue()]);
-    const unstamped = PORTABLE_KEYS.filter((k) => k in values && !mine[k]);
-    if (unstamped.length) {
-      const now = Date.now();
-      await stamps.setValue({ ...mine, ...Object.fromEntries(unstamped.map((k) => [k, now])) });
+const exchange = () =>
+  serial(async () => {
+    try {
+      const remote = await pull();
+      // Settings never changed since install (or from before sync) carry no time.
+      // What this device has and the other devices didn't send counts as new.
+      const [values, mine] = await Promise.all([browser.storage.local.get([...PORTABLE_KEYS]), stamps.getValue()]);
+      const unstamped = PORTABLE_KEYS.filter((k) => k in values && !mine[k]);
+      if (unstamped.length) {
+        const now = Date.now();
+        await stamps.setValue({ ...mine, ...Object.fromEntries(unstamped.map((k) => [k, now])) });
+      }
+      const stamped = await stamps.getValue();
+      const newer = PORTABLE_KEYS.some((k) => k in values && (stamped[k] ?? 0) > (remote?.keys[k]?.at ?? -1));
+      if (newer) await push();
+      await syncState.setValue({ at: Date.now() });
+    } catch (error) {
+      await syncState.setValue({
+        ...(await syncState.getValue()),
+        error: error instanceof Error ? error.message : String(error),
+      });
     }
-    const stamped = await stamps.getValue();
-    const newer = PORTABLE_KEYS.some((k) => k in values && (stamped[k] ?? 0) > (remote?.keys[k]?.at ?? -1));
-    if (newer) await push();
-    await syncState.setValue({ at: Date.now() });
-  } catch (error) {
-    await syncState.setValue({ ...(await syncState.getValue()), error: error instanceof Error ? error.message : String(error) });
-  }
-});
+  });
 
 function schedulePush() {
   clearTimeout(pushTimer);
@@ -173,7 +181,9 @@ export function startSync() {
       });
       if (own.length) {
         const now = Date.now();
-        void serial(async () => stamps.setValue({ ...(await stamps.getValue()), ...Object.fromEntries(own.map((k) => [k, now])) }));
+        void serial(async () =>
+          stamps.setValue({ ...(await stamps.getValue()), ...Object.fromEntries(own.map((k) => [k, now])) }),
+        );
         schedulePush();
       }
       // Turned on (or Pro arrived): catch up both ways now.

@@ -96,13 +96,19 @@ export function WordsPage() {
           className="h-10 min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-muted-foreground"
         />
         {/* Empty, it waits in neutral rather than as a dimmed blue. The key that also adds rides inside. */}
-        <Button type="submit" variant={draft.trim() ? "default" : "secondary"} disabled={!draft.trim()} className="gap-2 pr-1.5">
+        <Button
+          type="submit"
+          variant={draft.trim() ? "default" : "secondary"}
+          disabled={!draft.trim()}
+          className="gap-2 pr-1.5"
+        >
           Add word
           <KeyCaps
             hotkey="Enter"
             capClassName={cn(
               "h-5 min-w-5 shadow-none",
-              draft.trim() && "border-white/25 border-b-white/40 bg-white/15 text-white dark:border-white/25 dark:border-b-white/40 dark:bg-white/15 dark:text-white",
+              draft.trim() &&
+                "border-white/25 border-b-white/40 bg-white/15 text-white dark:border-white/25 dark:border-b-white/40 dark:bg-white/15 dark:text-white",
             )}
           />
         </Button>
@@ -159,7 +165,7 @@ export function WordsPage() {
                           <button
                             type="button"
                             aria-label={`Remove ${w}`}
-                            className="flex size-6 items-center justify-center rounded-md text-muted-foreground opacity-60 outline-none transition-[opacity,background-color] duration-150 group-hover:opacity-100 hover:bg-foreground/10 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring"
+                            className="flex size-6 items-center justify-center rounded-md text-muted-foreground opacity-60 transition-[opacity,background-color] duration-150 outline-none group-hover:opacity-100 hover:bg-foreground/10 hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring"
                             onClick={() => setWords((words ?? []).filter((x) => x !== w))}
                           >
                             <IconX className="size-3.5" />
@@ -181,7 +187,7 @@ export function WordsPage() {
 /** Teaches the other way in: learning a word right from the Island while typing. */
 function EmptyWords() {
   return (
-    <section className="flex flex-col items-center gap-5 rounded-2xl border border-dashed border-foreground/15 px-6 dark:border-foreground/25 py-10 text-center">
+    <section className="flex flex-col items-center gap-5 rounded-2xl border border-dashed border-foreground/15 px-6 py-10 text-center dark:border-foreground/25">
       <div className="flex flex-col items-center gap-3" aria-hidden>
         <div className="flex items-center gap-2 text-[13px] text-muted-foreground">
           <KeyCaps hotkey="Escape" />

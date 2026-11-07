@@ -1,7 +1,9 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 // Writes the pebble in several blues (pebble/blues/<id>/{logo,small}.svg) and renders blues.png.
 //   node design/logo/islands/pebble/blues.mjs   (from the repo root)
 import { chromium } from "playwright-core";
-import fs from "node:fs"; import os from "node:os"; import path from "node:path";
 const dir = import.meta.dirname;
 // [id, label, top-left, bottom-right, shadow]
 const blues = [
@@ -39,8 +41,10 @@ for (const b of blues) {
 }
 const uri = (s) => `data:image/svg+xml;base64,${Buffer.from(s).toString("base64")}`;
 const card = (b) => {
-  const big = uri(svg(b, false)), small = uri(svg(b, true));
-  const strip = (bg) => `<div class="strip" style="background:${bg}"><img src="${big}" width="96" height="96" style="margin:-12px"><img src="${small}" width="32" height="32"><img src="${small}" width="16" height="16"></div>`;
+  const big = uri(svg(b, false)),
+    small = uri(svg(b, true));
+  const strip = (bg) =>
+    `<div class="strip" style="background:${bg}"><img src="${big}" width="96" height="96" style="margin:-12px"><img src="${small}" width="32" height="32"><img src="${small}" width="16" height="16"></div>`;
   return `<section><h2>${b[1]}</h2><img src="${big}" width="200" height="200" style="margin:-20px auto">${strip("#FFFFFF")}${strip("#202124")}</section>`;
 };
 const html = `<!doctype html><html><head><meta charset="utf-8"><style>
@@ -50,7 +54,11 @@ const html = `<!doctype html><html><head><meta charset="utf-8"><style>
   h2{margin:0}
   .strip{display:flex;align-items:center;justify-content:space-around;padding:18px 8px;border-radius:10px}
 </style></head><body><main>${blues.map(card).join("")}</main></body></html>`;
-const exe = fs.readdirSync(path.join(os.homedir(), ".cache/ms-playwright")).filter((d) => d.startsWith("chromium-")).map((d) => path.join(os.homedir(), ".cache/ms-playwright", d, "chrome-linux64/chrome")).find((p) => fs.existsSync(p));
+const exe = fs
+  .readdirSync(path.join(os.homedir(), ".cache/ms-playwright"))
+  .filter((d) => d.startsWith("chromium-"))
+  .map((d) => path.join(os.homedir(), ".cache/ms-playwright", d, "chrome-linux64/chrome"))
+  .find((p) => fs.existsSync(p));
 const browser = await chromium.launch({ executablePath: exe });
 const page = await browser.newPage({ viewport: { width: 1440, height: 600 }, deviceScaleFactor: 2 });
 await page.setContent(html);

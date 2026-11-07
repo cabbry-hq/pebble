@@ -1,7 +1,7 @@
 import { browser } from "#imports";
-import type { Analysis } from "@/lib/words/engine";
 import type { License, Provider } from "@/lib/storage";
 import type { SyncState } from "@/lib/sync";
+import type { Analysis } from "@/lib/words/engine";
 
 /** One-shot requests to the background worker, and what each one answers. */
 export interface Requests {
@@ -50,9 +50,7 @@ export async function request<K extends keyof Requests>(
 }
 
 export type Handlers = {
-  [K in keyof Requests]: (
-    args: Requests[K]["args"],
-  ) => Promise<Requests[K]["result"]> | Requests[K]["result"];
+  [K in keyof Requests]: (args: Requests[K]["args"]) => Promise<Requests[K]["result"]> | Requests[K]["result"];
 };
 
 /** Background side: route each request to its handler (sendResponse + `return true` keeps it async). */

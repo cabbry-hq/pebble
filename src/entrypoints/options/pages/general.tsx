@@ -1,12 +1,12 @@
 import { getRouteApi } from "@tanstack/react-router";
 import { useEffect, useId } from "react";
 import { Button } from "@/components/ui/button";
+import { Kbd } from "@/components/ui/kbd";
 import { Switch } from "@/components/ui/switch";
 import { CHARGE_KEY_LABELS } from "@/lib/keys";
 import * as settings from "@/lib/storage";
 import { useStored } from "@/lib/use-stored";
 import { Group, PageHeader, Row } from "../layout";
-import { Kbd } from "@/components/ui/kbd";
 
 const route = getRouteApi("/general");
 
@@ -111,10 +111,7 @@ function SitesGroup() {
       </section>
     );
   return (
-    <Group
-      title="Sites where Pebble is off"
-      description={description}
-    >
+    <Group title="Sites where Pebble is off" description={description}>
       {(sites ?? []).map((site) => (
         <Row key={site} label={<span className="font-normal tabular-nums">{site}</span>}>
           <Button variant="ghost" size="sm" onClick={() => setSites((sites ?? []).filter((s) => s !== site))}>

@@ -9,16 +9,16 @@ The vocabulary (Island, Candidate, Pick Mode, Charge, Composer, Rewrite…) is d
 
 ## Keys
 
-| Where | Key | Does |
-|---|---|---|
-| Typing | <kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd> | Enter Pick Mode, move through Candidates |
-| Pick Mode | <kbd>1</kbd>–<kbd>9</kbd>, <kbd>Enter</kbd>, <kbd>Space</kbd> | Choose; Space also types the space |
-| Typing | <kbd>Esc</kbd>, then <kbd>Esc</kbd> again | Dismiss; the second press offers to learn the word |
-| Field | hold <kbd>Alt</kbd> 1s | Charge: get Rewrites |
-| Field | tap <kbd>Alt</kbd> (or hold it in an empty box) | Open the Composer, e.g. to have the AI write something |
-| Rewrites | <kbd>1</kbd>–<kbd>3</kbd>, <kbd>↑</kbd><kbd>↓</kbd>+<kbd>Enter</kbd> | Apply (undo with <kbd>Ctrl</kbd>+<kbd>Z</kbd>) |
-| Rewrites | type anything, or press <kbd>Alt</kbd> | Refine them with an Instruction |
-| Anywhere | <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Shift</kbd>+<kbd>.</kbd> | Turn off/on for this site |
+| Where     | Key                                                                  | Does                                                   |
+| --------- | -------------------------------------------------------------------- | ------------------------------------------------------ |
+| Typing    | <kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd>                     | Enter Pick Mode, move through Candidates               |
+| Pick Mode | <kbd>1</kbd>–<kbd>9</kbd>, <kbd>Enter</kbd>, <kbd>Space</kbd>        | Choose; Space also types the space                     |
+| Typing    | <kbd>Esc</kbd>, then <kbd>Esc</kbd> again                            | Dismiss; the second press offers to learn the word     |
+| Field     | hold <kbd>Alt</kbd> 1s                                               | Charge: get Rewrites                                   |
+| Field     | tap <kbd>Alt</kbd> (or hold it in an empty box)                      | Open the Composer, e.g. to have the AI write something |
+| Rewrites  | <kbd>1</kbd>–<kbd>3</kbd>, <kbd>↑</kbd><kbd>↓</kbd>+<kbd>Enter</kbd> | Apply (undo with <kbd>Ctrl</kbd>+<kbd>Z</kbd>)         |
+| Rewrites  | type anything, or press <kbd>Alt</kbd>                               | Refine them with an Instruction                        |
+| Anywhere  | <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Shift</kbd>+<kbd>.</kbd>           | Turn off/on for this site                              |
 
 Tab, Esc and the toggle can be rebound on the options page. The Charge key and its length are there too.
 

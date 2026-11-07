@@ -16,7 +16,12 @@ for (const site of SITES) {
       }
       return null;
     })();
-    if (!el) { r.error = "field not found"; results.push(r); await page.close(); continue; }
+    if (!el) {
+      r.error = "field not found";
+      results.push(r);
+      await page.close();
+      continue;
+    }
     await el.click({ force: true });
     await h.wait(1200); // let the Island mount on first focus
     if (site.off) {
@@ -29,7 +34,9 @@ for (const site of SITES) {
     await h.clear(page);
     r.clearedTo = ((await h.fieldText(page)) ?? "").slice(0, 20);
     if (site.screenshot) await page.screenshot({ path: `${site.screenshot}` });
-  } catch (e) { r.error = String(e.message).split("\n")[0].slice(0, 140); }
+  } catch (e) {
+    r.error = String(e.message).split("\n")[0].slice(0, 140);
+  }
   results.push(r);
   if (page) await page.close().catch(() => {});
 }

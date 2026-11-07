@@ -24,7 +24,12 @@ function MiniIsland() {
             i === 0 && "bg-foreground/[0.06]",
           )}
         >
-          <span className={cn("w-2.5 shrink-0 text-[11px] tabular-nums", i === 0 ? "font-medium text-foreground" : "text-muted-foreground")}>
+          <span
+            className={cn(
+              "w-2.5 shrink-0 text-[11px] tabular-nums",
+              i === 0 ? "font-medium text-foreground" : "text-muted-foreground",
+            )}
+          >
             {i + 1}
           </span>
           <span className="min-w-0">{text}</span>
@@ -63,7 +68,13 @@ function Figure({ caption, children }: { caption: ReactNode; children: ReactNode
 function Swap({ id, children }: { id: string; children: ReactNode }) {
   const reduce = useReducedMotion();
   return (
-    <motion.div key={id} initial={reduce ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }} className="w-full">
+    <motion.div
+      key={id}
+      initial={reduce ? false : { opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.2 }}
+      className="w-full"
+    >
       {children}
     </motion.div>
   );
@@ -93,7 +104,9 @@ export function ModeStill({ mode }: { mode: WritingMode }) {
           ) : mode === "insert" ? (
             <MiniField>
               {TYPED}{" "}
-              <span className="rounded-[3px] bg-primary/[0.1] text-foreground dark:bg-primary/[0.25]">{REWRITES[0]}</span>
+              <span className="rounded-[3px] bg-primary/[0.1] text-foreground dark:bg-primary/[0.25]">
+                {REWRITES[0]}
+              </span>
               <Caret />
             </MiniField>
           ) : (
@@ -116,7 +129,7 @@ export function RowButtonsStill() {
     <div className="mx-auto w-fit max-w-full rounded-[24px] bg-popover p-1.5 shadow-[0_10px_28px_-10px_rgb(0_0_0/0.28),0_2px_6px_-2px_rgb(0_0_0/0.1)] ring-1 ring-foreground/[0.08] dark:ring-foreground/[0.12]">
       <div className="flex items-center gap-3 rounded-[19px] bg-foreground/[0.06] py-2 ps-4 pe-2">
         {/* The rewrite runs on off the picture's edge. */}
-        <span className="whitespace-nowrap text-[17px] text-foreground/80 [mask-image:linear-gradient(to_right,transparent,black_60%)] rtl:[mask-image:linear-gradient(to_left,transparent,black_60%)]">
+        <span className="[mask-image:linear-gradient(to_right,transparent,black_60%)] text-[17px] whitespace-nowrap text-foreground/80 rtl:[mask-image:linear-gradient(to_left,transparent,black_60%)]">
           go there tomorrow.
         </span>
         <span className="flex gap-1">

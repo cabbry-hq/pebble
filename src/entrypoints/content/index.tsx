@@ -1,14 +1,14 @@
-// Both inlined into the bundle: a page never loads a chrome-extension:// URL
-// for the Island, so nothing needs to be web-accessible (sites can't probe for
-// it) and Chrome has no cross-origin load to complain about.
-import islandCss from "./style.css?inline";
-import { browser } from "#imports";
 import ReactDOM from "react-dom/client";
+import { browser } from "#imports";
 import { IslandApp, loadIslandFont } from "@/components/island/IslandApp";
 import { setMirrorHost } from "@/lib/field/caret";
 import { focusedEditable, setSiteIgnore } from "@/lib/field/field";
 import { HERE, type HereReply } from "@/lib/here";
 import { siteRule } from "@/lib/sites";
+// Both inlined into the bundle: a page never loads a chrome-extension:// URL
+// for the Island, so nothing needs to be web-accessible (sites can't probe for
+// it) and Chrome has no cross-origin load to complain about.
+import islandCss from "./style.css?inline";
 
 export default defineContentScript({
   matches: ["<all_urls>"],

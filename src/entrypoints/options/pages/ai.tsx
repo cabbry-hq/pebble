@@ -9,14 +9,14 @@ import {
   IconReplace,
   type Icon,
 } from "@tabler/icons-react";
-import { useId, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
+import { useId, useState } from "react";
 import { ModelPicker } from "@/components/model-picker";
+import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { useAiStatus } from "@/lib/ai/use-ai-status";
 import { request } from "@/lib/messages";
 import * as settings from "@/lib/storage";
@@ -229,8 +229,18 @@ function OpenRouterRows() {
 
 const WRITING_MODES: { value: settings.WritingMode; label: string; hint: string; icon: Icon }[] = [
   { value: "replace", label: "Replace", hint: "The rewrite takes the place of your text.", icon: IconReplace },
-  { value: "insert", label: "Insert", hint: "The rewrite goes in at the caret; your text stays.", icon: IconCursorText },
-  { value: "copy", label: "Copy", hint: "The rewrite is copied to the clipboard; the page is left alone.", icon: IconCopy },
+  {
+    value: "insert",
+    label: "Insert",
+    hint: "The rewrite goes in at the caret; your text stays.",
+    icon: IconCursorText,
+  },
+  {
+    value: "copy",
+    label: "Copy",
+    hint: "The rewrite is copied to the clipboard; the page is left alone.",
+    icon: IconCopy,
+  },
 ];
 
 /** A row label with the writing mode's icon before it. */
@@ -327,7 +337,7 @@ function StyleLink() {
         to="/styles"
         className={cn(
           PANEL,
-          "group/style flex-row items-center gap-3.5 divide-y-0 px-4 py-3.5 outline-none transition-[background-color] duration-150",
+          "group/style flex-row items-center gap-3.5 divide-y-0 px-4 py-3.5 transition-[background-color] duration-150 outline-none",
           "hover:bg-foreground/[0.02] focus-visible:ring-2 focus-visible:ring-ring",
         )}
       >
@@ -336,7 +346,8 @@ function StyleLink() {
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="truncate text-[13.5px] font-medium">
-            Rewrites follow <span className="text-primary dark:text-[oklch(0.8_0.11_256)]">{current?.name || "Untitled"}</span>
+            Rewrites follow{" "}
+            <span className="text-primary dark:text-[oklch(0.8_0.11_256)]">{current?.name || "Untitled"}</span>
           </span>
           <span className="text-[12.5px] leading-[18px] text-pretty text-muted-foreground">
             {sites > 0

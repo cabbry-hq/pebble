@@ -1,4 +1,3 @@
-import { browser } from "#imports";
 import {
   createOpenAIOAuthRequest,
   createOpenAIOAuthTransport,
@@ -7,6 +6,7 @@ import {
   refreshOpenAIOAuthTokens,
   type OpenAIOAuthTokenResponse,
 } from "@openai-oauth/core";
+import { browser } from "#imports";
 import { chatgptCredentials, type ChatgptCredentials } from "@/lib/storage";
 
 /**

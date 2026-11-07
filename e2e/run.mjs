@@ -1,8 +1,8 @@
-import { chromium } from "playwright-core";
 import fs from "node:fs";
-import os from "node:os";
 import http from "node:http";
+import os from "node:os";
 import path from "node:path";
+import { chromium } from "playwright-core";
 
 // End-to-end check of the built extension in Playwright's Chromium.
 //   pnpm build && pnpm e2e [words] [ai] [pages]
@@ -39,13 +39,20 @@ page.on("console", (m) => m.type() === "error" && log("  [page error]", m.text()
 page.on("pageerror", (e) => log("  [pageerror]", e.message));
 await page.goto("http://localhost:8765/");
 
-const island = () => page.evaluate(() => {
-  const sr = document.querySelector("pebble-island")?.shadowRoot;
-  const el = sr?.querySelector(".island");
-  if (!el) return null;
-  const r = el.getBoundingClientRect();
-  return { text: el.innerText.replace(/\s+/g, " ").trim(), x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) };
-});
+const island = () =>
+  page.evaluate(() => {
+    const sr = document.querySelector("pebble-island")?.shadowRoot;
+    const el = sr?.querySelector(".island");
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return {
+      text: el.innerText.replace(/\s+/g, " ").trim(),
+      x: Math.round(r.x),
+      y: Math.round(r.y),
+      w: Math.round(r.width),
+      h: Math.round(r.height),
+    };
+  });
 // Wait until the newest shell shows just the Rewrites (no Composer still fading out).
 const rewritesSettled = async (ms = 20000) => {
   const probe = `(() => { const all = document.querySelector("pebble-island")?.shadowRoot?.querySelectorAll(".island") ?? []; const el = all[all.length - 1]; return !!el && !!el.querySelector("[data-rewrite]") && !el.querySelector("textarea"); })()`;
@@ -53,8 +60,12 @@ const rewritesSettled = async (ms = 20000) => {
 };
 // Tab cycles through the Rewrites showing and wraps; Shift+Tab goes back. Focus stays in the field.
 const tabCycle = async (label, fieldId) => {
-  const last = () => `(() => { const all = document.querySelector("pebble-island").shadowRoot.querySelectorAll(".island"); return all[all.length - 1]; })()`;
-  const highlighted = () => page.evaluate(`${last()}?.querySelector("[data-rewrite]:has([aria-selected=true])")?.getAttribute("data-rewrite") ?? null`);
+  const last = () =>
+    `(() => { const all = document.querySelector("pebble-island").shadowRoot.querySelectorAll(".island"); return all[all.length - 1]; })()`;
+  const highlighted = () =>
+    page.evaluate(
+      `${last()}?.querySelector("[data-rewrite]:has([aria-selected=true])")?.getAttribute("data-rewrite") ?? null`,
+    );
   // Headless can take a moment to mark the first one after the list lands.
   for (let t = 0; t < 3000 && (await highlighted()) === null; t += 100) await wait(100);
   const count = await page.evaluate(`${last()}?.querySelectorAll("[data-rewrite]").length ?? 0`);
@@ -68,10 +79,14 @@ const tabCycle = async (label, fieldId) => {
   await wait(80);
   seen.push(await highlighted());
   const start = Number(seen[0]);
-  const expected = [...Array(count + 1)].map((_, i) => String((start + i) % count)).concat(String((start + count - 1) % count));
+  const expected = [...Array(count + 1)]
+    .map((_, i) => String((start + i) % count))
+    .concat(String((start + count - 1) % count));
   log(`${label}: Tab over ${count} Rewrites:`, seen.join(" → "));
-  if (seen.join() !== expected.join()) throw new Error(`${label}: Tab should cycle the Rewrites (${expected.join(" → ")})`);
-  if ((await page.evaluate(() => document.activeElement?.id)) !== fieldId) throw new Error(`${label}: Tab must not move focus out of the field`);
+  if (seen.join() !== expected.join())
+    throw new Error(`${label}: Tab should cycle the Rewrites (${expected.join(" → ")})`);
+  if ((await page.evaluate(() => document.activeElement?.id)) !== fieldId)
+    throw new Error(`${label}: Tab must not move focus out of the field`);
   // Back where it started.
   await page.keyboard.press("Tab");
   await wait(80);
@@ -87,7 +102,12 @@ if (want("outside")) {
   // Light dismiss: a press outside the Island closes it, the writer's own field included.
   // Shown means seen (opacity above 0). Polled: headless draws the Island's
   // backdrop blur in software, so fades take several times longer than on screen.
-  const seen = () => page.evaluate(() => [...(document.querySelector("pebble-island")?.shadowRoot?.querySelectorAll(".island") ?? [])].some((el) => Number(getComputedStyle(el).opacity) > 0));
+  const seen = () =>
+    page.evaluate(() =>
+      [...(document.querySelector("pebble-island")?.shadowRoot?.querySelectorAll(".island") ?? [])].some(
+        (el) => Number(getComputedStyle(el).opacity) > 0,
+      ),
+    );
   const expectShown = async (label, shown) => {
     await wait(150);
     for (let t = 0; t < 2000 && (await seen()) !== shown; t += 100) await wait(100);
@@ -125,7 +145,12 @@ if (want("outside")) {
 if (want("autoselect")) {
   // "Select the first suggestion": the first Candidate is picked as it shows, Enter takes it.
   await sw.evaluate(() => chrome.storage.local.set({ autoSelectFirst: true }));
-  const picked = () => page.evaluate(() => [...document.querySelector("pebble-island").shadowRoot.querySelectorAll("[role=option]")].findIndex((o) => o.getAttribute("aria-selected") === "true"));
+  const picked = () =>
+    page.evaluate(() =>
+      [...document.querySelector("pebble-island").shadowRoot.querySelectorAll("[role=option]")].findIndex(
+        (o) => o.getAttribute("aria-selected") === "true",
+      ),
+    );
   await page.click("#ta");
   await page.fill("#ta", "");
   await page.keyboard.type("go becuase", { delay: 30 });
@@ -247,10 +272,19 @@ if (want("words")) {
 
 if (want("ai")) {
   const auth = JSON.parse(fs.readFileSync(`${os.homedir()}/.codex/auth.json`, "utf8")).tokens;
-  await sw.evaluate((t) => chrome.storage.local.set({
-    provider: "chatgpt",
-    chatgptCredentials: { accessToken: t.access_token, refreshToken: t.refresh_token, idToken: t.id_token, accountId: t.account_id },
-  }), auth);
+  await sw.evaluate(
+    (t) =>
+      chrome.storage.local.set({
+        provider: "chatgpt",
+        chatgptCredentials: {
+          accessToken: t.access_token,
+          refreshToken: t.refresh_token,
+          idToken: t.id_token,
+          accountId: t.account_id,
+        },
+      }),
+    auth,
+  );
   await page.reload();
   log("== Charge → Rewrites");
   await page.click("#ta");
@@ -336,7 +370,25 @@ if (want("pages")) {
       log(`options ${id}:`, await opts.title(), "|", await opts.locator("h1").innerText());
       await opts.screenshot({ path: path.join(SHOTS, `20-options-${id}-${theme}.png`), fullPage: true });
     }
-    await sw.evaluate(() => chrome.storage.local.set({ personalWords: ["Anthropic", "Bengali", "Dhaka", "Injamul", "Kubernetes", "Motion", "Nodeterm", "shadcn", "Tailwind", "Udvash", "WXT", "Zod", "Vercel"] }));
+    await sw.evaluate(() =>
+      chrome.storage.local.set({
+        personalWords: [
+          "Anthropic",
+          "Bengali",
+          "Dhaka",
+          "Injamul",
+          "Kubernetes",
+          "Motion",
+          "Nodeterm",
+          "shadcn",
+          "Tailwind",
+          "Udvash",
+          "WXT",
+          "Zod",
+          "Vercel",
+        ],
+      }),
+    );
     await opts.goto(`chrome-extension://${extId}/options.html#/words`);
     await wait(700);
     await opts.screenshot({ path: path.join(SHOTS, `20-options-words-filled-${theme}.png`), fullPage: true });
@@ -356,12 +408,20 @@ if (want("pages")) {
       log("router not found:", await at("#/nope"));
       log("router bad search:", await at("#/general?focus=nonsense"));
       await at("#/words?q=dha");
-      log("router ?q=dha shows:", await opts.locator("ul li").allInnerTexts(), "filter:", await opts.locator('input[placeholder="Filter"]').inputValue());
+      log(
+        "router ?q=dha shows:",
+        await opts.locator("ul li").allInnerTexts(),
+        "filter:",
+        await opts.locator('input[placeholder="Filter"]').inputValue(),
+      );
       await opts.locator('input[placeholder="Filter"]').fill("ka");
       await wait(300);
       log("router typing a filter writes:", new URL(opts.url()).hash);
       await at("#/general?focus=rewrites");
-      log("router focus=rewrites focused:", await opts.evaluate(() => document.activeElement?.getAttribute("role") ?? document.activeElement?.tagName));
+      log(
+        "router focus=rewrites focused:",
+        await opts.evaluate(() => document.activeElement?.getAttribute("role") ?? document.activeElement?.tagName),
+      );
       await opts.screenshot({ path: path.join(SHOTS, `20-options-general-focus.png`) });
     }
     await sw.evaluate(() => chrome.storage.local.set({ personalWords: [] }));
@@ -379,7 +439,10 @@ if (want("pages")) {
 if (want("dark")) {
   await sw.evaluate(() => chrome.storage.local.set({ theme: "dark" }));
   await page.emulateMedia({ colorScheme: "dark" });
-  await page.addStyleTag({ content: "body{background:#111;color:#eee} textarea,input,[contenteditable]{background:#1b1b1b;color:#eee;border-color:#333}" });
+  await page.addStyleTag({
+    content:
+      "body{background:#111;color:#eee} textarea,input,[contenteditable]{background:#1b1b1b;color:#eee;border-color:#333}",
+  });
   await page.click("#ta");
   await page.fill("#ta", "");
   await page.keyboard.type("we can meet tommorow", { delay: 30 });
@@ -391,10 +454,19 @@ if (want("dark")) {
   await page.keyboard.press("Escape");
   if (fs.existsSync(`${os.homedir()}/.codex/auth.json`)) {
     const auth = JSON.parse(fs.readFileSync(`${os.homedir()}/.codex/auth.json`, "utf8")).tokens;
-    await sw.evaluate((t) => chrome.storage.local.set({
-      provider: "chatgpt",
-      chatgptCredentials: { accessToken: t.access_token, refreshToken: t.refresh_token, idToken: t.id_token, accountId: t.account_id },
-    }), auth);
+    await sw.evaluate(
+      (t) =>
+        chrome.storage.local.set({
+          provider: "chatgpt",
+          chatgptCredentials: {
+            accessToken: t.access_token,
+            refreshToken: t.refresh_token,
+            idToken: t.id_token,
+            accountId: t.account_id,
+          },
+        }),
+      auth,
+    );
     await page.keyboard.down("Alt");
     await wait(450);
     await shot("31-dark-charging");
@@ -416,11 +488,20 @@ if (want("replace")) {
   // Replace with nothing selected must swap the whole box, even in an editor that
   // only learns the selection from selectionchange (ChatGPT's ProseMirror box).
   const auth = JSON.parse(fs.readFileSync(`${os.homedir()}/.codex/auth.json`, "utf8")).tokens;
-  await sw.evaluate((t) => chrome.storage.local.set({
-    provider: "chatgpt",
-    writingMode: "replace",
-    chatgptCredentials: { accessToken: t.access_token, refreshToken: t.refresh_token, idToken: t.id_token, accountId: t.account_id },
-  }), auth);
+  await sw.evaluate(
+    (t) =>
+      chrome.storage.local.set({
+        provider: "chatgpt",
+        writingMode: "replace",
+        chatgptCredentials: {
+          accessToken: t.access_token,
+          refreshToken: t.refresh_token,
+          idToken: t.id_token,
+          accountId: t.account_id,
+        },
+      }),
+    auth,
+  );
   await page.click("#pm");
   await page.keyboard.type("are you sure abuot that", { delay: 10 });
   await page.keyboard.press("Escape");
@@ -447,23 +528,48 @@ if (want("sheen")) {
   await page.keyboard.down("Alt");
   await wait(60);
   await page.keyboard.up("Alt");
-  const swept = await page.waitForFunction(() => !!document.querySelector("pebble-island").shadowRoot.querySelector(".island-sheen-once"), null, { timeout: 2000 }).then(() => true, () => false);
+  const swept = await page
+    .waitForFunction(
+      () => !!document.querySelector("pebble-island").shadowRoot.querySelector(".island-sheen-once"),
+      null,
+      { timeout: 2000 },
+    )
+    .then(
+      () => true,
+      () => false,
+    );
   log("sheen on a fresh Composer:", swept);
   if (!swept) throw new Error("sheen: a fresh Composer should sweep the blue band");
-  for (const [ms, step] of [[400, 400], [700, 300], [1500, 800]]) {
+  for (const [ms, step] of [
+    [400, 400],
+    [700, 300],
+    [1500, 800],
+  ]) {
     await wait(step);
     await shot(`50-sheen-${ms}`);
   }
-  log("sheen after 1.5s:", await page.evaluate(() => !!document.querySelector("pebble-island").shadowRoot.querySelector(".island-sheen-once")));
+  log(
+    "sheen after 1.5s:",
+    await page.evaluate(() => !!document.querySelector("pebble-island").shadowRoot.querySelector(".island-sheen-once")),
+  );
 }
 
 if (want("composer-loader")) {
   // Sent from the Composer: the waiting pill opens already working; its loader must still morph.
   const auth = JSON.parse(fs.readFileSync(`${os.homedir()}/.codex/auth.json`, "utf8")).tokens;
-  await sw.evaluate((t) => chrome.storage.local.set({
-    provider: "chatgpt",
-    chatgptCredentials: { accessToken: t.access_token, refreshToken: t.refresh_token, idToken: t.id_token, accountId: t.account_id },
-  }), auth);
+  await sw.evaluate(
+    (t) =>
+      chrome.storage.local.set({
+        provider: "chatgpt",
+        chatgptCredentials: {
+          accessToken: t.access_token,
+          refreshToken: t.refresh_token,
+          idToken: t.id_token,
+          accountId: t.account_id,
+        },
+      }),
+    auth,
+  );
   await page.click("#ta");
   await page.fill("#ta", "are yous sure");
   await page.keyboard.press("End");
@@ -472,13 +578,26 @@ if (want("composer-loader")) {
   await wait(60);
   await page.keyboard.up("Alt");
   await wait(400);
-  log("after tap:", (await island())?.text, "| focus:", await page.evaluate(() => { const a = document.activeElement; return a?.tagName + (a?.shadowRoot?.activeElement ? " > " + a.shadowRoot.activeElement.tagName : "") + " #" + a?.id; }), "| page ta:", JSON.stringify(await page.inputValue("#ta")));
-  const ident = () => page.evaluate(() => {
-    const t = document.querySelector("pebble-island").shadowRoot.querySelector("textarea");
-    if (!t) return "no textarea";
-    t.dataset.seen = (Number(t.dataset.seen ?? 0) + 1).toString();
-    return `seen=${t.dataset.seen} focused=${document.querySelector("pebble-island").shadowRoot.activeElement === t}`;
-  });
+  log(
+    "after tap:",
+    (await island())?.text,
+    "| focus:",
+    await page.evaluate(() => {
+      const a = document.activeElement;
+      return (
+        a?.tagName + (a?.shadowRoot?.activeElement ? " > " + a.shadowRoot.activeElement.tagName : "") + " #" + a?.id
+      );
+    }),
+    "| page ta:",
+    JSON.stringify(await page.inputValue("#ta")),
+  );
+  const ident = () =>
+    page.evaluate(() => {
+      const t = document.querySelector("pebble-island").shadowRoot.querySelector("textarea");
+      if (!t) return "no textarea";
+      t.dataset.seen = (Number(t.dataset.seen ?? 0) + 1).toString();
+      return `seen=${t.dataset.seen} focused=${document.querySelector("pebble-island").shadowRoot.activeElement === t}`;
+    });
   log("textarea now:", await ident());
   await wait(10);
   log("textarea +10ms:", await ident());
@@ -487,12 +606,19 @@ if (want("composer-loader")) {
   await page.keyboard.type("make it polite", { delay: 5 });
   await page.keyboard.press("Enter");
   await wait(250);
-  log("after send:", (await island())?.text, await page.evaluate(() => document.querySelector("pebble-island")?.shadowRoot?.querySelectorAll(".island svg").length));
-  const sample = () => page.evaluate(() => {
-    const svg = document.querySelector("pebble-island")?.shadowRoot?.querySelector(".island svg");
-    const path = svg?.querySelector("path");
-    return svg ? `${getComputedStyle(svg).transform} | ${path?.getAttribute("d")?.slice(0, 24)}` : "no loader";
-  });
+  log(
+    "after send:",
+    (await island())?.text,
+    await page.evaluate(
+      () => document.querySelector("pebble-island")?.shadowRoot?.querySelectorAll(".island svg").length,
+    ),
+  );
+  const sample = () =>
+    page.evaluate(() => {
+      const svg = document.querySelector("pebble-island")?.shadowRoot?.querySelector(".island svg");
+      const path = svg?.querySelector("path");
+      return svg ? `${getComputedStyle(svg).transform} | ${path?.getAttribute("d")?.slice(0, 24)}` : "no loader";
+    });
   const a = await sample();
   await wait(400);
   const b = await sample();
@@ -505,21 +631,45 @@ if (want("composer-loader")) {
 if (want("swap")) {
   // Left open after a Rewrite, the list swaps the next one in for it.
   const auth = JSON.parse(fs.readFileSync(`${os.homedir()}/.codex/auth.json`, "utf8")).tokens;
-  await sw.evaluate((t) => chrome.storage.local.set({
-    provider: "chatgpt",
-    writingMode: "replace",
-    closeRewritesAfter: [],
-    chatgptCredentials: { accessToken: t.access_token, refreshToken: t.refresh_token, idToken: t.id_token, accountId: t.account_id },
-  }), auth);
-  const seen = () => page.evaluate(() => [...(document.querySelector("pebble-island")?.shadowRoot?.querySelectorAll(".island") ?? [])].some((el) => Number(getComputedStyle(el).opacity) > 0));
-  const texts = () => page.evaluate(() => [...document.querySelector("pebble-island").shadowRoot.querySelectorAll("[data-rewrite] .flex-1")].map((e) => e.innerText.trim()));
+  await sw.evaluate(
+    (t) =>
+      chrome.storage.local.set({
+        provider: "chatgpt",
+        writingMode: "replace",
+        closeRewritesAfter: [],
+        chatgptCredentials: {
+          accessToken: t.access_token,
+          refreshToken: t.refresh_token,
+          idToken: t.id_token,
+          accountId: t.account_id,
+        },
+      }),
+    auth,
+  );
+  const seen = () =>
+    page.evaluate(() =>
+      [...(document.querySelector("pebble-island")?.shadowRoot?.querySelectorAll(".island") ?? [])].some(
+        (el) => Number(getComputedStyle(el).opacity) > 0,
+      ),
+    );
+  const texts = () =>
+    page.evaluate(() =>
+      [...document.querySelector("pebble-island").shadowRoot.querySelectorAll("[data-rewrite] .flex-1")].map((e) =>
+        e.innerText.trim(),
+      ),
+    );
   // Headless draws the Island slowly: type the Instruction only once the Composer has focus.
   const composer = async () => {
     await page.keyboard.down("Alt");
     await wait(40);
     await page.keyboard.up("Alt");
     for (let t = 0; t < 2000; t += 50) {
-      if (await page.evaluate(() => document.querySelector("pebble-island")?.shadowRoot?.activeElement?.tagName === "TEXTAREA")) return;
+      if (
+        await page.evaluate(
+          () => document.querySelector("pebble-island")?.shadowRoot?.activeElement?.tagName === "TEXTAREA",
+        )
+      )
+        return;
       await wait(50);
     }
     throw new Error("swap: the Composer never took focus");
@@ -535,10 +685,17 @@ if (want("swap")) {
   };
   await page.click("#ta");
   await page.fill("#ta", "");
-  await page.keyboard.type("before the text. hey so i was thinking we shoud maybe meet up tommorow if your free, let me no. after the text", { delay: 3 });
+  await page.keyboard.type(
+    "before the text. hey so i was thinking we shoud maybe meet up tommorow if your free, let me no. after the text",
+    { delay: 3 },
+  );
   await page.keyboard.press("Escape");
   // Select the middle sentence: the swap must stay inside it.
-  await page.evaluate(() => { const ta = document.getElementById("ta"); const s = ta.value.indexOf("hey so"); ta.setSelectionRange(s, ta.value.indexOf(" after")); });
+  await page.evaluate(() => {
+    const ta = document.getElementById("ta");
+    const s = ta.value.indexOf("hey so");
+    ta.setSelectionRange(s, ta.value.indexOf(" after"));
+  });
   // Asked through the Composer for several, so there is something to swap.
   await composer();
   await page.keyboard.type("give three clearly different versions", { delay: 5 });
@@ -614,11 +771,20 @@ if (want("swap")) {
 if (want("empty")) {
   // An empty box: the Charge key opens the Composer to ask the AI to write.
   const auth = JSON.parse(fs.readFileSync(`${os.homedir()}/.codex/auth.json`, "utf8")).tokens;
-  await sw.evaluate((t) => chrome.storage.local.set({
-    provider: "chatgpt",
-    writingMode: "replace",
-    chatgptCredentials: { accessToken: t.access_token, refreshToken: t.refresh_token, idToken: t.id_token, accountId: t.account_id },
-  }), auth);
+  await sw.evaluate(
+    (t) =>
+      chrome.storage.local.set({
+        provider: "chatgpt",
+        writingMode: "replace",
+        chatgptCredentials: {
+          accessToken: t.access_token,
+          refreshToken: t.refresh_token,
+          idToken: t.id_token,
+          accountId: t.account_id,
+        },
+      }),
+    auth,
+  );
   await page.click("#ta");
   await page.fill("#ta", "");
   await wait(800);
@@ -626,7 +792,14 @@ if (want("empty")) {
   await wait(1300); // a full hold: still the Composer, never a Charge
   await page.keyboard.up("Alt");
   await wait(300);
-  log("hold on empty:", (await island())?.text, "| placeholder:", await page.evaluate(() => document.querySelector("pebble-island").shadowRoot.querySelector("textarea")?.placeholder));
+  log(
+    "hold on empty:",
+    (await island())?.text,
+    "| placeholder:",
+    await page.evaluate(
+      () => document.querySelector("pebble-island").shadowRoot.querySelector("textarea")?.placeholder,
+    ),
+  );
   await page.keyboard.press("Escape");
   await wait(300);
   await page.keyboard.down("Alt");
@@ -654,7 +827,17 @@ if (want("srcdoc")) {
   await page.keyboard.type("go becuase", { delay: 40 });
   await wait(700);
   const inFrame = page.frames().find((f) => f.url() === "about:srcdoc");
-  log("island in srcdoc frame:", await inFrame.evaluate(() => document.querySelector("pebble-island")?.shadowRoot?.querySelector(".island")?.innerText.replace(/\s+/g, " ").trim() ?? null));
+  log(
+    "island in srcdoc frame:",
+    await inFrame.evaluate(
+      () =>
+        document
+          .querySelector("pebble-island")
+          ?.shadowRoot?.querySelector(".island")
+          ?.innerText.replace(/\s+/g, " ")
+          .trim() ?? null,
+    ),
+  );
   await page.keyboard.press("Tab");
   await page.keyboard.press("1");
   await wait(300);
@@ -679,14 +862,16 @@ if (want("pill")) {
   await wait(500);
   await page.keyboard.press("Tab");
   await wait(400);
-  log(await page.evaluate(() => {
-    const sr = document.querySelector("pebble-island").shadowRoot;
-    return [...sr.querySelectorAll(".island [class*='pointer-events-none']")].map((el) => {
-      const r = el.getBoundingClientRect();
-      const cs = getComputedStyle(el);
-      return `${el.className.slice(0, 70)} | ${Math.round(r.x)},${Math.round(r.y)} ${Math.round(r.width)}x${Math.round(r.height)} op=${cs.opacity} tf=${cs.transform} bg=${cs.backgroundColor}`;
-    });
-  }));
+  log(
+    await page.evaluate(() => {
+      const sr = document.querySelector("pebble-island").shadowRoot;
+      return [...sr.querySelectorAll(".island [class*='pointer-events-none']")].map((el) => {
+        const r = el.getBoundingClientRect();
+        const cs = getComputedStyle(el);
+        return `${el.className.slice(0, 70)} | ${Math.round(r.x)},${Math.round(r.y)} ${Math.round(r.width)}x${Math.round(r.height)} op=${cs.opacity} tf=${cs.transform} bg=${cs.backgroundColor}`;
+      });
+    }),
+  );
 }
 
 if (want("morph")) {
@@ -694,10 +879,19 @@ if (want("morph")) {
   // shape (no stretched first frame), then spring to the Charge pill.
   if (fs.existsSync(`${os.homedir()}/.codex/auth.json`)) {
     const auth = JSON.parse(fs.readFileSync(`${os.homedir()}/.codex/auth.json`, "utf8")).tokens;
-    await sw.evaluate((t) => chrome.storage.local.set({
-      provider: "chatgpt",
-      chatgptCredentials: { accessToken: t.access_token, refreshToken: t.refresh_token, idToken: t.id_token, accountId: t.account_id },
-    }), auth);
+    await sw.evaluate(
+      (t) =>
+        chrome.storage.local.set({
+          provider: "chatgpt",
+          chatgptCredentials: {
+            accessToken: t.access_token,
+            refreshToken: t.refresh_token,
+            idToken: t.id_token,
+            accountId: t.account_id,
+          },
+        }),
+      auth,
+    );
   }
   await page.click("#ta");
   await page.fill("#ta", "");
@@ -724,7 +918,16 @@ if (want("morph")) {
     if ((await island())?.text.includes("refine")) break;
   }
   await wait(800);
-  log("rewrites settled:", JSON.stringify(await island()).slice(-60), "content:", await page.evaluate(() => { const sr = document.querySelector("pebble-island").shadowRoot; const r = sr.querySelector("[aria-label=Rewrites]").getBoundingClientRect(); return `${Math.round(r.width)}x${Math.round(r.height)}`; }));
+  log(
+    "rewrites settled:",
+    JSON.stringify(await island()).slice(-60),
+    "content:",
+    await page.evaluate(() => {
+      const sr = document.querySelector("pebble-island").shadowRoot;
+      const r = sr.querySelector("[aria-label=Rewrites]").getBoundingClientRect();
+      return `${Math.round(r.width)}x${Math.round(r.height)}`;
+    }),
+  );
   await shot("43-morph-rewrites");
   await page.keyboard.press("Escape");
   await wait(300);
@@ -752,7 +955,15 @@ if (want("reset")) {
   await wait(500);
   const c = await island();
   const ta = await page.locator("#ta").boundingBox();
-  log("rewrites box:", r && `y${r.y} h${r.h}`, "| candidates box:", c && `y${c.y}`, "| textarea top:", Math.round(ta.y), c && c.y > ta.y ? "OK (below the word)" : "WRONG");
+  log(
+    "rewrites box:",
+    r && `y${r.y} h${r.h}`,
+    "| candidates box:",
+    c && `y${c.y}`,
+    "| textarea top:",
+    Math.round(ta.y),
+    c && c.y > ta.y ? "OK (below the word)" : "WRONG",
+  );
   await shot("44-reset");
 }
 
@@ -761,10 +972,19 @@ if (want("anchor")) {
   // focus, the box loses its caret, and the Island must stay where it opened.
   if (fs.existsSync(`${os.homedir()}/.codex/auth.json`)) {
     const auth = JSON.parse(fs.readFileSync(`${os.homedir()}/.codex/auth.json`, "utf8")).tokens;
-    await sw.evaluate((t) => chrome.storage.local.set({
-      provider: "chatgpt",
-      chatgptCredentials: { accessToken: t.access_token, refreshToken: t.refresh_token, idToken: t.id_token, accountId: t.account_id },
-    }), auth);
+    await sw.evaluate(
+      (t) =>
+        chrome.storage.local.set({
+          provider: "chatgpt",
+          chatgptCredentials: {
+            accessToken: t.access_token,
+            refreshToken: t.refresh_token,
+            idToken: t.id_token,
+            accountId: t.account_id,
+          },
+        }),
+      auth,
+    );
   }
   await page.click("#ce");
   await page.keyboard.press("Control+A");
@@ -800,17 +1020,26 @@ if (want("anchor")) {
   if (Math.abs(composer.x - rewrites.x) > 2 || Math.abs(composer.y - rewrites.y) > 2)
     throw new Error(`anchor: the Island moved from x${rewrites.x} y${rewrites.y} to x${composer.x} y${composer.y}`);
   // Refining shows the Style picker too, and the back hint is a button.
-  if (!(await page.locator("pebble-island >> [data-style]").count())) throw new Error("anchor: the refining Composer should show the Style picker");
+  if (!(await page.locator("pebble-island >> [data-style]").count()))
+    throw new Error("anchor: the refining Composer should show the Style picker");
   await page.click("pebble-island >> button:has-text('back')");
   for (let i = 0; i < 20 && !(await island())?.text.includes("to refine"); i++) await wait(100);
   log("back clicked:", (await island())?.text.slice(-30));
-  if (!(await island())?.text.includes("to refine")) throw new Error("anchor: clicking back should return to the Rewrites");
+  if (!(await island())?.text.includes("to refine"))
+    throw new Error("anchor: clicking back should return to the Rewrites");
   // Ask for several, so Tab has a list to cycle through: typing over the
   // Rewrites opens the Composer with what's typed.
   await rewritesSettled();
   await page.keyboard.type("Give three clearly different versions", { delay: 20 });
   await wait(200);
-  log("instruction:", await page.evaluate(() => [...document.querySelector("pebble-island").shadowRoot.querySelectorAll("[aria-label=Instruction]")].pop()?.value));
+  log(
+    "instruction:",
+    await page.evaluate(
+      () =>
+        [...document.querySelector("pebble-island").shadowRoot.querySelectorAll("[aria-label=Instruction]")].pop()
+          ?.value,
+    ),
+  );
   await page.keyboard.press("Enter");
   await wait(500);
   await rewritesSettled(30000);
@@ -834,12 +1063,17 @@ if (want("anchor")) {
   log("applied row shows:", mark);
   if (mark !== "Applied") throw new Error("anchor: the applied Rewrite should show a check");
   // The footer's hints are buttons: "to refine" opens the Composer, "close" closes the Island.
-  const newest = (sel) => page.evaluate(`(() => { const all = document.querySelector("pebble-island").shadowRoot.querySelectorAll(".island"); return !!all[all.length - 1]?.querySelector(${JSON.stringify(sel)}); })()`);
+  const newest = (sel) =>
+    page.evaluate(
+      `(() => { const all = document.querySelector("pebble-island").shadowRoot.querySelectorAll(".island"); return !!all[all.length - 1]?.querySelector(${JSON.stringify(sel)}); })()`,
+    );
   await page.click("pebble-island >> button:has-text('to refine')");
   for (let t = 0; t < 2000 && !(await newest("[aria-label=Instruction]")); t += 100) await wait(100);
   log("refine clicked:", (await newest("[aria-label=Instruction]")) ? "Composer open" : "no Composer");
-  if (!(await newest("[aria-label=Instruction]"))) throw new Error("anchor: clicking to refine should open the Composer");
-  if (await newest(".island-sheen-once")) throw new Error("anchor: a Composer opened over the Rewrites should not sweep the blue band");
+  if (!(await newest("[aria-label=Instruction]")))
+    throw new Error("anchor: clicking to refine should open the Composer");
+  if (await newest(".island-sheen-once"))
+    throw new Error("anchor: a Composer opened over the Rewrites should not sweep the blue band");
   await page.keyboard.press("Escape");
   await rewritesSettled();
   await page.click("pebble-island >> button:has-text('close')");
@@ -857,11 +1091,15 @@ if (want("pagetheme")) {
   await sw.evaluate(() => chrome.storage.local.set({ theme: "page" }));
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("http://localhost:8765/");
-  await page.addStyleTag({ content: "html.night body{background:oklch(0.18 0.01 260);color:#eee} html.night textarea{background:transparent;color:#eee}" });
-  const dark = () => page.evaluate(() => {
-    const sr = document.querySelector("pebble-island")?.shadowRoot;
-    return sr?.querySelector(".island") ? !!sr.querySelector(".dark .island") : null;
+  await page.addStyleTag({
+    content:
+      "html.night body{background:oklch(0.18 0.01 260);color:#eee} html.night textarea{background:transparent;color:#eee}",
   });
+  const dark = () =>
+    page.evaluate(() => {
+      const sr = document.querySelector("pebble-island")?.shadowRoot;
+      return sr?.querySelector(".island") ? !!sr.querySelector(".dark .island") : null;
+    });
   const type = async (word) => {
     await page.click("#ta");
     await page.fill("#ta", "");
@@ -884,9 +1122,14 @@ if (want("pagetheme")) {
   await wait(150);
   await type("it is definately");
   const osDarkSiteLight = await dark();
-  log("page theme: light page →", light === false ? "light OK" : `WRONG (${light})`,
-    "| html.night →", night === true ? "dark OK" : `WRONG (${night})`,
-    "| OS dark, light site →", osDarkSiteLight === false ? "light OK" : `WRONG (${osDarkSiteLight})`);
+  log(
+    "page theme: light page →",
+    light === false ? "light OK" : `WRONG (${light})`,
+    "| html.night →",
+    night === true ? "dark OK" : `WRONG (${night})`,
+    "| OS dark, light site →",
+    osDarkSiteLight === false ? "light OK" : `WRONG (${osDarkSiteLight})`,
+  );
   await page.keyboard.press("Escape");
   await page.emulateMedia({ colorScheme: "light" });
   await sw.evaluate(() => chrome.storage.local.set({ theme: "system" }));
@@ -897,7 +1140,10 @@ if (want("pickblue")) {
   for (const scheme of ["light", "dark"]) {
     await sw.evaluate((t) => chrome.storage.local.set({ theme: t }), scheme);
     await page.goto("http://localhost:8765/");
-    if (scheme === "dark") await page.addStyleTag({ content: "body{background:#0f0f0f;color:#eee} textarea{background:#121212;color:#eee;border-color:#303030}" });
+    if (scheme === "dark")
+      await page.addStyleTag({
+        content: "body{background:#0f0f0f;color:#eee} textarea{background:#121212;color:#eee;border-color:#303030}",
+      });
     await page.click("#ta");
     await page.keyboard.type("I relly want to go becuase", { delay: 25 });
     await wait(500);
@@ -939,13 +1185,18 @@ if (want("snippets")) {
       shown = await island();
     }
     log(`snippets ${sel}:`, shown?.text);
-    if (!shown?.text.includes(";addr") || !shown.text.includes("221B")) throw new Error("snippets: ;addr should offer the address");
+    if (!shown?.text.includes(";addr") || !shown.text.includes("221B"))
+      throw new Error("snippets: ;addr should offer the address");
     await page.keyboard.press("Tab");
     await page.keyboard.press("Enter");
     await wait(300);
-    const text = await page.evaluate((s) => { const el = document.querySelector(s); return "value" in el ? el.value : el.innerText; }, sel);
+    const text = await page.evaluate((s) => {
+      const el = document.querySelector(s);
+      return "value" in el ? el.value : el.innerText;
+    }, sel);
     log(`snippets ${sel} after:`, JSON.stringify(text));
-    if (text.trim() !== "Ship to 221B Baker Street, London") throw new Error(`snippets ${sel}: the mark and name should be replaced`);
+    if (text.trim() !== "Ship to 221B Baker Street, London")
+      throw new Error(`snippets ${sel}: the mark and name should be replaced`);
     // Inside a word, the mark is just punctuation.
     await page.keyboard.type(" a;add", { delay: 40 });
     await wait(400);
@@ -994,7 +1245,10 @@ if (want("style")) {
     }),
   );
   await wait(300);
-  const chip = () => page.evaluate(() => document.querySelector("pebble-island")?.shadowRoot?.querySelector("[data-style]")?.getAttribute("data-style"));
+  const chip = () =>
+    page.evaluate(() =>
+      document.querySelector("pebble-island")?.shadowRoot?.querySelector("[data-style]")?.getAttribute("data-style"),
+    );
   const expectStyle = async (label, name) => {
     await wait(300);
     const now = await chip();
@@ -1017,7 +1271,9 @@ if (want("style")) {
   await expectStyle("Shift+Tab", "Casual");
   await page.keyboard.press("Escape");
   // Pro: all three, and the site's own Style first.
-  await sw.evaluate(() => chrome.storage.local.set({ license: { paid: true, source: "test" }, siteStyles: { localhost: "formal" } }));
+  await sw.evaluate(() =>
+    chrome.storage.local.set({ license: { paid: true, source: "test" }, siteStyles: { localhost: "formal" } }),
+  );
   await wait(300);
   await page.click("#ta");
   await page.keyboard.down("Alt");
@@ -1042,14 +1298,19 @@ if (want("style")) {
   let got = await siteTip("app.slack.com", "chat");
   const casualId = got.siteStyles["app.slack.com"];
   log("style tip on Slack:", JSON.stringify(got.siteStyles), got.styles.map((s) => s.name).join(","));
-  if (got.styles.find((s) => s.id === casualId)?.name !== "Casual") throw new Error("style tip: Slack should get Casual");
-  await sw.evaluate(() => chrome.storage.local.set({ styles: [{ id: "default", name: "Default", prompt: "Fix grammar" }] }));
+  if (got.styles.find((s) => s.id === casualId)?.name !== "Casual")
+    throw new Error("style tip: Slack should get Casual");
+  await sw.evaluate(() =>
+    chrome.storage.local.set({ styles: [{ id: "default", name: "Default", prompt: "Fix grammar" }] }),
+  );
   got = await siteTip("mail.google.com", "email");
   const pro = got.styles.filter((s) => s.name === "Professional");
   log("style tip on Gmail:", JSON.stringify(got.siteStyles), got.styles.map((s) => s.name).join(","));
-  if (pro.length !== 1 || got.siteStyles["mail.google.com"] !== pro[0].id) throw new Error("style tip: Gmail should get one Professional");
+  if (pro.length !== 1 || got.siteStyles["mail.google.com"] !== pro[0].id)
+    throw new Error("style tip: Gmail should get one Professional");
   got = await siteTip("mail.google.com", "email");
-  if (got.styles.filter((s) => s.name === "Professional").length !== 1) throw new Error("style tip: a second visit adds nothing");
+  if (got.styles.filter((s) => s.name === "Professional").length !== 1)
+    throw new Error("style tip: a second visit adds nothing");
   await sw.evaluate(() => chrome.storage.local.set({ license: { paid: false }, siteStyles: {} }));
   await page.fill("#ta", "");
 }
@@ -1072,7 +1333,10 @@ if (want("stylemenu")) {
   );
   await wait(300);
   const sr = "document.querySelector('pebble-island').shadowRoot";
-  const chipBox = () => page.evaluate(`(() => { const r = ${sr}.querySelector('[data-style]').getBoundingClientRect(); return { h: Math.round(r.height), name: ${sr}.querySelector('[data-style]').dataset.style }; })()`);
+  const chipBox = () =>
+    page.evaluate(
+      `(() => { const r = ${sr}.querySelector('[data-style]').getBoundingClientRect(); return { h: Math.round(r.height), name: ${sr}.querySelector('[data-style]').dataset.style }; })()`,
+    );
   await page.click("#ta");
   await page.fill("#ta", "hello there");
   await page.keyboard.down("Alt");
@@ -1089,9 +1353,15 @@ if (want("stylemenu")) {
   const after = await chipBox();
   log("chip while switching:", before.name, "→", after.name, "heights", heights.join(","));
   if (after.name !== "Professional") throw new Error("stylemenu: Tab should move to Professional");
-  if (heights.some((h) => h !== before.h)) throw new Error(`stylemenu: the chip changed height while switching (${before.h} → ${heights.join(",")})`);
+  if (heights.some((h) => h !== before.h))
+    throw new Error(`stylemenu: the chip changed height while switching (${before.h} → ${heights.join(",")})`);
   await page.click("pebble-island >> [data-style]");
-  for (let t = 0; t < 2000 && (await page.evaluate(`${sr}.querySelectorAll('[role=menuitemradio]').length`)) !== 3; t += 50) await wait(50);
+  for (
+    let t = 0;
+    t < 2000 && (await page.evaluate(`${sr}.querySelectorAll('[role=menuitemradio]').length`)) !== 3;
+    t += 50
+  )
+    await wait(50);
   await wait(250); // the open animation
   const menu = await page.evaluate(`(() => {
     const root = ${sr};
@@ -1103,7 +1373,8 @@ if (want("stylemenu")) {
   })()`);
   log("menu:", JSON.stringify(menu));
   await shot("61-style-menu");
-  if (!menu || menu.items.length !== 3 || !menu.items[1].endsWith("*")) throw new Error("stylemenu: the menu should list three Styles with Professional checked");
+  if (!menu || menu.items.length !== 3 || !menu.items[1].endsWith("*"))
+    throw new Error("stylemenu: the menu should list three Styles with Professional checked");
   if (!menu.onTop) throw new Error("stylemenu: the menu is under the Island or the page");
   await page.click("pebble-island >> [role=menuitemradio] >> text=Formal");
   // Headless draws the blur in software, so the menu's fade can run long.
@@ -1114,29 +1385,45 @@ if (want("stylemenu")) {
   };
   log("menu closed after", await menuGone(), "ms");
   const picked = await chipBox();
-  const state = await page.evaluate(`(() => ({ menu: !!${sr}.querySelector('[role=menu]'), focus: ${sr}.activeElement?.getAttribute('aria-label'), composer: !!${sr}.querySelector('[aria-label=Instruction]') }))()`);
+  const state = await page.evaluate(
+    `(() => ({ menu: !!${sr}.querySelector('[role=menu]'), focus: ${sr}.activeElement?.getAttribute('aria-label'), composer: !!${sr}.querySelector('[aria-label=Instruction]') }))()`,
+  );
   log("picked:", picked.name, JSON.stringify(state));
   if (picked.name !== "Formal") throw new Error("stylemenu: picking Formal should set it");
-  if (state.menu || !state.composer || state.focus !== "Instruction") throw new Error("stylemenu: the menu should close, leaving the Composer open and focused");
+  if (state.menu || !state.composer || state.focus !== "Instruction")
+    throw new Error("stylemenu: the menu should close, leaving the Composer open and focused");
   await page.keyboard.press("Tab");
   await wait(300);
   log("Tab after the menu:", (await chipBox()).name);
   if ((await chipBox()).name !== "Default") throw new Error("stylemenu: Tab should wrap to Default");
   // Esc in the menu closes only the menu.
   await page.click("pebble-island >> [data-style]");
-  for (let t = 0; t < 2000 && (await page.evaluate(`${sr}.querySelectorAll('[role=menuitemradio]').length`)) !== 3; t += 50) await wait(50);
+  for (
+    let t = 0;
+    t < 2000 && (await page.evaluate(`${sr}.querySelectorAll('[role=menuitemradio]').length`)) !== 3;
+    t += 50
+  )
+    await wait(50);
   await wait(250);
   await page.keyboard.press("Escape");
   await menuGone();
   await wait(100);
-  const esc = await page.evaluate(`(() => ({ menu: !!${sr}.querySelector('[role=menu]'), composer: !!${sr}.querySelector('[aria-label=Instruction]'), focus: ${sr}.activeElement?.getAttribute('aria-label'), layer: ${sr}.querySelector('.pebble-layer')?.matches(':popover-open') }))()`);
+  const esc = await page.evaluate(
+    `(() => ({ menu: !!${sr}.querySelector('[role=menu]'), composer: !!${sr}.querySelector('[aria-label=Instruction]'), focus: ${sr}.activeElement?.getAttribute('aria-label'), layer: ${sr}.querySelector('.pebble-layer')?.matches(':popover-open') }))()`,
+  );
   log("Esc in the menu:", JSON.stringify(esc));
-  if (esc.menu || !esc.composer || esc.focus !== "Instruction" || esc.layer) throw new Error("stylemenu: Esc in the menu should close just the menu, back to the Composer");
+  if (esc.menu || !esc.composer || esc.focus !== "Instruction" || esc.layer)
+    throw new Error("stylemenu: Esc in the menu should close just the menu, back to the Composer");
   // Dark, for a look.
   await sw.evaluate(() => chrome.storage.local.set({ theme: "dark" }));
   await wait(300);
   await page.click("pebble-island >> [data-style]");
-  for (let t = 0; t < 2000 && (await page.evaluate(`${sr}.querySelectorAll('[role=menuitemradio]').length`)) !== 3; t += 50) await wait(50);
+  for (
+    let t = 0;
+    t < 2000 && (await page.evaluate(`${sr}.querySelectorAll('[role=menuitemradio]').length`)) !== 3;
+    t += 50
+  )
+    await wait(50);
   await wait(400);
   await shot("62-style-menu-dark");
   await page.keyboard.press("Escape");
@@ -1158,7 +1445,9 @@ if (want("stylemenu")) {
 
 if (want("popup")) {
   // The popup on the test page: On/Off for the site, and (Pro) its own Style.
-  const pageTab = await sw.evaluate(async () => (await chrome.tabs.query({})).find((t) => t.url?.startsWith("http://localhost:8765")));
+  const pageTab = await sw.evaluate(async () =>
+    (await chrome.tabs.query({})).find((t) => t.url?.startsWith("http://localhost:8765")),
+  );
   await sw.evaluate(() =>
     chrome.storage.local.set({
       disabledSites: [],
@@ -1187,7 +1476,8 @@ if (want("popup")) {
   const stored = (k) => sw.evaluate(async (k) => (await chrome.storage.local.get(k))[k], k);
   const expect = (label, got, want) => {
     log(`popup ${label}:`, JSON.stringify(got));
-    if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`popup ${label}: expected ${JSON.stringify(want)}`);
+    if (JSON.stringify(got) !== JSON.stringify(want))
+      throw new Error(`popup ${label}: expected ${JSON.stringify(want)}`);
   };
 
   let pop = await open();
@@ -1235,7 +1525,12 @@ if (want("tips")) {
         tipLog: { shown: {}, declined: {}, counts: { _start: Date.now() - 2 * 86_400_000 } },
       }),
     );
-  const tipOnPage = () => page.evaluate(() => document.querySelector("pebble-island")?.shadowRoot?.querySelector("[data-tip]")?.getAttribute("data-tip") ?? null);
+  const tipOnPage = () =>
+    page.evaluate(
+      () =>
+        document.querySelector("pebble-island")?.shadowRoot?.querySelector("[data-tip]")?.getAttribute("data-tip") ??
+        null,
+    );
   const leaveWith = async (text) => {
     await page.focus("#ta");
     await page.fill("#ta", text);
@@ -1247,7 +1542,8 @@ if (want("tips")) {
   };
   const expectTip = (label, got, want) => {
     log(`tips ${label}:`, JSON.stringify(got));
-    if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`tips ${label}: expected ${JSON.stringify(want)}`);
+    if (JSON.stringify(got) !== JSON.stringify(want))
+      throw new Error(`tips ${label}: expected ${JSON.stringify(want)}`);
   };
   const email = "reach.me@example.org";
 
@@ -1305,7 +1601,13 @@ if (want("tips")) {
   await sr.getByRole("button", { name: "Unlock and save" }).click();
   await wait(500);
   const sheetOnPage = () =>
-    page.evaluate(() => document.querySelector("pebble-island")?.shadowRoot?.querySelector("[data-upgrade]")?.getAttribute("data-upgrade") ?? null);
+    page.evaluate(
+      () =>
+        document
+          .querySelector("pebble-island")
+          ?.shadowRoot?.querySelector("[data-upgrade]")
+          ?.getAttribute("data-upgrade") ?? null,
+    );
   expectTip("Unlock opens the sheet on the page", [await sheetOnPage(), ctx.pages().length], ["snippets", pagesBefore]);
   await sw.evaluate(() => chrome.storage.local.set({ license: { paid: true, source: "test" } }));
   await wait(300);
@@ -1315,7 +1617,9 @@ if (want("tips")) {
   const opts2 = await carried;
   await opts2.waitForLoadState();
   await wait(900);
-  const saved2 = await sw.evaluate(async () => (await chrome.storage.local.get("snippets")).snippets.map((s) => s.text));
+  const saved2 = await sw.evaluate(async () =>
+    (await chrome.storage.local.get("snippets")).snippets.map((s) => s.text),
+  );
   expectTip("after Pro it saves the text", saved2.includes(email), true);
   // A tab in the background pauses animation; the sheet finishes leaving once it's back.
   await opts2.close();
@@ -1331,7 +1635,9 @@ if (want("tips")) {
   for (let i = 0; i < 3; i++) await leaveWith(email);
   await wait(2200);
   expectTip("off means off", await tipOnPage(), null);
-  await sw.evaluate(() => chrome.storage.local.set({ tipsEnabled: true, snippets: [], tipLog: { shown: {}, declined: {}, counts: {} } }));
+  await sw.evaluate(() =>
+    chrome.storage.local.set({ tipsEnabled: true, snippets: [], tipLog: { shown: {}, declined: {}, counts: {} } }),
+  );
 }
 
 await ctx.close();

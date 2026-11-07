@@ -15,7 +15,6 @@ export const Route = createFileRoute("/styles")({
     // ?prompt= comes from a tip: an instruction typed often, kept as a new Style.
     prompt: z.string().max(2000).optional().catch(undefined),
   }),
-  loader: () =>
-    preloadStored([settings.styles, settings.defaultStyleId, settings.siteStyles, settings.license]),
+  loader: () => preloadStored([settings.styles, settings.defaultStyleId, settings.siteStyles, settings.license]),
   component: StylesPage,
 });

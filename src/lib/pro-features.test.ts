@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { clean, describeBackup, makeBackup, parseBackup } from "./backup";
-import { split, storedBytes } from "./sync-chunks";
 import { matchSnippets, preview, suggestTrigger } from "./snippets";
+import { split, storedBytes } from "./sync-chunks";
 import { analyzeAcross } from "./words/across";
 import { SortedWordSet, WordEngine } from "./words/engine";
 import { packForLang } from "./words/languages";

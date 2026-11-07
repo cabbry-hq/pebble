@@ -24,11 +24,7 @@ function Root() {
   }, [title]);
 
   return (
-    <HotkeysProvider
-      appHotkeys={appHotkeys}
-      customHotkeys={custom}
-      onCustomHotkeysChange={onCustomHotkeysChange}
-    >
+    <HotkeysProvider appHotkeys={appHotkeys} customHotkeys={custom} onCustomHotkeysChange={onCustomHotkeysChange}>
       <Shell>
         <Outlet />
       </Shell>

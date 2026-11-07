@@ -23,7 +23,16 @@ const SETTLE_MS = 450;
  * Attributes a wrapper flips to change theme. Ancestors of the Field are
  * watched for these only, so unrelated churn (aria-*, data-state) costs nothing.
  */
-const THEME_ATTRIBUTES = ["class", "style", "data-theme", "data-mode", "data-color-mode", "data-color-scheme", "theme", "dark"];
+const THEME_ATTRIBUTES = [
+  "class",
+  "style",
+  "data-theme",
+  "data-mode",
+  "data-color-mode",
+  "data-color-scheme",
+  "theme",
+  "dark",
+];
 
 let ctx: OffscreenCanvasRenderingContext2D | null | undefined;
 const parsed = new Map<string, [number, number, number, number]>();

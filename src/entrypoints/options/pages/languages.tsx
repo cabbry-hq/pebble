@@ -1,4 +1,12 @@
-import { IconAlertCircle, IconCheck, IconDownload, IconLoader2, IconLock, IconSearch, IconX } from "@tabler/icons-react";
+import {
+  IconAlertCircle,
+  IconCheck,
+  IconDownload,
+  IconLoader2,
+  IconLock,
+  IconSearch,
+  IconX,
+} from "@tabler/icons-react";
 import { getRouteApi } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { LockedNote, useUpgrade } from "@/components/pro";
@@ -30,7 +38,10 @@ export function LanguagesPage() {
   useEffect(() => {
     if (!pro || installed.length === 0) return setMissing([]);
     let live = true;
-    void request("lang:missing", null).then((m) => live && setMissing(m), () => {});
+    void request("lang:missing", null).then(
+      (m) => live && setMissing(m),
+      () => {},
+    );
     return () => {
       live = false;
     };
@@ -59,8 +70,8 @@ export function LanguagesPage() {
   return (
     <>
       <PageHeader title="Languages">
-        Spelling help in more languages, next to English. Pebble follows the language each site or box says it's in,
-        and never flags a word that's right in any of yours.
+        Spelling help in more languages, next to English. Pebble follows the language each site or box says it's in, and
+        never flags a word that's right in any of yours.
       </PageHeader>
 
       <Group title="Your languages">

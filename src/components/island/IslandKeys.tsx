@@ -14,20 +14,36 @@ export function IslandKeys({ controller }: { controller: IslandController }) {
   // A site rule can leave Tab and Esc to the site's own fields (Sheets cells).
   const candidates = enabled && state.kind === "candidates" && !controller.noKeys;
 
-  useHotkey(hotkeys["candidates.next"], real(() => controller.next()), { enabled: candidates });
-  useHotkey(hotkeys["candidates.previous"], real(() => controller.previous()), { enabled: candidates });
-  useHotkey(hotkeys["island.dismiss"], real(() => controller.dismiss()), {
-    enabled:
-      enabled &&
-      !(controller.noKeys && (state.kind === "candidates" || state.kind === "hidden" || state.kind === "learn")) &&
-      (state.kind !== "hidden" || controller.learnable),
-  });
+  useHotkey(
+    hotkeys["candidates.next"],
+    real(() => controller.next()),
+    { enabled: candidates },
+  );
+  useHotkey(
+    hotkeys["candidates.previous"],
+    real(() => controller.previous()),
+    { enabled: candidates },
+  );
+  useHotkey(
+    hotkeys["island.dismiss"],
+    real(() => controller.dismiss()),
+    {
+      enabled:
+        enabled &&
+        !(controller.noKeys && (state.kind === "candidates" || state.kind === "hidden" || state.kind === "learn")) &&
+        (state.kind !== "hidden" || controller.learnable),
+    },
+  );
   // "Select the first suggestion": a Candidate is picked before Pick Mode, and
   // Enter takes it. Digits and Space still type, since Pick Mode hasn't started.
-  useHotkey("Enter", real(() => controller.acceptHighlighted()), {
-    ...fieldKeys,
-    enabled: candidates && !state.picking && state.highlight >= 0,
-  });
+  useHotkey(
+    "Enter",
+    real(() => controller.acceptHighlighted()),
+    {
+      ...fieldKeys,
+      enabled: candidates && !state.picking && state.highlight >= 0,
+    },
+  );
 
   // Off on this site: no scope may keep digits, Enter or arrows from the page.
   if (!enabled) return null;
@@ -69,28 +85,72 @@ const fieldKeys = { ignoreInputs: false, capture: true } as const;
 function PickKeys({ controller, count }: { controller: IslandController; count: number }) {
   for (const [i, digit] of DIGITS.entries()) {
     // eslint-disable-next-line react-hooks/rules-of-hooks -- fixed-length list
-    useHotkey(digit, real(() => controller.pick(i)), { ...fieldKeys, enabled: i < count });
+    useHotkey(
+      digit,
+      real(() => controller.pick(i)),
+      { ...fieldKeys, enabled: i < count },
+    );
   }
-  useHotkey("Enter", real(() => controller.acceptHighlighted()), fieldKeys);
+  useHotkey(
+    "Enter",
+    real(() => controller.acceptHighlighted()),
+    fieldKeys,
+  );
   // Space accepts and types the space with the word, in one edit: an editor
   // that applies the word a moment later can't end up with the space first.
-  useHotkey("Space", real(() => controller.acceptHighlighted(" ")), fieldKeys);
-  useHotkey("ArrowRight", real(() => controller.next()), fieldKeys);
-  useHotkey("ArrowLeft", real(() => controller.previous()), fieldKeys);
-  useHotkey("Escape", real(() => controller.leavePickMode()), fieldKeys);
+  useHotkey(
+    "Space",
+    real(() => controller.acceptHighlighted(" ")),
+    fieldKeys,
+  );
+  useHotkey(
+    "ArrowRight",
+    real(() => controller.next()),
+    fieldKeys,
+  );
+  useHotkey(
+    "ArrowLeft",
+    real(() => controller.previous()),
+    fieldKeys,
+  );
+  useHotkey(
+    "Escape",
+    real(() => controller.leavePickMode()),
+    fieldKeys,
+  );
   return null;
 }
 
 function RewriteKeys({ controller, count }: { controller: IslandController; count: number }) {
   for (const [i, digit] of DIGITS.entries()) {
     // eslint-disable-next-line react-hooks/rules-of-hooks -- fixed-length list
-    useHotkey(digit, real(() => controller.applyRewrite(i)), { ...fieldKeys, enabled: i < count });
+    useHotkey(
+      digit,
+      real(() => controller.applyRewrite(i)),
+      { ...fieldKeys, enabled: i < count },
+    );
   }
-  useHotkey("ArrowDown", real(() => controller.moveRewrite(1)), fieldKeys);
-  useHotkey("ArrowUp", real(() => controller.moveRewrite(-1)), fieldKeys);
+  useHotkey(
+    "ArrowDown",
+    real(() => controller.moveRewrite(1)),
+    fieldKeys,
+  );
+  useHotkey(
+    "ArrowUp",
+    real(() => controller.moveRewrite(-1)),
+    fieldKeys,
+  );
   // Tab cycles too, round from the last back to the first, as in the Candidates.
-  useHotkey("Tab", real(() => controller.moveRewrite(1)), fieldKeys);
-  useHotkey("Shift+Tab", real(() => controller.moveRewrite(-1)), fieldKeys);
+  useHotkey(
+    "Tab",
+    real(() => controller.moveRewrite(1)),
+    fieldKeys,
+  );
+  useHotkey(
+    "Shift+Tab",
+    real(() => controller.moveRewrite(-1)),
+    fieldKeys,
+  );
   useHotkey(
     "Enter",
     real(() => {
@@ -99,12 +159,24 @@ function RewriteKeys({ controller, count }: { controller: IslandController; coun
     }),
     fieldKeys,
   );
-  useHotkey("Escape", real(() => controller.dismiss()), fieldKeys);
+  useHotkey(
+    "Escape",
+    real(() => controller.dismiss()),
+    fieldKeys,
+  );
   return null;
 }
 
 function LearnKeys({ controller }: { controller: IslandController }) {
-  useHotkey("Enter", real(() => controller.learn()), fieldKeys);
-  useHotkey("Escape", real(() => controller.dismiss()), fieldKeys);
+  useHotkey(
+    "Enter",
+    real(() => controller.learn()),
+    fieldKeys,
+  );
+  useHotkey(
+    "Escape",
+    real(() => controller.dismiss()),
+    fieldKeys,
+  );
   return null;
 }

@@ -44,7 +44,8 @@ export async function island(page) {
         };
       })
       .catch(() => null);
-    if (found && found !== "mounted") return { frame: frame === page.mainFrame() ? "main" : frame.url().slice(0, 60), ...found };
+    if (found && found !== "mounted")
+      return { frame: frame === page.mainFrame() ? "main" : frame.url().slice(0, 60), ...found };
   }
   return null;
 }
@@ -72,7 +73,7 @@ export async function fieldText(page) {
         if (!document.hasFocus()) return null;
         let el = document.activeElement;
         while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
-        if (!el || el.tagName === "IFRAME" || el === document.body && !el.isContentEditable) return null;
+        if (!el || el.tagName === "IFRAME" || (el === document.body && !el.isContentEditable)) return null;
         return "value" in el && typeof el.value === "string" ? el.value : el.innerText;
       })
       .catch(() => null);

@@ -32,7 +32,7 @@ export function Scene({
         <span className="ml-px inline-block h-[17px] w-[1.5px] translate-y-[3px] bg-white" />
       </p>
       {/* The Island runs off the right edge, fading rather than cut. */}
-      <div className="pebble-rise relative -mr-5 -mb-4 -ml-3 mt-[-6px] pt-4 pb-4 pl-3 [mask-image:linear-gradient(to_right,black_calc(100%-36px),transparent)]">
+      <div className="pebble-rise relative mt-[-6px] -mr-5 -mb-4 -ml-3 [mask-image:linear-gradient(to_right,black_calc(100%-36px),transparent)] pt-4 pb-4 pl-3">
         <div
           className={cn(
             "flex h-10 w-max items-center gap-0.5 rounded-full bg-card p-0.5 text-foreground shadow-[0_10px_24px_-8px_rgb(8_20_63/0.55),0_1px_3px_rgb(8_20_63/0.25)]",
@@ -48,11 +48,7 @@ export function Scene({
                 i === 0 && "bg-foreground/[0.07] dark:bg-white/[0.1]",
               )}
             >
-              <span
-                className="text-[11px] text-muted-foreground tabular-nums"
-              >
-                {i + 1}
-              </span>
+              <span className="text-[11px] text-muted-foreground tabular-nums">{i + 1}</span>
               <span className="text-[15px]">{word}</span>
             </span>
           ))}

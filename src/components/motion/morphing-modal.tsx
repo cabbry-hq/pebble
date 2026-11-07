@@ -1,19 +1,8 @@
 "use client";
 // beui.dev/components/motion/morphing-modal
 
-import {
-  AnimatePresence,
-  motion,
-  useReducedMotion,
-} from "motion/react";
-import {
-  type ReactNode,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { EASE_OUT, SPRING_PANEL } from "@/lib/ease";
 import { focusablesIn, useFocusTrap } from "@/lib/hooks/use-focus-trap";
 import { PresenceGate } from "@/lib/presence-gate";
@@ -54,9 +43,9 @@ export function MorphingModal({
 
   // The current view, not the one still fading out under it.
   const currentView = () =>
-    Array.from(
-      panelRef.current?.querySelectorAll<HTMLElement>("[data-view]") ?? [],
-    ).find((element) => element.dataset.view === viewId);
+    Array.from(panelRef.current?.querySelectorAll<HTMLElement>("[data-view]") ?? []).find(
+      (element) => element.dataset.view === viewId,
+    );
 
   // Name the dialog by the current view's first heading unless a label is set.
   // After every render on purpose: views swap their content without a prop
@@ -64,9 +53,7 @@ export function MorphingModal({
   // oxlint-disable-next-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
     if (!viewId || ariaLabel) return;
-    const heading = currentView()?.querySelector<HTMLElement>(
-      "h1, h2, h3, h4, h5, h6",
-    );
+    const heading = currentView()?.querySelector<HTMLElement>("h1, h2, h3, h4, h5, h6");
     if (heading && !heading.id) heading.id = `${uid}-${viewId}-title`;
     setHeadingId(heading?.id);
   });
@@ -80,8 +67,7 @@ export function MorphingModal({
     if (!viewId || !previous || previous === viewId) return;
     const panel = panelRef.current;
     const active = document.activeElement;
-    if (!panel || (active && active !== document.body && !panel.contains(active)))
-      return;
+    if (!panel || (active && active !== document.body && !panel.contains(active))) return;
     const view = currentView();
     (focusablesIn(view ?? null)[0] ?? panel).focus({ preventScroll: true });
   });
@@ -159,7 +145,7 @@ export function MorphingModal({
                 transition={SPRING_PANEL}
                 {...gate}
                 className={cn(
-                  "pointer-events-auto relative w-full max-w-sm overflow-hidden rounded-3xl border border-border bg-background shadow-2xl outline-none will-change-transform",
+                  "pointer-events-auto relative w-full max-w-sm overflow-hidden rounded-3xl border border-border bg-background shadow-2xl will-change-transform outline-none",
                   className,
                 )}
               >
@@ -172,11 +158,7 @@ export function MorphingModal({
                     <motion.div
                       key={viewId}
                       data-view={viewId}
-                      initial={
-                        reduce
-                          ? { opacity: 0 }
-                          : { opacity: 0, y: 8, filter: "blur(4px)" }
-                      }
+                      initial={reduce ? { opacity: 0 } : { opacity: 0, y: 8, filter: "blur(4px)" }}
                       animate={
                         reduce
                           ? {

@@ -1,16 +1,8 @@
 import { Dialog } from "@base-ui/react/dialog";
-import {
-  IconCloud,
-  IconLanguage,
-  IconPalette,
-  IconSlash,
-  IconWorld,
-  IconX,
-  type Icon,
-} from "@tabler/icons-react";
+import { IconCloud, IconLanguage, IconPalette, IconSlash, IconWorld, IconX, type Icon } from "@tabler/icons-react";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { request } from "@/lib/messages";
 import { FREE_LIMITS, PRICE, type ProFeature, usePro } from "@/lib/pro";
 import { cn } from "@/lib/utils";
@@ -132,7 +124,9 @@ export function UpgradeSheet({
     <div className="flex min-h-0 flex-col">
       <ScrollArea className="peer/scroll flex min-h-0 flex-col">
         <ProHero mark={mark} title={pro ? "You have Pebble Pro" : (pitch?.title ?? lead?.title ?? "Pebble Pro")}>
-          {pro ? "Every Pro feature is on. Thank you for backing Pebble." : (pitch?.body ?? lead?.body ?? "Make Pebble yours.")}
+          {pro
+            ? "Every Pro feature is on. Thank you for backing Pebble."
+            : (pitch?.body ?? lead?.body ?? "Make Pebble yours.")}
         </ProHero>
         <div className="px-6 pt-5 pb-1">
           <FeatureList features={lead ? rest : PRO_FEATURES} heading={lead ? "Also in Pro" : undefined} />
@@ -142,7 +136,7 @@ export function UpgradeSheet({
         type="button"
         onClick={onClose}
         aria-label="Close"
-        className="absolute top-3 right-3 grid size-7 place-items-center rounded-md text-white/75 outline-none transition-[background-color,color] duration-150 hover:bg-white/15 hover:text-white focus-visible:ring-2 focus-visible:ring-white/70"
+        className="absolute top-3 right-3 grid size-7 place-items-center rounded-md text-white/75 transition-[background-color,color] duration-150 outline-none hover:bg-white/15 hover:text-white focus-visible:ring-2 focus-visible:ring-white/70"
       >
         <IconX className="size-4" stroke={2} />
       </button>
@@ -266,7 +260,12 @@ export function BuyButtons({
   };
   return (
     <div className={cn("flex gap-2.5", align === "row" ? "flex-wrap items-center gap-x-5" : "flex-col", className)}>
-      <Button size="lg" className={cn("h-10 rounded-lg text-[14px]", align === "row" ? "px-5" : "w-full")} disabled={state === "opening"} onClick={() => void go("pro:buy")}>
+      <Button
+        size="lg"
+        className={cn("h-10 rounded-lg text-[14px]", align === "row" ? "px-5" : "w-full")}
+        disabled={state === "opening"}
+        onClick={() => void go("pro:buy")}
+      >
         {state === "opening" ? "Opening checkout…" : `Get Pebble Pro for ${PRICE}`}
       </Button>
       <p
@@ -289,7 +288,7 @@ export function BuyButtons({
             <button
               type="button"
               onClick={() => void go("pro:restore")}
-              className="rounded-sm font-medium text-foreground underline decoration-foreground/30 underline-offset-2 outline-none transition-[text-decoration-color] duration-150 hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring"
+              className="rounded-sm font-medium text-foreground underline decoration-foreground/30 underline-offset-2 transition-[text-decoration-color] duration-150 outline-none hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring"
             >
               Restore a purchase
             </button>

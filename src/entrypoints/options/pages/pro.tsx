@@ -18,14 +18,13 @@ export function ProPage() {
   return (
     <>
       <div className="overflow-hidden rounded-2xl ring-1 ring-border">
-        <ProHero title={pro ? "You have Pebble Pro" : "Pebble Pro"}
+        <ProHero
+          title={pro ? "You have Pebble Pro" : "Pebble Pro"}
           price={false}
           className="px-6 pt-8 pb-7"
           aside={<SiteStyles />}
         >
-          {pro
-            ? "Thank you for backing an independent tool."
-            : `${PRO_PITCH} Everything you use today stays free.`}
+          {pro ? "Thank you for backing an independent tool." : `${PRO_PITCH} Everything you use today stays free.`}
         </ProHero>
         {!pro && (
           <div className="bg-card px-6 pt-5 pb-6">
@@ -71,13 +70,15 @@ export function ProPage() {
       {!pro && (
         <>
           <Group title="Questions">
-            <Faq q="Is it really one payment?">Yes. {PRICE} once, no subscription. Pro features added later are included.</Faq>
+            <Faq q="Is it really one payment?">
+              Yes. {PRICE} once, no subscription. Pro features added later are included.
+            </Faq>
             <Faq q="Does the free version expire?">
               No. Spelling, rewrites, the Composer and your words stay free for good.
             </Faq>
             <Faq q="Does Pro include the AI?">
-              No. Rewrites run on your own ChatGPT plan or OpenRouter key, with their limits and any costs. Pro adds
-              to what Pebble does with them.
+              No. Rewrites run on your own ChatGPT plan or OpenRouter key, with their limits and any costs. Pro adds to
+              what Pebble does with them.
             </Faq>
             <Faq q="What if I paid on another computer?">
               Choose Restore a purchase and sign in with the email you paid with.
@@ -149,7 +150,7 @@ function OwnedFeature({ feature: f }: { feature: (typeof PRO_FEATURES)[number] }
   return (
     <Link
       to={SET_UP[feature]}
-      className="group flex items-center gap-3 px-4 py-3 outline-none transition-[background-color] duration-150 hover:bg-foreground/[0.025] focus-visible:bg-foreground/[0.035] dark:hover:bg-white/[0.03]"
+      className="group flex items-center gap-3 px-4 py-3 transition-[background-color] duration-150 outline-none hover:bg-foreground/[0.025] focus-visible:bg-foreground/[0.035] dark:hover:bg-white/[0.03]"
     >
       <FeatureBody feature={f} />
       <span className="flex shrink-0 items-center gap-0.5 text-[13px] text-muted-foreground tabular-nums transition-[color] duration-150 group-hover:text-foreground">
@@ -163,7 +164,10 @@ function OwnedFeature({ feature: f }: { feature: (typeof PRO_FEATURES)[number] }
 /** Styles per site, as the hero's picture: each site with the Style its rewrites use. */
 function SiteStyles() {
   return (
-    <div aria-hidden className="pointer-events-none absolute top-1/2 right-8 hidden -translate-y-1/2 flex-col items-start gap-2 lg:flex">
+    <div
+      aria-hidden
+      className="pointer-events-none absolute top-1/2 right-8 hidden -translate-y-1/2 flex-col items-start gap-2 lg:flex"
+    >
       {[
         ["app.slack.com", "Casual"],
         ["linkedin.com", "Professional"],

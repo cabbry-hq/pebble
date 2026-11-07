@@ -7,7 +7,8 @@ import { SortedWordSet, WordEngine } from "./engine";
  * - ranked: the 50,000 most frequent words, offered as Candidates;
  * - known: every word seen at least MIN_COUNT times, never flagged.
  */
-const SOURCE = "https://cdn.jsdelivr.net/gh/hermitdave/FrequencyWords@525f9b560de45753a5ea01069454e72e9aa541c6/content/2018";
+const SOURCE =
+  "https://cdn.jsdelivr.net/gh/hermitdave/FrequencyWords@525f9b560de45753a5ea01069454e72e9aa541c6/content/2018";
 const CACHE = "pebble-words-v1";
 /** Rarer than this in the full list, a "word" is as likely a typo in the subtitles. */
 const MIN_COUNT = 3;

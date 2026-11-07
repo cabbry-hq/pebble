@@ -52,7 +52,8 @@ export function parseBackup(text: string): BackupFile {
     throw new Error("That file isn't a Pebble backup.");
   }
   const f = file as Partial<BackupFile> | null;
-  if (!f || f.app !== "pebble" || typeof f.data !== "object" || !f.data) throw new Error("That file isn't a Pebble backup.");
+  if (!f || f.app !== "pebble" || typeof f.data !== "object" || !f.data)
+    throw new Error("That file isn't a Pebble backup.");
   if (f.version !== 1) throw new Error("That backup is from a newer Pebble. Update Pebble, then try again.");
   // The file is untrusted JSON cast to the type: String() still turns a stray number into text.
   // oxlint-disable-next-line typescript/no-unnecessary-type-conversion
@@ -80,7 +81,10 @@ const VALID: Record<PortableKey, (v: unknown) => boolean> = {
   snippets: (v) =>
     Array.isArray(v) &&
     v.length <= 1000 &&
-    v.every((s) => record(s) && str(s.id, 64) && typeof s.trigger === "string" && TRIGGER.test(s.trigger) && str(s.text, 10_000)) &&
+    v.every(
+      (s) =>
+        record(s) && str(s.id, 64) && typeof s.trigger === "string" && TRIGGER.test(s.trigger) && str(s.text, 10_000),
+    ) &&
     unique(v.map((s) => s.id)),
   languages: (v) => Array.isArray(v) && v.length <= LANGUAGES.length && v.every((c) => CODES.has(c)),
   disabledSites: (v) => strings(v, 253, 10_000),

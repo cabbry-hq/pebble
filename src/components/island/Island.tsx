@@ -872,7 +872,8 @@ function ComposerView({
   const [historyIndex, setHistoryIndex] = useState(-1);
   const input = useRef<HTMLTextAreaElement>(null);
   // One sweep of the waiting pill's blue band as the Composer opens, then gone.
-  const [sheen, setSheen] = useState(true);
+  // Not over Rewrites: refining them is the same session going on, not a start.
+  const [sheen, setSheen] = useState(!state.refining);
 
   useLayoutEffect(() => {
     const el = input.current;

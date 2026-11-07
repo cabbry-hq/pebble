@@ -445,6 +445,9 @@ if (want("sheen")) {
   await page.keyboard.down("Alt");
   await wait(60);
   await page.keyboard.up("Alt");
+  const swept = await page.waitForFunction(() => !!document.querySelector("pebble-island").shadowRoot.querySelector(".island-sheen-once"), null, { timeout: 2000 }).then(() => true, () => false);
+  log("sheen on a fresh Composer:", swept);
+  if (!swept) throw new Error("sheen: a fresh Composer should sweep the blue band");
   for (const [ms, step] of [[400, 400], [700, 300], [1500, 800]]) {
     await wait(step);
     await shot(`50-sheen-${ms}`);
@@ -834,6 +837,7 @@ if (want("anchor")) {
   for (let t = 0; t < 2000 && !(await newest("[aria-label=Instruction]")); t += 100) await wait(100);
   log("refine clicked:", (await newest("[aria-label=Instruction]")) ? "Composer open" : "no Composer");
   if (!(await newest("[aria-label=Instruction]"))) throw new Error("anchor: clicking to refine should open the Composer");
+  if (await newest(".island-sheen-once")) throw new Error("anchor: a Composer opened over the Rewrites should not sweep the blue band");
   await page.keyboard.press("Escape");
   await rewritesSettled();
   await page.click("pebble-island >> button:has-text('close')");

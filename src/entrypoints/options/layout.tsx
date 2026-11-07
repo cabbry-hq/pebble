@@ -235,7 +235,7 @@ export function Group({
   return (
     <section className={cn("flex flex-col gap-3", className)}>
       {(title || description || action) && (
-        <div className="flex items-end justify-between gap-4 px-0.5">
+        <div className="flex items-end justify-between gap-4">
           <div className="flex min-w-0 flex-col gap-0.5">
             {title && <h2 className="flex items-center gap-2 text-[14px] font-semibold tracking-[-0.01em]">{title}</h2>}
             {description && <p className="text-[13px] leading-5 text-pretty text-muted-foreground">{description}</p>}

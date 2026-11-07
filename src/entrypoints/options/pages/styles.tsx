@@ -1,4 +1,4 @@
-import { IconArrowBackUp, IconPlus, IconStar, IconStarFilled, IconTrash, IconX } from "@tabler/icons-react";
+import { IconArrowBackUp, IconPlus, IconStar, IconTrash, IconX } from "@tabler/icons-react";
 import { getRouteApi } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState } from "react";
 import { LockedNote, ProBadge, useUpgrade } from "@/components/pro";
@@ -149,7 +149,7 @@ export function StylesPage() {
                     )}
                     {locked && (
                       <>
-                        <span className="rounded-[5px] bg-foreground/[0.06] px-1.5 py-px text-[11px] font-medium text-muted-foreground">
+                        <span className="rounded-[5px] bg-foreground/[0.06] px-1.5 py-px text-[12px] font-medium text-foreground/70">
                           Paused on free
                         </span>
                         <button
@@ -172,7 +172,7 @@ export function StylesPage() {
           })}
         </ul>
         {unusedStarters.length > 0 && !atLimit && (
-          <div className="flex flex-wrap items-center gap-1.5 px-0.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             <span className="mr-1 text-[12.5px] text-muted-foreground">Start from</span>
             {unusedStarters.map((t) => (
               <button
@@ -188,7 +188,7 @@ export function StylesPage() {
           </div>
         )}
         {pro === false && (
-          <p className="px-0.5 text-[12.5px] text-muted-foreground">
+          <p className="text-[12.5px] text-muted-foreground">
             {Math.min(all.length, FREE_LIMITS.styles)} of {FREE_LIMITS.styles} free Styles used.
             {all.length > FREE_LIMITS.styles && " Use a paused one instead of another, or "}
             {all.length > FREE_LIMITS.styles ? "" : " "}
@@ -298,15 +298,13 @@ function StyleEditor({
             )}
             {isDefault ? (
               // Already the default: a fact, not a greyed-out button.
-              <span className="flex h-7 items-center gap-1.5 px-2.5 text-sm font-medium text-muted-foreground">
-                <IconStarFilled className="size-3.5 text-primary dark:text-[oklch(0.78_0.12_256)]" /> Default Style
-              </span>
+              <span className="flex h-7 items-center px-2.5 text-sm text-muted-foreground">Your default</span>
             ) : (
               <Button variant="ghost" size="sm" onClick={onMakeDefault}>
                 <IconStar data-icon="inline-start" /> Make default
               </Button>
             )}
-            {canDelete && (
+            {canDelete && !isDefault && (
               <Button variant="ghost" size="sm" className="hover:text-destructive" onClick={onDelete}>
                 <IconTrash data-icon="inline-start" /> Delete
               </Button>
@@ -372,6 +370,7 @@ function SiteStyles({ styles, focusSite }: { styles: settings.Style[]; focusSite
                   variant="ghost"
                   size="icon-sm"
                   aria-label={`Stop using a Style on ${host}`}
+                  className="text-muted-foreground hover:text-foreground"
                   onClick={() => {
                     const next = { ...(map ?? {}) };
                     delete next[host];

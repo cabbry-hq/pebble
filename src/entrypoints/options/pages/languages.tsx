@@ -113,7 +113,7 @@ export function LanguagesPage() {
       </Group>
 
       <section className="flex flex-col gap-3" aria-labelledby="add-language">
-        <div className="flex items-end justify-between gap-4 px-0.5">
+        <div className="flex items-end justify-between gap-4">
           <div className="flex flex-col gap-0.5">
             <h2 id="add-language" className="text-[14px] font-semibold tracking-[-0.01em]">
               Add a language
@@ -157,7 +157,7 @@ export function LanguagesPage() {
             />
           ))}
         </ul>
-        <p className="px-0.5 text-[12px] leading-[1.5] text-muted-foreground">
+        <p className="text-[12px] leading-[1.5] text-muted-foreground">
           Word lists from{" "}
           <a
             href="https://github.com/hermitdave/FrequencyWords"

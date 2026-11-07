@@ -50,9 +50,9 @@ export function ProPage() {
         </Group>
       )}
       <section className="flex flex-col gap-3">
-        <h2 className="px-0.5 text-[14px] font-semibold tracking-[-0.01em]">{pro ? "Included with Pro" : "What Pro adds"}</h2>
-        <div className={cn(PANEL, "px-6 py-5")}>
-          <FeatureList action={pro ? (id) => <SetUp to={SET_UP[id]} /> : undefined} />
+        <h2 className="text-[14px] font-semibold tracking-[-0.01em]">{pro ? "Included with Pro" : "What Pro adds"}</h2>
+        <div className={cn(PANEL, pro ? "px-4 py-4" : "px-6 py-5")}>
+          <FeatureList action={pro ? (id) => <SetUp feature={id} /> : undefined} />
         </div>
       </section>
 
@@ -73,7 +73,7 @@ export function ProPage() {
             <Faq q="Who handles the payment?">ExtensionPay with Stripe. Pebble never sees your card.</Faq>
           </Group>
           <div className={cn(PANEL, "px-6 py-4")}>
-            <BuyButtons align="row" />
+            <BuyButtons align="row" note="Yours for good, with every Pro feature added later." />
           </div>
         </>
       )}
@@ -103,13 +103,27 @@ const SET_UP: Record<ProFeature, "/styles" | "/snippets" | "/languages" | "/back
   sync: "/backup",
 };
 
-function SetUp({ to }: { to: (typeof SET_UP)[ProFeature] }) {
+/** Where a feature stands for an owner: what's in use, or "Set up" if it's new. */
+function SetUp({ feature }: { feature: ProFeature }) {
+  const [styles] = useStored(settings.styles);
+  const [sites] = useStored(settings.siteStyles);
+  const [snippets] = useStored(settings.snippets);
+  const [languages] = useStored(settings.languages);
+  const [sync] = useStored(settings.syncEnabled);
+  const count = (n: number, one: string, many: string) => (n ? `${n} ${n === 1 ? one : many}` : "Set up");
+  const label = {
+    "site-styles": count(Object.keys(sites ?? {}).length, "site", "sites"),
+    styles: count(styles?.length ?? 0, "Style", "Styles"),
+    languages: count(languages?.length ?? 0, "language", "languages"),
+    snippets: count(snippets?.length ?? 0, "Snippet", "Snippets"),
+    sync: sync ? "On" : "Turn on",
+  }[feature];
   return (
     <Link
-      to={to}
-      className="flex items-center gap-0.5 rounded-sm text-[12.5px] font-medium text-muted-foreground outline-none transition-[color] duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+      to={SET_UP[feature]}
+      className="flex items-center gap-0.5 rounded-sm text-[13px] font-medium text-muted-foreground tabular-nums outline-none transition-[color] duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
     >
-      Set up
+      {label}
       <IconChevronRight className="size-3.5" stroke={2} />
     </Link>
   );
@@ -118,7 +132,7 @@ function SetUp({ to }: { to: (typeof SET_UP)[ProFeature] }) {
 /** Styles per site, as the hero's picture: each site with the Style its rewrites use. */
 function SiteStyles() {
   return (
-    <div aria-hidden className="pointer-events-none absolute top-1/2 right-6 hidden -translate-y-1/2 flex-col items-end gap-2 lg:flex">
+    <div aria-hidden className="pointer-events-none absolute top-1/2 right-8 hidden -translate-y-1/2 flex-col items-start gap-2 lg:flex">
       {[
         ["app.slack.com", "Casual"],
         ["linkedin.com", "Professional"],
@@ -126,7 +140,7 @@ function SiteStyles() {
         <div
           key={site}
           className="flex h-9 items-center gap-2.5 rounded-full bg-white py-1 pr-1 pl-3 text-[12.5px] text-[#1b2333] shadow-[0_10px_24px_-10px_rgb(8_20_63/0.6),0_1px_2px_rgb(8_20_63/0.2)]"
-          style={{ marginRight: i === 0 ? 22 : 0 }}
+          style={{ marginLeft: i * 36 }}
         >
           <IconWorld className="size-3.5 text-[#5b6578]" stroke={1.75} />
           <span className="tabular-nums">{site}</span>

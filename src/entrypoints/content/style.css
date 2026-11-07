@@ -26,7 +26,7 @@
 .island {
   width: max-content;
   /* Mostly solid: a field's border or grip under it shouldn't read through. */
-  background: color-mix(in oklch, var(--popover) 90%, transparent);
+  background: color-mix(in oklch, var(--popover) 97%, transparent);
   backdrop-filter: blur(18px) saturate(180%);
   box-shadow:
     0 0 0 0.5px color-mix(in oklch, var(--foreground) 14%, transparent),
@@ -42,7 +42,7 @@
  * off dark sites (YouTube, X), with a full-pixel light rim to edge it.
  */
 .dark .island {
-  background: color-mix(in oklch, oklch(0.255 0.008 265) 94%, transparent);
+  background: color-mix(in oklch, oklch(0.255 0.008 265) 97%, transparent);
   box-shadow:
     0 0 0 1px color-mix(in oklch, white 13%, transparent),
     inset 0 1px 0 color-mix(in oklch, white 9%, transparent),

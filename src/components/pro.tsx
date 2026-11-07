@@ -1,10 +1,10 @@
 import { Dialog } from "@base-ui/react/dialog";
 import {
-  IconAppWindow,
   IconCloud,
   IconLanguage,
   IconPalette,
   IconSlash,
+  IconWorld,
   IconX,
   type Icon,
 } from "@tabler/icons-react";
@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 export const PRO_FEATURES: { id: ProFeature; icon: Icon; title: string; body: string; free?: string }[] = [
   {
     id: "site-styles",
-    icon: IconAppWindow,
+    icon: IconWorld,
     title: "Styles per site",
     body: "Slack gets casual and LinkedIn gets polished, without switching.",
   },
@@ -212,8 +212,11 @@ export function FeatureList({
 export function BuyButtons({
   className,
   align = "center",
+  note,
 }: {
   className?: string;
+  /** Said beside the button in place of the payment line. */
+  note?: ReactNode;
   /** "row" puts the note beside the button, for a wide page. */
   align?: "center" | "start" | "row";
 }) {
@@ -249,6 +252,8 @@ export function BuyButtons({
           "Finish in the tab that opened. Pro turns on here by itself."
         ) : state === "error" ? (
           <span className="text-destructive">Couldn't reach checkout. Check your connection and try again.</span>
+        ) : note ? (
+          note
         ) : (
           <>
             One payment, no subscription.

@@ -557,7 +557,7 @@ function CandidatesView({
       // A Snippet shows its name, then the start of what it types.
       return (
         <span className="flex items-baseline gap-1.5 leading-none">
-          <span className={cn("tabular-nums text-[11px] leading-none", onBlue ? "text-white/80" : "text-muted-foreground/75")}>
+          <span className={cn("tabular-nums text-[11px] leading-none", onBlue ? "text-white/85" : "text-muted-foreground")}>
             {i + 1}
           </span>
           <span className={cn("text-[13px] leading-none font-medium", onBlue ? "text-white/80" : "text-muted-foreground")}>
@@ -571,7 +571,7 @@ function CandidatesView({
     // One line box for both, so the number sits on the word's baseline.
     return (
       <span className="flex items-baseline gap-1.5 leading-none">
-        <span className={cn("tabular-nums text-[11px] leading-none", onBlue ? "text-white/80" : "text-muted-foreground/75")}>
+        <span className={cn("tabular-nums text-[11px] leading-none", onBlue ? "text-white/85" : "text-muted-foreground")}>
           {i + 1}
         </span>
         <span className="text-[16px] leading-none">
@@ -966,7 +966,7 @@ function StyleChip({ name, cycles, onClick }: { name: string; cycles: boolean; o
           </motion.span>
         </AnimatePresence>
       </span>
-      {cycles && <KeyCaps hotkey="Tab" className="ml-0.5" />}
+      {cycles && <KeyCaps hotkey="Tab" className="ml-0.5" capClassName="h-[18px] min-w-[18px] border-0 bg-foreground/[0.07] shadow-none dark:bg-white/[0.1]" />}
     </button>
   );
 }

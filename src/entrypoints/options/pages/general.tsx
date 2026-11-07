@@ -119,7 +119,7 @@ function SitesGroup() {
   // Nothing turned off: one quiet line, not an empty card.
   if (sites && sites.length === 0)
     return (
-      <section className="flex flex-col gap-0.5 px-0.5">
+      <section className="flex flex-col gap-0.5">
         <h2 className="text-[14px] font-semibold tracking-[-0.01em]">Sites where Pebble is off</h2>
         <p className="text-[13px] leading-5 text-pretty text-muted-foreground">None. {description}</p>
       </section>

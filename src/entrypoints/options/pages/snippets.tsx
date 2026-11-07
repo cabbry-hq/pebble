@@ -84,7 +84,7 @@ export function SnippetsPage() {
         </ul>
       )}
       {pro === false && (
-        <p className="-mt-6 px-0.5 text-[12.5px] text-muted-foreground">
+        <p className="-mt-6 text-[12.5px] text-muted-foreground">
           {Math.min(all.length, FREE_LIMITS.snippets)} of {FREE_LIMITS.snippets} free Snippets used.{" "}
           <button
             type="button"

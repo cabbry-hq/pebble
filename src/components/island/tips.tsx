@@ -333,7 +333,7 @@ function TipCard({
           </p>
         </div>
         {tip.quote && (
-          <p className="mt-0.5 truncate border-l-2 border-primary/35 pl-2.5 text-[13px] font-medium dark:border-[oklch(0.78_0.12_256)]/40">
+          <p className="mt-0.5 line-clamp-2 border-l-2 border-primary/35 pl-2.5 text-[13px] font-medium dark:border-[oklch(0.78_0.12_256)]/40">
             {clip(tip.quote)}
           </p>
         )}
@@ -342,7 +342,7 @@ function TipCard({
             part === ";name" ? (
               <kbd
                 key={i}
-                className="rounded-[4px] border border-border bg-foreground/[0.04] px-1 font-mono text-[12px] text-foreground"
+                className="rounded-[4px] border border-border bg-foreground/[0.04] px-1 font-sans text-[12px] font-medium text-foreground"
               >
                 ;name
               </kbd>
@@ -355,13 +355,13 @@ function TipCard({
           <Button size="sm" className="rounded-lg" onClick={onTake}>
             {tip.action}
           </Button>
-          <Button size="sm" variant="ghost" className="rounded-lg text-muted-foreground" onClick={onDecline}>
+          <Button size="sm" variant="ghost" className="ml-auto rounded-lg text-muted-foreground" onClick={onDecline}>
             Not now
           </Button>
           <Button
             size="sm"
             variant="ghost"
-            className="-mr-2 ml-auto rounded-lg px-2 whitespace-nowrap text-muted-foreground"
+            className="-mr-2 rounded-lg px-2 whitespace-nowrap text-muted-foreground"
             onClick={onTurnOff}
           >
             Turn off tips
@@ -373,7 +373,7 @@ function TipCard({
 }
 
 /** One line of what was typed, cut at a word rather than mid-word. */
-function clip(text: string, max = 44): string {
+function clip(text: string, max = 90): string {
   if (text.length <= max) return text;
   const cut = text.slice(0, max);
   const space = cut.lastIndexOf(" ");

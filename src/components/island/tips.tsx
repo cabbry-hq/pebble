@@ -319,7 +319,7 @@ export function TipHost({ busy, enabled }: { busy: boolean; enabled: boolean }) 
   );
 }
 
-function TipCard({
+export function TipCard({
   tip,
   onTake,
   onDecline,
@@ -421,7 +421,7 @@ function TipCard({
  * The upgrade sheet on the page, grown out of the Tip's corner. Not modal: the
  * page stays usable, and Esc or the close button puts it away.
  */
-function UpgradeCard({ tip, onClose, onThen }: { tip: Tip; onClose: () => void; onThen: () => void }) {
+export function UpgradeCard({ tip, onClose, onThen }: { tip: Tip; onClose: () => void; onThen: () => void }) {
   const reduce = useReducedMotion();
   const card = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);

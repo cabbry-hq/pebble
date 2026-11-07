@@ -6,8 +6,9 @@ import geistFont from "@fontsource-variable/geist/files/geist-latin-wght-normal.
 import { useEffect, useState, type CSSProperties } from "react";
 import ReactDOM from "react-dom/client";
 import { Island } from "@/components/island/Island";
+import { TipCard, UpgradeCard } from "@/components/island/tips";
 import type { IslandController } from "@/components/island/use-island";
-import { DATASETS, fixture, VIEWS, type Dataset, type ViewName } from "./fixtures";
+import { DATASETS, fixture, TIP_VIEWS, tipFixture, VIEWS, type Dataset, type ViewName } from "./fixtures";
 
 type Params = { view: ViewName; data: Dataset; dark: boolean; rtl: boolean };
 
@@ -108,7 +109,13 @@ function Lab() {
       </div>
       <div className={p.dark ? "dark" : undefined} style={{ display: "contents", colorScheme: p.dark ? "dark" : "light" }}>
         {/* Keyed per fixture: a fresh Island, like each real session. */}
-        <Island key={`${p.view}-${p.data}`} controller={controller} />
+        {p.view === "upgrade" ? (
+          <UpgradeCard key={p.data} tip={tipFixture(p.view, p.data)} onClose={() => {}} onThen={() => {}} />
+        ) : TIP_VIEWS.includes(p.view) ? (
+          <TipCard key={`${p.view}-${p.data}`} tip={tipFixture(p.view, p.data)} onTake={() => {}} onDecline={() => {}} onTurnOff={() => {}} />
+        ) : (
+          <Island key={`${p.view}-${p.data}`} controller={controller} />
+        )}
       </div>
     </>
   );

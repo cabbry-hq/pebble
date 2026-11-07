@@ -1,4 +1,7 @@
+import { IconBookmark, IconLanguage, IconPalette, IconSlash } from "@tabler/icons-react";
 import type { IslandState } from "@/components/island/state";
+import type { Tip } from "@/components/island/tips";
+import { siteOf, sitePitch } from "@/lib/site-kinds";
 import type { Candidate } from "@/lib/words/engine";
 
 /**
@@ -19,7 +22,13 @@ export type ViewName =
   | "writing"
   | "rewrites"
   | "connect"
-  | "message";
+  | "message"
+  | "snippets"
+  | "tip-site"
+  | "tip-language"
+  | "tip-style"
+  | "tip-snippet"
+  | "upgrade";
 
 export const VIEWS: ViewName[] = [
   "candidates",
@@ -31,7 +40,16 @@ export const VIEWS: ViewName[] = [
   "rewrites",
   "connect",
   "message",
+  "snippets",
+  "tip-site",
+  "tip-language",
+  "tip-style",
+  "tip-snippet",
+  "upgrade",
 ];
+
+/** Views that show a Tip or the upgrade sheet on the page, not the Island. */
+export const TIP_VIEWS: ViewName[] = ["tip-site", "tip-language", "tip-style", "tip-snippet", "upgrade"];
 export const DATASETS: Dataset[] = ["demo", "worst", "empty", "one"];
 
 const word = (w: string) => ({ word: w, start: 0, end: w.length });
@@ -70,8 +88,118 @@ const ARABIC = "شكراً لك على رسالتك، سأرد عليك قبل �
 const PROVIDER_ERROR =
   "Invalid 'input[0].content[0].text': string too long. Expected a string with maximum length 1048576, but got a str…";
 
+const snip = (trigger: string, text: string): Candidate => ({ word: text, kind: "snippet", trigger });
+
+/**
+ * Tips, built the way `consider` in tips.tsx builds them. Worst is the
+ * longest site and language names Pebble knows, a pasted email (snippets
+ * find emails), and an instruction that ends in a link, cut at 90 characters.
+ */
+export function tipFixture(view: ViewName, data: Dataset): Tip {
+  const site = (host: string, otherHost?: string): Tip => {
+    const here = siteOf(host)!;
+    const pitch = sitePitch(here, otherHost ? siteOf(otherHost) : null);
+    return {
+      id: "site-style",
+      icon: IconPalette,
+      ...pitch,
+      pitch,
+      action: "Pick a Style",
+      then: "Pick a Style",
+      pro: true,
+      feature: "site-styles",
+      path: "/styles",
+    };
+  };
+  switch (view) {
+    case "tip-site":
+    case "upgrade":
+      return {
+        demo: site("app.slack.com", "mail.google.com"),
+        worst: site("mail.proton.me", "chat.google.com"),
+        empty: site("acme.zendesk.com"),
+        one: site("x.com", "mail.google.com"),
+      }[data];
+    case "tip-language": {
+      const name = { demo: "Spanish", worst: "Portuguese (Portugal)", empty: "Dutch", one: "Thai" }[data];
+      return {
+        id: "language",
+        icon: IconLanguage,
+        title: `Writing in ${name}?`,
+        body: `Pebble checks spelling in English. Add ${name} and it suggests ${name} words as well.`,
+        action: `Add ${name}`,
+        then: `Add ${name}`,
+        pro: true,
+        feature: "languages",
+        path: "/languages",
+      };
+    }
+    case "tip-style": {
+      const quote = {
+        demo: "shorter, and lead with the ask",
+        worst: "rewrite it in the voice from https://example.com/workspaces/acme/brand/voice-guidelines-2025-final-v3",
+        empty: "make it sound less passive-aggressive but keep the bit about the deadline being non-negotiable please",
+        one: "خليها أقصر وألطف",
+      }[data];
+      return {
+        id: "instruction-style",
+        icon: IconBookmark,
+        title: "Keep this as a Style",
+        quote,
+        body: "You’ve asked for this a few times. As a Style it’s one Tab away in the Composer.",
+        action: data === "demo" ? "Save as a Style" : "Unlock and save",
+        then: "Save as a Style",
+        pro: data !== "demo",
+        feature: "styles",
+        path: "/styles",
+      };
+    }
+    default: {
+      const quote = {
+        demo: "Best regards from the whole team at Northwind Studio",
+        worst: "bartholomew.fitzgerald@northwind-industries-holdings.example.com",
+        empty: "aleksandrawisniewskakowalczyk@northwindindustriesholdings.com",
+        one: "jo@x.io",
+      }[data];
+      return {
+        id: "snippet",
+        icon: IconSlash,
+        title: "Save repeated text",
+        quote,
+        body: "You’ve typed this a few times. Save it as a Snippet, then type ;name to bring it back.",
+        action: data === "demo" ? "Save as a Snippet" : "Unlock and save",
+        then: "Save as a Snippet",
+        pro: data !== "demo",
+        feature: "snippets",
+        path: "/snippets",
+      };
+    }
+  }
+}
+
 export function fixture(view: ViewName, data: Dataset): IslandState {
   switch (view) {
+    case "snippets": {
+      // TRIGGER allows 24 letters or digits; text up to 10,000 characters.
+      const sets: Record<Dataset, { typed: string; list: Candidate[] }> = {
+        demo: { typed: ";a", list: [snip("addr", "14 Garden Row, Leeds LS6 2AB")] },
+        worst: {
+          typed: ";s",
+          list: [
+            snip("signatureforclientteam", "Thanks,\nAleksandra Wiśniewska-Kowalczyk\nHead of Partnerships, Northwind"),
+            snip("s", "bartholomew.fitzgerald@northwind-industries-holdings.example.com"),
+            snip("sched", "https://calendly.com/northwind-industries-holdings/30min-intro-call"),
+            snip("sig2", "مع خالص التحيات، فريق الدعم"),
+            snip("smile", "🙂👍🏽"),
+            snip("sv", "Vielen Dank für Ihre Geduld. Wir melden uns innerhalb von 24 Stunden."),
+          ],
+        },
+        empty: { typed: ";zz", list: [] },
+        one: { typed: ";j", list: [snip("j", "J")] },
+      };
+      const { typed, list } = sets[data];
+      return { kind: "candidates", word: word(typed), candidates: list, highlight: -1, picking: false };
+    }
     case "candidates":
     case "picking": {
       const picking = view === "picking";
@@ -151,5 +279,7 @@ export function fixture(view: ViewName, data: Dataset): IslandState {
       };
       return { kind: "message", ...m[data] };
     }
+    default:
+      return { kind: "hidden" };
   }
 }

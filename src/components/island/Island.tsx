@@ -9,7 +9,6 @@ import {
   type VirtualElement,
 } from "@floating-ui/react-dom";
 import {
-  IconAdjustmentsHorizontal,
   IconCheck,
   IconChevronDown,
   IconChevronLeft,
@@ -1105,7 +1104,7 @@ function StyleChip({
         </DropdownMenuRadioGroup>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={onEdit} className="text-muted-foreground">
-          <IconAdjustmentsHorizontal stroke={1.75} />
+          <IconPalette stroke={1.75} />
           Edit Styles
         </DropdownMenuItem>
       </DropdownMenuContent>

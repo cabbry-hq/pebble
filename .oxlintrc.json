@@ -51,9 +51,26 @@
     "unicorn/no-array-sort": "off",
     "unicorn/no-array-reverse": "off",
     // Stylesheets and libraries that register themselves are imported for their effect.
-    "import/no-unassigned-import": "off"
+    "import/no-unassigned-import": "off",
+    // One concern per file; see AGENTS.md (File size).
+    "eslint/max-lines": ["error", { "max": 400 }]
   },
   "overrides": [
+    {
+      // Over 400 lines before the limit came in. Each shrinks as it's worked
+      // on and leaves this list once it fits; nothing new joins it.
+      "files": [
+        "e2e/run.mjs",
+        "src/components/island/Island.tsx",
+        "src/components/island/use-island.ts",
+        "src/components/island/tips.tsx",
+        "src/components/motion/loader.tsx",
+        "src/components/motion/tabs.tsx",
+        "src/entrypoints/onboarding/App.tsx",
+        "src/entrypoints/options/pages/styles.tsx"
+      ],
+      "rules": { "eslint/max-lines": "off" }
+    },
     {
       // Shadcn components, copied in as they ship.
       "files": ["src/components/ui/**"],

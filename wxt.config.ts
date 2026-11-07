@@ -20,6 +20,24 @@ const remToPx = (): PostCssPlugin => ({
   },
 });
 
+/**
+ * Tailwind gives its variables (`--tw-scale-y`, `--tw-shadow`, …) their
+ * starting values through `@property`, which a shadow root ignores: there
+ * `scale`, `translate`, `shadow` and `ring` utilities read an unset variable
+ * and drop out. Tailwind ships plain fallbacks for browsers without
+ * `@property` behind an `@supports`; the Island's stylesheet always uses them.
+ */
+const shadowRootDefaults = (): PostCssPlugin => ({
+  postcssPlugin: "pebble-shadow-root-defaults",
+  AtRule: {
+    supports(rule) {
+      if (!rule.source?.input.file?.includes("/entrypoints/content/style.css")) return;
+      if (rule.parent?.type === "atrule" && (rule.parent as typeof rule).params === "properties")
+        rule.replaceWith(rule.nodes ?? []);
+    },
+  },
+});
+
 // See https://wxt.dev/api/reference/wxt/interfaces/inlineconfig.html
 export default defineConfig({
   modules: ["@wxt-dev/module-react"],
@@ -40,7 +58,7 @@ export default defineConfig({
   },
   vite: () => ({
     plugins: [tailwindcss()],
-    css: { postcss: { plugins: [remToPx()] } },
+    css: { postcss: { plugins: [remToPx(), shadowRootDefaults()] } },
     // Chromium only (see manifest). Older targets make the CSS minifier rewrite
     // backdrop-filter to the -webkit- form Chrome ignores and flatten color-mix().
     build: { target: "chrome123", cssTarget: "chrome123" },

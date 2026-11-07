@@ -1,12 +1,11 @@
 /**
  * Small pictures of the Island and a text box for the AI rewrites page, so
  * each setting shows where it takes effect. Drawn in HTML so they follow the
- * theme, and fed the same diff the Island uses to mark changed words.
+ * theme.
  */
 import { IconArrowRight, IconClipboardCheck, IconCopy, IconCursorText, IconReplace } from "@tabler/icons-react";
 import { motion, useReducedMotion } from "motion/react";
-import { useMemo, type ReactNode } from "react";
-import { diffWords } from "@/lib/diff";
+import type { ReactNode } from "react";
 import type { WritingMode } from "@/lib/storage";
 import { cn } from "@/lib/utils";
 
@@ -14,7 +13,7 @@ const TYPED = "i relly want to go their tommorow";
 const REWRITES = ["I really want to go there tomorrow.", "I'd really like to go there tomorrow."];
 
 /** The Island's rewrites, in miniature. */
-function MiniIsland({ highlight }: { highlight: boolean }) {
+function MiniIsland() {
   return (
     <div className="w-full rounded-[18px] bg-popover p-1 shadow-[0_10px_28px_-10px_rgb(0_0_0/0.28),0_2px_6px_-2px_rgb(0_0_0/0.1)] ring-1 ring-foreground/[0.08] dark:ring-foreground/[0.12]">
       {REWRITES.map((text, i) => (
@@ -28,27 +27,10 @@ function MiniIsland({ highlight }: { highlight: boolean }) {
           <span className={cn("w-2.5 shrink-0 text-[11px] tabular-nums", i === 0 ? "font-medium text-foreground" : "text-muted-foreground")}>
             {i + 1}
           </span>
-          <span className="min-w-0">{highlight ? <Marked text={text} /> : text}</span>
+          <span className="min-w-0">{text}</span>
         </div>
       ))}
     </div>
-  );
-}
-
-function Marked({ text }: { text: string }) {
-  const parts = useMemo(() => diffWords(TYPED, text), [text]);
-  return (
-    <>
-      {parts.map((p, i) =>
-        p.changed ? (
-          <mark key={i} className="rounded-[3px] bg-primary/[0.13] px-px text-inherit dark:bg-primary/[0.3]">
-            {p.text}
-          </mark>
-        ) : (
-          <span key={i}>{p.text}</span>
-        ),
-      )}
-    </>
   );
 }
 
@@ -94,11 +76,11 @@ const WHERE: Record<WritingMode, string> = {
 };
 
 /** Picking a rewrite in the Island, and what happens in the text box for this writing mode. */
-export function ModeStill({ mode, highlight }: { mode: WritingMode; highlight: boolean }) {
+export function ModeStill({ mode }: { mode: WritingMode }) {
   return (
     <div className="mx-auto grid max-w-[560px] items-start gap-4 sm:grid-cols-[1fr_auto_1fr]">
-      <Figure caption={highlight ? "The Island, with the changed words marked" : "The Island"}>
-        <MiniIsland highlight={highlight} />
+      <Figure caption="The Island">
+        <MiniIsland />
       </Figure>
       <IconArrowRight className="mx-auto hidden size-4 text-muted-foreground sm:mt-[30px] sm:block" stroke={1.75} />
       <Figure caption={WHERE[mode]}>

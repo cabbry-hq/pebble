@@ -251,7 +251,7 @@ function DisplayGroup() {
   return (
     <Group title="Using rewrites" description="What happens when you pick a rewrite in the Island.">
       <Stage>
-        <ModeStill mode={current.value} highlight={highlight ?? true} />
+        <ModeStill mode={current.value} />
       </Stage>
       <Row label="Writing mode" hint={current.hint}>
         <Tabs variant="segment" value={current.value} onValueChange={(v) => setMode(v as settings.WritingMode)}>

@@ -76,9 +76,9 @@ function DropdownMenuRadioGroup(props: MenuPrimitive.RadioGroup.Props) {
 
 function DropdownMenuRadioItem({ className, children, ...props }: MenuPrimitive.RadioItem.Props) {
   return (
-    <MenuPrimitive.RadioItem data-slot="dropdown-menu-radio-item" className={cn(ITEM, "pr-8", className)} {...props}>
+    <MenuPrimitive.RadioItem data-slot="dropdown-menu-radio-item" className={cn(ITEM, "pe-8", className)} {...props}>
       {children}
-      <span className="pointer-events-none absolute right-2 flex size-4 items-center justify-center">
+      <span className="pointer-events-none absolute end-2 flex size-4 items-center justify-center">
         <MenuPrimitive.RadioItemIndicator>
           <IconCheck />
         </MenuPrimitive.RadioItemIndicator>

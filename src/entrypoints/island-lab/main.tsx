@@ -3,7 +3,7 @@ import { useEffect, useState, type CSSProperties } from "react";
 import ReactDOM from "react-dom/client";
 import { Island } from "@/components/island/Island";
 import { TipCard, UpgradeCard } from "@/components/island/tips";
-import type { IslandController } from "@/components/island/use-island";
+import { styleChoice, type IslandController } from "@/components/island/use-island";
 import { DATASETS, fixture, styleFixture, TIP_VIEWS, tipFixture, VIEWS, type Dataset, type ViewName } from "./fixtures";
 // Dev-only (dropped from production builds in wxt.config.ts): the real Island,
 // in a shadow root like on a site, fed fixture states behind a Demo / Worst
@@ -60,7 +60,8 @@ function Lab() {
   }, []);
 
   const state = fixture(p.view, p.data);
-  const { styles, styleId: firstStyle } = styleFixture(p.data);
+  const { styles: stored, styleId: firstStyle } = styleFixture(p.data);
+  const styles = stored.map(styleChoice);
   const [styleId, setStyleId] = useState(firstStyle);
   const controller: IslandController = {
     state,

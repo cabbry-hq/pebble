@@ -156,6 +156,11 @@ function hasOwnSuggestions(el: HTMLElement | null): boolean {
   );
 }
 
+/** A Style as the Composer lists it. A name of only spaces reads as no name. */
+export function styleChoice(st: { id: string; name: string }): { id: string; name: string } {
+  return { id: st.id, name: st.name.trim() || "Untitled" };
+}
+
 export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean } = {}): IslandController {
   const [state, setStateRaw] = useState<IslandState>({ kind: "hidden" });
   const [anchorTick, setAnchorTick] = useState(0);
@@ -274,10 +279,7 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
       if (mine !== latest) return;
       // Free: the first Styles and Snippets work; the rest wait for Pro.
       const paid = license.paid;
-      const choices = (paid ? allStyles : allStyles.slice(0, FREE_LIMITS.styles)).map((st) => ({
-        id: st.id,
-        name: st.name || "Untitled",
-      }));
+      const choices = (paid ? allStyles : allStyles.slice(0, FREE_LIMITS.styles)).map(styleChoice);
       const site = paid ? siteStyles[host] : undefined;
       homeStyle.current = (
         choices.find((c) => c.id === site) ??

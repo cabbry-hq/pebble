@@ -1021,6 +1021,13 @@ function StyleChip({
   reportOpen.current = onOpenChange;
   useEffect(() => () => reportOpen.current(null), []);
   const [open, setOpen] = useState(false);
+  // More Styles below the list's edge: its last row fades rather than ending mid-letter.
+  const list = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState(false);
+  const fade = () => {
+    const el = list.current;
+    if (el) setMore(el.scrollTop + el.clientHeight < el.scrollHeight - 1);
+  };
   return (
     <DropdownMenu
       modal={false}
@@ -1039,7 +1046,7 @@ function StyleChip({
         }
       }}
       onOpenChangeComplete={(open) => {
-        if (open) return;
+        if (open) return fade();
         try {
           layer.current?.hidePopover();
         } catch {
@@ -1049,7 +1056,8 @@ function StyleChip({
     >
       <DropdownMenuTrigger
         render={<button type="button" tabIndex={-1} />}
-        title={styles.length > 1 ? "Style (Tab for the next one)" : "Style"}
+        // The chip may cut the name; hovering shows it whole.
+        title={styles.length > 1 ? `${style.name} (Tab for the next one)` : style.name}
         aria-label={`Style: ${style.name}`}
         data-style={style.name}
         className="flex min-w-0 items-center gap-1.5 rounded-md bg-foreground/[0.05] py-0.5 pr-1 pl-1.5 text-foreground/75 transition-[color,background-color] duration-150 outline-none hover:bg-foreground/[0.08] hover:text-foreground data-popup-open:bg-foreground/[0.08] data-popup-open:text-foreground"
@@ -1065,6 +1073,9 @@ function StyleChip({
               transition={{ duration: 0.18, ease: EASE_OUT }}
               // One cell for both names, so the leaving one never adds a line.
               className="col-start-1 row-start-1 truncate font-medium whitespace-nowrap"
+              // Each name keeps its own direction, so an English name on a
+              // right-to-left page is cut at its end, not its start.
+              dir="auto"
             >
               {style.name}
             </motion.span>
@@ -1078,12 +1089,25 @@ function StyleChip({
         positionMethod="fixed"
         sideOffset={6}
         finalFocus={input}
-        className="min-w-48"
+        // Never wider than the screen; only the Styles scroll, so Edit Styles
+        // stays in reach however many there are.
+        className="flex max-w-[min(20rem,var(--available-width))] min-w-48 flex-col overflow-hidden"
       >
-        <DropdownMenuRadioGroup value={style.id} onValueChange={(id: string) => onChoose(id)}>
+        <DropdownMenuRadioGroup
+          ref={list}
+          value={style.id}
+          onValueChange={(id: string) => onChoose(id)}
+          onScroll={fade}
+          className={cn(
+            "-m-1 min-h-0 overflow-y-auto p-1",
+            more && "mask-[linear-gradient(to_bottom,black_calc(100%-2rem),transparent)]",
+          )}
+        >
           {styles.map((st) => (
             <DropdownMenuRadioItem key={st.id} value={st.id} closeOnClick>
-              <span className="truncate">{st.name}</span>
+              <span dir="auto" className="truncate">
+                {st.name}
+              </span>
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>

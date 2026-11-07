@@ -292,8 +292,8 @@ type StyleChoice = { id: string; name: string };
 const style = (id: string, name: string): StyleChoice => ({ id, name });
 
 /**
- * The Composer's Styles, as use-island hands them over (an empty name already
- * reads "Untitled" there). The Styles page caps a name at 32 characters; a
+ * The Composer's Styles, as stored; the lab passes them through use-island's
+ * styleChoice like the real controller. The Styles page caps a name at 32 characters; a
  * backup or another device's sync accepts 64 (backup.ts) and up to 200 Styles.
  */
 export function styleFixture(data: Dataset): { styles: StyleChoice[]; styleId: string | undefined } {

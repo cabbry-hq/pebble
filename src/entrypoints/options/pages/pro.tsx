@@ -32,7 +32,7 @@ export function ProPage() {
       <div className="overflow-hidden rounded-2xl ring-1 ring-border">
         <ProHero title={pro ? "You have Pebble Pro" : "Pebble, all the way"} price={false} className="px-8 pt-9 pb-8">
           {pro
-            ? "Every feature is on, on every Chrome you sign in to. Thank you for backing an independent tool."
+            ? "Every Pro feature is on in this browser. Thank you for backing an independent tool."
             : `Everything you use today stays free. Pro adds the parts that make Pebble fit how you write, for ${PRICE}, once.`}
         </ProHero>
         {!pro && (
@@ -58,7 +58,7 @@ export function ProPage() {
         </Group>
       )}
       <section className="flex flex-col gap-3">
-        <h2 className="px-0.5 text-[14px] font-semibold tracking-[-0.01em]">What Pro adds</h2>
+        <h2 className="px-0.5 text-[14px] font-semibold tracking-[-0.01em]">{pro ? "Included with Pro" : "What Pro adds"}</h2>
         <div className={cn(PANEL, "px-5 py-5")}>
           <FeatureList />
         </div>

@@ -18,6 +18,8 @@ import {
   type TipId,
 } from "@/lib/tips";
 import { LANGUAGES } from "@/lib/words/languages";
+import { ProBadge } from "@/components/pro";
+import { isPro } from "@/lib/pro";
 
 /**
  * Tips on the page: now and then, a short card about a feature that would
@@ -33,6 +35,8 @@ export interface Tip {
   quote?: string;
   body: string;
   action: string;
+  /** The action leads to a Pro feature the writer doesn't have yet. */
+  pro?: boolean;
   /** The settings page the action opens. */
   path: string;
 }
@@ -117,6 +121,7 @@ async function consider(signal: TipSignal) {
           title: `A Style just for ${name}`,
           body: `Rewrites on ${name} can sound like ${name}, and stay as they are everywhere else. No switching.`,
           action: "Pick a Style",
+          pro: !(await isPro()),
           path: `/styles?site=${encodeURIComponent(host)}`,
         };
     }
@@ -146,6 +151,7 @@ async function consider(signal: TipSignal) {
           title: `Writing in ${name}?`,
           body: `Pebble checks spelling in English. Add ${name} and it suggests ${name} words as well.`,
           action: `Add ${name}`,
+          pro: !(await isPro()),
           path: `/languages?lang=${code}`,
         };
     }
@@ -158,7 +164,7 @@ async function consider(signal: TipSignal) {
         tip = {
           id: "snippet",
           icon: IconSlash,
-          title: "Type this one less",
+          title: "Save repeated text",
           quote: text,
           body: "You’ve typed this a few times. Save it as a Snippet, then type ;name to bring it back.",
           action: "Save as a Snippet",
@@ -316,10 +322,13 @@ function TipCard({
           <TipIcon className="size-[18px]" stroke={1.75} />
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <p className="pt-[7px] text-[14px] leading-[1.25] font-semibold tracking-[-0.01em]">{tip.title}</p>
+          <p className="flex items-center gap-2 pt-[7px] text-[14px] leading-[1.25] font-semibold tracking-[-0.01em]">
+            {tip.title}
+            {tip.pro && <ProBadge />}
+          </p>
           {tip.quote && (
             <p className="mt-1 truncate rounded-md bg-foreground/[0.045] px-2 py-1 text-[13px] font-medium dark:bg-white/[0.06]">
-              {tip.quote}
+              {clip(tip.quote)}
             </p>
           )}
           <p className="text-[13px] leading-[1.45] text-pretty text-muted-foreground">{tip.body}</p>
@@ -343,4 +352,12 @@ function TipCard({
       </div>
     </motion.div>
   );
+}
+
+/** One line of what was typed, cut at a word rather than mid-word. */
+function clip(text: string, max = 38): string {
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > max / 2 ? cut.slice(0, space) : cut).replace(/[\s,.;:]+$/, "")}…`;
 }

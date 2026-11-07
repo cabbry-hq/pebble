@@ -944,12 +944,15 @@ function StyleChip({ name, cycles, onClick }: { name: string; cycles: boolean; o
       disabled={!cycles}
       onClick={onClick}
       title={cycles ? "Next Style (Tab)" : undefined}
-      aria-label={`Style: ${name}`}
+      aria-label={cycles ? `Style: ${name}. Tab for the next one.` : `Style: ${name}`}
       data-style={name}
-      className="-ml-1 flex items-center gap-1.5 rounded-md px-1 py-0.5 text-foreground/75 outline-none transition-[color,background-color] duration-150 enabled:hover:bg-foreground/[0.06] enabled:hover:text-foreground"
+      className={cn(
+        "flex min-w-0 items-center gap-1.5 rounded-md py-0.5 text-foreground/75 outline-none transition-[color,background-color] duration-150 enabled:hover:bg-foreground/[0.08] enabled:hover:text-foreground",
+        cycles ? "-ml-0.5 bg-foreground/[0.05] px-1.5" : "-ml-1 px-1",
+      )}
     >
       <IconPalette className="size-3.5 shrink-0 opacity-80" stroke={1.75} />
-      <span className="relative grid overflow-hidden">
+      <span className="relative grid max-w-[11rem] overflow-hidden">
         <AnimatePresence initial={false} mode="popLayout">
           <motion.span
             key={name}
@@ -957,7 +960,7 @@ function StyleChip({ name, cycles, onClick }: { name: string; cycles: boolean; o
             animate={{ y: 0, opacity: 1 }}
             exit={reduce ? { opacity: 0 } : { y: "-70%", opacity: 0 }}
             transition={{ duration: 0.18, ease: EASE_OUT }}
-            className="font-medium whitespace-nowrap"
+            className="truncate font-medium whitespace-nowrap"
           >
             {name}
           </motion.span>

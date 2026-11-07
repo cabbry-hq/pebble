@@ -1,4 +1,4 @@
-import { IconAlertCircle, IconCheck, IconDownload, IconLoader2, IconSearch, IconX } from "@tabler/icons-react";
+import { IconAlertCircle, IconCheck, IconDownload, IconLoader2, IconLock, IconSearch, IconX } from "@tabler/icons-react";
 import { getRouteApi } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { LockedNote, useUpgrade } from "@/components/pro";
@@ -200,10 +200,16 @@ function AvailableRow({
         size="sm"
         variant="ghost"
         disabled={!!state}
-        aria-label={`Add ${lang.name}`}
+        aria-label={pro === false ? `Add ${lang.name}, with Pebble Pro` : `Add ${lang.name}`}
         onClick={onAdd}
       >
-        {state === "installing" ? <Spinner /> : <IconDownload data-icon="inline-start" />}
+        {state === "installing" ? (
+          <Spinner />
+        ) : pro === false ? (
+          <IconLock data-icon="inline-start" className="text-muted-foreground" />
+        ) : (
+          <IconDownload data-icon="inline-start" />
+        )}
         {state === "installing" ? "Adding…" : "Add"}
       </Button>
     </li>

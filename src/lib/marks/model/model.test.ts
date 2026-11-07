@@ -1,13 +1,13 @@
 import { readFileSync } from "node:fs";
-import * as ort from "onnxruntime-web";
 import { beforeAll, describe, expect, test } from "vitest";
 import type { Mark } from "../types";
 import { mergeGrammar, ModelChecker } from "./checker";
-import type { ModelLabels } from "./decode";
+import { EnglishReader, type EnglishLabels } from "./decode";
+import { nodeRun } from "./test-run";
 import { WordPiece } from "./tokenizer";
 
-const dir = "public/grammar";
-const labels = JSON.parse(readFileSync(`${dir}/labels.json`, "utf8")) as ModelLabels;
+const dir = "public/grammar/en";
+const labels = JSON.parse(readFileSync(`${dir}/labels.json`, "utf8")) as EnglishLabels;
 const vocab = readFileSync(`${dir}/vocab.txt`, "utf8");
 
 describe("WordPiece", () => {
@@ -21,23 +21,12 @@ describe("WordPiece", () => {
   });
 });
 
-describe("the model", () => {
+describe("the English model", () => {
   let checker: ModelChecker;
   let runs = 0;
   beforeAll(async () => {
-    ort.env.wasm.numThreads = 1;
-    const session = await ort.InferenceSession.create(readFileSync(`${dir}/model.int8.onnx`), {
-      executionProviders: ["wasm"],
-    });
-    checker = new ModelChecker(vocab, labels, async (ids) => {
-      runs++;
-      const n = ids.length;
-      const out = await session.run({
-        input_ids: new ort.Tensor("int64", BigInt64Array.from(ids, BigInt), [1, n]),
-        attention_mask: new ort.Tensor("int64", new BigInt64Array(n).fill(1n), [1, n]),
-      });
-      return out.logits.data as Float32Array;
-    });
+    const run = await nodeRun("en", () => runs++);
+    checker = new ModelChecker(new WordPiece(vocab, labels.max_len), new EnglishReader(labels), run, "en");
   });
 
   const fixes = async (text: string) =>

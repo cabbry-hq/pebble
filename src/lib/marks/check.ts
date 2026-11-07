@@ -13,13 +13,13 @@ export interface CheckDeps {
   /** English first, then the Pro packs installed. */
   engines: LanguageEngine[];
   detect: (text: string) => Promise<Detection>;
-  /** English grammar Marks; absent when grammar is off. */
-  grammar?: (text: string) => Promise<Mark[]>;
+  /** Grammar Marks for text in `lang` ("en", "es"…), none for a language it can't check; absent when grammar is off. */
+  grammar?: (text: string, lang: string) => Promise<Mark[]>;
 }
 
 /**
- * Every Mark for `text`: spelling in the language it's written in, and for
- * English, grammar. `hint` is the Field's `lang` attribute, if it has one.
+ * Every Mark for `text`: spelling in the language it's written in, and
+ * grammar where that language has a check. `hint` is the Field's `lang` attribute, if it has one.
  */
 export async function checkText(text: string, hint: string | undefined, deps: CheckDeps): Promise<MarksResult> {
   const available = deps.engines.map((e) => e.code);
@@ -39,7 +39,7 @@ export async function checkText(text: string, hint: string | undefined, deps: Ch
     }
     m.candidates = list;
   }
-  const grammar = choice.code === "en" && deps.grammar ? await deps.grammar(text) : [];
+  const grammar = choice.code && deps.grammar ? await deps.grammar(text, choice.code) : [];
   // Where both speak about the same words, the spelling Mark wins: it's the
   // one with phonetic Candidates.
   const marks = [...spelling, ...grammar.filter((g) => !spelling.some((s) => g.start < s.end && g.end > s.start))];

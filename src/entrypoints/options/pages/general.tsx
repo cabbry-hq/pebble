@@ -114,7 +114,7 @@ export function GeneralPage() {
         <Row
           htmlFor={modelId}
           label="Extra grammar check"
-          hint="A small model on this device that also catches mixed-up words (“then” for “than”) and verbs that don't match (“the list of items are”). Experimental."
+          hint="A small model on this device that also catches mixed-up words (“then” for “than”) and verbs that don't match (“the list of items are”). With the Spanish pack it checks Spanish grammar too. Experimental."
         >
           <Switch
             id={modelId}

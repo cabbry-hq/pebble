@@ -1,13 +1,20 @@
-Pebble's grammar model (model.int8.onnx, vocab.txt, labels.json)
+Pebble's grammar models (grammar/<lang>/model.int8.onnx with its vocabulary and labels.json)
 
-A token tagger fine-tuned by Pebble from ELECTRA-small
+English (grammar/en): a token tagger fine-tuned by Pebble from ELECTRA-small
 (google/electra-small-discriminator, Copyright Google LLC, Apache License 2.0).
 vocab.txt is ELECTRA-small's WordPiece vocabulary, unchanged.
 
+Spanish (grammar/es): a token tagger fine-tuned by Pebble from Multilingual-MiniLM
+(microsoft/Multilingual-MiniLM-L12-H384, Copyright Microsoft Corporation, MIT License),
+its XLM-R SentencePiece vocabulary trimmed to the pieces Spanish uses (vocab.json).
+The word-pair lexicon in labels.json was derived at training time with spaCy
+es_core_news_sm (GPL-3.0), which is not included or run here.
+
 Training and test text:
-- English Wikipedia: lead sections of random articles, through the MediaWiki API.
-  Text by Wikipedia contributors, CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).
-  No Wikipedia text is included in these files.
+- English and Spanish Wikipedia: lead sections of random articles, through the
+  MediaWiki API. Text by Wikipedia contributors, CC BY-SA 4.0
+  (https://creativecommons.org/licenses/by-sa/4.0/). No Wikipedia text is included
+  in these files.
 - Project Gutenberg public-domain books (US public domain).
 - Sentences, error pairs and judgements written by OpenAI gpt-6-luna for Pebble.
 - Errors inserted by rules written for Pebble.

@@ -1,3 +1,5 @@
+import type { Encoded, Tokenizer } from "./types";
+
 /**
  * BERT-style uncased WordPiece, the tokenizer the grammar model was trained
  * with (ELECTRA-small's `vocab.txt`). A port of the reference in the training
@@ -6,12 +8,6 @@
  *
  * Each token keeps the span of the source text it came from, in UTF-16 units.
  */
-
-export interface Encoded {
-  ids: number[];
-  /** [start, end) in the source per token; [0, 0] for [CLS] and [SEP]. */
-  offsets: [number, number][];
-}
 
 const isSpace = (ch: string) => /\s/u.test(ch);
 const isControl = (ch: string) => /[\p{Cc}\p{Cf}]/u.test(ch) && !isSpace(ch);
@@ -37,7 +33,7 @@ interface Piece {
   end: number;
 }
 
-export class WordPiece {
+export class WordPiece implements Tokenizer {
   private readonly vocab = new Map<string, number>();
   private readonly unk: number;
   private readonly cls: number;

@@ -1,7 +1,7 @@
-import type { Encoded } from "./tokenizer";
+import { bestChange, matchCase, type Decision, type Encoded, type Flag, type LabelReader } from "./types";
 
-/** `labels.json`, written by the training pipeline's export step. */
-export interface ModelLabels {
+/** The English model's `labels.json`, written by the training pipeline's export step. */
+export interface EnglishLabels {
   labels: string[];
   /** Words that get swapped for one another: ["their", "there", "they're"]. */
   confusion_sets: string[][];
@@ -9,47 +9,25 @@ export interface ModelLabels {
   agreement_pairs: Record<string, string>;
   verb_lexicon: Record<string, string>;
   /** Lowest probability that raises a flag, per family, tuned on the dev set. */
-  thresholds: Record<Family, number>;
+  thresholds: Record<"CONF" | "SVA", number>;
   word_regex: string;
   max_len: number;
   do_lower_case: boolean;
 }
 
-/** CONF: a mixed-up word (their/there). SVA: a verb that doesn't match its subject. */
-export type Family = "CONF" | "SVA";
-
-export interface Flag {
-  start: number;
-  end: number;
-  word: string;
-  suggestion: string;
-  family: Family;
-  p: number;
-}
-
-/** A word the model has a say about, and the labels it may pick for it. */
-export interface Decision {
-  start: number;
-  end: number;
-  word: string;
-  candidates: number[];
-  /** The token the decision is read at: the word's first piece. */
-  token: number;
-}
-
 /**
- * The model labels every token, but only words in a confusion set or an
- * agreement verb are read, and only among their own candidates (KEEP, AGR,
- * or the other members of the set). Everything else is never touched.
+ * English: a word in a confusion set picks among KEEP and the set's other
+ * members; an agreement verb among KEEP and AGR (its number flipped). Read at
+ * the word's first piece.
  */
-export class LabelSpace {
+export class EnglishReader implements LabelReader {
   private readonly keep: number;
   private readonly agr: number;
   private readonly sets = new Map<string, string[]>();
   private readonly flips: Record<string, string>;
   private readonly wordRe: RegExp;
 
-  constructor(private readonly l: ModelLabels) {
+  constructor(private readonly l: EnglishLabels) {
     this.keep = l.labels.indexOf("KEEP");
     this.agr = l.labels.indexOf("AGR");
     for (const set of l.confusion_sets) for (const w of set) this.sets.set(w, set);
@@ -61,7 +39,6 @@ export class LabelSpace {
     return this.l.labels.length;
   }
 
-  /** Cheap test before running the model at all: does `text` hold any word it can flag? */
   mayFlag(text: string): boolean {
     for (const m of text.matchAll(this.wordRe)) if (this.candidatesOf(m[0]).length > 1) return true;
     return false;
@@ -82,27 +59,14 @@ export class LabelSpace {
     return out;
   }
 
-  /** Flags from the logits ([tokens × labels], row-major), at the tuned thresholds. */
   flags(decisions: Decision[], logits: Float32Array): Flag[] {
-    const n = this.size;
     const out: Flag[] = [];
     for (const d of decisions) {
-      const z = d.candidates.map((c) => logits[d.token * n + c]);
-      const max = Math.max(...z);
-      const ex = z.map((v) => Math.exp(v - max));
-      const sum = ex.reduce((a, b) => a + b, 0);
-      let best = this.keep;
-      let p = 0;
-      d.candidates.forEach((c, i) => {
-        if (c !== this.keep && ex[i] / sum > p) {
-          p = ex[i] / sum;
-          best = c;
-        }
-      });
-      if (best === this.keep) continue;
-      const family: Family = best === this.agr ? "SVA" : "CONF";
+      const { label, p } = bestChange(d, logits, this.size, this.keep);
+      if (label === this.keep) continue;
+      const family = label === this.agr ? "SVA" : "CONF";
       if (p < this.l.thresholds[family]) continue;
-      const target = best === this.agr ? this.flips[d.word.toLowerCase()] : this.l.labels[best];
+      const target = label === this.agr ? this.flips[d.word.toLowerCase()] : this.l.labels[label];
       out.push({ start: d.start, end: d.end, word: d.word, suggestion: matchCase(d.word, target), family, p });
     }
     return out;
@@ -115,11 +79,4 @@ export class LabelSpace {
     for (const c of this.sets.get(w) ?? []) if (c !== w) ids.push(this.l.labels.indexOf(c));
     return ids;
   }
-}
-
-/** "Their" → "There", "THEIR" → "THERE". */
-export function matchCase(src: string, target: string): string {
-  if (src.length > 1 && src === src.toUpperCase()) return target.toUpperCase();
-  if (src[0] !== src[0].toLowerCase()) return target[0].toUpperCase() + target.slice(1);
-  return target;
 }

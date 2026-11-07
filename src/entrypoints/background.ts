@@ -106,9 +106,12 @@ export default defineBackground(() => {
         settings.englishVariant.getValue(),
       ]);
       const english = englishVariant(variant, lang, browser.i18n.getUILanguage());
-      const check = async (t: string) => {
+      const check = async (t: string, code: string) => {
+        // Spanish has no rules engine: the model is its only grammar check.
+        if (code === "es") return model ? modelMarks(t, "es") : [];
+        if (code !== "en") return [];
         if (!model) return grammarMarks(t, english);
-        const [rules, learned] = await Promise.all([grammarMarks(t, english), modelMarks(t)]);
+        const [rules, learned] = await Promise.all([grammarMarks(t, english), modelMarks(t, "en")]);
         return mergeGrammar(rules, learned);
       };
       return checkText(text, lang, {

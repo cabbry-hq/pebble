@@ -1,6 +1,5 @@
 import type { Mark } from "../types";
-import { LabelSpace, type Flag, type ModelLabels } from "./decode";
-import { WordPiece } from "./tokenizer";
+import type { Flag, LabelReader, Tokenizer } from "./types";
 
 /** Runs the model on one sentence's token ids; returns logits [ids.length × labels]. */
 export type RunModel = (ids: number[]) => Promise<Float32Array>;
@@ -8,7 +7,12 @@ export type RunModel = (ids: number[]) => Promise<Float32Array>;
 /** Sentences remembered with their flags: typing changes one sentence, the rest come from here. */
 const CACHE_SIZE = 400;
 
-const LABELS: Record<Flag["family"], string> = { CONF: "Wrong word", SVA: "Verb form" };
+const LABELS: Record<Flag["family"], string> = {
+  CONF: "Wrong word",
+  SVA: "Verb form",
+  ACC: "Accent",
+  GN: "Gender or number",
+};
 
 /**
  * The grammar model's Marks for a whole text. The model was trained on single
@@ -17,19 +21,18 @@ const LABELS: Record<Flag["family"], string> = { CONF: "Wrong word", SVA: "Verb 
  * Runs are one at a time (an ONNX session takes one run at once).
  */
 export class ModelChecker {
-  private readonly tok: WordPiece;
-  private readonly space: LabelSpace;
   private readonly cache = new Map<string, Flag[]>();
-  private readonly segmenter = new Intl.Segmenter("en", { granularity: "sentence" });
+  private readonly segmenter: Intl.Segmenter;
   private queue: Promise<unknown> = Promise.resolve();
 
   constructor(
-    vocabText: string,
-    labels: ModelLabels,
+    private readonly tok: Tokenizer,
+    private readonly space: LabelReader,
     private readonly run: RunModel,
+    /** The language sentences are cut by: "en", "es". */
+    locale: string,
   ) {
-    this.tok = new WordPiece(vocabText, labels.max_len, labels.do_lower_case);
-    this.space = new LabelSpace(labels);
+    this.segmenter = new Intl.Segmenter(locale, { granularity: "sentence" });
   }
 
   async marks(text: string): Promise<Mark[]> {
@@ -83,10 +86,22 @@ function toMark(f: Flag, offset: number, sentence: string): Mark {
     text,
     kind: "grammar",
     candidates: [{ word, kind: "grammar" }],
-    message:
-      f.family === "SVA" ? `“${text}” doesn't match its subject: “${word}”.` : `“${word}” fits here, not “${text}”.`,
+    message: message(f.family, text, word),
     label: LABELS[f.family],
   };
+}
+
+function message(family: Flag["family"], text: string, word: string): string {
+  switch (family) {
+    case "SVA":
+      return `“${text}” doesn't match its subject: “${word}”.`;
+    case "GN":
+      return `“${text}” doesn't match its noun: “${word}”.`;
+    case "ACC":
+      return `The accent goes like this here: “${word}”.`;
+    case "CONF":
+      return `“${word}” fits here, not “${text}”.`;
+  }
 }
 
 /**

@@ -38,6 +38,16 @@ class Contamination(unittest.TestCase):
         got = contamination.find({"The dogs runs fast!", "Los perro corre."})
         self.assertEqual(set(got), {"The dogs runs fast!"})
 
+    def test_answers_from_older_reading_rules_are_not_reused(self):
+        (self.root / "b.jsonl").write_text(json.dumps({"text": "The dogs runs fast."}) + "\n")
+        with mock.patch.object(contamination, "SCAN", contamination.SCAN - 1):
+            contamination.find({"The dogs runs fast!"})
+        for p in contamination.training_files():  # the older rules saw nothing in either file
+            f = contamination._cache_file(p)
+            f.write_text(json.dumps({**json.loads(f.read_text()), "hits": {}}))
+        trip = contamination.tripwire({"The dogs runs fast!"})
+        self.assertEqual((trip["new or changed files"], trip["sentences seen"]), (2, 1))
+
     def test_sets_built_apart_share_the_cache(self):
         contamination.find({SEEN})
         contamination.find({UNSEEN})

@@ -9,12 +9,13 @@ skipped). A benchmark sentence counts as seen when
 * it shares a run of ``N`` = 13 words with any training text (only sentences of 13 words
   or more can: a shorter one is caught by the first test alone).
 
-Results are cached per training file (path, size, modification time, and every list of
-benchmark sentences it was read for, under this ``SCAN`` version of the reading rules)
-under ``WORK/contamination/``. A cached result answers
-for any sentences it was ever read for, so sets built in separate passes share the cache
-and ``tripwire`` reads only files that are new or changed since the build: run before
-scoring, it reports benchmark sentences that newer training data has since taken in.
+Results are cached per training file under ``WORK/contamination/``, with the file's path,
+size and modification time, the ``SCAN`` version of the reading rules it was read under,
+and every list of benchmark sentences it was read for. A cached result answers only while
+the file and the rules are unchanged, and then for any sentences it was ever read for, so
+sets built in separate passes share the cache and ``tripwire`` reads only files that are
+new or changed since the build: run before scoring, it reports benchmark sentences that
+newer training data has since taken in.
 """
 
 import bz2
@@ -144,7 +145,7 @@ def _index(sentences: set[str]) -> tuple[set[str], dict, str]:
         w = k.split()
         for i in range(len(w) - N + 1):
             grams.setdefault(w[i], {}).setdefault(tuple(w[i : i + N]), []).append(k)
-    digest = hashlib.sha256(f"scan {SCAN}\n".encode() + "\n".join(sorted(keys)).encode()).hexdigest()[:16]
+    digest = hashlib.sha256("\n".join(sorted(keys)).encode()).hexdigest()[:16]
     return keys, grams, digest
 
 
@@ -182,10 +183,10 @@ def _scan_all(sentences: set[str], quiet: bool = False) -> tuple[dict[str, str],
     todo, hits, total = [], {}, {"files": 0, "chars": 0, "roots": [str(r) for r in ROOTS]}
     for p in training_files():
         st = p.stat()
-        sig = {"path": str(p), "size": st.st_size, "mtime_ns": st.st_mtime_ns}
+        sig = {"path": str(p), "size": st.st_size, "mtime_ns": st.st_mtime_ns, "scan": SCAN}
         cached = json.loads(_cache_file(p).read_text()) if _cache_file(p).exists() else None
         if cached and any(cached.get(k) != v for k, v in sig.items()):
-            cached = None  # the file changed since: its old answers don't hold
+            cached = None  # the file changed, or was read under older rules: its answers don't hold
         if cached and _covers(tuple(cached.get("digests", [])), keys, digest):
             hits.update({k: v for k, v in cached["hits"].items() if k in keys and k not in hits})
             total["files"] += 1

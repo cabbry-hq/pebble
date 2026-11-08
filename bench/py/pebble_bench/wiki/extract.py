@@ -12,6 +12,7 @@ middle sentence is scored.
 import difflib
 import gzip
 from collections import Counter
+from pathlib import Path
 
 from ..paths import WIKI
 from . import api
@@ -29,6 +30,14 @@ def _reduce_content(j: dict) -> dict:
             if isinstance(c, str):
                 out[str(rv["revid"])] = c
     return {"content": out}
+
+
+def _keep(path: Path, text: str) -> None:
+    """Write through a temporary name, so an interrupted run never leaves a cut file
+    that a later run would read as the revision."""
+    tmp = path.with_suffix(".part")
+    tmp.write_bytes(gzip.compress(text.encode()))
+    tmp.rename(path)
 
 
 def contents(wiki: str, revids: list[int]) -> dict[int, str]:
@@ -51,11 +60,11 @@ def contents(wiki: str, revids: list[int]) -> dict[int, str]:
             continue  # failed: try again on the next run
         folder.mkdir(parents=True, exist_ok=True)
         for key, text in j.get("content", {}).items():
-            (folder / f"{key}.txt.gz").write_bytes(gzip.compress(text.encode()))
+            _keep(folder / f"{key}.txt.gz", text)
             have[int(key)] = text
         for r in chunk:  # deleted or hidden revisions: remember, so they're not asked again
             if r not in have:
-                (folder / f"{r}.txt.gz").write_bytes(gzip.compress(b""))
+                _keep(folder / f"{r}.txt.gz", "")
                 have[r] = ""
     return have
 

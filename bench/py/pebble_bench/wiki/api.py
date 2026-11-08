@@ -36,8 +36,13 @@ USER_AGENT = "pebble-grammar-bench/1.0 (offline evaluation set builder; low requ
 )
 SPACING = float(os.environ.get("PEBBLE_BENCH_SPACING", "8.0"))
 # Other jobs on this machine that read Wikipedia's API share the same limit (it counts per
-# machine): while one runs, the benchmark waits rather than push it into refusals.
-OTHER_FETCHERS = re.compile(r"pebble_ml\.(?:\w+\.)?(?:corpora\w*|realfix\w*|gutendex|wiki\w*)\b")
+# machine): while one runs, the benchmark waits rather than push it into refusals. Known
+# jobs are matched by module; any other process with a Wikimedia URL in its arguments
+# (curl and the like, mid-request) counts too.
+OTHER_FETCHERS = re.compile(
+    r"pebble_ml\.(?:\w+\.)?(?:corpora\w*|realfix\w*|gutendex|wiki\w*|talk\w*)\b"
+    r"|\b[\w.-]*\b(?:wikipedia|wikimedia|wiktionary|wikisource|wikidata)\.org\b"
+)
 _LOCK = CACHE / "wiki-requests.lock"
 stats = {"fetched": 0, "cached": 0, "bytes": 0, "failed": 0, "throttled": 0}
 
@@ -46,9 +51,14 @@ def _key(params: dict) -> str:
     return hashlib.sha1(urllib.parse.urlencode(sorted(params.items())).encode()).hexdigest()[:20]
 
 
+def fetchers_in(processes: str) -> list[str]:
+    """The other Wikipedia fetchers among these process arguments, one per line."""
+    lines = [line for line in processes.splitlines() if "pebble_bench" not in line]  # this benchmark's own
+    return sorted({m.group() for line in lines for m in OTHER_FETCHERS.finditer(line)})
+
+
 def _others_fetching() -> list[str]:
-    out = subprocess.run(["ps", "-eo", "args"], capture_output=True, text=True).stdout
-    return sorted({m.group() for m in OTHER_FETCHERS.finditer(out)})
+    return fetchers_in(subprocess.run(["ps", "-eo", "args"], capture_output=True, text=True).stdout)
 
 
 def _take_turn() -> None:

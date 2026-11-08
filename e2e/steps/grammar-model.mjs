@@ -68,7 +68,7 @@ if (want("grammar-model")) {
   await page.fill("#ta", "");
 
   // Spanish (Pro, with its word pack): the model is its only grammar check.
-  const es = "Ayer llego tarde a la oficina porque había mucho tráfico. Compramos los casas del pueblo.";
+  const es = "Mi madre llego tarde a la oficina porque había mucho tráfico. Compramos los casas del pueblo.";
   await sw.evaluate(
     async (words) => {
       // A small stand-in for the downloaded pack, so every word here is known.

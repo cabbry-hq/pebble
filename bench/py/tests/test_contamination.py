@@ -1,4 +1,6 @@
+import importlib
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -68,6 +70,23 @@ class Contamination(unittest.TestCase):
         (self.root / "a.jsonl").write_text(json.dumps({"text": UNSEEN}) + "\n")
         trip = contamination.tripwire({SEEN, UNSEEN})
         self.assertEqual((trip["new or changed files"], trip["sentences seen"]), (1, 1))
+
+    def test_a_job_checkout_is_read_without_its_models_and_packages(self):
+        ml = self.root / "ml"
+        files = ["results/realfix/real_en.jsonl", "results/report.md", "pebble_ml/gen.py",
+                 "artifacts/v3/labels.json", "node_modules/x/README.md", ".venv/lib/a.txt",
+                 "pebble_ml/__pycache__/gen.txt", "logs/teacher_calls.jsonl"]
+        for f in files:
+            (ml / f).parent.mkdir(parents=True, exist_ok=True)
+            (ml / f).write_text(f"{SEEN}\n")
+        with mock.patch.object(contamination, "ROOTS", [ml]):
+            got = [p.relative_to(ml).as_posix() for p in contamination.training_files()]
+        self.assertEqual(got, ["pebble_ml/gen.py", "results/report.md", "results/realfix/real_en.jsonl"])
+
+    def test_every_model_worktree_is_a_root_unless_roots_are_named(self):
+        if "PEBBLE_BENCH_TRAIN_ROOTS" not in os.environ:
+            want = {*contamination.TRAIN_CACHES, *contamination.WORKTREES.glob("*/ml")}
+            self.assertTrue(want <= set(importlib.reload(contamination).ROOTS))
 
 
 if __name__ == "__main__":

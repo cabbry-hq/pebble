@@ -1,8 +1,9 @@
 """Benchmark sentences that a model may have trained on.
 
-Training text is every text file under the training caches (``ROOTS``: corpora, teacher
-output, real-fix rows, prepared data; models, checkpoints, logs and predictions are
-skipped). A benchmark sentence counts as seen when
+Training text is every text file under the training caches and each model job's checkout
+(``ROOTS``: corpora, teacher output, real-fix rows, prepared data, and the sets, reports
+and code a job's developers read while choosing a model; models, checkpoints, logs,
+predictions and installed packages are skipped). A benchmark sentence counts as seen when
 
 * its normalised form (NFKC, casefolded, words only) equals a normalised training
   sentence, line or field, however short, or
@@ -29,18 +30,20 @@ from collections.abc import Iterator
 from multiprocessing import Pool
 from pathlib import Path
 
+from .exclude import TRAIN_CACHES, WORKTREES
 from .paths import WORK
 
 N = 13
 SCAN = 2  # bump when the reading rules change, so no file's cached answer outlives them
 JOBS = 2  # the machine is shared with training jobs
-_home = Path.home() / ".cache"
-# Where training data lives: the three training caches, or the folders listed (":"-separated)
-# in PEBBLE_BENCH_TRAIN_ROOTS when a training job keeps its data somewhere else.
+# Where training data lives: the three training caches and the `ml/` folder of every model
+# job's worktree (a job's real-correction sets and reports sit there, beside its code), or
+# the folders listed (":"-separated) in PEBBLE_BENCH_TRAIN_ROOTS instead.
 ROOTS = [Path(p) for p in os.environ.get("PEBBLE_BENCH_TRAIN_ROOTS", "").split(os.pathsep) if p] or [
-    _home / "pebble-ml", _home / "pebble-ml-es", _home / "pebble-ml-gec"
+    *TRAIN_CACHES, *sorted(WORKTREES.glob("*/ml"))
 ]
-SKIP_DIRS = {"checkpoints", "hf", "base", "size-check", "export", "src", "logs", "preds", ".git"}
+SKIP_DIRS = {"checkpoints", "hf", "base", "size-check", "export", "src", "logs", "preds", ".git",
+             "artifacts", "node_modules", ".venv", "__pycache__", ".ruff_cache", ".pytest_cache"}
 SKIP_SUFFIXES = {".pkl", ".onnx", ".pt", ".bin", ".safetensors", ".log", ".sh", ".npy", ".npz", ".lock",
                  ".wasm", ".so", ".pth", ".ckpt", ".model", ".zip", ".tar", ".data"}
 CACHE = WORK / "contamination"

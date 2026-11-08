@@ -11,17 +11,26 @@
  * `(text) => Promise<Mark[]>`.
  */
 import { homedir } from "node:os";
+import { join } from "node:path";
+import { BENCH } from "./run/paths";
 import type { SystemSpec } from "./run/types";
 
 const WT = `${homedir()}/.t3/worktrees/dyslexia`;
 const EN = `${WT}/t3-160d45bb/ml/artifacts`; // branch t3/grammar-student-model
+const EN3 = `${WT}/t3-df85a940/ml/artifacts`; // branch t3/english-luna-medium
+const GEC = `${WT}/t3-8a7fc060/ml/artifacts/gec`; // branch t3/train-open-vocabulary-gec; dates are UTC
 const ES = `${WT}/t3-e1a8b12c/ml/artifacts/es`; // branch t3/spanish-grammar-model
+const gec = (file: string) => join(BENCH, "systems/gec", file);
 
 export const SYSTEMS: SystemSpec[] = [
   { id: "harper", lang: "en", kind: "harper", note: "harper.js as src/lib/marks/grammar.ts configures it (American)" },
   { id: "en-pre-v1", lang: "en", kind: "model", folder: `${EN}/pre-v1` },
   { id: "en-electra-v1", lang: "en", kind: "model", folder: `${EN}/electra-v1` },
   { id: "en-electra-v2", lang: "en", kind: "model", folder: `${EN}/electra-v2` },
+  { id: "en-electra-v3", lang: "en", kind: "model", folder: `${EN3}/electra-v3` },
+  // Not in the extension yet: its reference decoder, run as its report says it would ship.
+  { id: "en-gec", lang: "en", kind: "module", module: gec("shipped.ts"), folder: GEC, date: "2026-11-07T23:52" },
+  { id: "en-gec-strict", lang: "en", kind: "module", module: gec("strict.ts"), folder: GEC, date: "2026-11-07T23:52" },
   { id: "es-pre-v1", lang: "es", kind: "model", folder: `${ES}/pre-v1` },
   { id: "es-v1", lang: "es", kind: "model", folder: `${ES}/es-v1` },
   { id: "es-v1-l6", lang: "es", kind: "model", folder: `${ES}/es-v1-l6` },

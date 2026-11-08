@@ -58,6 +58,11 @@ Add one line to `bench/registry.ts` and run `pnpm bench`:
   - Its checksum covers the module's own code (the file and whatever it imports from
     outside the extension's `src/`) and every file in the folder. Code it imports from
     `src/` counts as shipping code instead (see "History and versions").
+  - `systems/gec/` is one: the open-vocabulary correction tagger, run through its own
+    reference decoder (copied in unchanged) the way its report says it would ship. Its
+    two entry points, `shipped.ts` and `strict.ts`, are two systems over one folder.
+  - A module's version date is its own file's, so give `date` (UTC, as in
+    `bench/models.json`) when the model is older than its adapter.
 
 Some things happen without any extra step:
 

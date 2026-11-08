@@ -97,7 +97,9 @@ def build() -> dict:
         "files": {k: len(v) for k, v in files.items()},
     }
     dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_text(json.dumps(out, ensure_ascii=False))
+    part = dest.with_suffix(".part")  # a miner starting meanwhile reads the old list whole
+    part.write_text(json.dumps(out, ensure_ascii=False))
+    part.rename(dest)
     return out
 
 

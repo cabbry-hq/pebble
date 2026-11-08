@@ -22,5 +22,17 @@
   "es-v1-l6": {
     "checksum": "c0a7b8dd9b8af25d2c5e6fffdf570fab66551c3cdee69c23b232fe773aa201a0",
     "date": "2026-11-07T20:05"
+  },
+  "en-electra-v3": {
+    "checksum": "2f494563cdfe2125474767f339f97a8a18412a3ef494094cf402d32956862870",
+    "date": "2026-11-08T13:46"
+  },
+  "en-gec": {
+    "checksum": "f9639d4e6de4e8e26a009d7cf2a734389fce32cac1e468c3db0fccf54f568b1e",
+    "date": "2026-11-07T23:52"
+  },
+  "en-gec-strict": {
+    "checksum": "c52cc315f3ddd338dc89654f8ce77c3e9dc4c3a995607f7ece599777b73d1069",
+    "date": "2026-11-07T23:52"
   }
 }

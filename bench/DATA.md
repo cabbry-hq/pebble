@@ -255,10 +255,13 @@ cards, papers) on 7–8 November 2026. Recheck a licence before adding a set.
 ## Contamination check
 
 Every built item's error sentence and corrected sentence are checked against all text in
-the three training caches (`py/pebble_bench/contamination.py`):
+the three training caches and in each model job's checkout
+(`py/pebble_bench/contamination.py`):
 
-- **What is read.** Corpora, teacher output, mined rows and prepared data. Checkpoints,
-  models, logs and predictions are skipped.
+- **What is read.** Corpora, teacher output, mined rows and prepared data in the caches.
+  From every worktree's `ml/` folder: the job's real-correction sets, reports and code,
+  since those hold sentences its developers looked at while choosing a model. Checkpoints,
+  models, logs, predictions and installed packages are skipped.
 - **Version 1.** 5,047 files, 2.2 billion characters.
 
 A sentence counts as seen in two cases:

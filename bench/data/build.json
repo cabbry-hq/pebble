@@ -1,0 +1,86 @@
+{
+ "version": 1,
+ "dropped": {
+  "blimp-en-det": {},
+  "blimp-en-sva": {},
+  "cows-es": {
+   "essay: over the sample size": 2504,
+   "sentence: not aligned one-to-one": 271,
+   "sentence: rewritten (word overlap under 0.5)": 161,
+   "in training data (same sentence in spa_sentences.tsv.bz2)": 51,
+   "edits don't rebuild the correction": 6,
+   "in training data (same sentence in pg12848.txt)": 6,
+   "in training data (same sentence in train.jsonl)": 2,
+   "essay: text can't be repaired": 1,
+   "in training data (same sentence in pg1155.txt)": 1,
+   "in training data (same sentence in pg13507.txt)": 1,
+   "in training data (same sentence in pg17013.txt)": 1,
+   "in training data (same sentence in pg25640.txt)": 1,
+   "in training data (same sentence in pg61851.txt)": 1,
+   "in training data (same sentence in pg69552.txt)": 1,
+   "second correction: text can't be repaired": 1,
+   "second reference dropped: its edits don't rebuild it": 1
+  },
+  "multiblimp-es": {
+   "same pair listed twice": 184,
+   "swapped word not found once-for-once in the original text": 6,
+   "in training data (13 words in common with 0092.json)": 1,
+   "in training data (13 words in common with 162634076-175975117-49.json)": 1,
+   "in training data (same sentence in 0466.json)": 1
+  }
+ },
+ "contamination": {
+  "blimp-en-det": {
+   "checked on": "2026-11-08",
+   "roots": [
+    "~/.cache/pebble-ml",
+    "~/.cache/pebble-ml-es",
+    "~/.cache/pebble-ml-gec"
+   ],
+   "training files": 5047,
+   "training chars": 2202565545,
+   "sentences checked": 4000,
+   "sentences seen": 0,
+   "items dropped": 0
+  },
+  "blimp-en-sva": {
+   "checked on": "2026-11-08",
+   "roots": [
+    "~/.cache/pebble-ml",
+    "~/.cache/pebble-ml-es",
+    "~/.cache/pebble-ml-gec"
+   ],
+   "training files": 5047,
+   "training chars": 2202565545,
+   "sentences checked": 2999,
+   "sentences seen": 0,
+   "items dropped": 0
+  },
+  "cows-es": {
+   "checked on": "2026-11-08",
+   "roots": [
+    "~/.cache/pebble-ml",
+    "~/.cache/pebble-ml-es",
+    "~/.cache/pebble-ml-gec"
+   ],
+   "training files": 5123,
+   "training chars": 2203411914,
+   "sentences checked": 9989,
+   "sentences seen": 77,
+   "items dropped": 65
+  },
+  "multiblimp-es": {
+   "checked on": "2026-11-08",
+   "roots": [
+    "~/.cache/pebble-ml",
+    "~/.cache/pebble-ml-es",
+    "~/.cache/pebble-ml-gec"
+   ],
+   "training files": 5047,
+   "training chars": 2202565545,
+   "sentences checked": 3887,
+   "sentences seen": 5,
+   "items dropped": 3
+  }
+ }
+}

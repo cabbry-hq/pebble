@@ -19,6 +19,9 @@
     ".agents/",
     "break/",
     ".fx/",
-    ".impeccable/"
+    ".impeccable/",
+    "bench/data/",
+    "bench/report/",
+    "bench/RESULTS.md"
   ]
 }

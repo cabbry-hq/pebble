@@ -1,0 +1,88 @@
+{
+ "blimp": {
+  "determiner_noun_agreement_1.jsonl": {
+   "bytes": 468642,
+   "sha256": "f48065fd760d0fd1a895012860d38bdf3c2ac115cd221e521684cc430c0f1855",
+   "url": "https://raw.githubusercontent.com/alexwarstadt/blimp/3e56b06fcabca9b30822fc66435fca6b1aa40bb1/data/determiner_noun_agreement_1.jsonl"
+  },
+  "determiner_noun_agreement_2.jsonl": {
+   "bytes": 488856,
+   "sha256": "8ae7eff7c7bd384ff5ef3113984834f4d78b34559203aa9d5cb14ea8394291a9",
+   "url": "https://raw.githubusercontent.com/alexwarstadt/blimp/3e56b06fcabca9b30822fc66435fca6b1aa40bb1/data/determiner_noun_agreement_2.jsonl"
+  },
+  "determiner_noun_agreement_irregular_1.jsonl": {
+   "bytes": 474932,
+   "sha256": "4f350e88db9e29e53ae96f1f0b5991c7809fd4fd403190907330b721e1e6e264",
+   "url": "https://raw.githubusercontent.com/alexwarstadt/blimp/3e56b06fcabca9b30822fc66435fca6b1aa40bb1/data/determiner_noun_agreement_irregular_1.jsonl"
+  },
+  "determiner_noun_agreement_irregular_2.jsonl": {
+   "bytes": 490854,
+   "sha256": "d688af0ccd0614d24a936e0929276784f37554f3ad3e247c3bade8dcaa9099df",
+   "url": "https://raw.githubusercontent.com/alexwarstadt/blimp/3e56b06fcabca9b30822fc66435fca6b1aa40bb1/data/determiner_noun_agreement_irregular_2.jsonl"
+  },
+  "determiner_noun_agreement_with_adj_2.jsonl": {
+   "bytes": 526806,
+   "sha256": "8d2828d7dfbfc3f7191024514060fedb033ea2e232304f63448c33051a85d2b3",
+   "url": "https://raw.githubusercontent.com/alexwarstadt/blimp/3e56b06fcabca9b30822fc66435fca6b1aa40bb1/data/determiner_noun_agreement_with_adj_2.jsonl"
+  },
+  "determiner_noun_agreement_with_adj_irregular_1.jsonl": {
+   "bytes": 499664,
+   "sha256": "1f4c6e42a48f4220afec629679641479feac3883cd7fa346d9e9e129cd7e8f55",
+   "url": "https://raw.githubusercontent.com/alexwarstadt/blimp/3e56b06fcabca9b30822fc66435fca6b1aa40bb1/data/determiner_noun_agreement_with_adj_irregular_1.jsonl"
+  },
+  "determiner_noun_agreement_with_adj_irregular_2.jsonl": {
+   "bytes": 528528,
+   "sha256": "aa3f297a7ce0c03b5fc00458834f89e54eb855973be098497f766a390b4bc669",
+   "url": "https://raw.githubusercontent.com/alexwarstadt/blimp/3e56b06fcabca9b30822fc66435fca6b1aa40bb1/data/determiner_noun_agreement_with_adj_irregular_2.jsonl"
+  },
+  "determiner_noun_agreement_with_adjective_1.jsonl": {
+   "bytes": 504676,
+   "sha256": "2c3de4e7b7aea499fb7cf1b23b9c3b63662289880f991b9ffabe5ceb94cf7430",
+   "url": "https://raw.githubusercontent.com/alexwarstadt/blimp/3e56b06fcabca9b30822fc66435fca6b1aa40bb1/data/determiner_noun_agreement_with_adjective_1.jsonl"
+  },
+  "distractor_agreement_relational_noun.jsonl": {
+   "bytes": 525650,
+   "sha256": "37c1553f4c6594b162256edce0f6b40bad1898b311c8aaa69605b526b6494a34",
+   "url": "https://raw.githubusercontent.com/alexwarstadt/blimp/3e56b06fcabca9b30822fc66435fca6b1aa40bb1/data/distractor_agreement_relational_noun.jsonl"
+  },
+  "distractor_agreement_relative_clause.jsonl": {
+   "bytes": 564770,
+   "sha256": "854728b6db8f23f12583f7332b654835351eaedb50783e6f2a3bf6c101b8c422",
+   "url": "https://raw.githubusercontent.com/alexwarstadt/blimp/3e56b06fcabca9b30822fc66435fca6b1aa40bb1/data/distractor_agreement_relative_clause.jsonl"
+  },
+  "irregular_plural_subject_verb_agreement_1.jsonl": {
+   "bytes": 460705,
+   "sha256": "0066174143671bffa54232d89254d14221afab666273edfefdfb625fbb75e226",
+   "url": "https://raw.githubusercontent.com/alexwarstadt/blimp/3e56b06fcabca9b30822fc66435fca6b1aa40bb1/data/irregular_plural_subject_verb_agreement_1.jsonl"
+  },
+  "irregular_plural_subject_verb_agreement_2.jsonl": {
+   "bytes": 453376,
+   "sha256": "9b22db814e7b7251f4abafe8beb9616f2f46eaa58f7cdb701cbc737cc8f1a124",
+   "url": "https://raw.githubusercontent.com/alexwarstadt/blimp/3e56b06fcabca9b30822fc66435fca6b1aa40bb1/data/irregular_plural_subject_verb_agreement_2.jsonl"
+  },
+  "regular_plural_subject_verb_agreement_1.jsonl": {
+   "bytes": 451850,
+   "sha256": "1a18d94062c8e792c0a200a3b00dff0e051a92bb084c05e9b5e5c73bee32a620",
+   "url": "https://raw.githubusercontent.com/alexwarstadt/blimp/3e56b06fcabca9b30822fc66435fca6b1aa40bb1/data/regular_plural_subject_verb_agreement_1.jsonl"
+  },
+  "regular_plural_subject_verb_agreement_2.jsonl": {
+   "bytes": 456477,
+   "sha256": "e5b4668811e63b00ac4c9569cb9553281a39c21df43256905ad78e59ae24942c",
+   "url": "https://raw.githubusercontent.com/alexwarstadt/blimp/3e56b06fcabca9b30822fc66435fca6b1aa40bb1/data/regular_plural_subject_verb_agreement_2.jsonl"
+  }
+ },
+ "cowsl2h": {
+  "cowsl2h.tar.gz": {
+   "bytes": 18357464,
+   "sha256": "bf19fb5450ed52cde56e9e30c9d245f19ffd12e07686797842faa3b87b934e1e",
+   "url": "https://codeload.github.com/ucdaviscl/cowsl2h/tar.gz/ebb11724f258f3ed377a27ed34f08897a8e5639c"
+  }
+ },
+ "multiblimp": {
+  "spa.tsv": {
+   "bytes": 4494756,
+   "sha256": "cf7ff428a55150576635e5d069793b2e8f59730d37c3121970d9192033709f50",
+   "url": "https://huggingface.co/datasets/jumelet/multiblimp/resolve/de923efa8d2483d6b13364ee68e65308e990a991/spa/data.tsv"
+  }
+ }
+}

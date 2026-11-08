@@ -1,0 +1,195 @@
+"""Score every run the runner listed, then update the history, the audit sheet and the report.
+
+  uv run --no-sync python -I -m pebble_bench.score ~/.cache/pebble-bench/v1/runs.json
+
+``bench/run/cli.ts`` calls this after its checkers finish. Per system and set it scores
+the locked split (the headline) and the open split (for looking at examples), compares
+versions on the same bootstrap resamples, appends new results to ``bench/history.jsonl``
+and writes the report.
+"""
+
+import hashlib
+import json
+import subprocess
+import sys
+from collections import Counter
+from pathlib import Path
+
+from . import audit, classify, contamination, history, metrics, report
+from .items import window
+from .match import item_counts
+from .paths import BENCH_VERSION, CACHE, REPO, WORK
+
+DATA = REPO / "bench" / "data"
+# Pairs compared for each language: consecutive versions of one kind of model, and each
+# model merged with Harper against Harper alone. Metrics compared, by the set's role, plus
+# recall per family (or, on generated pairs, pairs right per paradigm):
+COMPARED = {"headline": ["P", "R", "F05", "CP", "FA", "R_target"], "families": ["R_grammar", "R_target", "FA"],
+            "diagnostic": ["pair", "sent_flagged", "clean_flagged"]}
+
+
+# Modules that fetch, build or report: what they do to a score is already in the sets'
+# checksums, or they don't touch scores at all. Every other module counts, new ones too.
+NOT_SCORING = {"__init__.py", "audit.py", "build.py", "contamination.py", "exclude.py", "fetch.py", "history.py",
+               "paths.py", "report.py", "report_html.py"}
+
+
+def scoring_checksum() -> str:
+    """Everything that decides a score besides the run: the scoring code, the taxonomy and
+    which sets there are (id, language, role, checksum; not their descriptions)."""
+    here = Path(__file__).parent
+    files = sorted(f for f in here.glob("*.py") if f.name not in NOT_SCORING) + [here / "taxonomy.json"]
+    parts = [f"{f.name}:{hashlib.sha256(f.read_bytes()).hexdigest()}" for f in files]
+    sets = json.loads((DATA / "sets.json").read_text())["sets"]
+    parts += [f"set:{s['id']}:{s['lang']}:{s.get('role', 'headline')}:{s['sha256']}" for s in sets]
+    return hashlib.sha256("\n".join(parts).encode()).hexdigest()
+
+
+def git_commit() -> str:
+    try:
+        head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=REPO, capture_output=True, text=True).stdout.strip()
+        dirty = subprocess.run(["git", "status", "--porcelain", "--", "bench", "src/lib/marks"], cwd=REPO,
+                               capture_output=True, text=True).stdout.strip()
+        return head + ("+dirty" if dirty else "")
+    except OSError:
+        return "unknown"
+
+
+def targets(system: dict) -> set[str] | None:
+    """The families a model claims (its labels' thresholds); None for broad checkers."""
+    if system["kind"] in ("harper", "merged") or not system.get("folder"):
+        return None
+    labels = Path(system["folder"]) / "labels.json"
+    if not labels.exists():
+        return None
+    fams = set(json.loads(labels.read_text()).get("thresholds", {}))
+    return (fams | {"ACC:VERB"} if "ACC" in fams else fams) or None
+
+
+class FlagFamilies:
+    """ERRANT family of a flag's suggestion, cached across runs (spaCy is the slow part)."""
+
+    def __init__(self):
+        self.path = WORK / "flag-families.json"
+        self.cache: dict[str, str] = json.loads(self.path.read_text()) if self.path.exists() else {}
+        self.added = 0
+
+    def __call__(self, sentence: str, start: int, end: int, fix: str, lang: str) -> str:
+        key = hashlib.sha1(f"{lang}\x1f{sentence}\x1f{start}\x1f{end}\x1f{fix}".encode()).hexdigest()
+        if key not in self.cache:
+            self.cache[key] = classify.flag_type(sentence, start, end, fix, lang)[1]
+            self.added += 1
+        return self.cache[key]
+
+    def save(self):
+        if self.added:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            self.path.write_text(json.dumps(self.cache))
+
+
+def read_jsonl(path: Path) -> list[dict]:
+    return [json.loads(line) for line in path.open() if line.strip()]
+
+
+def score_run(system: dict, set_info: dict, items: list[dict], outputs: dict, families) -> tuple[dict, list]:
+    """Counts per split and group, and the unconfirmed flags of the locked split."""
+    tax = classify._taxonomy()[set_info["lang"]]
+    grammar, tgt = set(tax["grammar_families"]), targets(system)
+    per: dict[str, dict[str, Counter]] = {"locked": {}, "open": {}}
+    unconfirmed = []
+    for it in items:
+        out = outputs.get(it["id"])
+        if out is None:
+            raise ValueError(f"{system['id']} on {set_info['id']}: no output for {it['id']}")
+        c, unc = item_counts(it, out, set_info["lang"], grammar, tgt, families)
+        per[it["split"]].setdefault(it["group"], Counter()).update(c)
+        if it["split"] == "locked":
+            unconfirmed += [{**u, "item": it["id"], "system": system["id"], "set": set_info["id"]} for u in unc]
+    return per, unconfirmed
+
+
+def pairs(systems: list[dict], lang: str) -> list[tuple[str, str]]:
+    out = []
+    models = [s for s in systems if s["lang"] == lang and s["kind"] in ("model", "module")]
+    for kind in ("model", "module"):
+        line = [s for s in models if s["kind"] == kind]
+        out += [(a["id"], b["id"]) for a, b in zip(line, line[1:])]
+    for s in systems:
+        if s["lang"] == lang and s["kind"] == "merged":
+            out.append((s["parts"][0], s["id"]))
+    return out
+
+
+def main(runs_file: str) -> None:
+    runs = json.loads(Path(runs_file).read_text())
+    manifest = json.loads((DATA / "sets.json").read_text())
+    if str(manifest["version"]) != BENCH_VERSION or str(runs["version"]) != BENCH_VERSION:
+        raise SystemExit(f"benchmark version mismatch: code {BENCH_VERSION}, sets {manifest['version']}, runs {runs['version']}")
+    set_info = {s["id"]: s for s in manifest["sets"]}
+    systems = {s["id"]: s for s in runs["systems"]}
+    families = FlagFamilies()
+    items_of: dict[str, list[dict]] = {}
+    tables: dict[tuple[str, str, str], metrics.Table] = {}
+    unconfirmed: list[dict] = []
+    for run in runs["runs"]:
+        sid, set_id = run["system"]["id"], run["set"]["id"]
+        info = set_info[set_id]
+        if set_id not in items_of:
+            items_of[set_id] = read_jsonl(CACHE / info["file"])
+        outputs = {o["id"]: o for o in read_jsonl(Path(run["output"]))}
+        per, unc = score_run(systems[sid], info, items_of[set_id], outputs, families)
+        for split, groups in per.items():
+            tables[(sid, set_id, split)] = metrics.Table(groups)
+        unconfirmed += unc
+        print(f"  scored {sid} on {set_id}", flush=True)
+    families.save()
+
+    # Metrics with intervals; every system on a set shares that set's resamples.
+    results: dict = {"version": int(BENCH_VERSION), "scoring": scoring_checksum(), "code": runs["code"],
+                     "commit": git_commit(), "systems": list(systems.values()), "sets": manifest["sets"],
+                     "scores": {}, "comparisons": {}}
+    weights = {}
+    for (sid, set_id, split), t in tables.items():
+        key = (set_id, split)
+        if key not in weights:
+            weights[key] = metrics.resamples(t.groups, f"{set_id}:{split}:{set_info[set_id]['sha256']}")
+        results["scores"].setdefault(sid, {}).setdefault(set_id, {})[split] = metrics.summarise(t, weights[key])
+
+    for lang in ("en", "es"):
+        comps = []
+        for a, b in pairs(list(systems.values()), lang):
+            for set_id, info in set_info.items():
+                ta, tb = tables.get((a, set_id, "locked")), tables.get((b, set_id, "locked"))
+                if info["lang"] != lang or ta is None or tb is None:
+                    continue
+                w = weights[(set_id, "locked")]
+                role = info.get("role", "headline")
+                if role == "diagnostic":
+                    fams = [f"PAIR:{x}" for x in sorted({k[6:] for k in ta.keys + tb.keys if k.startswith("items:")})]
+                else:
+                    fams = [f"R:{f}" for f in sorted({k[5:] for k in ta.keys + tb.keys if k.startswith("refs:")})]
+                for name in COMPARED[role] + fams:
+                    got = metrics.compare(ta, tb, w, name)
+                    if got:
+                        tier = "headline" if name in COMPARED[role] else "breakdown"
+                        comps.append({"a": a, "b": b, "set": set_id, "metric": name, "tier": tier, **got})
+        metrics.holm(comps)
+        results["comparisons"][lang] = comps
+
+    sentences = {window(s) for items in items_of.values() for it in items for s in it["sides"].values()}
+    results["tripwire"] = contamination.tripwire(sentences)
+    if results["tripwire"]["sentences seen"]:
+        print(f"WARNING: {results['tripwire']['sentences seen']} benchmark sentences are now in training data. "
+              "Rebuild the sets (bump BENCH_VERSION) before trusting new results.", file=sys.stderr)
+
+    out_dir = CACHE / f"v{BENCH_VERSION}" / "results"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "latest.json").write_text(json.dumps(results, indent=1))
+    added = history.append(results)
+    verdicts = audit.update(unconfirmed)
+    report.write(results, history.load(), verdicts)
+    print(f"history: {added} new entries; report: bench/report/index.html, bench/RESULTS.md")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1])

@@ -1,0 +1,116 @@
+{
+ "version": 1,
+ "sets": [
+  {
+   "id": "blimp-en-det",
+   "lang": "en",
+   "domain": "generated pairs",
+   "role": "diagnostic",
+   "about": "BLiMP's eight determiner-noun agreement paradigms, 250 seeded pairs each: sentences generated from a grammar, one word changed. Says whether a checker knows the pattern, not how often it helps.",
+   "file": "v1/sets/blimp-en-det.jsonl",
+   "sha256": "c3ce31afcbbabec33d48f000bf9c24f6f722e3acc23fbe5016a6519fcd645558",
+   "items": 2000,
+   "locked": 1414,
+   "groups": 2000,
+   "second_refs": 0,
+   "seen_in_training": 0,
+   "refs": {
+    "DET": 955,
+    "NOUN:NUM": 900,
+    "NOUN": 56,
+    "OTHER": 45,
+    "MORPH": 26,
+    "NOUN:INFL": 13,
+    "SPELL": 5
+   }
+  },
+  {
+   "id": "blimp-en-sva",
+   "lang": "en",
+   "domain": "generated pairs",
+   "role": "diagnostic",
+   "about": "BLiMP's six subject-verb agreement paradigms, 250 seeded pairs each: sentences generated from a grammar, one word changed. Says whether a checker knows the pattern, not how often it helps.",
+   "file": "v1/sets/blimp-en-sva.jsonl",
+   "sha256": "361483f55682edc29cdfc040c4228d319d5362c166833367898df997315d3b2d",
+   "items": 1500,
+   "locked": 1034,
+   "groups": 1500,
+   "second_refs": 0,
+   "seen_in_training": 0,
+   "refs": {
+    "SVA": 765,
+    "NOUN:NUM": 493,
+    "VERB:TENSE": 123,
+    "MORPH": 75,
+    "NOUN": 36,
+    "SPELL": 4,
+    "VERB": 2,
+    "VERB:FORM": 2
+   }
+  },
+  {
+   "id": "cows-es",
+   "lang": "es",
+   "domain": "learner essays",
+   "role": "headline",
+   "about": "Sentences from 376 essays by university learners of Spanish (L2 and heritage), corrected by Spanish instructors (COWS-L2H, Apache 2.0), a random sample of whole essays. Instructors also fix style, so strict precision runs low: compare it with the instructors' own agreement.",
+   "agreement": {
+    "items": 1012,
+    "precision": 0.7575,
+    "recall": 0.6767,
+    "note": "Second instructor's edits as flags against the first's: the strict precision and recall a careful human scores here, on items both corrected."
+   },
+   "file": "v1/sets/cows-es.jsonl",
+   "sha256": "39e0459485cf5a7b9c29ee5511884da379c375b5331ecb0e01f3438e9ec346fb",
+   "items": 4945,
+   "locked": 3398,
+   "groups": 315,
+   "second_refs": 1012,
+   "seen_in_training": 65,
+   "refs": {
+    "OTHER": 2743,
+    "SPELL": 1266,
+    "GN": 1139,
+    "PREP": 1110,
+    "DET": 851,
+    "ACC": 830,
+    "PUNCT": 825,
+    "PRON": 795,
+    "VERB:FORM": 658,
+    "VERB": 648,
+    "NOUN": 443,
+    "ACC:VERB": 265,
+    "ORTH": 252,
+    "CONF": 239,
+    "SVA": 216,
+    "CONJ": 181,
+    "ADV": 136,
+    "ADJ": 130,
+    "WO": 119
+   }
+  },
+  {
+   "id": "multiblimp-es",
+   "lang": "es",
+   "domain": "generated pairs",
+   "role": "diagnostic",
+   "about": "MultiBLiMP's Spanish pairs: real treebank sentences with one verb or participle swapped to the wrong person, number or gender (subject-verb and subject-participle agreement).",
+   "file": "v1/sets/multiblimp-es.jsonl",
+   "sha256": "a60f3ea40f482e1bf9f91cef0d37e7d65bd878339b186e38017d3bab096fdc6e",
+   "items": 2348,
+   "locked": 1654,
+   "groups": 1534,
+   "second_refs": 0,
+   "seen_in_training": 3,
+   "refs": {
+    "SVA": 1341,
+    "VERB": 274,
+    "SPELL": 272,
+    "OTHER": 231,
+    "VERB:FORM": 194,
+    "GN": 35,
+    "ADJ": 1
+   }
+  }
+ ]
+}

@@ -14,11 +14,17 @@ alignment and (universal-POS) merging rules. Categories, checked in this order:
 * ``VERB:FORM``: another form of the same verb (tense, mood, non-finite).
 * ``GN``: a determiner, adjective, noun or pronoun of the same lemma, differing in gender
   or number (los/las, bonito/bonita).
+* ``MORPH``: one word for another with the same stem and another ending (deliciosa/
+  deliciosas, habla/hablas, estudio/estudié) that the tagger couldn't place in ``GN`` or a
+  verb family. The small Spanish model often mislemmatises learner words (deliciosa:
+  "deliciós"), so these are agreement or tense slips of a kind left undecided, not
+  misspellings. A plural misspelt (animals/animales) stays ``SPELL``.
 * ``SPELL``: a one-word change of at most two letters that none of the above explains.
 * otherwise the part of speech (``DET``, ``PREP``, ``PRON``, ``PUNCT``, ``VERB``,
   ``NOUN``, ``ADJ``, ``ADV``, ``CONJ``) or ``OTHER``.
 """
 
+import re
 import unicodedata
 
 CONFUSION_SETS: list[list[str]] = []  # filled from the registered Spanish models' labels
@@ -56,6 +62,18 @@ def is_confusion(edit) -> bool:
         if _same_set(od[os_:oe].text, cd[cs:ce].text):
             return True
     return False
+
+
+_ENDING = re.compile(r"^(.{2,}?)(os|as|es|o|a|e|s)?$")
+
+
+def inflected(x: str, y: str) -> bool:
+    """Whether two words are one stem with different endings, other than -s/-es."""
+    x, y = strip_accents(x.lower()), strip_accents(y.lower())
+    mx, my = _ENDING.match(x), _ENDING.match(y)
+    if x == y or not (mx and my) or mx.group(1) != my.group(1):
+        return False
+    return {mx.group(2) or "", my.group(2) or ""} != {"s", "es"}
 
 
 def _morph(t, feat: str) -> str:
@@ -98,6 +116,8 @@ def category(edit) -> str:
             _morph(a, "Gender") != _morph(b, "Gender") or _morph(a, "Number") != _morph(b, "Number")
         ):
             return "GN"
+        if inflected(a.text, b.text):
+            return "MORPH"
         x, y = edit.o_str.lower(), edit.c_str.lower()
         if min(len(x), len(y)) >= 3 and _levenshtein(x, y) <= 2 and a.pos_ != "PUNCT":
             return "SPELL"

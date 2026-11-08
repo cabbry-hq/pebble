@@ -37,8 +37,8 @@
     "~/.cache/pebble-ml-es",
     "~/.cache/pebble-ml-gec"
    ],
-   "training files": 5047,
-   "training chars": 2202565545,
+   "training files": 5380,
+   "training chars": 2207310892,
    "sentences checked": 4000,
    "sentences seen": 0,
    "items dropped": 0
@@ -50,8 +50,8 @@
     "~/.cache/pebble-ml-es",
     "~/.cache/pebble-ml-gec"
    ],
-   "training files": 5047,
-   "training chars": 2202565545,
+   "training files": 5380,
+   "training chars": 2207310892,
    "sentences checked": 2999,
    "sentences seen": 0,
    "items dropped": 0
@@ -63,8 +63,8 @@
     "~/.cache/pebble-ml-es",
     "~/.cache/pebble-ml-gec"
    ],
-   "training files": 5123,
-   "training chars": 2203411914,
+   "training files": 5380,
+   "training chars": 2207310892,
    "sentences checked": 9989,
    "sentences seen": 77,
    "items dropped": 65
@@ -76,8 +76,8 @@
     "~/.cache/pebble-ml-es",
     "~/.cache/pebble-ml-gec"
    ],
-   "training files": 5047,
-   "training chars": 2202565545,
+   "training files": 5380,
+   "training chars": 2207310892,
    "sentences checked": 3887,
    "sentences seen": 5,
    "items dropped": 3

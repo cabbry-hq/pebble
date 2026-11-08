@@ -15,7 +15,7 @@ ERRANT's alignment and merging with ``classify_es`` as the classifier (es_core_n
 
 Every edit also gets a ``family``, the category the report groups by: ``CONF`` (a swap
 inside one of the confusion sets the models target), ``SVA`` (verb agreement), Spanish
-``ACC:VERB``, ``ACC`` and ``GN``, else ERRANT's category without the operation (``DET``,
+``ACC:VERB``, ``ACC``, ``GN`` and ``MORPH``, else ERRANT's category without the operation (``DET``,
 ``PREP``, ``NOUN:NUM``, ``SPELL``...).
 """
 
@@ -82,6 +82,24 @@ def _regions(doc, text: str, i: int, j: int) -> tuple[int, int]:
     return lo, hi
 
 
+def _join_confusions(ann, o, c, found: list, lang: str) -> list:
+    """One more merging rule on top of ERRANT's: two touching edits that together swap
+    confusion-set members become one (porque → por + qué, your → you + 're), so the
+    family is CONF however the tokeniser cut the words."""
+    from errant.edit import Edit
+
+    out: list = []
+    for e in found:
+        prev = out[-1] if out else None
+        if prev is not None and (prev.o_end, prev.c_end) == (e.o_start, e.c_start):
+            both = (o[prev.o_start : e.o_end].text, c[prev.c_start : e.c_end].text)
+            if family(lang, "R:OTHER", *both) == "CONF":
+                out[-1] = ann.classify(Edit(o, c, [prev.o_start, e.o_end, prev.c_start, e.c_end]))
+                continue
+        out.append(e)
+    return out
+
+
 def edits(orig: str, cor: str, lang: str) -> list[dict] | None:
     """Typed char-level edits turning ``orig`` into ``cor``; None if they don't rebuild it.
 
@@ -92,7 +110,7 @@ def edits(orig: str, cor: str, lang: str) -> list[dict] | None:
     o, c = ann.parse(orig, tokenise=True), ann.parse(cor, tokenise=True)
     out: list[dict] = []
     last_o = last_c = 0
-    for e in ann.annotate(o, c):
+    for e in _join_confusions(ann, o, c, ann.annotate(o, c), lang):
         a0, a1 = _regions(o, orig, e.o_start, e.o_end)
         c0, c1 = _regions(c, cor, e.c_start, e.c_end)
         a0, c0 = max(a0, last_o), max(c0, last_c)

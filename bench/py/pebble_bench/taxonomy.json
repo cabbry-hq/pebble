@@ -56,6 +56,19 @@
       ["baya", "valla", "vaya"],
       ["halla", "haya"]
     ],
-    "grammar_families": ["CONF", "SVA", "ACC", "ACC:VERB", "GN", "VERB:FORM", "DET", "PREP", "PRON", "WO", "CONJ"]
+    "grammar_families": [
+      "CONF",
+      "SVA",
+      "ACC",
+      "ACC:VERB",
+      "GN",
+      "MORPH",
+      "VERB:FORM",
+      "DET",
+      "PREP",
+      "PRON",
+      "WO",
+      "CONJ"
+    ]
   }
 }

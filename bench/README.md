@@ -102,6 +102,8 @@ a **family**:
 - `CONF`: a swap inside one of the models' confusion sets.
 - `SVA`: verb agreement.
 - `ACC`, `ACC:VERB` and `GN`: Spanish accents and gender/number agreement.
+- `MORPH` (Spanish): the same stem with another ending (deliciosa/deliciosas,
+  habla/hablas) where the tagger couldn't tell agreement from tense. No model claims it.
 - Otherwise ERRANT's category: `DET`, `PREP`, `SPELL` and so on.
 
 A flag **detects** an edit when their spans share a character. For a missing word, the
@@ -135,9 +137,11 @@ suggests the wrong word gets its detection counted and the correction missed.
 ### Why strict precision runs low
 
 Correctors fix some mistakes and leave others: a Wikipedia editor fixing a typo may pass
-over a wrong article two words on. Strict precision counts every flag the reference doesn't
-confirm as wrong, so it is a **floor**, not an estimate. Three things show how far below the
-truth it sits:
+over a wrong article two words on. They also fix an agreement slip at whichever end they
+like: an instructor turns "casas muy grande" into "casa muy grande", and a checker that
+flags _grande_ instead has found the same mistake without touching the edit. Strict
+precision counts every flag the reference doesn't confirm as wrong, so it is a **floor**,
+not an estimate. Three things show how far below the truth it sits:
 
 1. `P_any`, against every reference there is.
 2. On COWS-L2H, the two instructors' agreement with each other: the precision a careful
@@ -208,6 +212,10 @@ The benchmark guards its own comparability:
     are absent.
   - The headline Wikipedia sets come from edits whose summary says they fix something.
     Silent fixes are under-represented.
+  - A "fix" can be a clarity or content change (They → DOMBs, a pronoun replaced by
+    the name it stood for). No checker could find those, so they pull recall `R` down
+    for every system alike. Most land in `OTHER` or plain `VERB`, which `R_grammar`
+    leaves out; read `R_grammar` for what a checker catches of grammar.
 - **Learner Spanish isn't fluent Spanish.** COWS-L2H's writers are university learners
   and heritage speakers. Their instructors also fix style, and their mistakes differ from
   a fluent writer's slips (llego for llegó).
@@ -223,6 +231,10 @@ The benchmark guards its own comparability:
     collected.
   - A newer base model could have read them. Check its data cut-off before trusting a
     big jump.
+  - The same holds for the teacher model that writes training data (gpt-6-luna for the
+    versions so far, Haiku 5.5 from 8 November 2026). The tripwire catches a benchmark
+    sentence the teacher copies into a training file, but not a close paraphrase of one.
+    For the same reason, neither may judge flags here.
 - **One English variety.** Harper runs as `grammarMarks(text, "us")`; the other varieties
   the extension offers aren't measured.
 - **The extension around the checker isn't measured.** That includes debouncing, ignored

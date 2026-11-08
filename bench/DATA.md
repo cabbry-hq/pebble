@@ -152,11 +152,15 @@ distribute the Work" with no purpose restriction.
 **Result.** 4,945 items from 376 essays by 315 students; 3,398 locked.
 
 - 1,012 items have a second instructor's correction.
-- On those, the second instructor scores 75.8% strict precision and 67.7% recall against
+- On those, the second instructor scores 75.7% strict precision and 67.7% recall against
   the first. That is the ceiling a careful human reaches under the same rules.
-- The most common reference families are `GN` (1,139), `PREP` (1,110), `DET` (851) and
-  `ACC` (830). Also present: `VERB:FORM` (658), `ACC:VERB` (265), `CONF` (239) and `SVA`
-  (216).
+- The most common reference families are `GN` (1,139), `PREP` (1,110), `SPELL` (886),
+  `DET` (851) and `ACC` (830). Also present: `VERB:FORM` (658), `MORPH` (406), `ACC:VERB`
+  (265), `CONF` (247) and `SVA` (216).
+- The families are approximate. spaCy's small Spanish model often mislemmatises learner
+  words, so before `MORPH` existed about one `SPELL` edit in four was really an agreement
+  or tense slip (deliciosa→deliciosas, habla→hablas). `MORPH` now holds those, undecided;
+  `GN` and the verb families keep only what the tagger confirms.
 - 65 items were dropped as seen in training data. Most are short sentences that also
   appear in a Spanish sentence list or a Gutenberg book in the training caches.
 

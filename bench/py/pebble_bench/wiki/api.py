@@ -27,6 +27,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable
+from pathlib import Path
 
 from ..paths import CACHE, WIKI
 
@@ -35,14 +36,16 @@ USER_AGENT = "pebble-grammar-bench/1.0 (offline evaluation set builder; low requ
     f"; {_contact})" if _contact else ")"
 )
 SPACING = float(os.environ.get("PEBBLE_BENCH_SPACING", "8.0"))
+# Wikimedia ends an API request after about 60 s, so a connection silent for longer has
+# stalled (a flaky network does this); giving up on it sooner wastes less of the quota.
+READ_TIMEOUT = 75
 # Other jobs on this machine that read Wikipedia's API share the same limit (it counts per
 # machine): while one runs, the benchmark waits rather than push it into refusals. Known
-# jobs are matched by module; any other process with a Wikimedia URL in its arguments
-# (curl and the like, mid-request) counts too.
-OTHER_FETCHERS = re.compile(
-    r"pebble_ml\.(?:\w+\.)?(?:corpora\w*|realfix\w*|gutendex|wiki\w*|talk\w*)\b"
-    r"|\b[\w.-]*\b(?:wikipedia|wikimedia|wiktionary|wikisource|wikidata)\.org\b"
-)
+# jobs count by their module argument; any other program by an argument that is a
+# Wikimedia address (curl and the like, mid-request). Only whole arguments count, so a
+# prompt that quotes an address (a teacher call copy-editing a talk-page sentence) doesn't.
+FETCHER_MODULE = re.compile(r"pebble_ml\.(?:\w+\.)?(?:corpora\w*|realfix\w*|gutendex|wiki\w*|talk\w*)")
+WIKIMEDIA_URL = re.compile(r"(?:https?://)?([\w.-]*\b(?:wikipedia|wikimedia|wiktionary|wikisource|wikidata)\.org)\b")
 _LOCK = CACHE / "wiki-requests.lock"
 stats = {"fetched": 0, "cached": 0, "bytes": 0, "failed": 0, "throttled": 0}
 
@@ -51,14 +54,38 @@ def _key(params: dict) -> str:
     return hashlib.sha1(urllib.parse.urlencode(sorted(params.items())).encode()).hexdigest()[:20]
 
 
-def fetchers_in(processes: str) -> list[str]:
-    """The other Wikipedia fetchers among these process arguments, one per line."""
-    lines = [line for line in processes.splitlines() if "pebble_bench" not in line]  # this benchmark's own
-    return sorted({m.group() for line in lines for m in OTHER_FETCHERS.finditer(line)})
+def fetchers_in(processes: list[list[str]]) -> list[str]:
+    """The other Wikipedia fetchers among these processes, each given as its arguments."""
+    found = set()
+    for args in processes:
+        if any(a.startswith("pebble_bench") for a in args):
+            continue  # this benchmark's own
+        for a in args:
+            if FETCHER_MODULE.fullmatch(a):
+                found.add(a)
+            elif m := WIKIMEDIA_URL.match(a):
+                found.add(m.group(1))
+    return sorted(found)
+
+
+def _processes() -> list[list[str]]:
+    """Every process's arguments: from /proc, which keeps them apart, or else from ps."""
+    proc = Path("/proc")
+    if not proc.is_dir():  # words stand in for arguments: a quoted address counts, so it waits more
+        ps = subprocess.run(["ps", "-eo", "args"], capture_output=True, text=True).stdout
+        return [line.split() for line in ps.splitlines()]
+    out = []
+    for p in proc.iterdir():
+        if p.name.isdigit():
+            try:
+                out.append((p / "cmdline").read_bytes().decode(errors="replace").split("\0"))
+            except OSError:
+                continue  # it ended meanwhile
+    return out
 
 
 def _others_fetching() -> list[str]:
-    return fetchers_in(subprocess.run(["ps", "-eo", "args"], capture_output=True, text=True).stdout)
+    return fetchers_in(_processes())
 
 
 def _take_turn() -> None:
@@ -115,7 +142,7 @@ def get(
         _take_turn()
         try:
             req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept-Encoding": "gzip"})
-            with urllib.request.urlopen(req, timeout=180) as r:
+            with urllib.request.urlopen(req, timeout=READ_TIMEOUT) as r:
                 body = r.read()
                 if r.headers.get("Content-Encoding") == "gzip":
                     body = gzip.decompress(body)

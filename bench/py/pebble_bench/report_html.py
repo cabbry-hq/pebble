@@ -10,8 +10,8 @@ import json
 import math
 
 from .metrics import MIN_N
-from .report import (EXPLAIN, LANGS, NAMES, ROLE_METRICS, agreement, breakdown, columns, estimated_precision, families,
-                     fmt, label, rows_for, seen)
+from .report import (CLEAN_ABOUT, EXPLAIN, LANGS, NAMES, ROLE_METRICS, agreement, breakdown, clean_cells, clean_human,
+                     clean_support, columns, estimated_precision, families, fmt, label, rows_for, seen)
 
 CHARTED = ["P", "R", "FA", "pair"]
 CSS = """
@@ -192,6 +192,26 @@ def comparison_table(comps: list[dict]) -> str:
             f"<th>Holm p</th><th>Verdict</th></tr></thead><tbody>{''.join(rows)}</tbody></table></div>")
 
 
+def clean_table(results: dict, lang: str) -> str:
+    """The false alarms on clean human text, first in each language: what decides shipping."""
+    systems, human, comps = clean_human(results, lang)
+    if not human:
+        return ""
+    head = "".join(f"<th>{esc(st['id'])} /1k <small>n={clean_support(results, systems, st)}</small></th>"
+                   f"<th>{esc(st['id'])} flagged</th>" for st in human)
+    rows = "".join(f"<tr><td>{esc(label(s))}</td>" + "".join(cell(m, k) for st in human
+                                                             for m, k in clean_cells(results, s["id"], st)) + "</tr>"
+                   for s in systems)
+    out = ["<h3>False alarms on clean human text</h3>",
+           f"<p class=note>{esc(CLEAN_ABOUT.format(sets=', '.join(st['id'] for st in human)))}</p>",
+           f"<div class='card scroll'><table><thead><tr><th>System</th>{head}</tr></thead><tbody>{rows}</tbody>"
+           "</table></div>"]
+    if comps:
+        out.append("<p class=note>Change in false alarms per 1,000 against what ships, judged as in the version "
+                   f"comparisons:</p>{comparison_table(comps)}")
+    return "".join(out)
+
+
 def comparisons(comps: list[dict]) -> str:
     """Every comparison of a set's main metrics; the real breakdowns, with the noise folded away."""
     if not comps:
@@ -231,6 +251,7 @@ def page(results: dict, history: list[dict], verdicts: dict) -> str:
         if not systems or not sets:
             continue
         body.append(f"<section id={lang}><h2>{name}</h2>")
+        body.append(clean_table(results, lang))
         for st in sets:
             body.append(set_tables(results, verdicts, systems, st))
             body.append(charts(history, results, lang, st))

@@ -20,6 +20,7 @@ const EN = `${WT}/t3-160d45bb/ml/artifacts`; // branch t3/grammar-student-model
 const EN3 = `${WT}/t3-df85a940/ml/artifacts`; // branch t3/english-luna-medium
 const GEC = `${WT}/t3-8a7fc060/ml/artifacts/gec`; // branch t3/train-open-vocabulary-gec; dates are UTC
 const ES = `${WT}/t3-e1a8b12c/ml/artifacts/es`; // branch t3/spanish-grammar-model
+const ES2 = `${WT}/t3-841a46f9/ml/artifacts/es`; // branch t3/spanish-luna-medium
 const gec = (file: string) => join(BENCH, "systems/gec", file);
 
 export const SYSTEMS: SystemSpec[] = [
@@ -34,4 +35,5 @@ export const SYSTEMS: SystemSpec[] = [
   { id: "es-pre-v1", lang: "es", kind: "model", folder: `${ES}/pre-v1` },
   { id: "es-v1", lang: "es", kind: "model", folder: `${ES}/es-v1` },
   { id: "es-v1-l6", lang: "es", kind: "model", folder: `${ES}/es-v1-l6` },
+  { id: "es-v2", lang: "es", kind: "model", folder: `${ES2}/es-v2` },
 ];

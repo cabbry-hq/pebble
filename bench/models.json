@@ -34,5 +34,9 @@
   "en-gec-strict": {
     "checksum": "c52cc315f3ddd338dc89654f8ce77c3e9dc4c3a995607f7ece599777b73d1069",
     "date": "2026-11-07T23:52"
+  },
+  "es-v2": {
+    "checksum": "0e394d5049166a64b887ab6f7ec4245898d0318933511671226b2c0369216af6",
+    "date": "2026-11-08T18:25"
   }
 }

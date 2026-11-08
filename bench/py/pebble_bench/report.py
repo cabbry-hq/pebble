@@ -112,6 +112,53 @@ def estimated_precision(results: dict, verdicts: dict, sid: str, set_id: str) ->
     return f"{est[0]:.1f} ({est[1]:.1f}–{est[2]:.1f}), {judged} judged"
 
 
+CLEAN_ABOUT = (
+    "What decides whether a version ships: flags on sentences people wrote, as their editor or instructor left "
+    "them (the corrected side of every item in the human-made sets: {sets}). Generated pairs are left out. Per set, "
+    "false alarms per 1,000 sentences and the share of sentences with any flag, each with its 95% interval; n is the "
+    "sentences. Editors and instructors don't fix everything, so a few of these flags may be right, alike for "
+    "every version."
+)
+
+
+def clean_human(results: dict, lang: str) -> tuple[list[dict], list[dict], list[dict]]:
+    """The systems, the human-made sets (every role but generated pairs), and each version's
+    change in false alarms on them against the version that ships."""
+    systems, sets = rows_for(results, lang)
+    human = [st for st in sets if st.get("role", "headline") != "diagnostic"]
+    ids, ships = {st["id"] for st in human}, {s["id"] for s in systems if s.get("ships")}
+    comps = [c for c in results["comparisons"].get(lang, [])
+             if c["metric"] == "FA" and c["set"] in ids and ships & {c["a"], c["b"]}]
+    return systems, human, comps
+
+
+def clean_cells(results: dict, sid: str, st: dict) -> list[tuple[dict | None, str]]:
+    sc = results["scores"].get(sid, {}).get(st["id"], {}).get("locked", {})
+    return [(sc.get("FA"), "FA"), (sc.get("clean_flagged"), "clean_flagged")]
+
+
+def clean_support(results: dict, systems: list[dict], st: dict) -> int:
+    """Clean sentences behind a set's false alarms (the same for every system)."""
+    return max((int(m["n"]) for s in systems if (m := clean_cells(results, s["id"], st)[0][0])), default=0)
+
+
+def clean_section(results: dict, lang: str) -> list[str]:
+    systems, human, comps = clean_human(results, lang)
+    if not human:
+        return []
+    head = [h for st in human for h in (f"{st['id']} /1k (n={clean_support(results, systems, st)})", f"{st['id']} flagged")]
+    out = ["", "### False alarms on clean human text", "",
+           CLEAN_ABOUT.format(sets=", ".join(st["id"] for st in human)), "",
+           "| System | " + " | ".join(head) + " |", "|---|" + "---|" * len(head)]
+    for s in systems:
+        out.append(f"| {label(s)} | " + " | ".join(fmt(m, k) for st in human for m, k in clean_cells(results, s["id"], st))
+                   + " |")
+    if comps:
+        out += ["", "Change in false alarms per 1,000 against what ships, judged as in the version comparisons:", ""]
+        out += _comparison_rows(comps)
+    return out
+
+
 def markdown(results: dict, verdicts: dict) -> str:
     out = [
         "# Grammar benchmark results",
@@ -130,7 +177,7 @@ def markdown(results: dict, verdicts: dict) -> str:
         systems, sets = rows_for(results, lang)
         if not systems or not sets:
             continue
-        out += ["", f"## {lname}"]
+        out += ["", f"## {lname}"] + clean_section(results, lang)
         for st in sets:
             role = st.get("role", "headline")
             cols = columns(st)

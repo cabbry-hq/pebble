@@ -322,15 +322,16 @@ At 09:45 the same day the miners made one request each while the Spanish trainin
 talk-page fetch (`pebble_ml.es.talk`) was running. It wasn't on their list of jobs to wait
 for, and both requests were refused. That job was already reaching the limit on its own: it
 fetches pages in bursts of 10, waits out the refusals that follow, and after most bursts
-gives up on one page. In the minute of the overlap it fetched 7 pages instead of 10, the
+gives up on one page: 90 of its first 1,600 or so, about one in eighteen. In the minute of the overlap it fetched 7 pages instead of 10, the
 only short burst in its first 45 minutes, then gave up on one page as usual. So the two
 requests delayed it by three pages, about 20 seconds, and cost it at most one page. The
 miners were stopped, the job was added to the list, and any program called with a
 Wikimedia address as an argument (curl and the like) now counts as a fetcher too. Only a
 whole argument counts: a teacher call whose prompt quotes an address is not a fetcher.
 The talk-page job has since changed its pacing to one request every 6 seconds, and it now
-waits as long as the server's `Retry-After` asks, never less than a minute; it then
-finished with every page fetched.
+waits as long as the server's `Retry-After` asks, never less than a minute. After that it
+lost pages only to a network outage (`HTTP 000`, no refusals), and its last run finished
+with every page fetched.
 
 On 8 November at about 21:25 another session on this machine downloaded a few images
 from Wikimedia Commons with `curl`. The miners counted it as a fetcher and waited until it

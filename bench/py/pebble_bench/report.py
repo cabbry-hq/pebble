@@ -176,7 +176,7 @@ def _comparison_rows(comps: list[dict]) -> list[str]:
 
 
 def comparisons(comps: list[dict]) -> list[str]:
-    """Every headline comparison, and the breakdowns (by family or paradigm) that are real."""
+    """Every comparison of a set's main metrics, and the breakdowns (by family or paradigm) that are real."""
     if not comps:
         return []
     head = [c for c in comps if c.get("tier", "headline") == "headline"]
@@ -186,7 +186,7 @@ def comparisons(comps: list[dict]) -> list[str]:
            "interval excludes zero and its Holm-adjusted p (over every comparison of its tier in this language) is "
            "under 0.05."]
     if head:
-        out += ["", f"### Version comparisons: headline metrics ({sum(c['real'] for c in head)} real of {len(head)})",
+        out += ["", f"### Version comparisons: main metrics ({sum(c['real'] for c in head)} real of {len(head)})",
                 ""] + _comparison_rows(head)
     if rest:
         out += ["", f"### Version comparisons: by family or paradigm ({len(real_rest)} real of {len(rest)})", "",

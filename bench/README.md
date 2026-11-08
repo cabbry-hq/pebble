@@ -177,16 +177,18 @@ not an estimate. Three things show how far below the truth it sits:
     merged systems against the shipping merged system;
   - each merged system against Harper alone.
 
-  Each comparison covers the headline metrics, plus recall per family (or, on generated
-  pairs, pairs right per paradigm). RESULTS.md lists every headline comparison and the
-  breakdowns that are real; `report/index.html` lists them all.
+  Each comparison covers the set's main metrics (the columns of its table in RESULTS.md),
+  plus recall per family (or, on generated pairs, pairs right per paradigm). RESULTS.md
+  lists every main-metric comparison and the breakdowns that are real;
+  `report/index.html` lists them all. On a generated set the main metrics are still
+  diagnostic: they say whether a checker knows a pattern.
 
 - **Real or noise.** A difference counts as **real** only when two things hold:
   - its 95% interval excludes zero;
   - its p-value, after a Holm correction over every comparison in that language, is
     under 0.05.
 
-  The correction runs separately for the headline metrics and for the breakdowns. Nothing
+  The correction runs separately for the main metrics and for the breakdowns. Nothing
   else counts as real.
 
 - **Few groups.** The p-value comes from the bootstrap's standard error. When only a
@@ -200,8 +202,10 @@ not an estimate. Three things show how far below the truth it sits:
 
 `bench/history.jsonl` is append-only and committed. It gets one line per system and set,
 holding the version's checksum, the benchmark version, the scoring checksum, the shipping
-code's checksum, the git commit, the date, and the locked headline metrics with their
-intervals. Speed is never recorded: it depends on what else the machine is doing.
+code's checksum, the git commit (marked `+dirty` when `bench/` or `src/lib/marks/` held
+uncommitted changes besides the run's own outputs), the date, and every metric of the
+locked split with its interval. Speed is never recorded: it depends on what else the
+machine is doing.
 
 The benchmark guards its own comparability:
 

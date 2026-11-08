@@ -12,6 +12,7 @@
    "items": 2000,
    "locked": 1414,
    "groups": 2000,
+   "locked_groups": 1414,
    "second_refs": 0,
    "seen_in_training": 0,
    "refs": {
@@ -35,6 +36,7 @@
    "items": 1500,
    "locked": 1034,
    "groups": 1500,
+   "locked_groups": 1034,
    "second_refs": 0,
    "seen_in_training": 0,
    "refs": {
@@ -55,16 +57,17 @@
    "role": "headline",
    "about": "Sentences from 376 essays by university learners of Spanish (L2 and heritage), corrected by Spanish instructors (COWS-L2H, Apache 2.0), a random sample of whole essays. Instructors also fix style, so strict precision runs low: compare it with the instructors' own agreement.",
    "agreement": {
-    "items": 1012,
-    "precision": 0.7574,
-    "recall": 0.6767,
-    "note": "Second instructor's edits as flags against the first's: the strict precision and recall a careful human scores here, on items both corrected."
+    "items": 731,
+    "precision": 0.7694,
+    "recall": 0.6729,
+    "note": "Second instructor's edits as flags against the first's: the strict precision and recall a careful human scores here, on locked items both corrected."
    },
    "file": "v1/sets/cows-es.jsonl",
    "sha256": "5635294be067ff5d83851e288a44d743d0dc46af79629c3a51f318b863b3a553",
    "items": 4945,
    "locked": 3398,
    "groups": 315,
+   "locked_groups": 219,
    "second_refs": 1012,
    "seen_in_training": 65,
    "refs": {
@@ -101,6 +104,7 @@
    "items": 2348,
    "locked": 1654,
    "groups": 1534,
+   "locked_groups": 1085,
    "second_refs": 0,
    "seen_in_training": 3,
    "refs": {

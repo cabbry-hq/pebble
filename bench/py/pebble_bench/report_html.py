@@ -193,7 +193,7 @@ def comparison_table(comps: list[dict]) -> str:
 
 
 def comparisons(comps: list[dict]) -> str:
-    """Every headline comparison; the real breakdowns, with the noise folded away."""
+    """Every comparison of a set's main metrics; the real breakdowns, with the noise folded away."""
     if not comps:
         return ""
     head = [c for c in comps if c.get("tier", "headline") == "headline"]
@@ -203,7 +203,7 @@ def comparisons(comps: list[dict]) -> str:
            "its 95% interval excludes zero and its Holm-adjusted p (over every comparison of its tier in this "
            "language) is under 0.05.</p>"]
     if head:
-        out.append(f"<h3>Version comparisons: headline metrics</h3><p class=note>{sum(c['real'] for c in head)} of "
+        out.append(f"<h3>Version comparisons: main metrics</h3><p class=note>{sum(c['real'] for c in head)} of "
                    f"{len(head)} are real.</p>{comparison_table(head)}")
     if rest:
         out.append(f"<h3>Version comparisons: by family or paradigm</h3><p class=note>{len(real)} of {len(rest)} are "

@@ -44,10 +44,15 @@ def scoring_checksum() -> str:
     return hashlib.sha256("\n".join(parts).encode()).hexdigest()
 
 
+# What a run writes itself: leaving it uncommitted doesn't change the code that scores.
+OUTPUTS = ["bench/RESULTS.md", "bench/report", "bench/history.jsonl", "bench/data/audit.json"]
+
+
 def git_commit() -> str:
     try:
         head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=REPO, capture_output=True, text=True).stdout.strip()
-        dirty = subprocess.run(["git", "status", "--porcelain", "--", "bench", "src/lib/marks"], cwd=REPO,
+        dirty = subprocess.run(["git", "status", "--porcelain", "--", "bench", "src/lib/marks",
+                                *(f":(exclude){p}" for p in OUTPUTS)], cwd=REPO,
                                capture_output=True, text=True).stdout.strip()
         return head + ("+dirty" if dirty else "")
     except OSError:

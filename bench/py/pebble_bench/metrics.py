@@ -11,9 +11,9 @@ comparisons. With few groups behind a metric (G of them hold its denominator) th
 bootstrap understates the error and a normal test calls too much real, so the SE is
 widened by sqrt(G / (G - 1)) and the p-value read from Student's t with G - 1 degrees of
 freedom, the usual small-sample correction for clustered data. A difference is real when
-its 95% interval excludes zero and its Holm-adjusted p is under 0.05. Holm runs over every comparison of
-one language, in two tiers corrected separately: the headline metrics, and the
-breakdowns by family or paradigm.
+its 95% interval excludes zero and its Holm-adjusted p is under 0.05. Holm runs over every
+comparison of one language, in two tiers corrected separately: each set's main metrics
+(tier "headline"), and the breakdowns by family or paradigm.
 """
 
 import hashlib

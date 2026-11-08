@@ -149,11 +149,11 @@ distribute the Work" with no purpose restriction.
    Whole essays are taken in a seeded random order until 5,000 items: 377 essays, of
    which 376 kept items.
 
-**Result.** 4,945 items from 376 essays by 315 students; 3,398 locked.
+**Result.** 4,945 items from 376 essays by 315 students; 3,398 locked, from 219 students.
 
-- 1,012 items have a second instructor's correction.
-- On those, the second instructor scores 75.7% strict precision and 67.7% recall against
-  the first. That is the ceiling a careful human reaches under the same rules.
+- 1,012 items have a second instructor's correction, 731 of them locked.
+- On those 731, the second instructor scores 76.9% strict precision and 67.3% recall
+  against the first. That is the ceiling a careful human reaches under the same rules.
 - The most common reference families are `GN` (1,139), `PREP` (1,110), `SPELL` (886),
   `DET` (851) and `ACC` (830). Also present: `VERB:FORM` (658), `MORPH` (406), `ACC:VERB`
   (265), `CONF` (247) and `SVA` (216).

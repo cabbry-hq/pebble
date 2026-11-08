@@ -7,15 +7,14 @@
    "essay: over the sample size": 2504,
    "sentence: not aligned one-to-one": 271,
    "sentence: rewritten (word overlap under 0.5)": 161,
-   "in training data (same sentence in spa_sentences.tsv.bz2)": 51,
+   "in training data (same sentence in spa_sentences.tsv.bz2)": 50,
+   "in training data (same sentence in pg12848.txt)": 7,
    "edits don't rebuild the correction": 6,
-   "in training data (same sentence in pg12848.txt)": 6,
+   "in training data (same sentence in pg25640.txt)": 2,
    "in training data (same sentence in train.jsonl)": 2,
    "essay: text can't be repaired": 1,
-   "in training data (same sentence in pg1155.txt)": 1,
    "in training data (same sentence in pg13507.txt)": 1,
    "in training data (same sentence in pg17013.txt)": 1,
-   "in training data (same sentence in pg25640.txt)": 1,
    "in training data (same sentence in pg61851.txt)": 1,
    "in training data (same sentence in pg69552.txt)": 1,
    "second correction: text can't be repaired": 1,
@@ -37,8 +36,8 @@
     "~/.cache/pebble-ml-es",
     "~/.cache/pebble-ml-gec"
    ],
-   "training files": 5380,
-   "training chars": 2207310892,
+   "training files": 5912,
+   "training chars": 2214301241,
    "sentences checked": 4000,
    "sentences seen": 0,
    "items dropped": 0
@@ -50,8 +49,8 @@
     "~/.cache/pebble-ml-es",
     "~/.cache/pebble-ml-gec"
    ],
-   "training files": 5380,
-   "training chars": 2207310892,
+   "training files": 5912,
+   "training chars": 2214301241,
    "sentences checked": 2999,
    "sentences seen": 0,
    "items dropped": 0
@@ -63,8 +62,8 @@
     "~/.cache/pebble-ml-es",
     "~/.cache/pebble-ml-gec"
    ],
-   "training files": 5380,
-   "training chars": 2207310892,
+   "training files": 5912,
+   "training chars": 2214301241,
    "sentences checked": 9989,
    "sentences seen": 77,
    "items dropped": 65
@@ -76,8 +75,8 @@
     "~/.cache/pebble-ml-es",
     "~/.cache/pebble-ml-gec"
    ],
-   "training files": 5380,
-   "training chars": 2207310892,
+   "training files": 5912,
+   "training chars": 2214301241,
    "sentences checked": 3887,
    "sentences seen": 5,
    "items dropped": 3

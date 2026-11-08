@@ -8,7 +8,8 @@
  */
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import type { Mark } from "@/lib/marks/types";
-import type { Flag, Item, Output, System } from "./types";
+import { toFlag } from "./flags";
+import type { Item, Output, System } from "./types";
 
 type Check = (text: string) => Promise<Mark[]>;
 
@@ -27,15 +28,6 @@ async function checker(system: System): Promise<Check> {
   }
   throw new Error(`${system.id}: a ${system.kind} system has nothing to run`);
 }
-
-export const toFlag = (m: Mark): Flag => ({
-  s: m.start,
-  e: m.end,
-  t: m.text,
-  c: m.candidates.map((c) => c.word),
-  ...(m.label ? { l: m.label } : {}),
-  ...(m.message ? { m: m.message } : {}),
-});
 
 async function main() {
   const [systemFile, setFile, outFile] = process.argv.slice(2);

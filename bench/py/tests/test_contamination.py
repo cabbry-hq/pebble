@@ -33,6 +33,11 @@ class Contamination(unittest.TestCase):
         self.assertTrue(got[SEEN].startswith("same sentence"))
         self.assertTrue(got[f"Count: {LONG}!"].startswith("13 words in common"))
 
+    def test_a_short_sentence_alone_in_a_field_is_seen(self):
+        (self.root / "b.jsonl").write_text(json.dumps({"text": "The dogs runs fast.", "label": "SVA"}) + "\n")
+        got = contamination.find({"The dogs runs fast!", "Los perro corre."})
+        self.assertEqual(set(got), {"The dogs runs fast!"})
+
     def test_sets_built_apart_share_the_cache(self):
         contamination.find({SEEN})
         contamination.find({UNSEEN})

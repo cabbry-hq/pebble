@@ -85,6 +85,7 @@ def build(only: list[str]) -> None:
             "items": len(kept),
             "locked": sum(it["split"] == "locked" for it in kept),
             "groups": len({it["group"] for it in kept}),
+            "locked_groups": len({it["group"] for it in kept if it["split"] == "locked"}),
             "second_refs": sum(len(it["refs"]) > 1 for it in kept),
             "seen_in_training": seen,
             "refs": dict(sorted(refs.items(), key=lambda kv: (-kv[1], kv[0]))),

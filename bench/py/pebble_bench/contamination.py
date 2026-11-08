@@ -5,12 +5,13 @@ output, real-fix rows, prepared data; models, checkpoints, logs and predictions 
 skipped). A benchmark sentence counts as seen when
 
 * its normalised form (NFKC, casefolded, words only) equals a normalised training
-  sentence, line or field, or
+  sentence, line or field, however short, or
 * it shares a run of ``N`` = 13 words with any training text (only sentences of 13 words
   or more can: a shorter one is caught by the first test alone).
 
 Results are cached per training file (path, size, modification time, and every list of
-benchmark sentences it was read for) under ``WORK/contamination/``. A cached result answers
+benchmark sentences it was read for, under this ``SCAN`` version of the reading rules)
+under ``WORK/contamination/``. A cached result answers
 for any sentences it was ever read for, so sets built in separate passes share the cache
 and ``tripwire`` reads only files that are new or changed since the build: run before
 scoring, it reports benchmark sentences that newer training data has since taken in.
@@ -30,6 +31,7 @@ from pathlib import Path
 from .paths import WORK
 
 N = 13
+SCAN = 2  # bump when the reading rules change, so no file's cached answer outlives them
 JOBS = 2  # the machine is shared with training jobs
 _home = Path.home() / ".cache"
 # Where training data lives: the three training caches, or the folders listed (":"-separated)
@@ -121,8 +123,6 @@ def _scan(path: Path) -> tuple[str, dict[str, str], int]:
     size = 0
     for s in strings(path):
         size += len(s)
-        if len(s) < 20:
-            continue
         for piece in (s, *PIECES.split(s)):
             k = norm(piece)
             if k in _keys:
@@ -144,7 +144,7 @@ def _index(sentences: set[str]) -> tuple[set[str], dict, str]:
         w = k.split()
         for i in range(len(w) - N + 1):
             grams.setdefault(w[i], {}).setdefault(tuple(w[i : i + N]), []).append(k)
-    digest = hashlib.sha256("\n".join(sorted(keys)).encode()).hexdigest()[:16]
+    digest = hashlib.sha256(f"scan {SCAN}\n".encode() + "\n".join(sorted(keys)).encode()).hexdigest()[:16]
     return keys, grams, digest
 
 

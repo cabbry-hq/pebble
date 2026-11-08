@@ -91,7 +91,7 @@ def agreement(st: dict) -> str:
     a = st.get("agreement")
     if not a or a.get("precision") is None:
         return ""
-    return (f"Two instructors corrected {a['items']} of these sentences independently. Scored like a checker against "
+    return (f"Two instructors corrected {a['items']} of the locked sentences independently. Scored like a checker against "
             f"the first, the second scores {100 * a['precision']:.1f}% strict precision and {100 * a['recall']:.1f}% "
             "recall: the ceiling a careful human reaches here.")
 
@@ -135,8 +135,9 @@ def markdown(results: dict, verdicts: dict) -> str:
             role = st.get("role", "headline")
             cols = columns(st)
             out += ["", f"### {st['id']} ({st['domain']}, {role})", "",
-                    f"{st.get('locked', st['items'])} locked of {st['items']} items, {st.get('groups', '?')} "
-                    f"{'articles' if st['domain'] == 'wikipedia' else 'groups'}. {seen(st)}{st.get('about', '')}".rstrip(), "",
+                    f"{st.get('locked', st['items'])} locked of {st['items']} items, from {st.get('locked_groups', '?')} "
+                    f"of {st.get('groups', '?')} {'articles' if st['domain'] == 'wikipedia' else 'groups'}. "
+                    f"{seen(st)}{st.get('about', '')}".rstrip(), "",
                     "| System | " + " | ".join(NAMES[c] for c in cols) + " |",
                     "|---|" + "---|" * len(cols)]
             for s in systems:

@@ -82,7 +82,8 @@ def set_tables(results: dict, verdicts: dict, systems: list[dict], st: dict) -> 
             rows.append(f"<tr><td>{esc(label(s))}</td>" + "".join(cell(sc.get(c), c) for c in cols) + "</tr>")
     out = [f"<h3>{esc(st['id'])}</h3>",
            f"<p class=note>{esc(st['domain'])} · {esc(role)} · {st.get('locked', st['items'])} locked of {st['items']} "
-           f"items · {st.get('groups', '?')} groups. {esc(seen(st))}{esc(st.get('about', ''))}</p>",
+           f"items, from {st.get('locked_groups', '?')} of {st.get('groups', '?')} groups. {esc(seen(st))}"
+           f"{esc(st.get('about', ''))}</p>",
            f"<div class='card scroll'><table><thead><tr><th>System</th>{head}</tr></thead><tbody>{''.join(rows)}"
            "</tbody></table></div>"]
     prefix, column, caption = breakdown(st)
@@ -104,9 +105,11 @@ def set_tables(results: dict, verdicts: dict, systems: list[dict], st: dict) -> 
     return "\n".join(out)
 
 
-def _series(history: list[dict], version: int, lang: str, set_id: str) -> tuple[list[str], dict, dict]:
-    """Versions in date order, and per series the latest entry for each version."""
-    rows = [e for e in history if e["bench"] == version and e["lang"] == lang and e["set"] == set_id]
+def _series(history: list[dict], results: dict, lang: str, st: dict) -> tuple[list[str], dict, dict]:
+    """Versions in date order, and per series the latest entry for each version, measured
+    under this run's benchmark version, shipping code and build of the set (never a mix)."""
+    rows = [e for e in history if e["bench"] == results["version"] and e["code"] == results["code"][:16]
+            and e["lang"] == lang and e["set"] == st["id"] and e["set_sha256"] == st["sha256"][:16]]
     latest: dict[str, dict] = {}
     for e in rows:  # history is in time order: later lines win
         latest[e["system"]] = e
@@ -163,8 +166,9 @@ def panel(metric: str, versions: list[str], series: dict, ref: dict | None) -> s
     return f"<div class='card panel'><h4>{esc(NAMES[metric])}{' (%)' if metric != 'FA' else ''}</h4>{''.join(parts)}</div>"
 
 
-def charts(history: list[dict], version: int, lang: str, st: dict) -> str:
-    versions, series, ref = _series(history, version, lang, st["id"])
+def charts(history: list[dict], results: dict, lang: str, st: dict) -> str:
+    versions, series, ref = _series(history, results, lang, st)
+    version = results["version"]
     series = {k: v for k, v in series.items() if v}
     if not versions:
         return ""
@@ -229,7 +233,7 @@ def page(results: dict, history: list[dict], verdicts: dict) -> str:
         body.append(f"<section id={lang}><h2>{name}</h2>")
         for st in sets:
             body.append(set_tables(results, verdicts, systems, st))
-            body.append(charts(history, results["version"], lang, st))
+            body.append(charts(history, results, lang, st))
         body.append(comparisons(results["comparisons"].get(lang, [])))
         body.append("</section>")
     body.append("<section id=metrics><h2>Metrics</h2><div class=card><table><tbody>" + "".join(

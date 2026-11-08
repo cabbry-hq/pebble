@@ -13,14 +13,13 @@
  */
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { mergeGrammar } from "@/lib/marks/model/checker";
-import type { Mark } from "@/lib/marks/types";
 import { SYSTEMS } from "../registry";
+import { mergeOutputs } from "./merge";
 import { BENCH, CACHE, ROOT } from "./paths";
 import { codeChecksum, resolveSystems } from "./systems";
-import type { Flag, Output, SetInfo, System } from "./types";
+import type { Output, SetInfo, System } from "./types";
 
 interface Manifest {
   version: number;
@@ -97,15 +96,6 @@ function runWorker(system: System, set: SetInfo, out: string): Promise<void> {
   );
 }
 
-const fromFlag = (f: Flag): Mark => ({
-  start: f.s, end: f.e, text: f.t, kind: "grammar", candidates: f.c.map((word) => ({ word, kind: "grammar" })),
-  ...(f.l ? { label: f.l } : {}), ...(f.m ? { message: f.m } : {}),
-}); // prettier-ignore
-const toFlag = (m: Mark): Flag => ({
-  s: m.start, e: m.end, t: m.text, c: m.candidates.map((c) => c.word),
-  ...(m.label ? { l: m.label } : {}), ...(m.message ? { m: m.message } : {}),
-}); // prettier-ignore
-
 const readOutputs = (path: string) =>
   readFileSync(path, "utf8")
     .split("\n")
@@ -114,18 +104,10 @@ const readOutputs = (path: string) =>
 
 /** Harper and a model merged as the extension merges them, from their cached runs. */
 function merge(harper: string, model: string, out: string) {
-  const a = readOutputs(harper);
-  const b = new Map(readOutputs(model).map((o) => [o.id, o]));
-  const lines = a.map((h) => {
-    const m = b.get(h.id);
-    if (!m) throw new Error(`merge: ${h.id} missing from ${model}`);
-    const side = (x: Flag[], y: Flag[]) => mergeGrammar(x.map(fromFlag), y.map(fromFlag)).map(toFlag);
-    const o: Output = { id: h.id, error: side(h.error, m.error) };
-    if (h.clean && m.clean) o.clean = side(h.clean, m.clean);
-    return JSON.stringify(o);
-  });
+  const lines = mergeOutputs(readOutputs(harper), readOutputs(model)).map((o) => JSON.stringify(o));
   mkdirSync(join(out, ".."), { recursive: true });
-  writeFileSync(out, `${lines.join("\n")}\n`);
+  writeFileSync(`${out}.part`, `${lines.join("\n")}\n`);
+  renameSync(`${out}.part`, out);
 }
 
 async function pool<T>(tasks: (() => Promise<T>)[], jobs: number): Promise<T[]> {
@@ -153,7 +135,7 @@ async function main() {
     for (const s of manifest.sets) console.log(`${s.id.padEnd(28)} ${s.lang} ${s.domain.padEnd(12)} ${s.items} items`);
     return;
   }
-  const code = codeChecksum();
+  const code = codeChecksum(all.flatMap((s) => (s.kind === "module" && s.module ? [s.module] : [])));
   // A merged system runs when it's named or all its parts are; naming it runs its parts too.
   const named = (id: string) => !a.systems || a.systems.includes(id);
   const merged = all.filter((s) => s.kind === "merged" && (named(s.id) || (s.parts ?? []).every(named)));

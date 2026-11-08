@@ -40,6 +40,12 @@ class Detection(unittest.TestCase):
         c = score(self.it, [flag(self.text, "then", ["than"])])
         self.assertEqual((c["flags"], c["tp"], c["cor1"], c["refs"], c["det"], c["fixed"]), (1, 1, 1, 2, 1, 1))
 
+    def test_one_flag_fixing_two_edits_fixes_both(self):
+        it = make("I ate a apples today.", "I ate an apple today.")
+        text = it["sides"]["error"]["text"]
+        c = score(it, [flag(text, "a apples", ["an apple"])])
+        self.assertEqual((c["refs"], c["tp"], c["cor1"], c["det"], c["fixed"]), (2, 1, 1, 2, 2))
+
     def test_wrong_fix_still_detects(self):
         c = score(self.it, [flag(self.text, "runs", ["running"])])
         self.assertEqual((c["tp"], c["cor1"], c["det"], c["fixed"]), (1, 0, 1, 0))

@@ -55,7 +55,9 @@ Add one line to `bench/registry.ts` and run `pnpm bench`:
     and returns a checker: `(folder) => Promise<(text) => Promise<Mark[]>>`.
   - Each mark is a `Mark` from `src/lib/marks/types.ts`: offsets in UTF-16 units, as
     JavaScript strings index them, and suggestions in `candidates`, best first.
-  - Its checksum covers the module's code and every file in the folder.
+  - Its checksum covers the module's own code (the file and whatever it imports from
+    outside the extension's `src/`) and every file in the folder. Code it imports from
+    `src/` counts as shipping code instead (see "History and versions").
 
 Some things happen without any extra step:
 
@@ -125,6 +127,8 @@ suggestion, put in its place, gives the corrected text.
 
 A Spanish model's `ACC` family covers verbs only (llego/llegó), so its targeted recall
 counts `ACC:VERB` and leaves out other accent fixes (Japon/Japón), which no model claims.
+Two versions that claim different families aren't compared on targeted recall: the
+change would be in what is counted. Compare their recall per family instead.
 
 On the diagnostic sets, a pair is right when the wrong sentence is flagged and the right
 one isn't, wherever the flag lands. This follows BLiMP's own scoring. An agreement mistake
@@ -147,14 +151,18 @@ not an estimate. Three things show how far below the truth it sits:
 2. On COWS-L2H, the two instructors' agreement with each other: the precision a careful
    human gets under the same rule.
 3. The **hand-audit sheet**, `~/.cache/pebble-bench/v1/audit/sheet.tsv`:
-   - It lists a blind sample of unconfirmed locked flags, without saying which checker
-     raised them.
+   - It lists a blind sample of unconfirmed locked flags from the headline sets, without
+     saying which checker raised them.
    - Mark each `error` (the flag was right), `fine` (a false alarm) or `unsure`, then run
      `pnpm bench` again.
    - Verdicts are kept in `bench/data/audit.json` by a hash, with no text, so one judgement
      serves every version that raises the same flag.
    - The report then gives an estimated precision with an interval, once at least 30
      flags are judged.
+   - Each system's estimate counts only its own random sample: its unconfirmed flags in
+     an order of their own, judged from the start. A verdict reached through another
+     version still counts when the flag comes up in that stretch, but flags many versions
+     share are never over-represented in one system's estimate.
    - Only a person fills the sheet. No model judges flags here.
 
 ## Telling a real change from noise
@@ -199,7 +207,13 @@ The benchmark guards its own comparability:
 
 - **Determinism.** Scoring the same combination again must reproduce its line exactly, or
   nothing is written.
-- **Checksums.** Each set's checksum is checked before anything runs.
+- **Checksums.** Each set's checksum is checked before anything runs, and each run is
+  checked against the build of the set it is scored on.
+- **Run cache.** A run is cached under the version's checksum, the set's and the shipping
+  code's. The last covers every file the worker and the merge load (followed import by
+  import; type-only imports never run), every package they load with its dependencies,
+  and the Node, ICU and Unicode versions, which decide where sentences split. Any change
+  there re-runs every system, so no comparison spans two builds of the code.
 - **Version bumps.** The scoring checksum covers the scoring code, `taxonomy.json` and each
   set's checksum and role. If it changes, results are refused under the same
   `BENCH_VERSION` (in `bench/py/pebble_bench/paths.py`). Bump it, rebuild, and every
@@ -244,6 +258,11 @@ The benchmark guards its own comparability:
     For the same reason, neither may judge flags here.
 - **One English variety.** Harper runs as `grammarMarks(text, "us")`; the other varieties
   the extension offers aren't measured.
+- **The spelling layer isn't applied.** The extension drops a grammar mark that covers the
+  same words as a spelling mark, and shows the spelling mark. The benchmark scores grammar
+  marks alone. On text with many misspellings, learner Spanish above all, plain `R` and
+  precision can credit a checker for flags a user would see as spelling marks. `R_grammar`
+  and `R_target` leave spelling edits out.
 - **The extension around the checker isn't measured.** That includes debouncing, ignored
   words, the user dictionary, the order suggestions appear in beyond the first, and the
   Island itself.

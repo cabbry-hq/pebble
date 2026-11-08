@@ -97,6 +97,7 @@ def item_counts(item: dict, out: dict, lang: str, grammar: set[str], targets: se
     text = err["text"]
     ws, we = conv(err["window"][0]), conv(err["window"][1])
     unconfirmed = []
+    whole: list[bool] = []  # per flag: its first suggestion does every edit it overlaps at once
 
     label = item.get("label")
     c["items"] += 1
@@ -108,9 +109,8 @@ def item_counts(item: dict, out: dict, lang: str, grammar: set[str], targets: se
         hit0 = [r for r in ref0 if _overlap(f["s"], f["e"], r["start"], r["end"])]
         hit_any = any(any(_overlap(f["s"], f["e"], r["start"], r["end"]) for r in ref) for ref in refs)
         top = f["c"][0] if f["c"] else None
-        good = top is not None and hit0 and (
-            corrects(text, f["s"], f["e"], top, hit0) or any(corrects(text, f["s"], f["e"], top, [r]) for r in hit0)
-        )
+        whole.append(bool(top is not None and hit0 and corrects(text, f["s"], f["e"], top, hit0)))
+        good = whole[-1] or (top is not None and any(corrects(text, f["s"], f["e"], top, [r]) for r in hit0))
         s, e = max(f["s"], ws), min(f["e"], we)
         fam = flag_family(text[ws:we], s - ws, e - ws, top, lang) if top is not None else "UNK"
         c["flags"] += 1
@@ -123,8 +123,10 @@ def item_counts(item: dict, out: dict, lang: str, grammar: set[str], targets: se
             unconfirmed.append({"text": text[ws:we], "start": s - ws, "end": e - ws, "fix": top, "lang": lang})
 
     for r in ref0:
-        over = [f for f in flags if _overlap(f["s"], f["e"], r["start"], r["end"])]
-        fixed = any(f["c"] and corrects(text, f["s"], f["e"], f["c"][0], [r]) for f in over)
+        over = [i for i, f in enumerate(flags) if _overlap(f["s"], f["e"], r["start"], r["end"])]
+        # fixed by a flag that does this edit alone, or this edit with the others it overlaps
+        fixed = any(whole[i] or (flags[i]["c"] and corrects(text, flags[i]["s"], flags[i]["e"], flags[i]["c"][0], [r]))
+                    for i in over)
         fam = r["family"]
         c["refs"] += 1
         c["det"] += bool(over)

@@ -184,22 +184,22 @@ def essay_items(r: dict, dropped: Counter) -> list[dict]:
 
 
 def agreement(kept: list[dict]) -> dict:
-    """The second instructor's edits scored against the first's, like a checker's flags."""
+    """The second instructor's edits scored against the first's, like a checker's flags, on
+    the locked split the checkers are reported on."""
+    both = [it for it in kept if len(it["refs"]) > 1 and it["split"] == "locked"]
     second = confirmed = first = found = 0
-    for it in kept:
-        if len(it["refs"]) < 2:
-            continue
+    for it in both:
         a, b = it["refs"]
         second += len(b)
         confirmed += sum(any(_overlap(x["start"], x["end"], y["start"], y["end"]) for y in a) for x in b)
         first += len(a)
         found += sum(any(_overlap(y["start"], y["end"], x["start"], x["end"]) for x in b) for y in a)
     return {
-        "items": sum(len(it["refs"]) > 1 for it in kept),
+        "items": len(both),
         "precision": round(confirmed / second, 4) if second else None,
         "recall": round(found / first, 4) if first else None,
         "note": "Second instructor's edits as flags against the first's: the strict precision and recall a "
-                "careful human scores here, on items both corrected.",
+                "careful human scores here, on locked items both corrected.",
     }
 
 

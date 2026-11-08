@@ -20,6 +20,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { BENCH, CACHE, ROOT } from "./paths";
+import { closure, packageVersions, runtime } from "./sources";
 import type { Lang, System, SystemSpec } from "./types";
 
 const MODEL_FILES = ["model.int8.onnx", "labels.json", "vocab.txt", "vocab.json"];
@@ -56,9 +57,14 @@ function filesUnder(dir: string): string[] {
     .flatMap((e) => (e.isDirectory() ? filesUnder(join(dir, e.name)) : [join(dir, e.name)]));
 }
 
-/** A module system's checksum: its code and every file in its folder, byte for byte. */
+/**
+ * A module system's checksum: its own code (the module and every file it imports from
+ * outside the extension's src/, which the code checksum covers) and every file in its
+ * folder, byte for byte.
+ */
 export function moduleChecksum(module: string, folder?: string): string {
-  const parts = [`module:${sha256(readFileSync(module))}`];
+  const own = closure([module]).files.filter((f) => !f.startsWith(join(ROOT, "src/")));
+  const parts = own.map((f) => `${f === module ? "module" : f}:${sha256(readFileSync(f))}`);
   if (folder) for (const f of filesUnder(folder)) parts.push(`${f.slice(folder.length)}:${sha256(readFileSync(f))}`);
   return sha256(parts.join("\n"));
 }
@@ -66,21 +72,15 @@ export function moduleChecksum(module: string, folder?: string): string {
 const packageVersion = (name: string) =>
   (JSON.parse(readFileSync(join(ROOT, "node_modules", name, "package.json"), "utf8")) as { version: string }).version;
 
-/** What decides every system's output besides its model: the shipping code and the runtimes. */
-export function codeChecksum(): string {
-  const files: string[] = [];
-  const walk = (dir: string) => {
-    for (const name of readdirSync(dir).sort()) {
-      const path = join(dir, name);
-      if (statSync(path).isDirectory()) walk(path);
-      else if (name.endsWith(".ts") && !name.endsWith(".test.ts")) files.push(path);
-    }
-  };
-  walk(join(ROOT, "src/lib/marks"));
-  files.push(join(BENCH, "node/shim.ts"), join(BENCH, "node/loader.mjs"), join(BENCH, "run/worker.ts"));
-  const parts = files.map((f) => `${f.slice(ROOT.length)}:${sha256(readFileSync(f))}`);
-  parts.push(`harper.js@${packageVersion("harper.js")}`, `onnxruntime-web@${packageVersion("onnxruntime-web")}`);
-  return sha256(parts.join("\n"));
+/**
+ * What decides every system's output besides its model (`sources.ts`): the code the
+ * worker, the merge and the registered modules load, the packages, and the runtime.
+ */
+export function codeChecksum(modules: string[] = []): string {
+  const entries = ["run/worker.ts", "run/merge.ts", "node/register.mjs", "node/loader.mjs", "node/shim.ts"];
+  const { files, packages } = closure([...entries.map((f) => join(BENCH, f)), ...modules]);
+  const parts = files.map((f) => `${f.startsWith(ROOT) ? f.slice(ROOT.length) : f}:${sha256(readFileSync(f))}`);
+  return sha256([...parts, ...packageVersions(packages), ...runtime()].join("\n"));
 }
 
 interface Known {

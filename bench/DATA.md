@@ -257,7 +257,7 @@ the three training caches (`py/pebble_bench/contamination.py`):
 A sentence counts as seen in two cases:
 
 - its normalised form (NFKC, casefolded, words only) equals a training sentence, line or
-  field;
+  field, however short;
 - it shares a run of 13 words with any training text.
 
 An item with a seen sentence is dropped. `data/build.json` records each set's check: the

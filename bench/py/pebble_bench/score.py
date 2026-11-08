@@ -99,7 +99,7 @@ def read_jsonl(path: Path) -> list[dict]:
 
 def score_run(system: dict, set_info: dict, items: list[dict], outputs: dict, families,
               tgt: set[str] | None) -> tuple[dict, list]:
-    """Counts per split and group, and the unconfirmed flags of the locked split."""
+    """Counts per split and group, and the unconfirmed flags of a headline set's locked split."""
     grammar = set(classify._taxonomy()[set_info["lang"]]["grammar_families"])
     per: dict[str, dict[str, Counter]] = {"locked": {}, "open": {}}
     unconfirmed = []
@@ -109,7 +109,7 @@ def score_run(system: dict, set_info: dict, items: list[dict], outputs: dict, fa
             raise ValueError(f"{system['id']} on {set_info['id']}: no output for {it['id']}")
         c, unc = item_counts(it, out, set_info["lang"], grammar, tgt, families)
         per[it["split"]].setdefault(it["group"], Counter()).update(c)
-        if it["split"] == "locked":
+        if it["split"] == "locked" and set_info.get("role", "headline") == "headline":  # where precision is shown
             unconfirmed += [{**u, "item": it["id"], "system": system["id"], "set": set_info["id"]} for u in unc]
     return per, unconfirmed
 
@@ -147,8 +147,13 @@ def main(runs_file: str) -> None:
     for run in runs["runs"]:
         sid, set_id = run["system"]["id"], run["set"]["id"]
         info = set_info[set_id]
+        if run["set"]["sha256"] != info["sha256"]:
+            raise SystemExit(f"{sid} ran on another build of {set_id}: run it again (pnpm bench)")
         if set_id not in items_of:
-            items_of[set_id] = read_jsonl(CACHE / info["file"])
+            raw = (CACHE / info["file"]).read_bytes()
+            if hashlib.sha256(raw).hexdigest() != info["sha256"]:
+                raise SystemExit(f"{set_id} changed on disk since sets.json was written: rebuild it (pnpm bench:data)")
+            items_of[set_id] = [json.loads(line) for line in raw.decode().splitlines() if line.strip()]
         outputs = {o["id"]: o for o in read_jsonl(Path(run["output"]))}
         per, unc = score_run(systems[sid], info, items_of[set_id], outputs, families, targets(systems[sid], systems))
         for split, groups in per.items():
@@ -171,6 +176,9 @@ def main(runs_file: str) -> None:
     for lang in ("en", "es"):
         comps = []
         for a, b in pairs(list(systems.values()), lang):
+            # Targeted recall is compared only between versions that claim the same families:
+            # otherwise the change would be in what is counted, not in the checker.
+            same_targets = targets(systems[a], systems) == targets(systems[b], systems)
             for set_id, info in set_info.items():
                 ta, tb = tables.get((a, set_id, "locked")), tables.get((b, set_id, "locked"))
                 if info["lang"] != lang or ta is None or tb is None:
@@ -182,6 +190,8 @@ def main(runs_file: str) -> None:
                 else:
                     fams = [f"R:{f}" for f in sorted({k[5:] for k in ta.keys + tb.keys if k.startswith("refs:")})]
                 for name in COMPARED[role] + fams:
+                    if name == "R_target" and not same_targets:
+                        continue
                     got = metrics.compare(ta, tb, w, name)
                     if got:
                         tier = "headline" if name in COMPARED[role] else "breakdown"

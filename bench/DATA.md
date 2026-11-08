@@ -24,16 +24,16 @@ was built. [README.md](README.md) says how the sets are scored.
 
 ## The sets in version 1
 
-| Set             | Language | Source                                         | Licence      | Items    | Groups          | Role       |
-| --------------- | -------- | ---------------------------------------------- | ------------ | -------- | --------------- | ---------- |
-| `wiki-en-fix`   | English  | Wikipedia revisions, edits summarised as fixes | CC BY-SA 4.0 | _mining_ | articles        | headline   |
-| `wiki-en-small` | English  | Wikipedia revisions, edits of ≤ 3 bytes        | CC BY-SA 4.0 | _mining_ | articles        | families   |
-| `wiki-es-fix`   | Spanish  | Wikipedia revisions, edits summarised as fixes | CC BY-SA 4.0 | _mining_ | articles        | headline   |
-| `wiki-es-small` | Spanish  | Wikipedia revisions, edits of ≤ 3 bytes        | CC BY-SA 4.0 | _mining_ | articles        | families   |
-| `cows-es`       | Spanish  | COWS-L2H learner essays                        | Apache 2.0   | 4,945    | 315 students    | headline   |
-| `blimp-en-sva`  | English  | BLiMP, 6 agreement paradigms                   | CC BY 4.0    | 1,500    | pairs           | diagnostic |
-| `blimp-en-det`  | English  | BLiMP, 8 determiner–noun paradigms             | CC BY 4.0    | 2,000    | pairs           | diagnostic |
-| `multiblimp-es` | Spanish  | MultiBLiMP 1.0, Spanish                        | CC BY 4.0    | 2,348    | 1,534 sentences | diagnostic |
+| Set             | Language | Source                                         | Licence      | Items | Groups          | Role       |
+| --------------- | -------- | ---------------------------------------------- | ------------ | ----- | --------------- | ---------- |
+| `wiki-en-fix`   | English  | Wikipedia revisions, edits summarised as fixes | CC BY-SA 4.0 | 1,580 | 1,204 articles  | headline   |
+| `wiki-en-small` | English  | Wikipedia revisions, edits of ≤ 3 bytes        | CC BY-SA 4.0 | 396   | 361 articles    | families   |
+| `wiki-es-fix`   | Spanish  | Wikipedia revisions, edits summarised as fixes | CC BY-SA 4.0 | 1,180 | 841 articles    | headline   |
+| `wiki-es-small` | Spanish  | Wikipedia revisions, edits of ≤ 3 bytes        | CC BY-SA 4.0 | 180   | 165 articles    | families   |
+| `cows-es`       | Spanish  | COWS-L2H learner essays                        | Apache 2.0   | 4,943 | 315 students    | headline   |
+| `blimp-en-sva`  | English  | BLiMP, 6 agreement paradigms                   | CC BY 4.0    | 1,500 | pairs           | diagnostic |
+| `blimp-en-det`  | English  | BLiMP, 8 determiner–noun paradigms             | CC BY 4.0    | 2,000 | pairs           | diagnostic |
+| `multiblimp-es` | Spanish  | MultiBLiMP 1.0, Spanish                        | CC BY 4.0    | 2,347 | 1,533 sentences | diagnostic |
 
 `data/build.json` records, per set, every item dropped and why. `data/<set>.items.tsv` lists
 where each kept item came from.
@@ -75,7 +75,8 @@ fluent writing exists for either language (see the table of left-out sources).
 2. **Exclusion** (`exclude.py`). Two kinds of article or edit are skipped:
    - **Trained-on articles.** Any article whose title appears anywhere in the training
      caches (`pebble-ml`, `pebble-ml-es`, `pebble-ml-gec`), in their API caches or in
-     the GEC job's title lists. 174,788 titles when mining began.
+     the GEC job's title lists. 174,788 titles when mining began, 199,159 at its last
+     restart.
    - **Earlier real-correction sets.** Any edit those sets (`realfix`) used: they guided
      model choices.
 
@@ -117,7 +118,18 @@ fluent writing exists for either language (see the table of left-out sources).
 - The User-Agent names the tool and carries no personal contact details.
 - Every response is cached, so a rebuild makes no requests.
 
-_Counts for the mined sets are added when mining finishes._
+**What mining took.** It ran from 7 November to 00:49 on 9 November, stopped twice by
+outside restarts that cut nothing (every write goes through a temporary name).
+
+| Wiki | `fix` moments | `small` moments | API answers | Data   | Failed after retries | Refused | Rows  |
+| ---- | ------------- | --------------- | ----------- | ------ | -------------------- | ------- | ----- |
+| en   | 600           | 120             | 1,205       | 597 MB | 0                    | 0       | 2,307 |
+| es   | 800           | 120             | 1,444       | 584 MB | 0                    | 1       | 1,609 |
+
+Rows become candidate items once their edits are classified and rebuild the correction,
+and the `small` stratum keeps only grammar families: 1,586, 401, 1,189 and 188 (`en-fix`,
+`en-small`, `es-fix`, `es-small`). The build then dropped 28 as seen in training data,
+leaving 1,580, 396, 1,180 and 180.
 
 ### COWS-L2H: Spanish learner essays
 
@@ -262,7 +274,8 @@ the three training caches and in each model job's checkout
   From every worktree's `ml/` folder: the job's real-correction sets, reports and code,
   since those hold sentences its developers looked at while choosing a model. Checkpoints,
   models, logs, predictions and installed packages are skipped.
-- **Version 1.** 5,047 files, 2.2 billion characters.
+- **Version 1.** 11,615 files, 2.84 billion characters, read on 9 November after mining
+  ended. 99 items were dropped, 67 of them COWS sentences.
 
 A sentence counts as seen in two cases:
 
@@ -275,6 +288,23 @@ date, the files and characters read, the sentences seen and the items dropped.
 
 Before every scoring run, a tripwire re-reads training files that are new or changed since
 the build. If benchmark sentences have since entered training data, the report says so.
+
+### Overlap per model
+
+The same tests, run against each newer model's own training rows, its Wikipedia fetch,
+and whether any mined benchmark row came from an article it trained on. Every hit below
+was already dropped by the build; none is in a built set.
+
+| Training data                                                               | Articles | Hits                                                                                                                                   | Mined rows from its articles |
+| --------------------------------------------------------------------------- | -------: | -------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------: |
+| en-electra-v3 (`train_v3`, `dev_v3`)                                        |   44,162 | none                                                                                                                                   |                            0 |
+| English fetch of 8 Nov (601 `wiki_api_v3` pages from 1500, `human3b_train`) |   12,014 | 3 wiki-en-fix: one same sentence ("It received negative reviews from critics."), two sharing 13 words (an NFL draft sentence)          |                            0 |
+| en-gec (`gec_train`, `gec_dev`)                                             |  156,426 | 1 cows-es ("--Eh?!")                                                                                                                   |                            0 |
+| es-v2 (`pebble-ml-es/data/train`, `dev`)                                    |    8,000 | 12 cows-es, all short ("Hola!", "Gracias!", "Esta bien.", "El agua está frío."); 1 multiblimp-es sharing 13 words with a training line |                            0 |
+
+The es-v2 worktree has no `ml/data`; its `paths.py` puts that data in
+`~/.cache/pebble-ml-es/data`, which the scan reads along with the worktree's `ml/` folder.
+Of the 99 drops, 7 came from the raw Spanish talk-page corpus (6 COWS, 1 MultiBLiMP).
 
 ## An incident while building
 
@@ -301,3 +331,8 @@ whole argument counts: a teacher call whose prompt quotes an address is not a fe
 The talk-page job has since changed its pacing to one request every 6 seconds, and it now
 waits as long as the server's `Retry-After` asks, never less than a minute; it then
 finished with every page fetched.
+
+On 8 November at about 21:25 another session on this machine downloaded a few images
+from Wikimedia Commons with `curl`. The miners counted it as a fetcher and waited until it
+ended. Between 21:21 and 21:33 the Spanish miner got its only refusal (`429`), held off for
+five minutes and carried on; nothing was lost.

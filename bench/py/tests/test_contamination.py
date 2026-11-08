@@ -48,6 +48,12 @@ class Contamination(unittest.TestCase):
         trip = contamination.tripwire({"The dogs runs fast!"})
         self.assertEqual((trip["new or changed files"], trip["sentences seen"]), (2, 1))
 
+    def test_where_a_sentence_was_seen_doesnt_depend_on_what_was_cached(self):
+        (self.root / "z.jsonl").write_text(json.dumps({"text": SEEN}) + "\n")
+        first = contamination.find({SEEN})[SEEN]
+        (self.root / "a.jsonl").write_text(json.dumps({"text": f"{SEEN} Again."}) + "\n")  # read again
+        self.assertEqual((first, contamination.find({SEEN})[SEEN]), ("same sentence in a.jsonl",) * 2)
+
     def test_sets_built_apart_share_the_cache(self):
         contamination.find({SEEN})
         contamination.find({UNSEEN})

@@ -180,7 +180,8 @@ def _scan_all(sentences: set[str], quiet: bool = False) -> tuple[dict[str, str],
     CACHE.mkdir(parents=True, exist_ok=True)
     if not (CACHE / f"keys-{digest}.json").exists():
         (CACHE / f"keys-{digest}.json").write_text(json.dumps(sorted(keys)))
-    todo, hits, total = [], {}, {"files": 0, "chars": 0, "roots": [str(r) for r in ROOTS]}
+    todo, total = [], {"files": 0, "chars": 0, "roots": [str(r) for r in ROOTS]}
+    by_file: dict[str, dict[str, str]] = {}  # what each file holds, merged in path order below
     for p in training_files():
         st = p.stat()
         sig = {"path": str(p), "size": st.st_size, "mtime_ns": st.st_mtime_ns, "scan": SCAN}
@@ -188,7 +189,7 @@ def _scan_all(sentences: set[str], quiet: bool = False) -> tuple[dict[str, str],
         if cached and any(cached.get(k) != v for k, v in sig.items()):
             cached = None  # the file changed, or was read under older rules: its answers don't hold
         if cached and _covers(tuple(cached.get("digests", [])), keys, digest):
-            hits.update({k: v for k, v in cached["hits"].items() if k in keys and k not in hits})
+            by_file[str(p)] = {k: v for k, v in cached["hits"].items() if k in keys}
             total["files"] += 1
             total["chars"] += cached["chars"]
         else:
@@ -202,11 +203,16 @@ def _scan_all(sentences: set[str], quiet: bool = False) -> tuple[dict[str, str],
             entry = {**sig, "digests": [*(old or {}).get("digests", []), digest], "chars": chars,
                      "hits": {**(old or {}).get("hits", {}), **found}}
             _cache_file(Path(path)).write_text(json.dumps(entry))
-            hits.update({k: v for k, v in found.items() if k not in hits})
+            by_file[path] = found
             total["files"] += 1
             total["chars"] += chars
             if not quiet and (n + 1) % 200 == 0:
-                print(f"  {n + 1}/{len(todo)} files, {len(hits)} sentences seen so far", flush=True)
+                seen = len(set().union(*by_file.values()))
+                print(f"  {n + 1}/{len(todo)} files, {seen} sentences seen so far", flush=True)
+    hits: dict[str, str] = {}
+    for path in sorted(by_file):  # the first file by path names where a sentence was seen, however
+        for k, why in by_file[path].items():  # the reading was split between cache and workers
+            hits.setdefault(k, why)
     return hits, [str(p) for p, _, _ in todo], total
 
 

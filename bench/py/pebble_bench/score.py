@@ -21,9 +21,8 @@ from .match import item_counts
 from .paths import BENCH_VERSION, CACHE, REPO, WORK
 
 DATA = REPO / "bench" / "data"
-# Pairs compared for each language: consecutive versions of one kind of model, and each
-# model merged with Harper against Harper alone. Metrics compared, by the set's role, plus
-# recall per family (or, on generated pairs, pairs right per paradigm):
+# Metrics compared between two versions (which versions: ``pairs``), by the set's role,
+# plus recall per family (or, on generated pairs, pairs right per paradigm):
 COMPARED = {"headline": ["P", "R", "F05", "CP", "FA", "R_target"], "families": ["R_grammar", "R_target", "FA"],
             "diagnostic": ["pair", "sent_flagged", "clean_flagged"]}
 
@@ -55,15 +54,22 @@ def git_commit() -> str:
         return "unknown"
 
 
-def targets(system: dict) -> set[str] | None:
-    """The families a model claims (its labels' thresholds); None for broad checkers."""
-    if system["kind"] in ("harper", "merged") or not system.get("folder"):
+def targets(system: dict, systems: dict[str, dict]) -> set[str] | None:
+    """The families a model claims (its labels' thresholds); a merged system claims its
+    model's; None for broad checkers.
+
+    A model's ``ACC`` is a verb's accent (``src/lib/marks/model/types.ts``: llego/llegó),
+    which is the benchmark's ``ACC:VERB``; the benchmark's ``ACC`` (Japon/Japón) is
+    outside what the model claims."""
+    if system["kind"] == "merged":
+        return targets(systems[system["parts"][1]], systems)
+    if system["kind"] == "harper" or not system.get("folder"):
         return None
     labels = Path(system["folder"]) / "labels.json"
     if not labels.exists():
         return None
     fams = set(json.loads(labels.read_text()).get("thresholds", {}))
-    return (fams | {"ACC:VERB"} if "ACC" in fams else fams) or None
+    return {"ACC:VERB" if f == "ACC" else f for f in fams} or None
 
 
 class FlagFamilies:
@@ -91,10 +97,10 @@ def read_jsonl(path: Path) -> list[dict]:
     return [json.loads(line) for line in path.open() if line.strip()]
 
 
-def score_run(system: dict, set_info: dict, items: list[dict], outputs: dict, families) -> tuple[dict, list]:
+def score_run(system: dict, set_info: dict, items: list[dict], outputs: dict, families,
+              tgt: set[str] | None) -> tuple[dict, list]:
     """Counts per split and group, and the unconfirmed flags of the locked split."""
-    tax = classify._taxonomy()[set_info["lang"]]
-    grammar, tgt = set(tax["grammar_families"]), targets(system)
+    grammar = set(classify._taxonomy()[set_info["lang"]]["grammar_families"])
     per: dict[str, dict[str, Counter]] = {"locked": {}, "open": {}}
     unconfirmed = []
     for it in items:
@@ -109,15 +115,22 @@ def score_run(system: dict, set_info: dict, items: list[dict], outputs: dict, fa
 
 
 def pairs(systems: list[dict], lang: str) -> list[tuple[str, str]]:
+    """The comparisons for one language, older version first: consecutive versions of each
+    kind (models, modules, and models merged with Harper, which is what ships); every
+    version against the one that ships; every merged system against Harper alone."""
+    mine = [s for s in systems if s["lang"] == lang]
+    order = {s["id"]: i for i, s in enumerate(mine)}
     out = []
-    models = [s for s in systems if s["lang"] == lang and s["kind"] in ("model", "module")]
-    for kind in ("model", "module"):
-        line = [s for s in models if s["kind"] == kind]
+    for kind in ("model", "module", "merged"):
+        line = [s for s in mine if s["kind"] == kind]
         out += [(a["id"], b["id"]) for a, b in zip(line, line[1:])]
-    for s in systems:
-        if s["lang"] == lang and s["kind"] == "merged":
-            out.append((s["parts"][0], s["id"]))
-    return out
+    ships = {k: next((s["id"] for s in mine if s["kind"] == k and s.get("ships")), None) for k in ("model", "merged")}
+    for s in mine:
+        ref = ships["merged" if s["kind"] == "merged" else "model"] if s["kind"] != "harper" else None
+        if ref and ref != s["id"]:
+            out.append(tuple(sorted((ref, s["id"]), key=order.__getitem__)))
+    out += [(s["parts"][0], s["id"]) for s in mine if s["kind"] == "merged"]
+    return list(dict.fromkeys(out))
 
 
 def main(runs_file: str) -> None:
@@ -137,7 +150,7 @@ def main(runs_file: str) -> None:
         if set_id not in items_of:
             items_of[set_id] = read_jsonl(CACHE / info["file"])
         outputs = {o["id"]: o for o in read_jsonl(Path(run["output"]))}
-        per, unc = score_run(systems[sid], info, items_of[set_id], outputs, families)
+        per, unc = score_run(systems[sid], info, items_of[set_id], outputs, families, targets(systems[sid], systems))
         for split, groups in per.items():
             tables[(sid, set_id, split)] = metrics.Table(groups)
         unconfirmed += unc

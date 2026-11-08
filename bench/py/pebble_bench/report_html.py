@@ -10,8 +10,8 @@ import json
 import math
 
 from .metrics import MIN_N
-from .report import (EXPLAIN, LANGS, NAMES, ROLE_METRICS, agreement, breakdown, estimated_precision, families, fmt,
-                     label, rows_for, seen)
+from .report import (EXPLAIN, LANGS, NAMES, ROLE_METRICS, agreement, breakdown, columns, estimated_precision, families,
+                     fmt, label, rows_for, seen)
 
 CHARTED = ["P", "R", "FA", "pair"]
 CSS = """
@@ -34,6 +34,7 @@ table{border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;
 th,td{padding:6px 10px;border-bottom:1px solid var(--grid);text-align:right;white-space:nowrap}
 th:first-child,td:first-child{text-align:left}th{color:var(--ink-2);font-weight:600}
 td small{color:var(--muted)}.real{color:var(--good);font-weight:600}.noise{color:var(--muted)}
+details{margin:8px 0}summary{cursor:pointer;color:var(--ink-2);font-size:13px}
 .warn{background:var(--warn-bg);border-radius:8px;padding:10px 14px;margin:12px 0}
 .panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
 .panel h4{margin:0 0 4px;font-size:13px;color:var(--ink-2);font-weight:600}
@@ -72,7 +73,7 @@ def cell(m: dict | None, metric: str) -> str:
 
 def set_tables(results: dict, verdicts: dict, systems: list[dict], st: dict) -> str:
     role = st.get("role", "headline")
-    cols = ROLE_METRICS[role]
+    cols = columns(st)
     head = "".join(f"<th title='{esc(EXPLAIN.get(c, ''))}'>{esc(NAMES[c])}</th>" for c in cols)
     rows = []
     for s in systems:
@@ -175,9 +176,7 @@ def charts(history: list[dict], version: int, lang: str, st: dict) -> str:
             f"<div class=legend>{keys}</div><div class=panels>{panels}</div>")
 
 
-def comparisons(comps: list[dict]) -> str:
-    if not comps:
-        return ""
+def comparison_table(comps: list[dict]) -> str:
     rows = []
     for c in sorted(comps, key=lambda c: (not c["real"], c["set"], c["a"], c["b"], c["metric"])):
         s = 1 if c["metric"] == "FA" else 100
@@ -185,11 +184,29 @@ def comparisons(comps: list[dict]) -> str:
         rows.append(f"<tr><td>{esc(c['a'])} → {esc(c['b'])}</td><td>{esc(c['set'])}</td><td>{esc(c['metric'])}</td>"
                     f"<td>{c['diff'] * s:+.1f} <small>({c['lo'] * s:+.1f} to {c['hi'] * s:+.1f})</small></td>"
                     f"<td>{c['p_holm']:.3f}</td><td>{verdict}</td></tr>")
-    real = sum(c["real"] for c in comps)
-    return (f"<h3>Version comparisons</h3><p class=note>{real} of {len(comps)} differences are real: their paired "
-            "bootstrap interval excludes zero after a Holm correction over every comparison for this language.</p>"
-            "<div class='card scroll'><table><thead><tr><th>Change</th><th>Set</th><th>Metric</th><th>Difference</th>"
+    return ("<div class='card scroll'><table><thead><tr><th>Change</th><th>Set</th><th>Metric</th><th>Difference</th>"
             f"<th>Holm p</th><th>Verdict</th></tr></thead><tbody>{''.join(rows)}</tbody></table></div>")
+
+
+def comparisons(comps: list[dict]) -> str:
+    """Every headline comparison; the real breakdowns, with the noise folded away."""
+    if not comps:
+        return ""
+    head = [c for c in comps if c.get("tier", "headline") == "headline"]
+    rest = [c for c in comps if c.get("tier", "headline") != "headline"]
+    real, noise = [c for c in rest if c["real"]], [c for c in rest if not c["real"]]
+    out = ["<p class=note>Version comparisons use a paired bootstrap on the same resamples. A difference is real when "
+           "its 95% interval excludes zero and its Holm-adjusted p (over every comparison of its tier in this "
+           "language) is under 0.05.</p>"]
+    if head:
+        out.append(f"<h3>Version comparisons: headline metrics</h3><p class=note>{sum(c['real'] for c in head)} of "
+                   f"{len(head)} are real.</p>{comparison_table(head)}")
+    if rest:
+        out.append(f"<h3>Version comparisons: by family or paradigm</h3><p class=note>{len(real)} of {len(rest)} are "
+                   "real.</p>" + (comparison_table(real) if real else ""))
+    if noise:
+        out.append(f"<details><summary>The other {len(noise)}, all noise</summary>{comparison_table(noise)}</details>")
+    return "".join(out)
 
 
 def page(results: dict, history: list[dict], verdicts: dict) -> str:

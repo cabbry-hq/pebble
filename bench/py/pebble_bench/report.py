@@ -44,6 +44,12 @@ def fmt(m: dict | None, metric: str, ci: bool = True) -> str:
     return f"{v:.1f} ({lo:.1f}–{hi:.1f})" if ci else f"{v:.1f}"
 
 
+def columns(st: dict) -> list[str]:
+    """The set's metrics, with precision against any reference when some items have a second corrector."""
+    cols = ROLE_METRICS[st.get("role", "headline")]
+    return [cols[0], "P_any", *cols[1:]] if st.get("second_refs") and cols[0] == "P" else cols
+
+
 def rows_for(results: dict, lang: str) -> tuple[list[dict], list[dict]]:
     systems = [s for s in results["systems"] if s["lang"] == lang]
     sets = [s for s in results["sets"] if s["lang"] == lang]
@@ -127,7 +133,7 @@ def markdown(results: dict, verdicts: dict) -> str:
         out += ["", f"## {lname}"]
         for st in sets:
             role = st.get("role", "headline")
-            cols = ROLE_METRICS[role]
+            cols = columns(st)
             out += ["", f"### {st['id']} ({st['domain']}, {role})", "",
                     f"{st.get('locked', st['items'])} locked of {st['items']} items, {st.get('groups', '?')} "
                     f"{'articles' if st['domain'] == 'wikipedia' else 'groups'}. {seen(st)}{st.get('about', '')}".rstrip(), "",
@@ -153,18 +159,40 @@ def markdown(results: dict, verdicts: dict) -> str:
             if role == "headline":
                 out += ["", "Estimated precision with hand-audited flags: " + "; ".join(
                     f"{s['id']} {estimated_precision(results, verdicts, s['id'], st['id'])}" for s in systems) + "."]
-        comps = results["comparisons"].get(lang, [])
-        if comps:
-            real = [c for c in comps if c["real"]]
-            out += ["", f"### Version comparisons ({len(real)} real of {len(comps)}, Holm-corrected)", "",
-                    "| From | To | Set | Metric | Change (95% interval) | Holm p | Verdict |", "|---|---|---|---|---|---|---|"]
-            for c in sorted(comps, key=lambda c: (not c["real"], c["set"], c["a"], c["b"], c["metric"])):
-                scale = 1 if c["metric"] == "FA" else 100
-                out.append(f"| {c['a']} | {c['b']} | {c['set']} | {c['metric']} | {c['diff'] * scale:+.1f} "
-                           f"({c['lo'] * scale:+.1f} to {c['hi'] * scale:+.1f}) | {c['p_holm']:.3f} | "
-                           f"{'real' if c['real'] else 'noise'} |")
+        out += comparisons(results["comparisons"].get(lang, []))
     out += ["", "## Metrics", ""] + [f"- **{NAMES.get(k, k)}** (`{k}`): {v}." for k, v in EXPLAIN.items()]
     return "\n".join(out) + "\n"
+
+
+def _comparison_rows(comps: list[dict]) -> list[str]:
+    out = ["| From | To | Set | Metric | Change (95% interval) | Holm p | Verdict |", "|---|---|---|---|---|---|---|"]
+    for c in sorted(comps, key=lambda c: (not c["real"], c["set"], c["a"], c["b"], c["metric"])):
+        scale = 1 if c["metric"] == "FA" else 100
+        out.append(f"| {c['a']} | {c['b']} | {c['set']} | {c['metric']} | {c['diff'] * scale:+.1f} "
+                   f"({c['lo'] * scale:+.1f} to {c['hi'] * scale:+.1f}) | {c['p_holm']:.3f} | "
+                   f"{'real' if c['real'] else 'noise'} |")
+    return out
+
+
+def comparisons(comps: list[dict]) -> list[str]:
+    """Every headline comparison, and the breakdowns (by family or paradigm) that are real."""
+    if not comps:
+        return []
+    head = [c for c in comps if c.get("tier", "headline") == "headline"]
+    rest = [c for c in comps if c.get("tier", "headline") != "headline"]
+    real_rest = [c for c in rest if c["real"]]
+    out = ["", "Version comparisons use a paired bootstrap on the same resamples. A difference is real when its 95% "
+           "interval excludes zero and its Holm-adjusted p (over every comparison of its tier in this language) is "
+           "under 0.05."]
+    if head:
+        out += ["", f"### Version comparisons: headline metrics ({sum(c['real'] for c in head)} real of {len(head)})",
+                ""] + _comparison_rows(head)
+    if rest:
+        out += ["", f"### Version comparisons: by family or paradigm ({len(real_rest)} real of {len(rest)})", "",
+                "Only the real ones are listed; report/index.html lists all."]
+        if real_rest:
+            out += [""] + _comparison_rows(real_rest)
+    return out
 
 
 def write(results: dict, history: list[dict], verdicts: dict) -> None:

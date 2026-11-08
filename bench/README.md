@@ -108,18 +108,21 @@ A flag **detects** an edit when their spans share a character. For a missing wor
 words on either side of the gap count. A flag **corrects** an edit when its first
 suggestion, put in its place, gives the corrected text.
 
-| Metric                             | Meaning                                                                                         |
-| ---------------------------------- | ----------------------------------------------------------------------------------------------- |
-| Precision (strict), `P`            | flags that detect an edit the corrector made, out of all flags on the sentence                  |
-| Precision (any reference), `P_any` | the same, counting edits from any corrector (COWS-L2H has a second for about one item in five)  |
-| Recall, `R`                        | reference edits flagged, out of all reference edits                                             |
-| Recall, targeted, `R_target`       | recall over the families the model claims in its `labels.json`                                  |
-| Recall, grammar, `R_grammar`       | recall over the grammar families (`taxonomy.json`), leaving out spelling, punctuation and style |
-| F0.5                               | strict precision and recall combined, with precision weighted four times                        |
-| Correct fix, `CP`                  | flags whose first suggestion is the correction, out of all flags                                |
-| False alarms /1k, `FA`             | flags on the corrected sentences, per 1,000 sentences                                           |
-| Undoes fix, `flipback`             | corrected sentences flagged on the very words the corrector changed                             |
-| Pair right                         | generated pairs where the wrong sentence has a flag and the right one has none                  |
+| Metric                             | Meaning                                                                                                  |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Precision (strict), `P`            | flags that detect an edit the corrector made, out of all flags on the sentence                           |
+| Precision (any reference), `P_any` | the same, counting edits from any corrector; shown where a set has a second (COWS-L2H, one item in five) |
+| Recall, `R`                        | reference edits flagged, out of all reference edits                                                      |
+| Recall, targeted, `R_target`       | recall over the families the model claims in its `labels.json`                                           |
+| Recall, grammar, `R_grammar`       | recall over the grammar families (`taxonomy.json`), leaving out spelling, punctuation and style          |
+| F0.5                               | strict precision and recall combined, with precision weighted four times                                 |
+| Correct fix, `CP`                  | flags whose first suggestion is the correction, out of all flags                                         |
+| False alarms /1k, `FA`             | flags on the corrected sentences, per 1,000 sentences                                                    |
+| Undoes fix, `flipback`             | corrected sentences flagged on the very words the corrector changed                                      |
+| Pair right                         | generated pairs where the wrong sentence has a flag and the right one has none                           |
+
+A Spanish model's `ACC` family covers verbs only (llego/llegó), so its targeted recall
+counts `ACC:VERB` and leaves out other accent fixes (Japon/Japón), which no model claims.
 
 On the diagnostic sets, a pair is right when the wrong sentence is flagged and the right
 one isn't, wherever the flag lands. This follows BLiMP's own scoring. An agreement mistake
@@ -155,10 +158,17 @@ truth it sits:
 - **Intervals.** Every number has a 95% interval from a bootstrap that resamples groups
   2,000 times. A number resting on fewer than 30 reference edits (or flags, for precision)
   is shown as `n<30` instead.
-- **Comparisons.** Consecutive versions of one model, and each merged system against Harper
-  alone, are compared on the same resamples (a paired bootstrap). The comparison covers
-  the headline metrics, plus recall per family (or, on generated pairs, pairs right per
-  paradigm).
+- **Comparisons.** These pairs are compared on the same resamples (a paired bootstrap):
+  - consecutive versions in registry order: model to model, module to module, merged to
+    merged;
+  - each version against what ships: models and modules against the shipping model,
+    merged systems against the shipping merged system;
+  - each merged system against Harper alone.
+
+  Each comparison covers the headline metrics, plus recall per family (or, on generated
+  pairs, pairs right per paradigm). RESULTS.md lists every headline comparison and the
+  breakdowns that are real; `report/index.html` lists them all.
+
 - **Real or noise.** A difference counts as **real** only when two things hold:
   - its 95% interval excludes zero;
   - its p-value, after a Holm correction over every comparison in that language, is

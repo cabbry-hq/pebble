@@ -1,0 +1,22 @@
+[project]
+name = "pebble-bench"
+version = "1.0.0"
+description = "Builds Pebble's grammar benchmark data (ERRANT, spaCy) and classifies flags; evaluation only"
+requires-python = ">=3.12,<3.13"
+dependencies = ["errant==3.0.2", "spacy==3.8.16", "en-core-web-sm==3.8.0", "es-core-news-sm==3.8.0", "pyarrow>=21"]
+
+[tool.uv]
+# Every package at least two weeks older than the first build of this project.
+exclude-newer = "2026-10-24"
+package = true
+
+[tool.uv.sources]
+en-core-web-sm = { url = "https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl" }
+es-core-news-sm = { url = "https://github.com/explosion/spacy-models/releases/download/es_core_news_sm-3.8.0/es_core_news_sm-3.8.0-py3-none-any.whl" }
+
+[build-system]
+requires = ["hatchling==1.27.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["pebble_bench"]

@@ -25,3 +25,7 @@ web-ext.config.ts
 *.njsproj
 *.sln
 *.sw?
+
+# The benchmark's Python environment (bench/py)
+bench/py/.venv
+__pycache__/

@@ -20,7 +20,11 @@
     "postinstall": "wxt prepare",
     "test": "vitest run",
     "e2e": "node e2e/run.mjs",
-    "words": "node scripts/build-words.mjs"
+    "words": "node scripts/build-words.mjs",
+    "bench": "node --experimental-transform-types --no-warnings --import ./bench/node/register.mjs bench/run/cli.ts",
+    "bench:mine": "uv run --project bench/py --no-sync python -I -m pebble_bench.wiki.mine",
+    "bench:data": "uv sync --project bench/py --frozen && uv run --project bench/py --no-sync python -I -m pebble_bench.fetch && uv run --project bench/py --no-sync python -I -m pebble_bench.build",
+    "bench:test": "uv run --project bench/py --no-sync python -I -m unittest discover -s bench/py/tests"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

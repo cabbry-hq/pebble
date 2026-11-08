@@ -1,0 +1,220 @@
+{
+ "version": 1,
+ "dropped": {
+  "blimp-en-det": {},
+  "blimp-en-sva": {},
+  "cows-es": {
+   "essay: over the sample size": 2504,
+   "sentence: not aligned one-to-one": 271,
+   "sentence: rewritten (word overlap under 0.5)": 161,
+   "in training data (same sentence in spa_sentences.tsv.bz2)": 48,
+   "in training data (same sentence in pg12848.txt)": 7,
+   "edits don't rebuild the correction": 6,
+   "in training data (same sentence in 1df4e192dad6feaf.json)": 2,
+   "in training data (same sentence in pg25640.txt)": 2,
+   "essay: text can't be repaired": 1,
+   "in training data (same sentence in 14c7fb7996e37172.json)": 1,
+   "in training data (same sentence in 163dc48da42c9a94.json)": 1,
+   "in training data (same sentence in 3133c71e9c6bd90d.json)": 1,
+   "in training data (same sentence in b3298eeac14f4d86.json)": 1,
+   "in training data (same sentence in pg13507.txt)": 1,
+   "in training data (same sentence in pg17013.txt)": 1,
+   "in training data (same sentence in pg61851.txt)": 1,
+   "in training data (same sentence in pg69552.txt)": 1,
+   "second correction: text can't be repaired": 1,
+   "second reference dropped: its edits don't rebuild it": 1
+  },
+  "multiblimp-es": {
+   "same pair listed twice": 184,
+   "swapped word not found once-for-once in the original text": 6,
+   "in training data (13 words in common with 0092.json)": 1,
+   "in training data (13 words in common with 162634076-175975117-49.json)": 1,
+   "in training data (same sentence in 0466.json)": 1,
+   "in training data (same sentence in 0e2b75c109cb723f.json)": 1
+  },
+  "wiki-en-fix": {
+   "edits don't rebuild the correction": 2,
+   "in training data (13 words in common with 01675.json)": 2,
+   "in training data (13 words in common with 1329266457-1384262316-42.json)": 1,
+   "in training data (13 words in common with 1358348864-1384314819-47.json)": 1,
+   "in training data (13 words in common with wiki-00007.parquet)": 1,
+   "in training data (same sentence in wiki-00007.parquet)": 1
+  },
+  "wiki-en-small": {
+   "small: no grammar family": 317,
+   "edits don't rebuild the correction": 1,
+   "in training data (13 words in common with 0167.json)": 1,
+   "in training data (13 words in common with 1324448549-1384322956-49.json)": 1,
+   "in training data (13 words in common with 1345863432-1384255132-48.json)": 1,
+   "in training data (13 words in common with 1356238885-1384258025-49.json)": 1,
+   "in training data (same sentence in wiki-00007.parquet)": 1
+  },
+  "wiki-es-fix": {
+   "edits don't rebuild the correction": 2,
+   "in training data (13 words in common with 166381610-176100379-47.json)": 2,
+   "article trained on since mining, or edit used by realfix": 1,
+   "in training data (13 words in common with 0104.json)": 1,
+   "in training data (13 words in common with 132076694-175807269-48.json)": 1,
+   "in training data (13 words in common with 137202017-175836029-48.json)": 1,
+   "in training data (13 words in common with 156276516-176025933-49.json)": 1,
+   "in training data (13 words in common with 159714119-175744447-46.json)": 1,
+   "in training data (same sentence in 132076694-175807269-48.json)": 1,
+   "in training data (same sentence in 168071597-175845115-50.json)": 1
+  },
+  "wiki-es-small": {
+   "small: no grammar family": 229,
+   "in training data (13 words in common with 119605097-176171923-48.json)": 2,
+   "in training data (13 words in common with 163040892-176001869-48.json)": 2,
+   "in training data (13 words in common with 0162.json)": 1,
+   "in training data (13 words in common with 174434570-176041331-50.json)": 1,
+   "in training data (13 words in common with 175594517-175732396-14.json)": 1,
+   "in training data (same sentence in 158907860-175817724-50.json)": 1
+  }
+ },
+ "contamination": {
+  "blimp-en-det": {
+   "checked on": "2026-11-09",
+   "roots": [
+    "~/.cache/pebble-ml",
+    "~/.cache/pebble-ml-es",
+    "~/.cache/pebble-ml-gec",
+    "~/.t3/worktrees/dyslexia/t3-160d45bb/ml",
+    "~/.t3/worktrees/dyslexia/t3-841a46f9/ml",
+    "~/.t3/worktrees/dyslexia/t3-8a7fc060/ml",
+    "~/.t3/worktrees/dyslexia/t3-df85a940/ml",
+    "~/.t3/worktrees/dyslexia/t3-e1a8b12c/ml"
+   ],
+   "training files": 11615,
+   "training chars": 2838693015,
+   "sentences checked": 4000,
+   "sentences seen": 0,
+   "items dropped": 0
+  },
+  "blimp-en-sva": {
+   "checked on": "2026-11-09",
+   "roots": [
+    "~/.cache/pebble-ml",
+    "~/.cache/pebble-ml-es",
+    "~/.cache/pebble-ml-gec",
+    "~/.t3/worktrees/dyslexia/t3-160d45bb/ml",
+    "~/.t3/worktrees/dyslexia/t3-841a46f9/ml",
+    "~/.t3/worktrees/dyslexia/t3-8a7fc060/ml",
+    "~/.t3/worktrees/dyslexia/t3-df85a940/ml",
+    "~/.t3/worktrees/dyslexia/t3-e1a8b12c/ml"
+   ],
+   "training files": 11615,
+   "training chars": 2838693015,
+   "sentences checked": 2999,
+   "sentences seen": 0,
+   "items dropped": 0
+  },
+  "cows-es": {
+   "checked on": "2026-11-09",
+   "roots": [
+    "~/.cache/pebble-ml",
+    "~/.cache/pebble-ml-es",
+    "~/.cache/pebble-ml-gec",
+    "~/.t3/worktrees/dyslexia/t3-160d45bb/ml",
+    "~/.t3/worktrees/dyslexia/t3-841a46f9/ml",
+    "~/.t3/worktrees/dyslexia/t3-8a7fc060/ml",
+    "~/.t3/worktrees/dyslexia/t3-df85a940/ml",
+    "~/.t3/worktrees/dyslexia/t3-e1a8b12c/ml"
+   ],
+   "training files": 11615,
+   "training chars": 2838693015,
+   "sentences checked": 9989,
+   "sentences seen": 80,
+   "items dropped": 67
+  },
+  "multiblimp-es": {
+   "checked on": "2026-11-09",
+   "roots": [
+    "~/.cache/pebble-ml",
+    "~/.cache/pebble-ml-es",
+    "~/.cache/pebble-ml-gec",
+    "~/.t3/worktrees/dyslexia/t3-160d45bb/ml",
+    "~/.t3/worktrees/dyslexia/t3-841a46f9/ml",
+    "~/.t3/worktrees/dyslexia/t3-8a7fc060/ml",
+    "~/.t3/worktrees/dyslexia/t3-df85a940/ml",
+    "~/.t3/worktrees/dyslexia/t3-e1a8b12c/ml"
+   ],
+   "training files": 11615,
+   "training chars": 2838693015,
+   "sentences checked": 3887,
+   "sentences seen": 6,
+   "items dropped": 4
+  },
+  "wiki-en-fix": {
+   "checked on": "2026-11-09",
+   "roots": [
+    "~/.cache/pebble-ml",
+    "~/.cache/pebble-ml-es",
+    "~/.cache/pebble-ml-gec",
+    "~/.t3/worktrees/dyslexia/t3-160d45bb/ml",
+    "~/.t3/worktrees/dyslexia/t3-841a46f9/ml",
+    "~/.t3/worktrees/dyslexia/t3-8a7fc060/ml",
+    "~/.t3/worktrees/dyslexia/t3-df85a940/ml",
+    "~/.t3/worktrees/dyslexia/t3-e1a8b12c/ml"
+   ],
+   "training files": 11615,
+   "training chars": 2838693015,
+   "sentences checked": 3165,
+   "sentences seen": 8,
+   "items dropped": 6
+  },
+  "wiki-en-small": {
+   "checked on": "2026-11-09",
+   "roots": [
+    "~/.cache/pebble-ml",
+    "~/.cache/pebble-ml-es",
+    "~/.cache/pebble-ml-gec",
+    "~/.t3/worktrees/dyslexia/t3-160d45bb/ml",
+    "~/.t3/worktrees/dyslexia/t3-841a46f9/ml",
+    "~/.t3/worktrees/dyslexia/t3-8a7fc060/ml",
+    "~/.t3/worktrees/dyslexia/t3-df85a940/ml",
+    "~/.t3/worktrees/dyslexia/t3-e1a8b12c/ml"
+   ],
+   "training files": 11615,
+   "training chars": 2838693015,
+   "sentences checked": 794,
+   "sentences seen": 6,
+   "items dropped": 5
+  },
+  "wiki-es-fix": {
+   "checked on": "2026-11-09",
+   "roots": [
+    "~/.cache/pebble-ml",
+    "~/.cache/pebble-ml-es",
+    "~/.cache/pebble-ml-gec",
+    "~/.t3/worktrees/dyslexia/t3-160d45bb/ml",
+    "~/.t3/worktrees/dyslexia/t3-841a46f9/ml",
+    "~/.t3/worktrees/dyslexia/t3-8a7fc060/ml",
+    "~/.t3/worktrees/dyslexia/t3-df85a940/ml",
+    "~/.t3/worktrees/dyslexia/t3-e1a8b12c/ml"
+   ],
+   "training files": 11615,
+   "training chars": 2838693015,
+   "sentences checked": 2366,
+   "sentences seen": 15,
+   "items dropped": 9
+  },
+  "wiki-es-small": {
+   "checked on": "2026-11-09",
+   "roots": [
+    "~/.cache/pebble-ml",
+    "~/.cache/pebble-ml-es",
+    "~/.cache/pebble-ml-gec",
+    "~/.t3/worktrees/dyslexia/t3-160d45bb/ml",
+    "~/.t3/worktrees/dyslexia/t3-841a46f9/ml",
+    "~/.t3/worktrees/dyslexia/t3-8a7fc060/ml",
+    "~/.t3/worktrees/dyslexia/t3-df85a940/ml",
+    "~/.t3/worktrees/dyslexia/t3-e1a8b12c/ml"
+   ],
+   "training files": 11615,
+   "training chars": 2838693015,
+   "sentences checked": 372,
+   "sentences seen": 15,
+   "items dropped": 8
+  }
+ }
+}

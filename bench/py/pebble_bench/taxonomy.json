@@ -1,0 +1,74 @@
+{
+  "_note": "Frozen with benchmark version 1. confusion_sets define the CONF family: the union of the registered models' sets (pre-v1, electra-v1, electra-v2; es pre-v1, es-v1, es-v1-l6) when it was built. grammar_families are the families the small (recent-changes) sets keep and the 'grammar' recall pools: everything but spelling, case, punctuation and content-word swaps.",
+  "en": {
+    "confusion_sets": [
+      ["their", "there", "they're"],
+      ["it's", "its"],
+      ["you're", "your"],
+      ["than", "then"],
+      ["to", "too"],
+      ["who's", "whose"],
+      ["we're", "were", "where"],
+      ["loose", "lose"],
+      ["affect", "effect"],
+      ["affects", "effects"],
+      ["weather", "whether"],
+      ["accept", "except"],
+      ["quiet", "quite"],
+      ["advice", "advise"],
+      ["passed", "past"]
+    ],
+    "grammar_families": [
+      "CONF",
+      "SVA",
+      "VERB:FORM",
+      "VERB:TENSE",
+      "VERB:INFL",
+      "MORPH",
+      "DET",
+      "PREP",
+      "PRON",
+      "PART",
+      "NOUN:NUM",
+      "NOUN:POSS",
+      "NOUN:INFL",
+      "ADJ:FORM",
+      "CONTR",
+      "WO",
+      "CONJ"
+    ]
+  },
+  "es": {
+    "confusion_sets": [
+      ["tu", "tú"],
+      ["el", "él"],
+      ["si", "sí"],
+      ["mi", "mí"],
+      ["mas", "más"],
+      ["de", "dé"],
+      ["se", "sé"],
+      ["te", "té"],
+      ["aun", "aún"],
+      ["por que", "por qué", "porque", "porqué"],
+      ["a ver", "haber"],
+      ["ahí", "ay", "hay"],
+      ["echo", "hecho"],
+      ["baya", "valla", "vaya"],
+      ["halla", "haya"]
+    ],
+    "grammar_families": [
+      "CONF",
+      "SVA",
+      "ACC",
+      "ACC:VERB",
+      "GN",
+      "MORPH",
+      "VERB:FORM",
+      "DET",
+      "PREP",
+      "PRON",
+      "WO",
+      "CONJ"
+    ]
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "en-pre-v1": {
+    "checksum": "659d8ece04e5a7352f5a88d807ff4613d7620665dd46c8a7007b9f80dfbbc59e",
+    "date": "2026-11-07T18:02"
+  },
+  "en-electra-v1": {
+    "checksum": "17f683ad3e31b10b70926ffff522e03695f7c8ff9559789b9c7e91b15b5f7fa2",
+    "date": "2026-11-07T18:21"
+  },
+  "en-electra-v2": {
+    "checksum": "19f55ffb606ed868335ed2549a4b7f8290c23339966062042002af4c8ef49288",
+    "date": "2026-11-07T18:42"
+  },
+  "es-pre-v1": {
+    "checksum": "046baaf276d040a56855f898536244cf09552d01a3ad5960ce65bbec9b77e276",
+    "date": "2026-11-07T19:45"
+  },
+  "es-v1": {
+    "checksum": "f916a4f11f5a52ef7306d7b2a3edd54217399145df3206dbb3d3ca0b8a4c7c4d",
+    "date": "2026-11-07T20:00"
+  },
+  "es-v1-l6": {
+    "checksum": "c0a7b8dd9b8af25d2c5e6fffdf570fab66551c3cdee69c23b232fe773aa201a0",
+    "date": "2026-11-07T20:05"
+  },
+  "en-electra-v3": {
+    "checksum": "2f494563cdfe2125474767f339f97a8a18412a3ef494094cf402d32956862870",
+    "date": "2026-11-08T13:46"
+  },
+  "en-gec": {
+    "checksum": "f9639d4e6de4e8e26a009d7cf2a734389fce32cac1e468c3db0fccf54f568b1e",
+    "date": "2026-11-07T23:52"
+  },
+  "en-gec-strict": {
+    "checksum": "c52cc315f3ddd338dc89654f8ce77c3e9dc4c3a995607f7ece599777b73d1069",
+    "date": "2026-11-07T23:52"
+  },
+  "es-v2": {
+    "checksum": "0e394d5049166a64b887ab6f7ec4245898d0318933511671226b2c0369216af6",
+    "date": "2026-11-08T18:25"
+  }
+}

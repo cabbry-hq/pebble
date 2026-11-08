@@ -292,5 +292,9 @@ fetches pages in bursts of 10, waits out the refusals that follow, and after mos
 gives up on one page. In the minute of the overlap it fetched 7 pages instead of 10, the
 only short burst in its first 45 minutes, then gave up on one page as usual. So the two
 requests delayed it by three pages, about 20 seconds, and cost it at most one page. The
-miners were stopped, the job was added to the list, and any process with a Wikimedia
-address in its arguments now counts as a fetcher too.
+miners were stopped, the job was added to the list, and any program called with a
+Wikimedia address as an argument (curl and the like) now counts as a fetcher too. Only a
+whole argument counts: a teacher call whose prompt quotes an address is not a fetcher.
+The talk-page job has since changed its pacing to one request every 6 seconds, and it now
+waits as long as the server's `Retry-After` asks, never less than a minute; it then
+finished with every page fetched.

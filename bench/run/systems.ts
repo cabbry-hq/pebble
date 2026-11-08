@@ -18,7 +18,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { BENCH, CACHE, ROOT } from "./paths";
 import { closure, packageVersions, runtime } from "./sources";
 import type { Lang, System, SystemSpec } from "./types";
@@ -57,14 +57,17 @@ function filesUnder(dir: string): string[] {
     .flatMap((e) => (e.isDirectory() ? filesUnder(join(dir, e.name)) : [join(dir, e.name)]));
 }
 
+const SRC = join(ROOT, "src/");
+
 /**
  * A module system's checksum: its own code (the module and every file it imports from
  * outside the extension's src/, which the code checksum covers) and every file in its
- * folder, byte for byte.
+ * folder, byte for byte. Files are named by their path from the module, so a module checks
+ * the same wherever it is kept.
  */
 export function moduleChecksum(module: string, folder?: string): string {
-  const own = closure([module]).files.filter((f) => !f.startsWith(join(ROOT, "src/")));
-  const parts = own.map((f) => `${f === module ? "module" : f}:${sha256(readFileSync(f))}`);
+  const own = closure([module]).files.filter((f) => !f.startsWith(SRC));
+  const parts = own.map((f) => `${f === module ? "module" : relative(dirname(module), f)}:${sha256(readFileSync(f))}`);
   if (folder) for (const f of filesUnder(folder)) parts.push(`${f.slice(folder.length)}:${sha256(readFileSync(f))}`);
   return sha256(parts.join("\n"));
 }
@@ -73,13 +76,18 @@ const packageVersion = (name: string) =>
   (JSON.parse(readFileSync(join(ROOT, "node_modules", name, "package.json"), "utf8")) as { version: string }).version;
 
 /**
- * What decides every system's output besides its model (`sources.ts`): the code the
- * worker, the merge and the registered modules load, the packages, and the runtime.
+ * What decides every system's output besides its own version (`sources.ts`): the code the
+ * worker and the merge load, the extension's code the registered modules load (their own
+ * code is in their checksum), the packages all of them load, and the runtime.
  */
 export function codeChecksum(modules: string[] = []): string {
   const entries = ["run/worker.ts", "run/merge.ts", "node/register.mjs", "node/loader.mjs", "node/shim.ts"];
-  const { files, packages } = closure([...entries.map((f) => join(BENCH, f)), ...modules]);
-  const parts = files.map((f) => `${f.startsWith(ROOT) ? f.slice(ROOT.length) : f}:${sha256(readFileSync(f))}`);
+  const runner = closure(entries.map((f) => join(BENCH, f)));
+  const used = closure(modules);
+  const files = [...new Set([...runner.files, ...used.files.filter((f) => f.startsWith(SRC))])].sort();
+  const packages = { ...runner.packages };
+  for (const [name, dirs] of Object.entries(used.packages)) packages[name] = [...(packages[name] ?? []), ...dirs];
+  const parts = files.map((f) => `${f.slice(ROOT.length)}:${sha256(readFileSync(f))}`);
   return sha256([...parts, ...packageVersions(packages), ...runtime()].join("\n"));
 }
 

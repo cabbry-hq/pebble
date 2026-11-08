@@ -5,7 +5,9 @@
  *   `bench/node/loader.mjs` resolves them ("@/…" is src/, "#imports" is the shim, a
  *   relative import may leave out ".ts" or "/index.ts"). Type-only imports are skipped:
  *   they never run;
- * - every package those files import, with the packages it depends on, by version;
+ * - every package those files import, as Node finds it from the importing file (a module
+ *   kept in another checkout loads that checkout's packages), with the packages it depends
+ *   on, by version;
  * - the Node runtime, with its ICU and Unicode data: `Intl.Segmenter` decides the sentences
  *   a model reads, and Unicode classes decide what counts as a letter.
  */
@@ -25,10 +27,17 @@ function local(spec: string, from: string): string | undefined {
   return [base, `${base}.ts`, join(base, "index.ts")].find((p) => existsSync(p) && statSync(p).isFile());
 }
 
-/** Local files reachable from `entries` and the packages they import, both sorted. */
-export function closure(entries: string[]): { files: string[]; packages: string[] } {
+export interface Closure {
+  /** Local files, sorted. */
+  files: string[];
+  /** Each package imported, by name, with the folders of the files importing it. */
+  packages: Record<string, string[]>;
+}
+
+/** The local files reachable from `entries`, and the packages they import. */
+export function closure(entries: string[]): Closure {
   const files = new Set<string>();
-  const packages = new Set<string>();
+  const packages = new Map<string, Set<string>>();
   const visit = (file: string) => {
     if (files.has(file)) return;
     files.add(file);
@@ -42,21 +51,22 @@ export function closure(entries: string[]): { files: string[]; packages: string[
       if (found) visit(found);
       else if (/^(\.|@\/|#)/.test(spec))
         throw new Error(`${file}: can't resolve "${spec}", so no checksum could cover it`);
-      else if (!spec.startsWith("node:"))
-        packages.add(
-          spec
-            .split("/")
-            .slice(0, spec.startsWith("@") ? 2 : 1)
-            .join("/"),
-        );
+      else if (!spec.startsWith("node:")) {
+        const name = spec
+          .split("/")
+          .slice(0, spec.startsWith("@") ? 2 : 1)
+          .join("/");
+        packages.set(name, (packages.get(name) ?? new Set<string>()).add(dirname(file)));
+      }
     }
   };
   for (const entry of entries) visit(entry);
-  return { files: [...files].sort(), packages: [...packages].sort() };
+  const named = [...packages].sort(([a], [b]) => (a < b ? -1 : 1));
+  return { files: [...files].sort(), packages: Object.fromEntries(named.map(([n, dirs]) => [n, [...dirs].sort()])) };
 }
 
-/** `name@version` of each package and of every package it depends on, as installed. */
-export function packageVersions(names: string[]): string[] {
+/** `name@version` of each package as Node finds it from its importers, and of every package it depends on. */
+export function packageVersions(packages: Record<string, string[]>): string[] {
   const seen = new Map<string, string>();
   const find = (name: string, from: string): string | undefined => {
     for (let dir = from; ; dir = dirname(dir)) {
@@ -65,18 +75,25 @@ export function packageVersions(names: string[]): string[] {
       if (dirname(dir) === dir) return undefined;
     }
   };
-  const visit = (name: string, from: string) => {
-    const dir = find(name, from);
-    if (!dir || seen.has(dir)) return;
+  const visit = (dir: string) => {
+    if (seen.has(dir)) return;
     const pkg = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as {
       name: string;
       version: string;
       dependencies?: Record<string, string>;
     };
     seen.set(dir, `${pkg.name}@${pkg.version}`);
-    for (const dep of Object.keys(pkg.dependencies ?? {})) visit(dep, dir);
+    for (const dep of Object.keys(pkg.dependencies ?? {})) {
+      const found = find(dep, dir);
+      if (found) visit(found); // pnpm installs every dependency: one missing is never loaded
+    }
   };
-  for (const name of names) visit(name, ROOT);
+  for (const [name, importers] of Object.entries(packages))
+    for (const from of importers) {
+      const dir = find(name, from);
+      if (!dir) throw new Error(`${from} imports ${name}, which isn't installed where Node would look`);
+      visit(dir);
+    }
   return [...new Set(seen.values())].sort();
 }
 

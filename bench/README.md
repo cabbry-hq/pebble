@@ -215,9 +215,11 @@ The benchmark guards its own comparability:
   checked against the build of the set it is scored on.
 - **Run cache.** A run is cached under the version's checksum, the set's and the shipping
   code's. The last covers every file the worker and the merge load (followed import by
-  import; type-only imports never run), every package they load with its dependencies,
-  and the Node, ICU and Unicode versions, which decide where sentences split. Any change
-  there re-runs every system, so no comparison spans two builds of the code.
+  import; type-only imports never run), the extension code a module system loads, every
+  package any of them loads (as Node finds it from the importing file) with its
+  dependencies, and the Node, ICU and Unicode versions, which decide where sentences
+  split. Any change there re-runs every system, so no comparison spans two builds of the
+  code. An import that can't be resolved stops the run instead of going unchecked.
 - **Version bumps.** The scoring checksum covers the scoring code, `taxonomy.json` and each
   set's checksum and role. If it changes, results are refused under the same
   `BENCH_VERSION` (in `bench/py/pebble_bench/paths.py`). Bump it, rebuild, and every

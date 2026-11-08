@@ -2,8 +2,10 @@
 
 Ported from Pebble's ml jobs (``realfix.py``, ``realfix_en.py``, ``corpora.py``) so the
 benchmark extracts real edits the same way the earlier real-correction sets did, with
-two changes: sentences keep their exact characters (the checkers see the text as written,
-not normalised), and each sentence keeps its paragraph as context with its offsets.
+three changes: sentences keep their exact characters (the checkers see the text as
+written, not normalised); each sentence keeps its paragraph as context with its offsets;
+and a template that renders words leaves a mark (``HOLE``) instead of nothing, so no
+scored sentence is missing words its writer wrote.
 """
 
 import difflib
@@ -37,6 +39,36 @@ OLD_SPELLING_ES = re.compile(
 )
 _INLINE_TAGS = re.compile(r"</?(?:small|big|sup|sub|span|nowiki|abbr|i|b|u|s|em|strong)\b[^>]*>", re.I)
 
+# Templates that render a footnote mark, a citation or a maintenance tag, never words of
+# the sentence: they go wherever they are.
+SILENT = {
+    "sfn", "sfnp", "sfnm", "sfnmp", "efn", "efn-ua", "efn-lr", "efn-lg", "efn-la", "notetag", "refn", "r", "rp",
+    "ref label", "note label", "harv", "harvp",
+    "citation needed", "cn", "fact", "clarify", "clarification needed", "when", "who", "which", "whom", "by whom",
+    "according to whom", "dubious", "disputed inline", "vague", "failed verification", "verification needed",
+    "page needed", "pages needed", "better source needed", "better source", "self-published inline",
+    "unreliable source?", "primary source inline", "third-party inline", "dead link", "full citation needed",
+    "original research inline", "specify", "definition needed", "year needed",
+    "cita requerida", "cr", "citarequerida", "demostrar",
+}
+# Any other template renders words ({{convert|5|km}}, {{lang|fr|…}}, {{siglo|XVI}}). Inside
+# a sentence it leaves this mark, which no sentence passes with and which ends the context,
+# so no checker reads a hole the writer never left. Between two sentences it just goes.
+HOLE = "<template>"
+_ENDS_SENTENCE = re.compile(r"[.!?][\"'”’»)\]]*\s*$")
+_STARTS_SENTENCE = re.compile(r"\s*$|\s+[\"'«¿¡A-ZÁÉÍÓÚÑ]|\s*\{\{")  # where BOUNDARY would cut
+_TRAILING_TEMPLATES = re.compile(r"(?:\{\{[^{}]*\}\}\s*)+$")
+
+
+def _template(m: re.Match) -> str:
+    """What an innermost ``{{…}}`` leaves in the plain text."""
+    if m.group()[2:-2].split("|", 1)[0].strip().replace("_", " ").lower() in SILENT:
+        return ""
+    before = _TRAILING_TEMPLATES.sub("", m.string[: m.start()])  # its neighbours go in the same pass
+    if _ENDS_SENTENCE.search(before) and _STARTS_SENTENCE.match(m.string, m.end()):
+        return ""
+    return HOLE
+
 
 def inside_markup(text: str, p: int) -> bool:
     """Whether position ``p`` of a wikitext line is inside a link, template, comment or ref."""
@@ -57,7 +89,7 @@ def plain(wikitext: str) -> str | None:
     s = re.sub(r"<ref[^>/]*/>", "", s, flags=re.I)
     s = re.sub(r"<ref[^>]*>.*?</ref>", "", s, flags=re.I | re.S)
     for _ in range(5):
-        s = re.sub(r"\{\{[^{}]*\}\}", "", s)
+        s = re.sub(r"\{\{[^{}]*\}\}", _template, s)
     if re.search(r"\[\[(?:File|Image|Archivo|Imagen|Category|Categoría|Anexo):", s, re.I):
         return None
     s = re.sub(r"\[\[[^|\]]*\|([^\]]*)\]\]", r"\1", s)

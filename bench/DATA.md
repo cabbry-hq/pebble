@@ -85,6 +85,13 @@ fluent writing exists for either language (see the table of left-out sources).
 3. **Extraction** (`extract.py`, `text.py`, ported from the ml jobs' `realfix` code):
    - Both revisions' wikitext becomes plain text, and each changed paragraph is compared
      sentence by sentence.
+   - Footnotes, citations and maintenance tags (`{{sfn}}`, `{{citation needed}}`) are
+     removed. Other templates render words (`{{convert|5|km}}`, `{{siglo|XVI}}`), so
+     removing one inside a sentence would leave a hole the writer never left. Such a
+     sentence is dropped, and the context stops before it. Between two sentences a
+     template is removed; rarely it held words that began the next sentence. On the
+     revisions the earlier real-correction sets read, this drops 4.0% of the English
+     sentences that pass the sentence test and 2.5% of the Spanish.
    - A pair becomes a row when both sentences pass the training jobs' sentence test and
      the change is one to three words.
    - Rows with numbers, names, case-only or regional respellings are dropped.

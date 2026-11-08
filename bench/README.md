@@ -243,6 +243,10 @@ The benchmark guards its own comparability:
     the name it stood for). No checker could find those, so they pull recall `R` down
     for every system alike. Most land in `OTHER` or plain `VERB`, which `R_grammar`
     leaves out; read `R_grammar` for what a checker catches of grammar.
+  - The `small` sets take edits of at most three bytes whatever their summary says. An
+    edit that brought a mistake in and was never reverted counts there as a fix, which
+    costs a checker that is right some recall and adds false alarms. Reverted edits are
+    dropped.
 - **Learner Spanish isn't fluent Spanish.** COWS-L2H's writers are university learners
   and heritage speakers. Their instructors also fix style, and their mistakes differ from
   a fluent writer's slips (llego for llegó).

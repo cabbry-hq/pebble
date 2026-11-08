@@ -277,3 +277,13 @@ failed request, so its corpus most likely holds about 140 fewer articles of roug
 
 The miners were stopped at once. Since then the benchmark waits whenever any Pebble job
 reads Wikipedia, and backs off for five minutes on any refusal.
+
+At 09:45 the same day the miners made one request each while the Spanish training job's
+talk-page fetch (`pebble_ml.es.talk`) was running. It wasn't on their list of jobs to wait
+for, and both requests were refused. That job was already reaching the limit on its own: it
+fetches pages in bursts of 10, waits out the refusals that follow, and after most bursts
+gives up on one page. In the minute of the overlap it fetched 7 pages instead of 10, the
+only short burst in its first 45 minutes, then gave up on one page as usual. So the two
+requests delayed it by three pages, about 20 seconds, and cost it at most one page. The
+miners were stopped, the job was added to the list, and any process with a Wikimedia
+address in its arguments now counts as a fetcher too.

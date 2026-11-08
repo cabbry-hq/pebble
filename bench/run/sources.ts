@@ -40,7 +40,9 @@ export function closure(entries: string[]): { files: string[]; packages: string[
     for (const spec of specs) {
       const found = local(spec, file);
       if (found) visit(found);
-      else if (!/^(\.|@\/|node:|#)/.test(spec))
+      else if (/^(\.|@\/|#)/.test(spec))
+        throw new Error(`${file}: can't resolve "${spec}", so no checksum could cover it`);
+      else if (!spec.startsWith("node:"))
         packages.add(
           spec
             .split("/")

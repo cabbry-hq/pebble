@@ -5,10 +5,13 @@ groups, not sentences: B resamples of the groups with replacement, the metric co
 each, and the 2.5th and 97.5th percentiles as the 95% interval.
 
 Two systems are compared on the same resamples (a paired bootstrap). The p-value comes
-from the bootstrap standard error of the difference (z = difference / SE), not from
-counting resamples, which can't resolve p below 1/B and so could never survive a Holm
-correction over a few hundred comparisons. A difference is real when its 95% interval
-excludes zero and its Holm-adjusted p is under 0.05. Holm runs over every comparison of
+from the bootstrap standard error of the difference, not from counting resamples, which
+can't resolve p below 1/B and so could never survive a Holm correction over a few hundred
+comparisons. With few groups behind a metric (G of them hold its denominator) the
+bootstrap understates the error and a normal test calls too much real, so the SE is
+widened by sqrt(G / (G - 1)) and the p-value read from Student's t with G - 1 degrees of
+freedom, the usual small-sample correction for clustered data. A difference is real when
+its 95% interval excludes zero and its Holm-adjusted p is under 0.05. Holm runs over every comparison of
 one language, in two tiers corrected separately: the headline metrics, and the
 breakdowns by family or paradigm.
 """
@@ -51,7 +54,6 @@ RATIOS = {
 # Per-family metrics (``R:DET``) read the reference edits' family; per-label ones (``PAIR:x``)
 # a generated pair's paradigm.
 BY_LABEL = {"S": "hit", "PAIR": "pair"}
-DENOMS = {k: v[1] for k, v in RATIOS.items()} | {"F05": "flags"}
 
 
 class Table:
@@ -103,13 +105,53 @@ def values(s: dict[str, np.ndarray], name: str) -> np.ndarray:
     raise KeyError(name)
 
 
-def support(t: Table, name: str) -> float:
-    if name in DENOMS:
-        return t.total(DENOMS[name])
+def _denominators(name: str) -> tuple[str, ...]:
+    """The counts a metric divides by; the first is its support."""
+    if name == "F05":
+        return ("flags", "refs")
+    if name in RATIOS:
+        return (RATIOS[name][1],)
     fam_metric, fam = name.split(":", 1)
     if fam_metric in BY_LABEL:
-        return t.total(f"items:{fam}")
-    return t.total(f"{'flags' if fam_metric == 'P' else 'refs'}:{fam}")
+        return (f"items:{fam}",)
+    return (f"{'flags' if fam_metric == 'P' else 'refs'}:{fam}",)
+
+
+def support(t: Table, name: str) -> float:
+    return t.total(_denominators(name)[0])
+
+
+def clusters(t: Table, name: str) -> np.ndarray:
+    """Which groups hold any of the metric's denominators: the clusters behind its value."""
+    cols = [t.col[k] for k in _denominators(name) if k in t.col]
+    return t.m[:, cols].sum(axis=1) > 0 if cols else np.zeros(len(t.groups), dtype=bool)
+
+
+def _betacf(a: float, b: float, x: float) -> float:
+    """Continued fraction of the incomplete beta function (Numerical Recipes 6.4, Lentz)."""
+    clamp = lambda v: v if abs(v) > 1e-300 else 1e-300  # noqa: E731
+    c, d = 1.0, 1 / clamp(1 - (a + b) * x / (a + 1))
+    h = d
+    for m in range(1, 300):
+        for aa in (m * (b - m) * x / ((a + 2 * m - 1) * (a + 2 * m)),
+                   -(a + m) * (a + b + m) * x / ((a + 2 * m) * (a + 2 * m + 1))):
+            d = 1 / clamp(1 + aa * d)
+            c = clamp(1 + aa / c)
+            h *= d * c
+        if abs(d * c - 1) < 1e-14:
+            break
+    return h
+
+
+def t_two_sided(t: float, df: float) -> float:
+    """Two-sided p-value of Student's t: the regularised incomplete beta I_x(df/2, 1/2)."""
+    a, b, x = df / 2, 0.5, df / (df + t * t)
+    if x >= 1:
+        return 1.0
+    front = math.exp(math.lgamma(a + b) - math.lgamma(a) - math.lgamma(b) + a * math.log(x) + b * math.log1p(-x))
+    if x < (a + 1) / (a + b + 2):
+        return min(1.0, front * _betacf(a, b, x) / a)
+    return min(1.0, 1 - front * _betacf(b, a, 1 - x) / b)
 
 
 def metric_names(t: Table) -> list[str]:
@@ -142,7 +184,8 @@ def compare(a: Table, b: Table, w: np.ndarray, name: str) -> dict | None:
     """Paired difference b - a on the same resamples (groups must match)."""
     if a.groups != b.groups:
         raise ValueError("paired comparison needs the same groups")
-    if min(support(a, name), support(b, name)) < MIN_N:
+    g = int((clusters(a, name) | clusters(b, name)).sum())
+    if min(support(a, name), support(b, name)) < MIN_N or g < 2:
         return None
     pa = {k: np.array([a.total(k)]) for k in a.keys}
     pb = {k: np.array([b.total(k)]) for k in b.keys}
@@ -152,9 +195,9 @@ def compare(a: Table, b: Table, w: np.ndarray, name: str) -> dict | None:
     if not len(bd):
         return None
     lo, hi = np.percentile(bd, [2.5, 97.5])
-    se = float(bd.std(ddof=1)) if len(bd) > 1 else 0.0
-    p = (1.0 if d == 0 else 0.0) if se == 0 else math.erfc(abs(d) / se / math.sqrt(2))
-    return {"diff": d, "lo": float(lo), "hi": float(hi), "p": float(p)}
+    se = float(bd.std(ddof=1)) * math.sqrt(g / (g - 1)) if len(bd) > 1 else 0.0
+    p = (1.0 if d == 0 else 0.0) if se == 0 else t_two_sided(abs(d) / se, g - 1)
+    return {"diff": d, "lo": float(lo), "hi": float(hi), "p": float(p), "groups": g}
 
 
 def holm(results: list[dict]) -> None:

@@ -181,6 +181,13 @@ not an estimate. Three things show how far below the truth it sits:
   The correction runs separately for the headline metrics and for the breakdowns. Nothing
   else counts as real.
 
+- **Few groups.** The p-value comes from the bootstrap's standard error. When only a
+  handful of essays or articles hold a metric's edits, that error comes out too small,
+  and a plain normal test called 8–9% of no-change comparisons real with 8–12 groups.
+  So the error is widened by √(G/(G−1)) and the p-value read from Student's t with G−1
+  degrees of freedom, where G counts the groups behind the metric. In simulation that
+  holds false alarms near 5% and loses about a point of power (`tests/test_metrics.py`).
+
 ## History and versions
 
 `bench/history.jsonl` is append-only and committed. It gets one line per system and set,

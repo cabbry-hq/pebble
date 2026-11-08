@@ -1,6 +1,8 @@
 """Build the benchmark's sets from the mined and downloaded sources.
 
-  uv run --no-sync python -I -m pebble_bench.build
+  uv run --no-sync python -I -m pebble_bench.build [wiki|cows|minimal ...]
+
+Named sources rebuild only their own sets; the other sets keep their last build.
 
 Every set comes from a module in ``sets/`` (Wikipedia, COWS-L2H, the minimal pairs), in
 the item shape ``items.py`` describes. Then, for all of them alike: items whose error or
@@ -40,6 +42,8 @@ def _listing(s: dict, kept: list[dict]) -> None:
 
 
 def build(only: list[str]) -> None:
+    if unknown := sorted(set(only) - SOURCES.keys()):  # a set id here would build nothing
+        raise SystemExit(f"no source called {', '.join(unknown)}: name sources ({', '.join(SOURCES)}), or none")
     found: list[dict] = []
     for name, make in SOURCES.items():
         if not only or name in only:

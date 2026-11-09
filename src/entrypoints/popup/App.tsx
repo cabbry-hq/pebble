@@ -1,6 +1,7 @@
 import { IconArrowRight, IconWorld } from "@tabler/icons-react";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { browser } from "#imports";
+import { DevProSwitch } from "@/components/dev-pro";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { ProBadge, UpgradeSheet } from "@/components/pro";
 import { Button } from "@/components/ui/button";
@@ -78,9 +79,12 @@ export default function App() {
             Pebble
             {pro && <ProBadge />}
           </h1>
-          <Button variant="link" size="sm" className="-mr-1 px-1" onClick={() => openSettings()}>
-            Settings
-          </Button>
+          <div className="flex items-center gap-2">
+            {import.meta.env.DEV && <DevProSwitch />}
+            <Button variant="link" size="sm" className="-mr-1 px-1" onClick={() => openSettings()}>
+              Settings
+            </Button>
+          </div>
         </header>
 
         {works ? (

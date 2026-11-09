@@ -2,6 +2,7 @@ import { contextAlive } from "@/lib/extension-context";
 import { fieldFor, focusedEditable } from "@/lib/field/field";
 import { analyze } from "./analyze";
 import { ALT_SETTLE_MS, cancelCharge, releaseCharge, startCharge } from "./charge";
+import { placeHost } from "./host";
 import { openComposer } from "./requests";
 import { hide, islandState, restingHighlight, setState, type IslandSession } from "./session";
 import { isPrintable, matchesChargeKey, onlyChargeKeyHeld } from "./text";
@@ -24,6 +25,7 @@ export function listenToPage(s: IslandSession): () => void {
     if (s.field && islandState(s).kind !== "hidden") hide(s);
     s.field = el ? fieldFor(el) : null;
     s.dismissed = null;
+    placeHost(s);
   };
   const onFocusOut = () => {
     // Wait for focus to land, then decide whether it left for good.
@@ -33,6 +35,7 @@ export function listenToPage(s: IslandSession): () => void {
       if (el && s.field?.el === el) return;
       if (islandState(s).kind !== "hidden") hide(s);
       s.field = el ? fieldFor(el) : null;
+      placeHost(s);
     }, 0);
   };
   let settleTimer: number | undefined;
@@ -191,6 +194,7 @@ export function listenToPage(s: IslandSession): () => void {
   // The page may already have focus in a field when we mount lazily.
   const el = focusedEditable();
   if (el) s.field = fieldFor(el);
+  placeHost(s);
   return () => {
     document.removeEventListener("focusin", onFocusIn, true);
     document.removeEventListener("focusout", onFocusOut, true);

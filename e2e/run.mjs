@@ -21,6 +21,7 @@ for (const group of [
   "drafts",
   "popup-tips",
   "marks",
+  "modal",
   "grammar-model",
 ]) {
   await import(`./steps/${group}.mjs`);

@@ -18,7 +18,10 @@ if (want("style")) {
   await wait(300);
   const chip = () =>
     page.evaluate(() =>
-      document.querySelector("pebble-island")?.shadowRoot?.querySelector("[data-style]")?.getAttribute("data-style"),
+      document
+        .querySelector("pebble-island")
+        ?.shadowRoot?.querySelector(".island [data-style]")
+        ?.getAttribute("data-style"),
     );
   const expectStyle = async (label, name) => {
     await wait(300);
@@ -106,7 +109,7 @@ if (want("stylemenu")) {
   const sr = "document.querySelector('pebble-island').shadowRoot";
   const chipBox = () =>
     page.evaluate(
-      `(() => { const r = ${sr}.querySelector('[data-style]').getBoundingClientRect(); return { h: Math.round(r.height), name: ${sr}.querySelector('[data-style]').dataset.style }; })()`,
+      `(() => { const r = ${sr}.querySelector('.island [data-style]').getBoundingClientRect(); return { h: Math.round(r.height), name: ${sr}.querySelector('.island [data-style]').dataset.style }; })()`,
     );
   await page.click("#ta");
   await page.fill("#ta", "hello there");
@@ -126,7 +129,7 @@ if (want("stylemenu")) {
   if (after.name !== "Professional") throw new Error("stylemenu: Tab should move to Professional");
   if (heights.some((h) => h !== before.h))
     throw new Error(`stylemenu: the chip changed height while switching (${before.h} → ${heights.join(",")})`);
-  await page.click("pebble-island >> [data-style]");
+  await page.click("pebble-island >> .island [data-style]");
   for (
     let t = 0;
     t < 2000 && (await page.evaluate(`${sr}.querySelectorAll('[role=menuitemradio]').length`)) !== 3;
@@ -168,7 +171,7 @@ if (want("stylemenu")) {
   log("Tab after the menu:", (await chipBox()).name);
   if ((await chipBox()).name !== "Default") throw new Error("stylemenu: Tab should wrap to Default");
   // Esc in the menu closes only the menu.
-  await page.click("pebble-island >> [data-style]");
+  await page.click("pebble-island >> .island [data-style]");
   for (
     let t = 0;
     t < 2000 && (await page.evaluate(`${sr}.querySelectorAll('[role=menuitemradio]').length`)) !== 3;
@@ -188,7 +191,7 @@ if (want("stylemenu")) {
   // Dark, for a look.
   await sw.evaluate(() => chrome.storage.local.set({ theme: "dark" }));
   await wait(300);
-  await page.click("pebble-island >> [data-style]");
+  await page.click("pebble-island >> .island [data-style]");
   for (
     let t = 0;
     t < 2000 && (await page.evaluate(`${sr}.querySelectorAll('[role=menuitemradio]').length`)) !== 3;

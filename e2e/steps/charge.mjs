@@ -152,7 +152,7 @@ if (want("anchor")) {
   if (Math.abs(composer.x - rewrites.x) > 2 || Math.abs(composer.y - rewrites.y) > 2)
     throw new Error(`anchor: the Island moved from x${rewrites.x} y${rewrites.y} to x${composer.x} y${composer.y}`);
   // Refining shows the Style picker too, and the back hint is a button.
-  if (!(await page.locator("pebble-island >> [data-style]").count()))
+  if (!(await page.locator("pebble-island >> .island [data-style]").count()))
     throw new Error("anchor: the refining Composer should show the Style picker");
   await page.click("pebble-island >> button:has-text('back')");
   for (let i = 0; i < 20 && !(await island())?.text.includes("to refine"); i++) await wait(100);

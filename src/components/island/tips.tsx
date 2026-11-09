@@ -1,6 +1,6 @@
 import { IconBookmark, IconLanguage, IconPalette, IconSlash, type Icon } from "@tabler/icons-react";
 import { AnimatePresence } from "motion/react";
-import { useEffect, useEffectEvent, useState, useSyncExternalStore } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { request } from "@/lib/messages";
 import { FREE_LIMITS, isPro, type ProFeature } from "@/lib/pro";
 import { sitePitch, siteOf } from "@/lib/site-kinds";
@@ -18,6 +18,7 @@ import {
   THRESHOLDS,
   type TipId,
 } from "@/lib/tips";
+import { raise } from "@/lib/top-layer";
 import { LANGUAGES } from "@/lib/words/languages";
 import { TipCard, UpgradeCard } from "./tip-card";
 
@@ -277,6 +278,12 @@ export function TipHost({ busy, enabled }: { busy: boolean; enabled: boolean }) 
     return () => window.clearInterval(id);
   }, [waiting, tip, upgrade]);
 
+  // The cards sit in a top-layer box of their own, so a modal the host moved
+  // into (see placeHost) can't move or clip them. Raised again with each Tip:
+  // the page may have taken the host out with its dialog since.
+  const layer = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => raise(layer.current), [tip, upgrade]);
+
   const close = (how: "taken" | "declined" | "off") => {
     if (!tip) return;
     const id = tip.id;
@@ -287,33 +294,35 @@ export function TipHost({ busy, enabled }: { busy: boolean; enabled: boolean }) 
   };
 
   return (
-    <AnimatePresence>
-      {tip && (
-        <TipCard
-          key={tip.id}
-          tip={tip}
-          onTake={() => {
-            // Pro needed: what it costs and what else comes with it, here,
-            // rather than a settings tab the writer didn't ask for.
-            if (tip.pro) setUpgrade(tip);
-            else void request("options:open", { path: tip.path });
-            close("taken");
-          }}
-          onDecline={() => close("declined")}
-          onTurnOff={() => close("off")}
-        />
-      )}
-      {upgrade && (
-        <UpgradeCard
-          key="upgrade"
-          tip={upgrade}
-          onClose={() => setUpgrade(null)}
-          onThen={() => {
-            void request("options:open", { path: upgrade.path });
-            setUpgrade(null);
-          }}
-        />
-      )}
-    </AnimatePresence>
+    <div ref={layer} popover="manual" className="pebble-layer">
+      <AnimatePresence>
+        {tip && (
+          <TipCard
+            key={tip.id}
+            tip={tip}
+            onTake={() => {
+              // Pro needed: what it costs and what else comes with it, here,
+              // rather than a settings tab the writer didn't ask for.
+              if (tip.pro) setUpgrade(tip);
+              else void request("options:open", { path: tip.path });
+              close("taken");
+            }}
+            onDecline={() => close("declined")}
+            onTurnOff={() => close("off")}
+          />
+        )}
+        {upgrade && (
+          <UpgradeCard
+            key="upgrade"
+            tip={upgrade}
+            onClose={() => setUpgrade(null)}
+            onThen={() => {
+              void request("options:open", { path: upgrade.path });
+              setUpgrade(null);
+            }}
+          />
+        )}
+      </AnimatePresence>
+    </div>
   );
 }

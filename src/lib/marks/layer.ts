@@ -1,5 +1,6 @@
 import type { FieldBox } from "@/lib/field/caret";
 import type { MarkStyle } from "@/lib/storage";
+import { raise } from "@/lib/top-layer";
 import type { Mark } from "./types";
 
 /** A Mark and where it sits, in the Field's own coordinates (border-box corner, unscrolled). */
@@ -18,7 +19,7 @@ const WAVE = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' 
  * its bar in `--bar`, which darkens on the active Mark.
  */
 const CSS = `
-.pebble-marks { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 2147483646; }
+.pebble-marks { position: fixed; inset: 0 auto auto 0; width: 0; height: 0; margin: 0; padding: 0; border: 0; background: none; overflow: visible; pointer-events: none; z-index: 2147483646; }
 .pebble-marks .clip { position: absolute; left: 0; top: 0; overflow: hidden; contain: strict; }
 .pebble-marks .content { position: absolute; left: 0; top: 0; }
 .pebble-marks .box { position: absolute; }
@@ -65,6 +66,8 @@ export class MarksLayer {
     this.root = document.createElement("div");
     this.root.className = "pebble-marks";
     this.root.setAttribute("aria-hidden", "true");
+    // In the top layer, so the Marks stay put when the host moves into a transformed modal (see placeHost).
+    this.root.popover = "manual";
     this.clip = document.createElement("div");
     this.clip.className = "clip";
     this.content = document.createElement("div");
@@ -73,6 +76,7 @@ export class MarksLayer {
     this.root.append(style, this.clip);
     // First, so the Island (later in the shadow root) paints above the Marks.
     shadow.prepend(this.root);
+    raise(this.root);
   }
 
   /** Show `placed` over `field`, keeping the elements of Marks already shown (no new entrance). */
@@ -99,6 +103,8 @@ export class MarksLayer {
       el.classList.toggle("active", mark === this.active);
       drawBoxes(el, boxes);
     }
+    // Closed if the page took the host out with its dialog; placeHost brought it back.
+    raise(this.root);
     this.place();
   }
 

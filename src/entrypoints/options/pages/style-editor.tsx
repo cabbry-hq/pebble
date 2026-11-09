@@ -1,14 +1,15 @@
 import { IconArrowBackUp, IconPlayerPause, IconStar, IconStarFilled, IconTrash } from "@tabler/icons-react";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { EditableTitle } from "@/components/editable-title";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import * as settings from "@/lib/storage";
 import { STYLE_NAME_MAX } from "@/lib/style-name";
+import { useDraft } from "@/lib/use-draft";
 import { cn } from "@/lib/utils";
 import { PANEL } from "../layout";
 
-/** Typing pauses this long before a Style is saved. */
-const SAVE_AFTER_MS = 300;
+/** Saved once its name and directions are what you typed. */
+const sameText = (a: settings.Style, b: settings.Style) => a.name === b.name && a.prompt === b.prompt;
 
 export function StyleEditor({
   style,
@@ -30,41 +31,25 @@ export function StyleEditor({
   onDelete: () => void;
   onUseInstead: () => void;
 }) {
-  const [draft, setDraft] = useState<settings.Style | null>(null);
-  const timer = useRef<number | undefined>(undefined);
-  const value = draft ?? style;
-  const save = (next: settings.Style) => {
-    setDraft(next);
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => {
-      onChange({ name: next.name, prompt: next.prompt });
-      setDraft(null);
-    }, SAVE_AFTER_MS);
-  };
-  // Leaving the page (or this Style) mid-pause still saves.
-  const flush = useEffectEvent(() => {
-    window.clearTimeout(timer.current);
-    if (draft) onChange({ name: draft.name, prompt: draft.prompt });
-  });
-  useEffect(() => () => flush(), []);
+  // What you type shows until storage has it, so the field never falls back
+  // to the stored name in between; a save still waiting goes out on unmount.
+  const {
+    value,
+    set: save,
+    saving,
+  } = useDraft(style, (next) => onChange({ name: next.name, prompt: next.prompt }), { same: sameText });
   const isOriginal = style.id === settings.DEFAULT_STYLE_ID;
 
   return (
     <div id="style-editor" className={PANEL}>
       {/* The name is the card's title, edited in place; what the Style is to you sits beside it. */}
       <div className="flex items-center gap-2 py-2 pr-2 pl-2">
-        <input
+        <EditableTitle
           aria-label="Style name"
           value={value.name}
           maxLength={STYLE_NAME_MAX}
           placeholder="Name this Style"
-          spellCheck={false}
           onChange={(e) => save({ ...value, name: e.target.value })}
-          className={cn(
-            "h-9 min-w-0 flex-1 rounded-md bg-transparent px-2 text-[15px] font-semibold tracking-[-0.01em] outline-none",
-            "transition-[background-color] duration-150 placeholder:font-normal placeholder:text-muted-foreground",
-            "hover:bg-foreground/[0.035] focus-visible:bg-foreground/[0.035] focus-visible:ring-2 focus-visible:ring-ring",
-          )}
         />
         {isDefault ? (
           <span className="flex h-7 shrink-0 items-center gap-1 rounded-full bg-primary/[0.09] px-2.5 text-[12px] font-medium text-primary dark:bg-primary/[0.18] dark:text-[oklch(0.8_0.11_256)]">
@@ -115,7 +100,7 @@ export function StyleEditor({
       <div className="flex min-h-10 items-center justify-between gap-3 px-4 py-1.5 text-[12px] text-muted-foreground">
         <span className="min-w-0 text-pretty">
           <span aria-live="polite" className="text-foreground/70">
-            {draft ? "Saving…" : "Saved"}
+            {saving ? "Saving…" : "Saved"}
           </span>
           <span className="hidden sm:inline"> · An instruction you type in the Composer is added on top.</span>
         </span>

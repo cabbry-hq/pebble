@@ -12,7 +12,9 @@ export const SHOTS = path.join(ROOT, ".output/e2e");
 fs.mkdirSync(SHOTS, { recursive: true });
 export const profile = fs.mkdtempSync(path.join(os.tmpdir(), "pebble-e2e-"));
 export const bench = fs.readFileSync(path.join(import.meta.dirname, "bench.html"));
-export const server = http.createServer((_, res) => res.end(bench)).listen(8765);
+// E2E_PORT moves the bench page when 8765 is taken (another run, another worktree).
+export const BENCH = `http://localhost:${process.env.E2E_PORT ?? 8765}/`;
+export const server = http.createServer((_, res) => res.end(bench)).listen(new URL(BENCH).port);
 export const CHROMIUM =
   process.env.CHROMIUM ??
   fs
@@ -33,7 +35,7 @@ export const log = (...a) => console.log(...a);
 export const page = await ctx.newPage();
 page.on("console", (m) => m.type() === "error" && log("  [page error]", m.text()));
 page.on("pageerror", (e) => log("  [pageerror]", e.message));
-await page.goto("http://localhost:8765/");
+await page.goto(BENCH);
 
 // A view that has faded out can stay in the DOM a while (see Slot's
 // data-leaving), so the text is read from the live view only.

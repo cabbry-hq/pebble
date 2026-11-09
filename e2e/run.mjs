@@ -18,6 +18,7 @@ for (const group of [
   "charge",
   "page-look",
   "styles",
+  "drafts",
   "popup-tips",
   "marks",
   "grammar-model",

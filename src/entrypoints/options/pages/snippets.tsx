@@ -1,6 +1,6 @@
 import { IconArrowRight, IconPlus, IconTrash } from "@tabler/icons-react";
 import { getRouteApi } from "@tanstack/react-router";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ProBadge, useUpgrade } from "@/components/pro";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,12 +9,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { FREE_LIMITS, usePro } from "@/lib/pro";
 import { SNIPPET_MARK, suggestTrigger, TRIGGER } from "@/lib/snippets";
 import * as settings from "@/lib/storage";
+import { useDraft } from "@/lib/use-draft";
 import { updateStored, useStored } from "@/lib/use-stored";
 import { cn } from "@/lib/utils";
 import { PageHeader, PANEL } from "../layout";
 
 const route = getRouteApi("/snippets");
-const SAVE_AFTER_MS = 300;
 const newId = () => crypto.randomUUID().slice(0, 8);
 
 export function SnippetsPage() {
@@ -172,38 +172,21 @@ function SnippetRow({
   onChange: (patch: Partial<settings.Snippet>) => void;
   onDelete: () => void;
 }) {
-  const [draft, setDraft] = useState<settings.Snippet | null>(null);
-  const timer = useRef<number | undefined>(undefined);
-  const value = draft ?? snippet;
+  // A bad name stays a draft on screen (storage never matches it); the text still saves.
+  const { value, set: save } = useDraft(
+    snippet,
+    (next) => {
+      const bad = !TRIGGER.test(next.trigger) || taken.includes(next.trigger);
+      onChange(bad ? { text: next.text } : { trigger: next.trigger, text: next.text });
+    },
+    { same: (a, b) => a.trigger === b.trigger && a.text === b.text },
+  );
   const name = value.trigger;
   const error = !TRIGGER.test(name)
     ? "Letters and numbers only"
     : taken.includes(name)
       ? "Another Snippet has this name"
       : null;
-
-  const commit = (next: settings.Snippet) => {
-    const bad = !TRIGGER.test(next.trigger) || taken.includes(next.trigger);
-    // A bad name stays a draft on screen; the text still saves.
-    onChange(bad ? { text: next.text } : { trigger: next.trigger, text: next.text });
-    return bad;
-  };
-  const save = (next: settings.Snippet) => {
-    setDraft(next);
-    pending.current = next;
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => {
-      pending.current = null;
-      if (!commit(next)) setDraft(null);
-    }, SAVE_AFTER_MS);
-  };
-  // Leaving the page mid-pause still saves.
-  const pending = useRef<settings.Snippet | null>(null);
-  const flush = useEffectEvent(() => {
-    window.clearTimeout(timer.current);
-    if (pending.current) commit(pending.current);
-  });
-  useEffect(() => () => flush(), []);
 
   return (
     <li className="flex flex-col gap-2 sm:grid sm:grid-cols-[20px_168px_16px_minmax(0,1fr)_32px] sm:items-start sm:gap-x-3">

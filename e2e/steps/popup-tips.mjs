@@ -1,11 +1,12 @@
-import { ctx, sw, extId, log, page, shot, wait, want } from "../harness.mjs";
+import { BENCH, ctx, sw, extId, log, page, shot, wait, want } from "../harness.mjs";
 
 // Steps: popup, tips.
 
 if (want("popup")) {
   // The popup on the test page: On/Off for the site, and (Pro) its own Style.
-  const pageTab = await sw.evaluate(async () =>
-    (await chrome.tabs.query({})).find((t) => t.url?.startsWith("http://localhost:8765")),
+  const pageTab = await sw.evaluate(
+    async (bench) => (await chrome.tabs.query({})).find((t) => t.url?.startsWith(bench)),
+    BENCH,
   );
   await sw.evaluate(() =>
     chrome.storage.local.set({

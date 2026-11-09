@@ -1,4 +1,4 @@
-import { sw, log, page, island, shot, wait, want } from "../harness.mjs";
+import { BENCH, sw, log, page, island, shot, wait, want } from "../harness.mjs";
 
 // Steps: pagetheme, pickblue, snippets.
 
@@ -6,7 +6,7 @@ if (want("pagetheme")) {
   // "Match site": the Island follows the page's own look, not the OS.
   await sw.evaluate(() => chrome.storage.local.set({ theme: "page" }));
   await page.emulateMedia({ colorScheme: "light" });
-  await page.goto("http://localhost:8765/");
+  await page.goto(BENCH);
   await page.addStyleTag({
     content:
       "html.night body{background:oklch(0.18 0.01 260);color:#eee} html.night textarea{background:transparent;color:#eee}",
@@ -55,7 +55,7 @@ if (want("pickblue")) {
   // The blue pill and its white text are one clipped layer: catch it mid-glide.
   for (const scheme of ["light", "dark"]) {
     await sw.evaluate((t) => chrome.storage.local.set({ theme: t }), scheme);
-    await page.goto("http://localhost:8765/");
+    await page.goto(BENCH);
     if (scheme === "dark")
       await page.addStyleTag({
         content: "body{background:#0f0f0f;color:#eee} textarea{background:#121212;color:#eee;border-color:#303030}",

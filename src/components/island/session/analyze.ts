@@ -6,6 +6,12 @@ import { tipSignal } from "../tips";
 import { islandState, reanchor, restingHighlight, setState, type IslandSession } from "./session";
 import { fieldLang, hasOwnSuggestions, snippetAtCaret } from "./text";
 
+/** The Island is showing help for a Mark (opened by the pointer or the caret). */
+const markHelp = (s: IslandSession) => {
+  const st = islandState(s);
+  return st.kind === "candidates" && !!st.mark;
+};
+
 /** Look up the word (or `;snippet`) at the caret and show its Candidates. */
 export async function analyze(s: IslandSession): Promise<void> {
   const f = s.field;
@@ -13,6 +19,9 @@ export async function analyze(s: IslandSession): Promise<void> {
   if (!f || !enabled || !prefs.candidates) return;
   const kind = islandState(s).kind;
   if (kind !== "hidden" && kind !== "candidates" && kind !== "learn") return;
+  // Help for a Mark opened since the last key (typing closes it) wins over the
+  // word at the caret: the pointer came to rest on that Mark after the typing.
+  if (markHelp(s)) return;
   const seq = ++s.analyzeSeq;
   // Snippets only for what the writer typed: a page script setting the box's
   // text can't make the Island list them.
@@ -56,7 +65,7 @@ export async function analyze(s: IslandSession): Promise<void> {
   } catch {
     return; // The extension reloaded under us; nothing useful to show.
   }
-  if (seq !== s.analyzeSeq || s.field !== f) return;
+  if (seq !== s.analyzeSeq || s.field !== f || markHelp(s)) return;
   // The caret may have moved on while we asked: only show for where it is now.
   const at = f.wordAtCaret();
   if (!at || at.start !== word.start || at.word !== word.word || at.node !== word.node) return;

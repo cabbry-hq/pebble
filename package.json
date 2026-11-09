@@ -20,6 +20,7 @@
     "postinstall": "wxt prepare",
     "test": "vitest run",
     "e2e": "node e2e/run.mjs",
+    "playground": "node scripts/playground.mjs",
     "words": "node scripts/build-words.mjs",
     "bench": "node --experimental-transform-types --no-warnings --import ./bench/node/register.mjs bench/run/cli.ts",
     "bench:mine": "uv run --project bench/py --no-sync python -I -m pebble_bench.wiki.mine",

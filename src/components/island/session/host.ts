@@ -1,32 +1,87 @@
-import { modalAround } from "@/lib/field/modal";
 import { raise } from "@/lib/top-layer";
-import type { IslandSession } from "./session";
+import { islandState, type IslandSession } from "./session";
 
-/** Where each host was mounted (the page's root on a site), to go back to when the Field leaves a modal. */
+/** Long enough for the Island's exit to finish before its host moves back. */
+const RETURN_AFTER_MS = 800;
+
+/** Where each host was mounted (the page's root on a site), to go back to once the Island closes. */
 const mountedAt = new WeakMap<HTMLElement, ParentNode>();
 
 /**
- * Keep the shadow host inside the modal the Field is in, and where it was
- * mounted otherwise. Left outside, the Composer could never keep focus in a
- * modal: the dialog's focus trap pulls it back to the dialog (X's post
- * composer sends it to its close button, and the Island closes), and a modal
- * <dialog> makes everything outside it inert. Inside, the Composer counts as
- * part of the dialog, and a press on the Island is no longer a press outside
- * it. What Pebble draws is in the top layer, so it looks the same either way.
+ * While the Island shows, its shadow host sits beside the Field (last child of
+ * the Field's parent); once it closes, the host goes back to the page's root.
  *
- * Call it whenever the Field changes, with the Island hidden.
+ * Beside the Field, Pebble is inside whatever box the page keeps focus and
+ * presses in, whoever built it and however it's marked: a focus trap sees the
+ * Composer as its own (left outside, the trap pulls focus back and the
+ * Composer closes, as on X), a dialog that closes on a press outside it stays
+ * open when a Candidate is clicked, and a modal <dialog> doesn't make the
+ * Island inert. Everything Pebble draws is in the top layer, so it looks the
+ * same wherever the host is; the host itself takes no space.
+ *
+ * Only while the Island shows, so a page rule counting from the end
+ * (`> :last-child`, `:only-child`) can only see the host meanwhile.
+ *
+ * Returns a stop.
+ */
+export function followField(s: IslandSession): () => void {
+  const unsubscribe = s.store.subscribe((now, before) => {
+    if (now.state !== before.state) placeHost(s);
+  });
+  placeHost(s);
+  return () => {
+    unsubscribe();
+    window.clearTimeout(returnTimers.get(s.shadowHost));
+  };
+}
+
+const returnTimers = new WeakMap<HTMLElement, number>();
+
+/**
+ * Put the host where it belongs now: beside the Field while the Island shows,
+ * at the root a moment after it closes (or straight away when the page took
+ * it out). Also called when the Field changes, to bring back a host the page
+ * removed along with its dialog.
  */
 export function placeHost(s: IslandSession): void {
   const host = s.shadowHost;
-  let mountedIn = mountedAt.get(host);
-  if (!mountedIn) {
-    mountedIn = host.parentNode ?? document.documentElement;
-    mountedAt.set(host, mountedIn);
+  let root = mountedAt.get(host);
+  if (!root) {
+    root = host.parentNode ?? document.documentElement;
+    mountedAt.set(host, root);
   }
-  const home = (s.field && modalAround(s.field.el)) ?? mountedIn;
-  if (host.parentNode === home) return;
+  window.clearTimeout(returnTimers.get(host));
+  if (islandState(s).kind !== "hidden" && s.field) {
+    moveTo(host, besideField(s.field.el));
+    return;
+  }
+  if (!host.isConnected) return moveTo(host, root);
+  const home = root;
+  if (host.parentNode !== home)
+    returnTimers.set(
+      host,
+      window.setTimeout(() => islandState(s).kind === "hidden" && moveTo(host, home), RETURN_AFTER_MS),
+    );
+}
+
+function moveTo(host: HTMLElement, parent: ParentNode): void {
+  // Already there: stay, even if the page added children after it (moving a focused Composer blurs it).
+  if (host.parentNode === parent) return;
   // Taking a node out of the page closes its popovers: open them again after, in the same order.
   const open = [...(host.shadowRoot?.querySelectorAll<HTMLElement>(":popover-open") ?? [])];
-  home.append(host);
+  parent.append(host);
   for (const el of open) raise(el);
+}
+
+/**
+ * The Field's parent, past what a press inside would act on (a label focuses
+ * its control, a link follows) and outside any editable text: an editor
+ * owns everything under its root.
+ */
+export function besideField(el: Element): ParentNode {
+  let top = el;
+  while (top.parentElement?.isContentEditable) top = top.parentElement;
+  let p: ParentNode | null = top.parentNode;
+  while (p instanceof HTMLElement && (p.isContentEditable || p.matches("label, button, a, summary"))) p = p.parentNode;
+  return p ?? document.documentElement;
 }

@@ -66,7 +66,7 @@ export class MarksLayer {
     this.root = document.createElement("div");
     this.root.className = "pebble-marks";
     this.root.setAttribute("aria-hidden", "true");
-    // In the top layer, so the Marks stay put when the host moves into a transformed modal (see placeHost).
+    // In the top layer, so the Marks stay put when the host moves beside a Field in a transformed box (see placeHost).
     this.root.popover = "manual";
     this.clip = document.createElement("div");
     this.clip.className = "clip";

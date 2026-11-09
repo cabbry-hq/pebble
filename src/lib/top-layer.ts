@@ -3,7 +3,7 @@
  * above every z-index and the page's own dialogs, and placed against the
  * viewport whatever the shadow host sits in (a transformed or clipping
  * ancestor can't move or cut it). That lets the host live inside a page's
- * modal (see placeHost).
+ * dialog or focus trap (see placeHost).
  */
 
 /** Show `el` in the top layer if it isn't there yet. Not in the page, or no Popover API: left as is. */

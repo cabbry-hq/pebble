@@ -278,9 +278,9 @@ export function TipHost({ busy, enabled }: { busy: boolean; enabled: boolean }) 
     return () => window.clearInterval(id);
   }, [waiting, tip, upgrade]);
 
-  // The cards sit in a top-layer box of their own, so a modal the host moved
-  // into (see placeHost) can't move or clip them. Raised again with each Tip:
-  // the page may have taken the host out with its dialog since.
+  // The cards sit in a top-layer box of their own, so a box the host moved
+  // into beside a Field (see placeHost) can't move or clip them. Raised again
+  // with each Tip: the page may have taken the host out with its dialog since.
   const layer = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => raise(layer.current), [tip, upgrade]);
 

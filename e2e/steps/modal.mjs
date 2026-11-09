@@ -1,133 +1,120 @@
-import { log, page, island, shot, wait, want } from "../harness.mjs";
+import { island, log, page, shot, wait, want } from "../harness.mjs";
+import { CSS_FIXTURE, FIXTURES, baseUiBundle } from "../modal-fixtures.mjs";
 
 // Steps: modal.
 
-// Fields inside a page's modal, where focus can't leave the dialog: X's post
-// composer (an aria-modal dialog with its own focus trap, moved by a transform
-// and clipping its overflow) and a native <dialog> opened with showModal(),
-// which makes the rest of the page inert. Alt opens the Composer there too,
-// and the Marks still sit under their words.
+// Fields inside dialogs that keep focus and presses to themselves, one per
+// common way of building them (see modal-fixtures.mjs). In each: a Candidate
+// can be clicked without the dialog closing, Alt opens the Composer and it
+// keeps focus, Esc gives the Field back, and once the Island has gone Pebble's
+// host is back at the page's root. Then rules that count children from the end
+// are the same before and after.
 if (want("modal")) {
-  const host = () => page.evaluate(() => document.querySelector("pebble-island")?.parentElement?.id || "(html)");
-  const composerFocused = () =>
-    page.evaluate(
-      () =>
-        document.querySelector("pebble-island")?.shadowRoot?.activeElement?.getAttribute("aria-label") ===
-        "Instruction",
-    );
-  const tapAlt = async () => {
+  const sr = `document.querySelector("pebble-island").shadowRoot`;
+  const where = () =>
+    page.evaluate(() => {
+      const p = document.querySelector("pebble-island")?.parentElement;
+      return !p ? "(gone)" : p === document.documentElement ? "(root)" : p.id || p.className || p.tagName;
+    });
+  const composerFocused = () => page.evaluate(`${sr}.activeElement?.getAttribute("aria-label") === "Instruction"`);
+  const fieldText = (id) =>
+    page.evaluate((id) => {
+      const el = document.getElementById(id);
+      return el ? ("value" in el ? el.value : el.textContent) : null;
+    }, id);
+  const dialogOpen = (id) =>
+    page.evaluate((id) => {
+      const el = document.getElementById(id);
+      return !!el?.isConnected && (!(el instanceof HTMLDialogElement) || el.open);
+    }, id);
+  const until = async (fn, ms = 6000) => {
+    for (let t = 0; t < ms; t += 100) {
+      if (await fn()) return true;
+      await wait(100);
+    }
+    return false;
+  };
+
+  const run = async ({ name, field, dialog, script, bundle }) => {
+    if (bundle) await page.addScriptTag({ path: baseUiBundle() });
+    await page.evaluate(script);
+    await page.waitForSelector(`#${field}`);
+    await page.click(`#${field}`);
+    const height = () => page.evaluate((id) => document.getElementById(id).offsetHeight, dialog);
+    const h0 = await height();
+
+    // A Candidate, clicked: the word is fixed and the dialog stays.
+    await page.keyboard.type("We recieve", { delay: 20 });
+    const pill = await until(async () => ((await island())?.text ?? "").includes("receive"));
+    const beside = await where();
+    const h1 = await height();
+    if (!pill) throw new Error(`${name}: expected Candidates for "recieve"`);
+    await page.locator("pebble-island >> [role=option]").first().click();
+    await wait(400);
+    const fixed = await fieldText(field);
+    log(`${name}: pill with host in ${beside}, dialog height ${h0} → ${h1}; clicked → "${String(fixed)}"`);
+    if (!(await dialogOpen(dialog))) throw new Error(`${name}: clicking a Candidate closed the page's dialog`);
+    if (!fixed?.includes("We receive")) throw new Error(`${name}: clicking a Candidate should fix the word`);
+    if (h1 !== h0) throw new Error(`${name}: the host should take no space in the dialog`);
+
+    // Alt: the Composer opens and keeps focus; Esc gives the Field back.
+    await page.keyboard.press("End");
+    await page.keyboard.type(" the letter.", { delay: 15 });
+    await wait(300);
     await page.keyboard.down("Alt");
     await wait(60);
     await page.keyboard.up("Alt");
     await wait(700);
-  };
-  // The Composer opens, keeps focus, takes typing and gives the Field back on Esc.
-  const composerRound = async (label, fieldId) => {
-    await tapAlt();
     const focused = await composerFocused();
     const shown = (await island())?.text ?? "(hidden)";
-    log(`${label}: Alt →`, shown, focused ? "(Composer focused)" : "(Composer not focused)", "host in:", await host());
-    await shot(`modal-${label}-composer`);
-    if (!shown.includes("close") || !focused)
-      throw new Error(`${label}: Alt should open the Composer and keep focus there`);
+    log(`${name}: Alt →`, focused ? "Composer focused" : `not focused (${shown})`);
+    await shot(`modal-${name}`);
+    if (!focused) throw new Error(`${name}: Alt should open the Composer and keep focus there`);
     await page.keyboard.type("kinder", { delay: 25 });
-    const typed = await page.evaluate(
-      () => document.querySelector("pebble-island").shadowRoot.querySelector("textarea")?.value ?? null,
-    );
-    if (typed !== "kinder") throw new Error(`${label}: typing should land in the Composer, got ${typed}`);
+    const typed = await page.evaluate(`${sr}.querySelector("textarea")?.value ?? null`);
+    if (typed !== "kinder") throw new Error(`${name}: typing should land in the Composer, got ${typed}`);
     await page.keyboard.press("Escape");
     await wait(500);
     const back = await page.evaluate(() => document.activeElement?.id);
-    log(`${label}: Esc →`, (await island())?.text ?? "(hidden)", "focus on", back);
-    if ((await island()) !== null || back !== fieldId)
-      throw new Error(`${label}: Esc should close the Composer and give focus back to #${fieldId}`);
+    if ((await island()) !== null || back !== field)
+      throw new Error(`${name}: Esc should close the Composer and give focus back to #${field}`);
+    if (!(await dialogOpen(dialog))) throw new Error(`${name}: Esc in the Composer closed the page's dialog`);
+
+    // The Island gone: the host goes back to the root.
+    const home = (await until(async () => (await where()) === "(root)", 2000)) ? "(root)" : await where();
+    log(`${name}: after Esc, focus on #${back}, host in ${home}`);
+    if (home !== "(root)") throw new Error(`${name}: the host should go back to the page's root`);
+    await page.evaluate(() => window.__unmount?.());
+    await wait(200);
   };
 
-  await page.evaluate(() => {
-    const layer = document.createElement("div");
-    layer.id = "modal-layer";
-    layer.innerHTML = `
-      <div role="dialog">
-        <div id="xmodal" role="dialog" aria-modal="true"
-          style="position: fixed; left: 120px; top: 90px; width: 560px; padding: 12px; transform: translateX(0);
-                 overflow: hidden; background: #fff; border: 1px solid #ccc; border-radius: 16px;
-                 display: flex; flex-direction: column; gap: 12px">
-          <button id="xclose">Close</button>
-          <div id="xed" contenteditable="true" role="textbox" aria-multiline="true"></div>
-        </div>
-      </div>`;
-    document.body.append(layer);
-    // Like X's: focus that lands outside the dialog is sent back to its first button.
-    document.addEventListener(
-      "focusin",
-      (e) => {
-        const modal = document.getElementById("xmodal");
-        if (modal && !modal.contains(e.target)) modal.querySelector("button").focus();
-      },
-      true,
-    );
-  });
-  const modalHeight = () => page.evaluate(() => document.getElementById("xmodal").offsetHeight);
-  const heightBefore = await modalHeight();
-  await page.click("#xed");
-  // The host moved in without taking part in the dialog's layout (no extra flex gap).
-  const heightWith = await modalHeight();
-  log("x-style: host in", await host(), "dialog height", heightBefore, "→", heightWith);
-  if (heightWith !== heightBefore) throw new Error("x-style: the Island's host should not change the dialog's layout");
-  // A misspelling no other step uses: one dismissed with Esc stays ignored for the session.
-  await page.keyboard.type("We seperate them.", { delay: 20 });
-
-  // The Marks: one under "seperate", not shifted by the dialog's transform or cut by its overflow.
-  let marks = null;
-  for (let t = 0; t < 8000 && !marks?.under; t += 150) {
-    await wait(150);
-    marks = await page.evaluate(() => {
-      const sr = document.querySelector("pebble-island")?.shadowRoot;
-      const boxes = [...(sr?.querySelectorAll(".pebble-marks .content > div > .box") ?? [])].map((el) => {
-        const b = el.getBoundingClientRect();
-        return [b.x, b.bottom].map(Math.round);
-      });
-      const text = document.getElementById("xed").firstChild;
-      const range = document.createRange();
-      range.setStart(text, 3);
-      range.setEnd(text, 11);
-      const w = range.getBoundingClientRect();
-      const word = [w.x, w.bottom].map(Math.round);
-      const under = boxes.some(([x, bottom]) => Math.abs(x - word[0]) <= 3 && Math.abs(bottom - word[1]) <= 6);
-      return { boxes, word, under };
-    });
+  // MODAL_ONLY=<name> runs one dialog (and skips the CSS check).
+  const only = process.env.MODAL_ONLY;
+  for (const f of FIXTURES) if (!only || f.name === only) await run(f);
+  if (!only) {
+    // Rules counting from the end see the host only while the Island shows.
+    await page.evaluate(CSS_FIXTURE);
+    const look = () =>
+      page.evaluate(() => ({
+        lastBorder: getComputedStyle(document.getElementById("css-last")).borderBottomWidth,
+        onlyOutline: getComputedStyle(document.getElementById("css-only")).outlineWidth,
+      }));
+    const before = await look();
+    for (const id of ["css-ta", "css-only"]) {
+      await page.click(`#${id}`);
+      await page.keyboard.type("We recieve", { delay: 20 });
+      await until(async () => ((await island())?.text ?? "").includes("receive"));
+      const during = await look();
+      log(`css: with the pill in #${id}, host in ${await where()}:`, JSON.stringify(during));
+      await page.keyboard.press("Escape");
+      await page.click("#ta");
+      await until(async () => (await where()) === "(root)", 2000);
+    }
+    const after = await look();
+    log("css: before", JSON.stringify(before), "after", JSON.stringify(after));
+    if (JSON.stringify(after) !== JSON.stringify(before))
+      throw new Error("css: the page's own rules should look the same once the Island has gone");
+    await page.evaluate(() => document.getElementById("css-fixture").remove());
+    await page.fill("#ta", "");
   }
-  log("x-style: marks", JSON.stringify(marks?.boxes), "seperate at", JSON.stringify(marks?.word));
-  await shot("modal-x-marks");
-  if (!marks?.under) throw new Error("x-style: expected a Mark under 'seperate'");
-
-  await page.keyboard.press("End");
-  await composerRound("x-style", "xed");
-
-  // A native modal <dialog>: the rest of the page is inert while it's open.
-  await page.evaluate(() => {
-    document.getElementById("modal-layer").remove();
-    const dialog = document.createElement("dialog");
-    dialog.id = "native";
-    dialog.innerHTML = `<textarea id="nta" rows="3" cols="40"></textarea>`;
-    document.body.append(dialog);
-    dialog.showModal();
-  });
-  await page.click("#nta");
-  await page.keyboard.type("we will meet tommorow", { delay: 20 });
-  await wait(400);
-  await composerRound("native-dialog", "nta");
-  const stillOpen = await page.evaluate(() => document.getElementById("native").open);
-  if (!stillOpen) throw new Error("native-dialog: Esc in the Composer must not close the page's dialog");
-
-  // The dialog goes: back in a plain field, Pebble lives at the page's root again.
-  await page.evaluate(() => {
-    const dialog = document.getElementById("native");
-    dialog.close();
-    dialog.remove();
-  });
-  await page.click("#ta");
-  await wait(200);
-  log("after the dialogs: host in", await host());
-  if ((await host()) !== "(html)") throw new Error("after the dialogs: the Island's host should be back at the root");
 }

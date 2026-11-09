@@ -9,9 +9,9 @@
   font-family: "Pebble Geist", ui-sans-serif, system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   /*
-   * Out of the page's layout: in a modal the host sits inside the page's
-   * dialog (see placeHost), and must not become one of its flex or grid items.
-   * Everything it draws is in the top layer anyway.
+   * Out of the page's layout: while the Island shows, the host sits beside
+   * the Field (see placeHost), and must not become one of its parent's flex or
+   * grid items. Everything it draws is in the top layer anyway.
    */
   position: absolute !important;
 }

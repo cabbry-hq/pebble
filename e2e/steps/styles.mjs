@@ -183,7 +183,7 @@ if (want("stylemenu")) {
   await menuGone();
   await wait(100);
   const esc = await page.evaluate(
-    `(() => ({ menu: !!${sr}.querySelector('[role=menu]'), composer: !!${sr}.querySelector('[aria-label=Instruction]'), focus: ${sr}.activeElement?.getAttribute('aria-label'), layer: ${sr}.querySelector('.pebble-layer')?.matches(':popover-open') }))()`,
+    `(() => ({ menu: !!${sr}.querySelector('[role=menu]'), composer: !!${sr}.querySelector('[aria-label=Instruction]'), focus: ${sr}.activeElement?.getAttribute('aria-label'), layer: ${sr}.querySelector('.pebble-layer[data-layer=style-menu]')?.matches(':popover-open') }))()`,
   );
   log("Esc in the menu:", JSON.stringify(esc));
   if (esc.menu || !esc.composer || esc.focus !== "Instruction" || esc.layer)

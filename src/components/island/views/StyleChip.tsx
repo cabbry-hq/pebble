@@ -115,7 +115,8 @@ export function StyleChip({
         </span>
         <IconChevronDown className="size-3 shrink-0 opacity-60" stroke={2} />
       </DropdownMenuTrigger>
-      {home && createPortal(<div ref={layer} popover="manual" className="pebble-layer" />, home)}
+      {home &&
+        createPortal(<div ref={layer} popover="manual" className="pebble-layer" data-layer="style-menu" />, home)}
       <DropdownMenuContent
         container={layer}
         positionMethod="fixed"

@@ -8,7 +8,7 @@ import type { Mark, MarksResult } from "./types";
 /** Typing pauses this long before the text is checked. */
 const CHECK_AFTER_MS = 450;
 /** The pointer rests on a Mark this long before it opens (passing over doesn't). */
-const HOVER_MS = 120;
+const HOVER_MS = 60;
 /** The pointer may leave a Mark this long, on its way to the Island, before it closes. */
 const LEAVE_MS = 300;
 /** Text past this is checked only around the caret. */

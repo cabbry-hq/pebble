@@ -53,6 +53,7 @@ if (want("grammar-model")) {
   await wait(500);
   const help2 = (await island())?.text ?? "(hidden)";
   log("hover shows:", help2);
+  await shot("grammar-model-hover");
   if (!help2.startsWith("Verb form") || !help2.includes("show")) throw new Error("model: expected 'Verb form' → show");
   await page.mouse.move(5, 5);
   await wait(900);

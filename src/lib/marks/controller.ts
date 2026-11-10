@@ -2,6 +2,7 @@ import { textControlSpanBoxes, type CaretRect, type FieldBox } from "@/lib/field
 import { focusedEditable, type WordAtCaret } from "@/lib/field/field";
 import type { MarkStyle } from "@/lib/storage";
 import { MarksLayer, type PlacedMark } from "./layer";
+import { shiftMarks } from "./shift";
 import { caretOffset, locate, rangeOf, readFieldText, type FieldText } from "./text";
 import type { Mark, MarksResult } from "./types";
 
@@ -13,6 +14,14 @@ const HOVER_MS = 60;
 const LEAVE_MS = 300;
 /** Text past this is checked only around the caret. */
 const MAX_CHECK = 20_000;
+/**
+ * A page can set a text box's value from script with no event at all (a chat
+ * clearing its box after Send): while Marks show, the value is compared this often.
+ */
+const WATCH_MS = 200;
+
+const isTextControl = (el: HTMLElement): el is HTMLInputElement | HTMLTextAreaElement =>
+  el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement;
 
 export interface MarksHost {
   /** Ask the background for Marks. */
@@ -44,6 +53,10 @@ export class MarksController {
   private typedAt = 0;
   private readonly ignored = new Set<string>();
   private resize: ResizeObserver;
+  /** Rich text: every change to the Field's nodes, input event or not (editors handle cut, paste and Enter themselves). */
+  private mutations = new MutationObserver(() => this.reread());
+  private watchTimer: number | undefined;
+  private composing = false;
   private hoverTimer: number | undefined;
   private leaveTimer: number | undefined;
   private hovered: Mark | null = null;
@@ -57,7 +70,10 @@ export class MarksController {
     private readonly host: MarksHost,
   ) {
     this.layer = new MarksLayer(shadow);
-    this.resize = new ResizeObserver(() => this.remeasure());
+    this.resize = new ResizeObserver(() => {
+      this.syncValue();
+      this.remeasure();
+    });
     const listen = <K extends keyof WindowEventMap>(
       target: Window | Document,
       type: K,
@@ -69,6 +85,10 @@ export class MarksController {
     };
     listen(document, "focusin", () => this.follow(), { capture: true });
     listen(document, "input", (e) => this.onInput(e), { capture: true });
+    // A key that sends (Enter) often clears the box from script: look right after.
+    listen(document, "keyup", () => this.syncValue(), { capture: true });
+    listen(document, "compositionstart", () => (this.composing = true), { capture: true });
+    listen(document, "compositionend", () => (this.composing = false), { capture: true });
     listen(document, "selectionchange", () => this.onCaret(), {});
     listen(window, "pointermove", (e) => this.onPointer(e), { capture: true, passive: true });
     listen(window, "scroll", () => this.schedulePlace(), { capture: true, passive: true });
@@ -116,6 +136,7 @@ export class MarksController {
     this.el = el;
     this.ft = readFieldText(el);
     this.resize.observe(el);
+    if (!isTextControl(el)) this.mutations.observe(el, { childList: true, characterData: true, subtree: true });
     if (this.ft.text.trim()) this.scheduleCheck(0);
   }
 
@@ -123,6 +144,9 @@ export class MarksController {
     window.clearTimeout(this.checkTimer);
     window.clearTimeout(this.hoverTimer);
     window.clearTimeout(this.leaveTimer);
+    window.clearInterval(this.watchTimer);
+    this.watchTimer = undefined;
+    this.mutations.disconnect();
     this.seq++;
     if (this.el) {
       this.resize.unobserve(this.el);
@@ -140,12 +164,46 @@ export class MarksController {
     const el = this.el;
     if (!el || !e.composedPath().includes(el)) return;
     this.typedAt = performance.now();
-    const before = this.ft.text;
-    this.ft = readFieldText(el);
-    this.marks = shiftMarks(this.marks, before, this.ft.text);
-    this.remeasure();
+    this.reread();
     if ((e as InputEvent).isComposing) return;
     this.scheduleCheck(CHECK_AFTER_MS);
+  }
+
+  /**
+   * Read the Field again, carry the Marks over to its new text (Marks on text
+   * that went are dropped), and check it after a pause if it changed.
+   */
+  private reread() {
+    const el = this.el;
+    if (!el) return;
+    const before = this.ft.text;
+    // Rich text: read even when the text is the same, as an editor may have swapped the nodes holding it.
+    this.ft = readFieldText(el);
+    this.remeasure();
+    if (this.ft.text === before) return;
+    this.marks = shiftMarks(this.marks, before, this.ft.text);
+    if (!this.composing) this.scheduleCheck(CHECK_AFTER_MS);
+  }
+
+  /**
+   * A text box's value changed with no input event (rich text is read by the
+   * MutationObserver). Nothing to do, not even measuring, when it didn't.
+   */
+  private syncValue() {
+    const el = this.el;
+    if (el && !el.isConnected) this.remeasure(); // Measuring a removed Field lets it go.
+    else if (el && isTextControl(el) && el.value !== this.ft.text) this.reread();
+  }
+
+  /** Compare the text box's value while Marks show on it; nothing to go stale otherwise. */
+  private watch() {
+    const el = this.el;
+    const need = !!el && isTextControl(el) && this.marks.length > 0;
+    if (need && this.watchTimer === undefined) this.watchTimer = window.setInterval(() => this.syncValue(), WATCH_MS);
+    else if (!need && this.watchTimer !== undefined) {
+      window.clearInterval(this.watchTimer);
+      this.watchTimer = undefined;
+    }
   }
 
   private scheduleCheck(ms: number) {
@@ -191,6 +249,7 @@ export class MarksController {
       if (!el || !el.isConnected) return this.detach();
       this.placed = measure(el, this.ft, this.marks);
       this.layer.show(el, this.placed);
+      this.watch();
       const opened = this.opened;
       if (opened && !this.marks.includes(opened.mark)) {
         this.opened = null;
@@ -302,45 +361,13 @@ export class MarksController {
   }
 }
 
-const WORDY = /[\p{L}\p{M}\p{N}'’_-]/u;
-
 const keyOf = (m: Mark) => `${m.kind}:${m.text}:${m.message ?? ""}`;
 const sameMark = (a: Mark, b: Mark) => a.start === b.start && a.end === b.end && keyOf(a) === keyOf(b);
-
-/**
- * Carry Marks found in `before` over to `after`: Marks before the edit stay,
- * Marks after it move by its length, and Marks it touched are dropped (the
- * next check finds them again if they're still wrong). Mutates in place, so a
- * shown Mark keeps its element.
- */
-export function shiftMarks(marks: Mark[], before: string, after: string): Mark[] {
-  if (before === after) return marks;
-  let head = 0;
-  const max = Math.min(before.length, after.length);
-  while (head < max && before[head] === after[head]) head++;
-  let tail = 0;
-  while (tail < max - head && before[before.length - 1 - tail] === after[after.length - 1 - tail]) tail++;
-  const editEnd = before.length - tail;
-  const delta = after.length - before.length;
-  // A space or punctuation typed right after (or before) a Mark leaves its word as it was.
-  const inserted = editEnd === head ? after.slice(head, after.length - tail) : "";
-  const apart = (ch: string | undefined) => !!ch && !WORDY.test(ch);
-  const out: Mark[] = [];
-  for (const m of marks) {
-    if (m.end < head || (m.end === head && apart(inserted[0]))) out.push(m);
-    else if (m.start > editEnd || (m.start === editEnd && apart(inserted.at(-1)))) {
-      m.start += delta;
-      m.end += delta;
-      out.push(m);
-    }
-  }
-  return out;
-}
 
 /** Each Mark's boxes, in the Field's own coordinates. */
 function measure(el: HTMLElement, ft: FieldText, marks: Mark[]): PlacedMark[] {
   if (!marks.length) return [];
-  if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
+  if (isTextControl(el)) {
     const boxes = textControlSpanBoxes(el, marks);
     return marks.map((mark, i) => ({ mark, boxes: boxes[i] ?? [] }));
   }

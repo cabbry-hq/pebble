@@ -22,6 +22,7 @@ for (const group of [
   "popup-tips",
   "popup-styles",
   "marks",
+  "marks-stale",
   "modal",
   "wrap",
   "onboarding",

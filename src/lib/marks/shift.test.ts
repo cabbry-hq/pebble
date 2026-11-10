@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { shiftMarks } from "./controller";
+import { shiftMarks } from "./shift";
 import type { Mark } from "./types";
 
 const mark = (text: string, start: number): Mark => ({

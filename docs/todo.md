@@ -96,5 +96,5 @@ up in the grammar round before the v1 beta. Whatever that round doesn't fix land
 - **Flaky tests:**
   - `src/lib/words/engine.test.ts › is fast enough to run on every keystroke` fails now
     and then on a busy machine.
-  - The e2e `modal` step fails now and then on the radix-style dialog: after Esc, focus
-    doesn't return to `#rta`.
+  - The e2e `modal` step fails now and then after Esc: focus doesn't return to the
+    Field (`#rta` in the radix-style dialog, `#xed` in the x-style one, about 1 run in 10).

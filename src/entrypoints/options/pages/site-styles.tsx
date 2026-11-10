@@ -84,7 +84,9 @@ export function SiteStyles({
                   <SelectContent>
                     {styles.map((s) => (
                       <SelectItem key={s.id} value={s.id}>
-                        {s.name || "Untitled"}
+                        <span dir="auto" className="truncate">
+                          {s.name || "Untitled"}
+                        </span>
                       </SelectItem>
                     ))}
                   </SelectContent>

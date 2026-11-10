@@ -66,9 +66,9 @@ if (want("popup")) {
   await wait(200);
   expect("Pro picks a Style", await stored("siteStyles"), { localhost: "casual" });
   await pop.getByRole("combobox", { name: "Style on localhost" }).click();
-  await pop.getByRole("option", { name: "Same as elsewhere" }).click();
+  await pop.getByRole("option", { name: "As elsewhere" }).click();
   await wait(200);
-  expect("Same as elsewhere clears it", await stored("siteStyles"), {});
+  expect("As elsewhere clears it", await stored("siteStyles"), {});
   await pop.close();
   await sw.evaluate(() => chrome.storage.local.set({ license: { paid: false } }));
 }

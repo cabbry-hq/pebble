@@ -156,7 +156,7 @@ function SiteRow({
           <IconWorld className="size-3.5" stroke={1.75} />
         )}
       </span>
-      <span id="site-label" className="min-w-0 flex-1 truncate text-[13.5px] font-medium">
+      <span id="site-label" title={host} className="min-w-0 flex-1 truncate text-[13.5px] font-medium">
         {host}
       </span>
       <Tabs variant="segment" value={on ? "on" : "off"} onValueChange={(v) => onChange(v === "on")}>
@@ -268,10 +268,10 @@ function StyleRow({ host }: { host: string }) {
   if (!styles || !siteStyles) return null;
 
   const fallback = styles.find((s) => s.id === defaultId) ?? styles[0];
-  const sameLabel = `Same as elsewhere`;
+  const sameLabel = "As elsewhere";
 
   const current = styles.some((s) => s.id === siteStyles[host]) ? siteStyles[host] : SAME;
-  const items = {
+  const items: Record<string, string> = {
     [SAME]: sameLabel,
     ...Object.fromEntries(styles.map((s) => [s.id, s.name || "Untitled"])),
   };
@@ -287,20 +287,27 @@ function StyleRow({ host }: { host: string }) {
     <Row
       label="Style here"
       hint={
-        <span className="truncate">
+        <span className="truncate" title={current === SAME ? undefined : host}>
           {current === SAME ? `${fallback?.name || "Default"}, as elsewhere` : `Only on ${host}`}
         </span>
       }
     >
       <Select value={current} onValueChange={choose} items={items}>
-        <SelectTrigger size="sm" className="w-[132px] text-[13px]" aria-label={`Style on ${host}`}>
+        <SelectTrigger
+          size="sm"
+          className="max-w-[160px] min-w-[112px] shrink-0 text-[13px]"
+          aria-label={`Style on ${host}`}
+          title={items[current]}
+        >
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
           <SelectItem value={SAME}>{sameLabel}</SelectItem>
           {styles.map((s) => (
             <SelectItem key={s.id} value={s.id}>
-              {s.name || "Untitled"}
+              <span dir="auto" className="truncate">
+                {s.name || "Untitled"}
+              </span>
             </SelectItem>
           ))}
         </SelectContent>

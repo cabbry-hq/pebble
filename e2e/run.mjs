@@ -20,6 +20,7 @@ for (const group of [
   "styles",
   "drafts",
   "popup-tips",
+  "popup-styles",
   "marks",
   "modal",
   "wrap",

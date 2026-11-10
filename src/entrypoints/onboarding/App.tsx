@@ -11,6 +11,7 @@ import { AiStep } from "./ai-step";
 import { Heading } from "./choices";
 import { Demo } from "./Demo";
 import { answersEnter, typing } from "./keys";
+import { SkipSignInDialog, useUnfinishedProvider } from "./skip-dialog";
 import { KeyStep, ModeStep, ThemeStep, TryStep } from "./steps";
 
 const STEPS = ["welcome", "ai", "key", "mode", "theme", "try"] as const;
@@ -31,11 +32,16 @@ export function App() {
   const last = index === steps.length - 1;
   const continueRef = useRef<HTMLButtonElement>(null);
 
-  const next = () => (last ? void closeTab() : setStep(steps[index + 1]));
+  const advance = () => (last ? void closeTab() : setStep(steps[index + 1]));
+  // Leaving the rewrites step with ChatGPT or OpenRouter picked but not set up asks first.
+  const unfinished = useUnfinishedProvider();
+  const [asking, setAsking] = useState(false);
+  const next = () => (step === "ai" && unfinished ? setAsking(true) : advance());
   const back = () => index > 0 && setStep(steps[index - 1]);
 
   // Enter continues from anywhere but a text box or a button (those keep their own Enter).
-  const continueOnEnter = useEffectEvent(next);
+  // The confirmation's own buttons answer Enter while it's open.
+  const continueOnEnter = useEffectEvent(() => !asking && next());
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Enter" || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
@@ -108,6 +114,17 @@ export function App() {
           </footer>
         </div>
       </main>
+      {unfinished && (
+        <SkipSignInDialog
+          missing={unfinished}
+          open={asking}
+          onStay={() => setAsking(false)}
+          onSkip={() => {
+            setAsking(false);
+            advance();
+          }}
+        />
+      )}
     </div>
   );
 }

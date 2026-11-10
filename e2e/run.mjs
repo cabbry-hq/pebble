@@ -23,6 +23,7 @@ for (const group of [
   "marks",
   "modal",
   "wrap",
+  "onboarding",
 ]) {
   await import(`./steps/${group}.mjs`);
 }

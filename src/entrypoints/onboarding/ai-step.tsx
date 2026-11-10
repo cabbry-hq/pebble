@@ -88,7 +88,7 @@ function ChatgptPanel() {
             ? "Finish signing in on the tab that opened. It closes by itself."
             : "Sign in with your ChatGPT account."}
         </span>
-        <Button disabled={signingIn} onClick={() => void signIn()}>
+        <Button data-finish-setup disabled={signingIn} onClick={() => void signIn()}>
           {signingIn ? "Waiting for sign-in…" : "Sign in with ChatGPT"}
         </Button>
       </div>
@@ -126,6 +126,7 @@ function OpenRouterPanel() {
         </div>
         <Input
           id={id}
+          data-finish-setup
           type="password"
           autoComplete="off"
           spellCheck={false}

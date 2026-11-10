@@ -1,4 +1,4 @@
-import { rangeCaretRect, textControlCaretRect, type CaretRect } from "./caret";
+import { rangeCaretRect, rangeWordRect, textControlCaretRect, type CaretRect } from "./caret";
 
 /** The word just before a collapsed caret, and where it sits in the Field. */
 export interface WordAtCaret {
@@ -248,7 +248,7 @@ class RichTextField implements Field {
   }
 
   wordRect(word: WordAtCaret) {
-    return word.node ? rangeCaretRect(word.node, word.start) : this.caretRect();
+    return word.node ? rangeWordRect(word.node, word.start, word.end) : this.caretRect();
   }
 
   caretRect() {

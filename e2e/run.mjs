@@ -23,6 +23,7 @@ for (const group of [
   "marks",
   "modal",
   "grammar-model",
+  "wrap",
 ]) {
   await import(`./steps/${group}.mjs`);
 }

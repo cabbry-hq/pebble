@@ -210,6 +210,24 @@ function measureMirror(
   return result;
 }
 
+/**
+ * Viewport rectangle of a word's own glyphs in rich text, on the line it sits
+ * on. A collapsed range at the word's start can't say that: right after a soft
+ * wrap (in `white-space: pre-wrap`, as ProseMirror lays out) it reports the end
+ * of the line before first, where the wrapping space hangs.
+ */
+export function rangeWordRect(node: Text, start: number, end: number): CaretRect | null {
+  const range = document.createRange();
+  try {
+    range.setStart(node, start);
+    range.setEnd(node, end);
+  } catch {
+    return null;
+  }
+  for (const r of range.getClientRects()) if (r.width) return { left: r.left, top: r.top, height: r.height };
+  return rangeCaretRect(node, start);
+}
+
 /** Viewport rectangle of a DOM position in rich text. */
 export function rangeCaretRect(node: Node, offset: number): CaretRect | null {
   const range = document.createRange();

@@ -12,6 +12,8 @@ export type IslandState =
       /** -1 until Pick Mode starts (0 from the start with "Select the first suggestion"). */
       highlight: number;
       picking: boolean;
+      /** Which way Tab or the arrows last moved the highlight, so going past an end can loop round. */
+      step?: 1 | -1;
       /** Opened for a Mark in the text (the pointer rested on it, or the caret went in), not for the word being typed. */
       mark?: Mark;
       via?: "hover" | "caret";

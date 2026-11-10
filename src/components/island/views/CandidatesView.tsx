@@ -11,6 +11,9 @@ import type { IslandState } from "../state";
 const box = (left: number, width: number, top: number, height: number) =>
   `xywh(${left}px ${top}px ${width}px ${height}px round 999px)`;
 
+/** The pill leaving by one end when the highlight loops round to the other. */
+const LOOP_OUT = { duration: 0.12, ease: [0.4, 0, 1, 1] } as const;
+
 /** Room kept clear of the chevrons when a Candidate is revealed, in pixels. */
 const ARROW_ROOM = 68;
 
@@ -45,12 +48,19 @@ export function CandidatesView({
   // trails the Island's entrance, and the white row shows through first.
   const pillOpacity = useMotionValue(0);
   const pillRef = useRef<HTMLDivElement>(null);
+  /** The highlight last pinned, to tell a loop round the ends from a step. */
+  const lastActive = useRef(-1);
+  /** Counts pins, so a loop's second half is dropped when the highlight has moved on. */
+  const pins = useRef(0);
   const [edges, setEdges] = useState({ overflow: false, left: false, right: false, rtl: false });
 
   // The pill is a clip of the blue copy, measured off the real buttons. False
   // while there is nothing laid out to measure (the popover not shown yet).
+  // `loop`: Tab or an arrow went past the last Candidate to the first (or back):
+  // the pill leaves by that end and comes in from the other, as a carousel
+  // would, rather than sliding back over every Candidate.
   const pin = useCallback(
-    (glide: boolean) => {
+    (glide: boolean, loop = false) => {
       const item = rowRef.current?.children[active] as HTMLElement | undefined;
       const wrap = wrapRef.current;
       if (!item || !wrap?.offsetWidth) return false;
@@ -58,9 +68,24 @@ export function CandidatesView({
       const key = to.join(" ");
       if (key !== target.current || !glide) {
         target.current = key;
+        const run = ++pins.current;
         const values = [pillLeft, pillWidth, pillTop, pillHeight];
-        // A new word grows or shrinks the pill from where it is now; a jump lands it.
-        values.forEach((v, i) => (glide ? void animate(v, to[i], PICK_SPRING) : v.jump(to[i])));
+        if (glide && loop) {
+          // Out: squeeze into the end it was heading for. In: grow from the other end.
+          const out = to[0] < pillLeft.get() ? wrap.offsetWidth : 0;
+          const leaving = [animate(pillLeft, out, LOOP_OUT), animate(pillWidth, 0, LOOP_OUT)];
+          void Promise.all(leaving).then(() => {
+            if (run !== pins.current) return;
+            pillLeft.jump(out ? 0 : wrap.offsetWidth);
+            pillTop.jump(to[2]);
+            pillHeight.jump(to[3]);
+            void animate(pillLeft, to[0], PICK_SPRING);
+            void animate(pillWidth, to[1], PICK_SPRING);
+          });
+        } else {
+          // A new word grows or shrinks the pill from where it is now; a jump lands it.
+          values.forEach((v, i) => (glide ? void animate(v, to[i], PICK_SPRING) : v.jump(to[i])));
+        }
       }
       pillOpacity.jump(1);
       // Motion writes jumped values on the next frame. The first measure that
@@ -83,6 +108,8 @@ export function CandidatesView({
   });
 
   useLayoutEffect(() => {
+    const from = lastActive.current;
+    lastActive.current = active;
     if (active < 0) {
       wasPicking.current = false;
       if (reduce) pillOpacity.jump(0);
@@ -90,8 +117,9 @@ export function CandidatesView({
       return;
     }
     // Entering Pick Mode places the pill where it lands; only moves between Candidates glide.
-    pin(wasPicking.current && !reduce);
-  }, [active, state.candidates, pin, reduce, pillOpacity]);
+    const loop = from >= 0 && (state.step === 1 ? active < from : state.step === -1 && active > from);
+    pin(wasPicking.current && !reduce, loop);
+  }, [active, state.candidates, state.step, pin, reduce, pillOpacity]);
 
   // Too many long Candidates for the width: the strip scrolls, with a chevron
   // and a fade on each side that has more (like the Tabs overflow).

@@ -78,14 +78,14 @@ export function islandActions(s: IslandSession) {
       if (st.kind !== "candidates") return;
       // With the first already picked, Tab moves on to the second.
       const from = st.picking || st.highlight >= 0 ? st.highlight : -1;
-      setState(s, { ...st, picking: true, highlight: (from + 1) % st.candidates.length });
+      setState(s, { ...st, picking: true, step: 1, highlight: (from + 1) % st.candidates.length });
     },
     previous() {
       const st = islandState(s);
       if (st.kind !== "candidates") return;
       const n = st.candidates.length;
       const highlight = st.picking || st.highlight > 0 ? (st.highlight - 1 + n) % n : n - 1;
-      setState(s, { ...st, picking: true, highlight });
+      setState(s, { ...st, picking: true, step: -1, highlight });
     },
     /** Accept the highlighted Candidate. */
     acceptHighlighted(suffix?: string) {

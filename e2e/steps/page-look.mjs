@@ -1,6 +1,6 @@
 import { BENCH, sw, log, page, island, shot, wait, want } from "../harness.mjs";
 
-// Steps: pagetheme, pickblue, snippets.
+// Steps: pagetheme, pickblue, pickloop, snippets.
 
 if (want("pagetheme")) {
   // "Match site": the Island follows the page's own look, not the OS.
@@ -49,6 +49,62 @@ if (want("pagetheme")) {
   await page.keyboard.press("Escape");
   await page.emulateMedia({ colorScheme: "light" });
   await sw.evaluate(() => chrome.storage.local.set({ theme: "system" }));
+}
+
+if (want("pickloop")) {
+  // Tab past the last Candidate: the blue leaves by that end and comes back in
+  // from the first one's end, never sliding back over the ones between.
+  await page.goto(BENCH);
+  await page.click("#ta");
+  await page.keyboard.type("I want to go becuase", { delay: 25 });
+  const sr = `document.querySelector("pebble-island").shadowRoot`;
+  await page.waitForFunction(`${sr}?.querySelectorAll("[role=option]").length > 0`, null, { timeout: 4000 });
+  await wait(300);
+  const spots = await page.evaluate(
+    `[...${sr}.querySelectorAll("[role=option]")].map((b) => [b.offsetLeft, b.offsetWidth])`,
+  );
+  if (spots.length < 3) throw new Error(`pickloop: expected at least 3 Candidates, got ${spots.length}`);
+  const picked = () =>
+    page.evaluate(`[...${sr}.querySelectorAll("[role=option]")].findIndex((b) => b.ariaSelected === "true")`);
+  for (let i = 0; i < 8 && (await picked()) !== spots.length - 1; i++) await page.keyboard.press("Tab");
+  const [first, last] = [spots[0], spots.at(-1)];
+  const clip = `${sr}.querySelector("[role=listbox] + div").style.clipPath`;
+  await page.waitForFunction(`${clip}.startsWith("xywh(${last[0]}px")`, null, { timeout: 5000 });
+  await wait(300);
+  // Every clip the pill is given through the loop, and again going back (Shift+Tab).
+  // Headless Chrome draws few frames a second: wait for the pill to settle, not a set time.
+  const sample = async (key, [left, width]) => {
+    await page.evaluate(`(() => {
+      const pill = ${sr}.querySelector("[role=listbox] + div");
+      window.__clips = [];
+      window.__watch?.disconnect();
+      window.__watch = new MutationObserver(() => {
+        const m = pill.style.clipPath.match(/xywh[(]([-0-9.]+)px [-0-9.]+px ([-0-9.]+)px/);
+        if (m) window.__clips.push([+m[1], +m[2]]);
+      });
+      window.__watch.observe(pill, { attributes: true, attributeFilter: ["style"] });
+    })()`);
+    await page.keyboard.press(key);
+    await page.waitForFunction(
+      ([l, w]) => window.__clips.some(([cl, cw]) => Math.abs(cl - l) < 1 && Math.abs(cw - w) < 1),
+      [left, width],
+      { timeout: 5000 },
+    );
+    await wait(300);
+    return page.evaluate(() => (window.__watch.disconnect(), window.__clips));
+  };
+  // Nothing of the pill (wider than a sliver) over the middle Candidates.
+  const crossing = (clips) => clips.filter(([l, w]) => w > 4 && l < last[0] - 2 && l + w > first[0] + first[1] + 2);
+  const forward = await sample("Tab", first);
+  const back = await sample("Shift+Tab", last);
+  const ends = (clips) => JSON.stringify(clips.at(-1)?.map(Math.round));
+  log(
+    `pickloop: ${spots.length} Candidates; forward ${forward.length} frames → ${ends(forward)},`,
+    `back ${back.length} frames → ${ends(back)}; over the middle: ${crossing(forward).length} / ${crossing(back).length}`,
+  );
+  await page.keyboard.press("Escape");
+  if (crossing(forward).length || crossing(back).length)
+    throw new Error("pickloop: the pill should loop round the ends, not slide back over the middle");
 }
 
 if (want("pickblue")) {

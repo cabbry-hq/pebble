@@ -69,6 +69,17 @@ describe("spelling Marks", () => {
   });
 });
 
+it("keeps spelling Marks when the grammar check fails", async () => {
+  const { marks } = await checkText("I recieve the letter.", "en", {
+    engines: [en],
+    detect: async () => english,
+    grammar: async () => {
+      throw new Error("no WebAssembly");
+    },
+  });
+  expect(marks.map((m) => m.text)).toEqual(["recieve"]);
+});
+
 describe("chooseLanguage", () => {
   const sure = (language: string): Detection => ({ isReliable: true, languages: [{ language, percentage: 90 }] });
   it("follows a sure detector to an available language", () => {

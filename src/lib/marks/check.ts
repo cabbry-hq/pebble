@@ -39,7 +39,9 @@ export async function checkText(text: string, hint: string | undefined, deps: Ch
     }
     m.candidates = list;
   }
-  const grammar = choice.code && deps.grammar ? await deps.grammar(text, choice.code) : [];
+  // A grammar check that fails (Harper's WebAssembly not loaded yet, the worker
+  // stopping mid-fetch) costs only the grammar Marks; spelling still shows.
+  const grammar = choice.code && deps.grammar ? await deps.grammar(text, choice.code).catch(() => []) : [];
   // Where both speak about the same words, the spelling Mark wins: it's the
   // one with phonetic Candidates.
   const marks = [...spelling, ...grammar.filter((g) => !spelling.some((s) => g.start < s.end && g.end > s.start))];

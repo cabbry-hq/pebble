@@ -105,14 +105,14 @@
       <h1>Pebble playground</h1>
       <p>
         Pick a sample to fill a field, or type your own. Underlines appear about half a second after typing stops.
-        Spelling and Grammar rule work with default settings.
+        Grammar is English only.
       </p>
       <ul>
-        <li>Model samples need <b>Extra grammar check</b> on (Options → General).</li>
         <li>
-          Spanish needs Pro (the <b>Dev Pro</b> switch in the popup, in a dev build) and the Spanish pack (Options →
-          Languages).
+          Spanish spelling needs Pro (the <b>Dev Pro</b> switch in the popup, in a dev build) and the Spanish pack
+          (Options → Languages). Spanish gets no grammar underlines.
         </li>
+        <li>Nothing underlined after <code>pnpm dev</code> rebuilt? Reload the extension, then the page.</li>
       </ul>
 
       <h2>English</h2>
@@ -135,21 +135,13 @@
       const SAMPLES = {
         en: [
           ["Spelling", "I want more nolij about this. Tommorow I will recieve the package."],
-          ["Grammar rule", "This is a example of a error. Their going to the park later."],
-          ["Model: mixed-up word", "Let me know if your free tomorrow."],
-          ["Model: verb agreement", "The results of the study shows a clear trend."],
-          ["Both", "Let me know if your free tomorrow. The results of the study shows a clear trend."],
+          ["Grammar", "This is a example of a error. Their going to the park later."],
+          ["Verb form", "He go to school every day."],
+          ["Run together", "I want to findout more, I have alot of questions."],
+          ["Both", "I recieve the letter because their is alot of work. He go to school every day."],
         ],
-        es: [
-          ["Accent", "Mi madre llego tarde a la oficina porque había mucho tráfico."],
-          ["Gender", "Compramos los casas del pueblo el año pasado con mucho esfuerzo."],
-          ["Mixed-up word", "No entiendo porque lo hizo. Mi hermano tampoco lo sabe."],
-          [
-            "All three",
-            "Mi madre llego tarde a la oficina porque había mucho tráfico. Compramos los casas del pueblo. No entiendo porque lo hizo.",
-          ],
-        ],
-        ce: [["English", "Let me know if your free tomorrow. The results of the study shows a clear trend."]],
+        es: [["Spelling", "Mañana voy a la ofisina con mi ermano y su espossa."]],
+        ce: [["English", "I recieve the letter because their is alot of work. He go to school every day."]],
       };
 
       // Typing into the field the way a person does, so Pebble hears an input event.

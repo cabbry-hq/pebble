@@ -9,7 +9,7 @@ import {
   IconSettings2,
   IconSlash,
   IconSparkle2,
-  IconSparkles,
+  IconDiamond,
   IconSun,
   IconWorld,
   type Icon,
@@ -87,7 +87,7 @@ export function Shell({ children }: { children: ReactNode }) {
               {SECTIONS.flat().map((page) => (
                 <NavLink key={page.to} page={page} />
               ))}
-              <NavLink page={{ to: "/pro", label: "Pebble Pro", icon: IconSparkles }} />
+              <NavLink page={{ to: "/pro", label: "Pebble Pro", icon: IconDiamond }} />
             </nav>
           </header>
           <main className="mx-auto flex w-full max-w-[700px] flex-col gap-10 px-5 pt-10 pb-24 sm:px-10 md:pt-14">
@@ -139,7 +139,7 @@ function PlanCard() {
   if (pro || onPro) {
     return (
       <Link to="/pro" className={cn(NAV_LINK, "h-auto py-2")}>
-        <IconSparkles
+        <IconDiamond
           aria-hidden
           className="size-4 shrink-0 text-primary dark:text-[oklch(0.78_0.12_256)]"
           stroke={1.75}

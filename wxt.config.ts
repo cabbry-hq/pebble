@@ -105,9 +105,9 @@ export default defineConfig({
       if (lab >= 0) entrypoints.splice(lab, 1);
     },
   },
-  // `pnpm dev` builds are named "dev: Pebble", to tell them apart from a release in chrome://extensions.
+  // `pnpm dev` builds are named "Dev: Pebble", to tell them apart from a release in chrome://extensions.
   manifest: ({ mode }) => ({
-    name: mode === "development" ? "dev: Pebble" : "Pebble",
+    name: mode === "development" ? "Dev: Pebble" : "Pebble",
     description: "Spelling help while you type on any site, plus AI rewrites on a held key.",
     permissions: ["storage", "tabs"],
     host_permissions: [

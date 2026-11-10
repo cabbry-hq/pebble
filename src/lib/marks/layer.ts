@@ -24,7 +24,8 @@ const CSS = `
 .pebble-marks .content { position: absolute; left: 0; top: 0; }
 .pebble-marks .box { position: absolute; }
 .pebble-marks .tint { position: absolute; inset: 0; border-radius: 3px; background: var(--tint); opacity: 0; transition: opacity 120ms ease-out; }
-.pebble-marks .bar { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 1px; background: var(--bar); transform-origin: 0 50%; animation: pebble-mark-in 220ms cubic-bezier(0.23, 1, 0.32, 1) backwards; }
+.pebble-marks .bar { position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 1px; background: var(--bar); transform-origin: 0 50%; }
+.pebble-marks .enter .bar { animation: pebble-mark-in 220ms cubic-bezier(0.23, 1, 0.32, 1) backwards; }
 .pebble-marks .spelling { --ink: rgb(229 72 77 / 0.85); --tint: rgb(229 72 77 / 0.14); }
 .pebble-marks .grammar { --ink: rgb(214 140 18 / 0.9); --tint: rgb(214 140 18 / 0.16); }
 .pebble-marks .spelling, .pebble-marks .grammar { --bar: var(--ink); }
@@ -32,13 +33,14 @@ const CSS = `
 .pebble-marks .active .tint { opacity: 1; }
 .pebble-marks[data-style="wavy"] .bar { bottom: -3px; height: 4px; border-radius: 0; -webkit-mask: ${WAVE} 0 0 / 6px 4px repeat-x; mask: ${WAVE} 0 0 / 6px 4px repeat-x; }
 .pebble-marks[data-style="dots"] .bar { bottom: -2px; height: 3px; border-radius: 0; background: radial-gradient(circle at 1.5px 1.5px, var(--bar) 1.2px, transparent 1.5px) 0 0 / 5px 3px repeat-x; }
-.pebble-marks[data-style="tint"] .tint { opacity: 0.8; animation: pebble-fade-in 220ms ease-out backwards; }
+.pebble-marks[data-style="tint"] .tint { opacity: 0.8; }
+.pebble-marks[data-style="tint"] .enter .tint { animation: pebble-fade-in 220ms ease-out backwards; }
 .pebble-marks[data-style="tint"] .active .tint { opacity: 1; }
 .pebble-marks[data-style="tint"] .bar { bottom: 0; opacity: 0.6; border-radius: 0 0 3px 3px; }
 .pebble-marks[data-style="tint"] .active .bar { opacity: 1; }
 @keyframes pebble-mark-in { from { transform: scaleX(0); opacity: 0; } }
 @keyframes pebble-fade-in { from { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .pebble-marks .bar, .pebble-marks .tint { animation: none; } .pebble-marks .tint { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .pebble-marks .bar, .pebble-marks .tint { animation: none !important; } .pebble-marks .tint { transition: none; } }
 `;
 
 /**
@@ -96,7 +98,12 @@ export class MarksLayer {
       let el = this.shown.get(mark);
       if (!el) {
         el = document.createElement("div");
-        el.className = mark.kind;
+        // The entrance plays once: re-inserting the layer (the host moving
+        // beside the Field and back) or showing it again would replay it.
+        el.className = `${mark.kind} enter`;
+        const entered = () => el!.classList.remove("enter");
+        el.addEventListener("animationend", entered, { once: true });
+        el.addEventListener("animationcancel", entered, { once: true });
         this.content.append(el);
         this.shown.set(mark, el);
       }

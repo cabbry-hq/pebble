@@ -66,7 +66,7 @@ export class MarksController {
   private readonly stops: (() => void)[] = [];
 
   constructor(
-    shadow: ShadowRoot,
+    private readonly shadow: ShadowRoot,
     private readonly host: MarksHost,
   ) {
     this.layer = new MarksLayer(shadow);
@@ -131,7 +131,8 @@ export class MarksController {
   private follow() {
     if (!this.on) return;
     const el = focusedEditable();
-    if (!el || el === this.el) return;
+    // Pebble's own Composer is no Field: the one written in keeps its Marks meanwhile.
+    if (!el || el === this.el || el.getRootNode() === this.shadow) return;
     this.detach();
     this.el = el;
     this.ft = readFieldText(el);

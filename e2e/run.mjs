@@ -23,6 +23,7 @@ for (const group of [
   "popup-styles",
   "marks",
   "marks-stale",
+  "marks-steady",
   "modal",
   "wrap",
   "onboarding",

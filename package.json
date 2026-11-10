@@ -45,7 +45,6 @@
     "extpay": "3.1.2",
     "harper.js": "3.0.0",
     "motion": "^14.9.0",
-    "onnxruntime-web": "1.31.1",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
     "shadcn": "^4.23.0",

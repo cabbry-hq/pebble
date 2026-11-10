@@ -6,11 +6,13 @@ the code as of this writing.
 
 ## 1. Where grammar comes from
 
-| Language      | Rules (Harper)                   | Pebble's own model                     | Notes                                                                           |
-| ------------- | -------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------- |
-| English       | On by default (`grammarEnabled`) | Off by default (`grammarModelEnabled`) | With both on, a model Mark that overlaps a Harper Mark is dropped: Harper wins. |
-| Spanish       | None                             | Off by default (same setting)          | The model is Spanish's only grammar check.                                      |
-| Anything else | None                             | None                                   | Spelling only, if a pack covers it.                                             |
+| Language      | Grammar (Harper)                 | Notes                               |
+| ------------- | -------------------------------- | ----------------------------------- |
+| English       | On by default (`grammarEnabled`) |                                     |
+| Anything else | None                             | Spelling only, if a pack covers it. |
+
+Pebble's own grammar models (English and Spanish) were removed for v1; see
+[todo.md](todo.md).
 
 - **Harper** runs in the background worker. Only mistake-type rules are kept
   (agreement, wrong word, repeated word, typo, word choice, and a few extras
@@ -18,10 +20,6 @@ the code as of this writing.
   13 rules that misfired on normal writing (`OFF` in `src/lib/marks/grammar.ts`).
 - **English variant** (`englishVariant`, default "auto") picks US, UK,
   Australian, Canadian or Indian rules: from the page, then the browser.
-- **The model** (English: mixed-up words and verb agreement; Spanish: mixed-up
-  words, accents, gender/number, verb agreement) checks one sentence at a
-  time and remembers the last 400 sentences, so only the changed sentence
-  runs again.
 - **Spelling and grammar on the same words**: the spelling Mark wins, and the
   grammar Mark there is dropped.
 - A grammar Mark with no fix to offer is never shown. Each shows at most 4 fixes.
@@ -56,7 +54,7 @@ language).
 5. **Open help for an underline**, by pointer or caret (section 3). The Island
    shows:
    - an amber label for the kind of slip ("Verb form", "Wrong word", "a or an",
-     "Repeated word", "Accent", "Gender or number"…), then a divider;
+     "Repeated word"…), then a divider;
    - the fixes as a row of numbered choices. A fix that removes the words
      (a repeated "the the") reads **Remove**.
    - For screen readers, the list is named with the label plus Harper's
@@ -152,14 +150,13 @@ in it, and then it offers to "learn" a correctly spelled word.
 
 ## 6. Settings involved
 
-| Setting                                         | Default | Effect                                                          |
-| ----------------------------------------------- | ------- | --------------------------------------------------------------- |
-| Underline mistakes (`marksEnabled`)             | On      | All underlines, spelling and grammar                            |
-| Grammar (`grammarEnabled`)                      | On      | Grammar underlines (English rules; Spanish needs the model too) |
-| Pebble's grammar model (`grammarModelEnabled`)  | Off     | Adds the model in English; the only Spanish grammar             |
-| English variant (`englishVariant`)              | Auto    | Which country's rules Harper follows                            |
-| Underline style (`markStyle`)                   | Line    | Line, wavy, dots or tint                                        |
-| Select the first suggestion (`autoSelectFirst`) | Off     | Enter takes the first fix without Tab                           |
+| Setting                                         | Default | Effect                                |
+| ----------------------------------------------- | ------- | ------------------------------------- |
+| Underline mistakes (`marksEnabled`)             | On      | All underlines, spelling and grammar  |
+| Grammar (`grammarEnabled`)                      | On      | Grammar underlines (English only)     |
+| English variant (`englishVariant`)              | Auto    | Which country's rules Harper follows  |
+| Underline style (`markStyle`)                   | Line    | Line, wavy, dots or tint              |
+| Select the first suggestion (`autoSelectFirst`) | Off     | Enter takes the first fix without Tab |
 
 ## 7. Rough edges noticed while writing this
 
@@ -179,5 +176,3 @@ For the refinement talk; none of these has been changed.
   without a `lang` attribute. A longer text with the same mistake did.
 - Typing anywhere closes help for an underline, even one far from the caret
   that was opened by pointer.
-- With the model on, Harper and the model never both speak about the same
-  words: Harper's Mark always wins, even when the model's fix is better.

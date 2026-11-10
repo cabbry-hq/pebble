@@ -5,7 +5,6 @@ import { aiStatus } from "@/lib/ai/status";
 import { checkText } from "@/lib/marks/check";
 import { englishVariant } from "@/lib/marks/dialect";
 import { grammarMarks } from "@/lib/marks/grammar";
-import { mergeGrammar, modelMarks } from "@/lib/marks/model";
 import { handleRequests, REWRITE_PORT, type RewriteEvent, type RewriteRequest } from "@/lib/messages";
 import { openPayment, openRestore, refreshLicense, startLicense } from "@/lib/pro/license";
 import * as settings from "@/lib/storage";
@@ -99,25 +98,17 @@ export default defineBackground(() => {
       return analyzeAcross(word, list, primary);
     },
     "marks:check": async ({ text, lang }) => {
-      const [list, grammar, model, variant] = await Promise.all([
+      const [list, grammar, variant] = await Promise.all([
         engines(),
         settings.grammarEnabled.getValue(),
-        settings.grammarModelEnabled.getValue(),
         settings.englishVariant.getValue(),
       ]);
       const english = englishVariant(variant, lang, browser.i18n.getUILanguage());
-      const check = async (t: string, code: string) => {
-        // Spanish has no rules engine: the model is its only grammar check.
-        if (code === "es") return model ? modelMarks(t, "es") : [];
-        if (code !== "en") return [];
-        if (!model) return grammarMarks(t, english);
-        const [rules, learned] = await Promise.all([grammarMarks(t, english), modelMarks(t, "en")]);
-        return mergeGrammar(rules, learned);
-      };
       return checkText(text, lang, {
         engines: list,
         detect: (t) => browser.i18n.detectLanguage(t),
-        grammar: grammar ? check : undefined,
+        // Grammar is English only, by Harper's rules; other languages get spelling.
+        grammar: grammar ? async (t, code) => (code === "en" ? grammarMarks(t, english) : []) : undefined,
       });
     },
     "words:learn": async ({ word }) => {

@@ -30,13 +30,11 @@ export function GeneralPage() {
   const [autoSelect, setAutoSelect] = useStored(settings.autoSelectFirst);
   const [marks, setMarks] = useStored(settings.marksEnabled);
   const [grammar, setGrammar] = useStored(settings.grammarEnabled);
-  const [model, setModel] = useStored(settings.grammarModelEnabled);
   const [markStyle, setMarkStyle] = useStored(settings.markStyle);
   const [variant, setVariant] = useStored(settings.englishVariant);
   const spellingId = useId();
   const marksId = useId();
   const grammarId = useId();
-  const modelId = useId();
   const autoSelectId = useId();
   const rewritesId = useId();
 
@@ -110,18 +108,6 @@ export function GeneralPage() {
           hint="Also underline slips like “their is” or “he go”, in English. Checked on this device."
         >
           <Switch id={grammarId} checked={grammar ?? true} disabled={marks === false} onCheckedChange={setGrammar} />
-        </Row>
-        <Row
-          htmlFor={modelId}
-          label="Extra grammar check"
-          hint="A small model on this device that also catches mixed-up words (“then” for “than”) and verbs that don't match (“the list of items are”). With the Spanish pack it checks Spanish grammar too. Experimental."
-        >
-          <Switch
-            id={modelId}
-            checked={model ?? false}
-            disabled={marks === false || grammar === false}
-            onCheckedChange={setModel}
-          />
         </Row>
         <Row
           label="English"

@@ -1,11 +1,12 @@
 # Grammar benchmark
 
 Measures Pebble's grammar checkers on mistakes people really made and someone really fixed,
-for every version of every model, so a new version's change can be told apart from noise.
+for every version of every checker, so a new version's change can be told apart from noise.
 
-What it scores is the shipping code: Harper through `src/lib/marks/grammar.ts`, each model
-through `src/lib/marks/model`, and each English model merged with Harper by `mergeGrammar`,
-exactly as the extension runs them. Where the data comes from, its licences and how each
+What it scores is the shipping code: Harper through `src/lib/marks/grammar.ts`, exactly as
+the extension runs it, plus any checker listed as a module (below). Pebble's own grammar
+models were removed for v1; their branches, with their adapters and results, are kept as
+`archive/*` tags. Where the data comes from, its licences and how each
 set was built are in [DATA.md](DATA.md). The latest numbers are in
 [RESULTS.md](RESULTS.md), with charts over versions in `report/index.html`.
 
@@ -14,14 +15,13 @@ set was built are in [DATA.md](DATA.md). The latest numbers are in
 ```sh
 pnpm bench            # run what isn't cached, score, append to history.jsonl, write the report
 pnpm bench list       # the systems and sets it knows
-pnpm bench --system es-v1,es-v1-l6 --set cows-es   # some of them (merged systems follow their parts)
+pnpm bench --system harper --set wiki-en-fix      # some of them
 pnpm bench --jobs 2   # checker processes at once (default 2; each is `nice`d)
 pnpm bench:test       # the scoring code's unit tests
 ```
 
-The machine also trains models, so the benchmark stays out of their way:
+The machine may be training models too, so the benchmark stays out of their way:
 
-- it runs ONNX on the CPU in one thread per process;
 - it starts at most `--jobs` processes, each at `nice 10`;
 - its contamination scan uses two processes;
 - its Wikipedia miner waits while any training job is reading Wikipedia.
@@ -38,42 +38,29 @@ Everything downloaded or built stays in `~/.cache/pebble-bench/`; nothing from a
 committed. The repository keeps only checksums, item ids, sentence hashes, counts and
 scores (`bench/data/`, `history.jsonl`, `RESULTS.md`).
 
-## Adding a model
+## Adding a checker
 
 Add one line to `bench/registry.ts` and run `pnpm bench`:
 
 ```ts
-{ id: "en-electra-v3", lang: "en", kind: "model", folder: "/path/to/artifacts/electra-v3" },
+{ id: "en-tagger-v3", lang: "en", kind: "module", module: "/path/to/adapter.ts", folder: "/path/to/artifacts" },
 ```
 
-- **`kind: "model"`**: a folder with the files the extension ships in
-  `public/grammar/<lang>/` (`model.int8.onnx`, `labels.json`, and `vocab.txt` or
-  `vocab.json`). It runs through the shipping model code with its own thresholds. The
-  benchmark never tunes them.
-- **`kind: "module"`**: a model the extension can't run yet, such as a correction model.
-  - `module` names a TypeScript or JavaScript file whose default export takes the folder
-    and returns a checker: `(folder) => Promise<(text) => Promise<Mark[]>>`.
-  - Each mark is a `Mark` from `src/lib/marks/types.ts`: offsets in UTF-16 units, as
-    JavaScript strings index them, and suggestions in `candidates`, best first.
-  - Its checksum covers the module's own code (the file and whatever it imports from
-    outside the extension's `src/`) and every file in the folder. Code it imports from
-    `src/` counts as shipping code instead (see "History and versions").
-  - `systems/gec/` is one: the open-vocabulary correction tagger, run through its own
-    reference decoder (copied in unchanged) the way its report says it would ship. Its
-    two entry points, `shipped.ts` and `strict.ts`, are two systems over one folder.
-  - A module's version date is its own file's, so give `date` (UTC, as in
-    `bench/models.json`) when the model is older than its adapter.
-
-Some things happen without any extra step:
-
-- Every English model is also scored merged with Harper.
-- The version whose files match `public/grammar/<lang>/` is starred as the one that ships.
+- `module` names a TypeScript or JavaScript file whose default export takes the folder
+  and returns a checker: `(folder) => Promise<(text) => Promise<Mark[]>>`.
+- Each mark is a `Mark` from `src/lib/marks/types.ts`: offsets in UTF-16 units, as
+  JavaScript strings index them, and suggestions in `candidates`, best first.
+- Its checksum covers the module's own code (the file and whatever it imports from
+  outside the extension's `src/`) and every file in the folder. Code it imports from
+  `src/` counts as shipping code instead (see "History and versions").
+- A module's version date is its own file's, so give `date` (UTC, as in
+  `bench/models.json`) when the checker is older than its adapter.
 - On first sight, the version's checksum and date go into `bench/models.json`; commit that
   file with the results.
 
 Give each version its own id and keep old ids listed. If an id's files change, the run
 refuses it, because retraining into an old folder would quietly rewrite that version's
-history. The model files are copied into the cache, so later re-runs read the same bytes
+history. The folder is copied into the cache, so later re-runs read the same bytes
 even after the training folder moves on.
 
 ## The sets
@@ -176,11 +163,9 @@ not an estimate. Three things show how far below the truth it sits:
   2,000 times. A number resting on fewer than 30 reference edits (or flags, for precision)
   is shown as `n<30` instead.
 - **Comparisons.** These pairs are compared on the same resamples (a paired bootstrap):
-  - consecutive versions in registry order: model to model, module to module, merged to
-    merged;
-  - each version against what ships: models and modules against the shipping model,
-    merged systems against the shipping merged system;
-  - each merged system against Harper alone.
+  - consecutive versions of one kind, in registry order.
+  - The scorer can also compare against a shipping model and Harper+model merges; those
+    pairs come from the removed models and only appear in their archived results.
 
   Each comparison covers the set's main metrics (the columns of its table in RESULTS.md),
   plus recall per family (or, on generated pairs, pairs right per paradigm). RESULTS.md
@@ -219,7 +204,7 @@ The benchmark guards its own comparability:
 - **Checksums.** Each set's checksum is checked before anything runs, and each run is
   checked against the build of the set it is scored on.
 - **Run cache.** A run is cached under the version's checksum, the set's and the shipping
-  code's. The last covers every file the worker and the merge load (followed import by
+  code's. The last covers every file the worker loads (followed import by
   import; type-only imports never run), the extension code a module system loads, every
   package any of them loads (as Node finds it from the importing file) with its
   dependencies, and the Node, ICU and Unicode versions, which decide where sentences
@@ -287,7 +272,7 @@ The benchmark guards its own comparability:
 | Path                                     | What it is                                                                                         |
 | ---------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | `registry.ts`, `models.json`             | the systems, and each version's pinned checksum and date                                           |
-| `run/`                                   | the TypeScript runner (`cli.ts`), the worker that runs the shipping code, model snapshots          |
+| `run/`                                   | the TypeScript runner (`cli.ts`), the worker that runs the shipping code, folder snapshots         |
 | `node/`                                  | the Node loader that lets the shipping code run outside a browser                                  |
 | `py/pebble_bench/`                       | fetching, mining (`wiki/`), set building (`sets/`, `build.py`), matching, metrics, scoring, report |
 | `data/sources.json`                      | every download, pinned to a commit with its SHA-256                                                |

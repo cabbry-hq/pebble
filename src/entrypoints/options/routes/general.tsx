@@ -15,7 +15,6 @@ export const Route = createFileRoute("/general")({
       settings.candidatesEnabled,
       settings.marksEnabled,
       settings.grammarEnabled,
-      settings.grammarModelEnabled,
       settings.markStyle,
       settings.englishVariant,
       settings.rewritesEnabled,

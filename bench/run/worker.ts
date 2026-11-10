@@ -1,7 +1,7 @@
 /**
  * Runs one checker over one set and writes its flags. A child process of cli.ts, so each
- * run has its own copy of the shipping code's module state (one model loaded, its own
- * sentence cache) and the asset paths the shim reads stay fixed for the whole run.
+ * run has its own copy of the shipping code's module state and the asset paths the shim
+ * reads stay fixed for the whole run.
  *
  *   node --experimental-transform-types --import ./bench/node/register.mjs \
  *     bench/run/worker.ts <system.json> <set.jsonl> <out.jsonl>
@@ -17,10 +17,6 @@ async function checker(system: System): Promise<Check> {
   if (system.kind === "harper") {
     const { grammarMarks } = await import("@/lib/marks/grammar");
     return (text) => grammarMarks(text, "us");
-  }
-  if (system.kind === "model") {
-    const { modelMarks } = await import("@/lib/marks/model");
-    return (text) => modelMarks(text, system.lang);
   }
   if (system.kind === "module" && system.module) {
     const make = ((await import(system.module)) as { default: (folder?: string) => Promise<Check> }).default;

@@ -38,17 +38,9 @@ export const englishVariant = storage.defineItem<EnglishVariant>("local:englishV
   fallback: "auto",
 });
 
-/** Underline grammar slips too (English). */
+/** Underline grammar slips too (English only, by Harper's rules). */
 export const grammarEnabled = storage.defineItem<boolean>("local:grammarEnabled", {
   fallback: true,
-});
-
-/**
- * Pebble's own grammar model on top of Harper (mixed-up words, verbs that
- * don't match their subject). Off until its tests on real mistakes are in.
- */
-export const grammarModelEnabled = storage.defineItem<boolean>("local:grammarModelEnabled", {
-  fallback: false,
 });
 
 /** AI Rewrites on a Charge (and the Composer). */

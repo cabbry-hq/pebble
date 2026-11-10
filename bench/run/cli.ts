@@ -13,13 +13,12 @@
  */
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { SYSTEMS } from "../registry";
-import { mergeOutputs } from "./merge";
 import { BENCH, CACHE, ROOT } from "./paths";
 import { codeChecksum, resolveSystems } from "./systems";
-import type { Output, SetInfo, System } from "./types";
+import type { SetInfo, System } from "./types";
 
 interface Manifest {
   version: number;
@@ -72,7 +71,7 @@ function runWorker(system: System, set: SetInfo, out: string): Promise<void> {
   mkdirSync(join(out, ".."), { recursive: true });
   const systemFile = `${out}.system.json`;
   writeFileSync(systemFile, JSON.stringify(system));
-  const assets = system.kind === "model" && system.folder ? { [`/grammar/${system.lang}/`]: system.folder } : {};
+  const assets = {};
   const node = [
     process.execPath,
     "--experimental-transform-types",
@@ -94,20 +93,6 @@ function runWorker(system: System, set: SetInfo, out: string): Promise<void> {
       code === 0 ? resolve() : reject(new Error(`${system.id} on ${set.id} failed (${code})`)),
     ),
   );
-}
-
-const readOutputs = (path: string) =>
-  readFileSync(path, "utf8")
-    .split("\n")
-    .filter(Boolean)
-    .map((l) => JSON.parse(l) as Output);
-
-/** Harper and a model merged as the extension merges them, from their cached runs. */
-function merge(harper: string, model: string, out: string) {
-  const lines = mergeOutputs(readOutputs(harper), readOutputs(model)).map((o) => JSON.stringify(o));
-  mkdirSync(join(out, ".."), { recursive: true });
-  writeFileSync(`${out}.part`, `${lines.join("\n")}\n`);
-  renameSync(`${out}.part`, out);
 }
 
 async function pool<T>(tasks: (() => Promise<T>)[], jobs: number): Promise<T[]> {
@@ -136,15 +121,11 @@ async function main() {
     return;
   }
   const code = codeChecksum(all.flatMap((s) => (s.kind === "module" && s.module ? [s.module] : [])));
-  // A merged system runs when it's named or all its parts are; naming it runs its parts too.
-  const named = (id: string) => !a.systems || a.systems.includes(id);
-  const merged = all.filter((s) => s.kind === "merged" && (named(s.id) || (s.parts ?? []).every(named)));
-  const needed = new Set([...all.filter((s) => named(s.id)).map((s) => s.id), ...merged.flatMap((s) => s.parts ?? [])]);
-  const systems = all.filter((s) => (s.kind === "merged" ? merged.includes(s) : needed.has(s.id)));
+  const systems = all.filter((s) => !a.systems || a.systems.includes(s.id));
   const sets = manifest.sets.filter((s) => !a.sets || a.sets.includes(s.id));
   const runs: { system: System; set: SetInfo; output: string }[] = [];
   const todo: (() => Promise<void>)[] = [];
-  for (const system of systems.filter((s) => s.kind !== "merged"))
+  for (const system of systems)
     for (const set of sets.filter((s) => s.lang === system.lang)) {
       const out = outputPath(manifest.version, code, system, set);
       runs.push({ system, set, output: out });
@@ -152,15 +133,6 @@ async function main() {
         todo.push(() => (console.log(`running ${system.id} on ${set.id}`), runWorker(system, set, out)));
     }
   await pool(todo, a.jobs);
-  for (const system of systems.filter((s) => s.kind === "merged")) {
-    const [h, m] = system.parts!.map((id) => all.find((s) => s.id === id)!);
-    for (const set of sets.filter((s) => s.lang === "en")) {
-      const out = outputPath(manifest.version, code, system, set);
-      if (!existsSync(out))
-        merge(outputPath(manifest.version, code, h, set), outputPath(manifest.version, code, m, set), out);
-      runs.push({ system, set, output: out });
-    }
-  }
   const runsFile = join(CACHE, `v${manifest.version}`, "runs.json");
   writeFileSync(runsFile, JSON.stringify({ version: manifest.version, code, systems: all, runs }, null, 1));
   const py = spawn(

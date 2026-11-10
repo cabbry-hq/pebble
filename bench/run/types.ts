@@ -6,28 +6,26 @@ export type Lang = "en" | "es";
 export interface SystemSpec {
   id: string;
   lang: Lang;
-  /** harper: harper.js through grammar.ts; model: src/lib/marks/model with this folder's files; module: see registry.ts. */
-  kind: "harper" | "model" | "module";
+  /** harper: harper.js through grammar.ts; module: see registry.ts. */
+  kind: "harper" | "module";
   folder?: string;
   module?: string;
-  /** When the version was made, for the history chart; defaults to the model file's date. */
+  /** When the version was made, for the history chart; defaults to the module file's date. */
   date?: string;
   note?: string;
 }
 
-/** A system ready to run: resolved files, checksums and, for merged systems, its parts. */
+/** A system ready to run: resolved files and checksums. */
 export interface System {
   id: string;
   lang: Lang;
-  kind: "harper" | "model" | "module" | "merged";
-  /** Canonical checksum of what decides the system's output (model files, or harper.js's version). */
+  kind: "harper" | "module";
+  /** Canonical checksum of what decides the system's output (a module's files, or harper.js's version). */
   checksum: string;
   date: string;
   /** Folder the run reads (a snapshot in the cache, so later runs see the same files). */
   folder?: string;
   module?: string;
-  /** merged: the Harper system and the model system it combines. */
-  parts?: [string, string];
   ships: boolean;
   note?: string;
 }

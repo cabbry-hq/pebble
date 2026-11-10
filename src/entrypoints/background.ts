@@ -11,7 +11,7 @@ import { openPayment, openRestore, refreshLicense, startLicense } from "@/lib/pr
 import * as settings from "@/lib/storage";
 import { startSync, syncNow } from "@/lib/sync";
 import { analyzeAcross, type LanguageEngine } from "@/lib/words/across";
-import { SortedWordSet, WordEngine } from "@/lib/words/engine";
+import { setKeyboardLayout, SortedWordSet, WordEngine } from "@/lib/words/engine";
 import { packForLang } from "@/lib/words/languages";
 import { installPack, loadPack, removePack } from "@/lib/words/packs";
 
@@ -24,8 +24,8 @@ let english: Promise<WordEngine> | null = null;
 function englishEngine(): Promise<WordEngine> {
   english ??= (async () => {
     const load = async (file: string) => (await fetch(browser.runtime.getURL(file as never))).text();
-    const [ranked, known] = await Promise.all([load("/words/ranked.txt"), load("/words/known.txt")]);
-    return new WordEngine(ranked.split("\n"), new SortedWordSet(known));
+    const [ranked, known, seen] = await Promise.all(["ranked", "known", "seen"].map((l) => load(`/words/${l}.txt`)));
+    return new WordEngine(ranked.split("\n"), new SortedWordSet(known), { seen: new SortedWordSet(seen) });
   })().catch((error: unknown) => {
     // A failed load (the worker was shutting down mid-fetch) must not stick:
     // the next keystroke tries again.
@@ -89,7 +89,9 @@ export default defineBackground(() => {
   });
 
   handleRequests({
-    "words:analyze": async ({ word, lang }) => {
+    "words:analyze": async ({ word, lang, layout }) => {
+      // Kept for the spelling Marks' Candidates too: the last layout a tab reported.
+      if (layout) setKeyboardLayout(layout);
       const list = await engines();
       const primary =
         packForLang(

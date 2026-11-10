@@ -2,6 +2,7 @@ import type { WordAtCaret } from "@/lib/field/field";
 import { request } from "@/lib/messages";
 import { matchSnippets, SNIPPET_MARK } from "@/lib/snippets";
 import type { Candidate } from "@/lib/words/engine";
+import { keyboardRows } from "@/lib/words/layout";
 import { tipSignal } from "../tips";
 import { islandState, reanchor, restingHighlight, setState, type IslandSession } from "./session";
 import { fieldLang, hasOwnSuggestions, snippetAtCaret } from "./text";
@@ -61,7 +62,7 @@ export async function analyze(s: IslandSession): Promise<void> {
   }
   let result;
   try {
-    result = await request("words:analyze", { word: word.word, lang: fieldLang(f.el) });
+    result = await request("words:analyze", { word: word.word, lang: fieldLang(f.el), layout: await keyboardRows() });
   } catch {
     return; // The extension reloaded under us; nothing useful to show.
   }

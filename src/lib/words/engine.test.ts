@@ -1,14 +1,15 @@
 import fs from "node:fs";
 import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { editDistance, SortedWordSet, WordEngine } from "./engine";
+import { editDistance, setKeyboardLayout, SortedWordSet, WordEngine } from "./engine";
 
 let engine: WordEngine;
 beforeAll(() => {
   const dir = path.resolve(__dirname, "../../../public/words");
   const ranked = fs.readFileSync(path.join(dir, "ranked.txt"), "utf8").split("\n");
-  const known = new SortedWordSet(fs.readFileSync(path.join(dir, "known.txt"), "utf8"));
-  engine = new WordEngine(ranked, known);
+  const list = (name: string) => new SortedWordSet(fs.readFileSync(path.join(dir, `${name}.txt`), "utf8"));
+  const known = list("known");
+  engine = new WordEngine(ranked, known, { seen: list("seen") });
 });
 
 const top = (word: string, n = 3) =>
@@ -23,6 +24,42 @@ describe("editDistance", () => {
   });
   it("stops past the limit", () => {
     expect(editDistance("abc", "xyzxyz", 2)).toBe(3);
+  });
+  it("charges less for a neighbouring key, on the writer's layout", () => {
+    expect(editDistance("matwd", "mated", 2)).toBeLessThan(1);
+    expect(editDistance("matqd", "mated", 2)).toBe(1);
+    setKeyboardLayout(["azertyuiop", "qsdfghjklm", "wxcvbn,;:!"]);
+    try {
+      expect(editDistance("matwd", "mated", 2)).toBe(1);
+      expect(editDistance("matzd", "mated", 2)).toBeLessThan(1);
+    } finally {
+      setKeyboardLayout(undefined);
+    }
+  });
+  it("falls back to QWERTY for a layout without Latin letters", () => {
+    setKeyboardLayout(["йцукенгшщз", "фывапролдж", "ячсмитьбю."]);
+    expect(editDistance("matwd", "mated", 2)).toBeLessThan(1);
+    setKeyboardLayout(undefined);
+  });
+});
+
+describe("SortedWordSet.near", () => {
+  it("finds exactly the words a full scan finds", () => {
+    const dir = path.resolve(__dirname, "../../../public/words");
+    const words = [...new Set(fs.readFileSync(path.join(dir, "ranked.txt"), "utf8").split("\n"))]
+      .filter(Boolean)
+      .sort();
+    const set = new SortedWordSet(words.join("\n"));
+    for (const q of ["thier", "nolij", "becuase", "a", "zzzzzzzz", "recieve", "abcdefghijklmnopqrstuvwxyz"]) {
+      const got = new Map<string, number>();
+      set.near(q, 2, (i, d) => got.set(set.at(i), d));
+      const want = new Map<string, number>();
+      for (const w of words) {
+        const d = editDistance(q, w, 2);
+        if (d <= 2) want.set(w, d);
+      }
+      expect(got).toEqual(want);
+    }
   });
 });
 
@@ -48,6 +85,34 @@ describe("WordEngine", () => {
     ["dont", "don't"],
   ])("offers %s → %s among the first three", (typo, fix) => {
     expect(top(typo)).toContain(fix);
+  });
+
+  it("offers a rare word when it's clearly the closest", () => {
+    expect(top("gamet", 4)).toContain("gamut");
+  });
+
+  it("puts the word one slipped key away first", () => {
+    expect(top("matwd", 1)).toEqual(["mated"]);
+  });
+
+  it.each([
+    ["findout", "find out"],
+    ["alot", "a lot"],
+    ["infront", "in front"],
+    ["wouldbe", "would be"],
+    ["Alot", "A lot"],
+  ])("splits %s into %s first", (typo, fix) => {
+    expect(top(typo, 1)).toEqual([fix]);
+  });
+
+  it("doesn't split into contraction pieces or rare short words", () => {
+    expect(top("charmain", 4)).not.toContain("charm ain");
+    expect(top("unplease", 4)).not.toContain("un please");
+  });
+
+  it("drops sound-alikes far off in spelling", () => {
+    const got = top("findout", 4);
+    for (const far of ["wanted", "wounded", "fainted", "founded"]) expect(got).not.toContain(far);
   });
 
   it.each([

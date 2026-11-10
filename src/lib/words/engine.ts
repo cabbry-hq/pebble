@@ -1,4 +1,11 @@
 import { doubleMetaphone } from "double-metaphone";
+import { APOSTROPHE_BONUS, CONTRACTION_RANK, CONTRACTION_SPELLINGS, CONTRACTIONS, FRAGMENTS } from "./contractions";
+import { editDistance } from "./distance";
+import { WEIGHTS } from "./weights";
+import { SortedWordSet } from "./wordset";
+
+export { editDistance, setKeyboardLayout } from "./distance";
+export { SortedWordSet } from "./wordset";
 
 /** One suggested word for the word at the caret. */
 export interface Candidate {
@@ -21,180 +28,8 @@ export interface Analysis {
 const MAX_CORRECTIONS = 4;
 const MAX_COMPLETIONS = 3;
 const MAX_CANDIDATES = 6;
-
-/**
- * Contractions typed without the apostrophe. "cant" and "wont" are real but
- * rare words, so the contraction wins.
- */
-const CONTRACTIONS: Record<string, string> = {
-  dont: "don't",
-  doesnt: "doesn't",
-  didnt: "didn't",
-  cant: "can't",
-  wont: "won't",
-  isnt: "isn't",
-  arent: "aren't",
-  wasnt: "wasn't",
-  werent: "weren't",
-  hasnt: "hasn't",
-  havent: "haven't",
-  hadnt: "hadn't",
-  couldnt: "couldn't",
-  wouldnt: "wouldn't",
-  shouldnt: "shouldn't",
-  mustnt: "mustn't",
-  neednt: "needn't",
-  im: "I'm",
-  ive: "I've",
-  youre: "you're",
-  youve: "you've",
-  youll: "you'll",
-  youd: "you'd",
-  theyre: "they're",
-  theyve: "they've",
-  theyll: "they'll",
-  theyd: "they'd",
-  weve: "we've",
-  thats: "that's",
-  whats: "what's",
-  theres: "there's",
-  heres: "here's",
-  wheres: "where's",
-  whos: "who's",
-  hows: "how's",
-  shes: "she's",
-  hes: "he's",
-  itll: "it'll",
-  lets: "let's",
-  aint: "ain't",
-  yall: "y'all",
-};
-/**
- * Contractions aren't in the ranked list, so they're scored as if they were
- * this common (about the rank of "want" or "think").
- */
-const CONTRACTION_RANK = 100;
-/** A typed apostrophe says a contraction was meant: "ins't", "does'nt". */
-const APOSTROPHE_BONUS = 3;
-const CONTRACTION_SPELLINGS = new Set(Object.values(CONTRACTIONS).map((w) => w.toLowerCase()));
-
-/**
- * A large sorted word list kept as one string plus line offsets, so the
- * 240k-word "known but never suggested" list costs a few MB instead of a Set's
- * per-string overhead. Lookup is a binary search.
- */
-export class SortedWordSet {
-  private readonly text: string;
-  private readonly starts: Uint32Array;
-
-  constructor(sortedNewlineList: string) {
-    this.text = sortedNewlineList;
-    let count = sortedNewlineList.length ? 1 : 0;
-    for (let i = 0; i < sortedNewlineList.length; i++) {
-      if (sortedNewlineList.charCodeAt(i) === 10) count++;
-    }
-    this.starts = new Uint32Array(count + 1);
-    let line = 0;
-    if (count) this.starts[line++] = 0;
-    for (let i = 0; i < sortedNewlineList.length; i++) {
-      if (sortedNewlineList.charCodeAt(i) === 10) this.starts[line++] = i + 1;
-    }
-    this.starts[count] = sortedNewlineList.length + 1;
-  }
-
-  has(word: string): boolean {
-    let lo = 0;
-    let hi = this.starts.length - 2;
-    while (lo <= hi) {
-      const mid = (lo + hi) >> 1;
-      const entry = this.text.slice(this.starts[mid], this.starts[mid + 1] - 1);
-      if (entry === word) return true;
-      if (entry < word) lo = mid + 1;
-      else hi = mid - 1;
-    }
-    return false;
-  }
-}
-
-/** Reused DP rows: `editDistance` runs ~10k times per keystroke. */
-let ROWS = [new Float32Array(32), new Float32Array(32), new Float32Array(32)];
-
-/**
- * Substitution costs by char code. Vowel-for-vowel swaps, and letter pairs
- * dyslexic writers commonly swap (b/d, p/q, m/n) or that sound alike (s/z,
- * c/k), cost half an edit. A lookup table keeps the inner loop allocation-free.
- */
-const SUB_COST = (() => {
-  const table = new Float32Array(128 * 128).fill(1);
-  for (let c = 0; c < 128; c++) table[c * 128 + c] = 0;
-  const half = (x: string, y: string) => {
-    table[x.charCodeAt(0) * 128 + y.charCodeAt(0)] = 0.5;
-    table[y.charCodeAt(0) * 128 + x.charCodeAt(0)] = 0.5;
-  };
-  const vowels = "aeiouy";
-  for (const x of vowels) for (const y of vowels) if (x !== y) half(x, y);
-  for (const [x, y] of ["bd", "pq", "mn", "sz", "ck", "cs", "fv", "ij", "uw", "gj"]) half(x, y);
-  return table;
-})();
-
-/** A letter without its accents ("é" → "e"), for cheaper accent slips. */
-const BASE = new Map<number, number>();
-function baseOf(code: number): number {
-  let base = BASE.get(code);
-  if (base === undefined) {
-    base = String.fromCharCode(code).normalize("NFD").charCodeAt(0);
-    BASE.set(code, base);
-  }
-  return base;
-}
-
-/** What swapping one letter for another costs. Accent slips cost half, like vowel swaps. */
-function subCost(a: number, b: number): number {
-  if (a < 128 && b < 128) return SUB_COST[a * 128 + b];
-  if (a === b) return 0;
-  return baseOf(a) === baseOf(b) ? 0.5 : 1;
-}
-
-/**
- * Optimal-string-alignment distance (Levenshtein plus adjacent swaps, so
- * "freind" → "friend" costs 1), with cheaper vowel and look-alike swaps.
- * Gives up early once it must exceed `max`.
- */
-export function editDistance(a: string, b: string, max: number): number {
-  if (Math.abs(a.length - b.length) > max) return max + 1;
-  const n = b.length;
-  if (ROWS[0].length <= n) ROWS = ROWS.map(() => new Float32Array(n + 16));
-  let prevPrev = ROWS[0];
-  let prev = ROWS[1];
-  let cur = ROWS[2];
-  for (let j = 0; j <= n; j++) prev[j] = j;
-  for (let i = 1; i <= a.length; i++) {
-    const ac = a.charCodeAt(i - 1);
-    const acPrev = i > 1 ? a.charCodeAt(i - 2) : -1;
-    cur[0] = i;
-    let rowMin = i;
-    for (let j = 1; j <= n; j++) {
-      const bc = b.charCodeAt(j - 1);
-      let v = prev[j - 1] + subCost(ac, bc);
-      const del = prev[j] + 1;
-      if (del < v) v = del;
-      const ins = cur[j - 1] + 1;
-      if (ins < v) v = ins;
-      if (j > 1 && ac === b.charCodeAt(j - 2) && acPrev === bc) {
-        const swap = prevPrev[j - 2] + 1;
-        if (swap < v) v = swap;
-      }
-      cur[j] = v;
-      if (v < rowMin) rowMin = v;
-    }
-    if (rowMin > max) return max + 1;
-    const t = prevPrev;
-    prevPrev = prev;
-    prev = cur;
-    cur = t;
-  }
-  return prev[n];
-}
+/** A score above anything a near spelling gets: an exact contraction, a split with nothing close. */
+const CERTAIN = 50;
 
 type Casing = "lower" | "capital" | "upper";
 
@@ -220,48 +55,60 @@ function isJudgeable(word: string): boolean {
   return true;
 }
 
+const frequency = (rank: number) => -Math.log(rank + 2);
+
 /**
  * Corrections and Completions for one word, from the bundled frequency-ranked
- * list. Pure and synchronous: build once, call `analyze` per keystroke.
+ * list (and, in English, every known word). Pure and synchronous: build once,
+ * call `analyze` per keystroke.
  */
 export class WordEngine {
-  /** Suggestable words, most frequent first (index = rank). */
+  /** Common words, most frequent first (index = rank). */
   private ranked: string[];
   private rankOf = new Map<string, number>();
-  /** Indices into `ranked`, grouped by word length. */
-  private byLength: number[][] = [];
-  /** Indices into `ranked`, sorted alphabetically, for prefix lookups. */
-  private alphabetical: number[];
+  /** The ranked words in alphabetical order, for near spellings and prefixes. */
+  private sorted: SortedWordSet;
+  /** The rank of each word in `sorted`. */
+  private rankAt: Uint32Array;
   private bySound = new Map<string, number[]>();
   /** Both pronunciations of each ranked word, by rank. */
   private soundOf: string[][] = [];
   private personal = new Set<string>();
 
   /**
-   * English gets sound-alike matching (Double Metaphone is English phonetics)
-   * and apostrophe-free contractions; other languages match by spelling alone.
+   * English gets sound-alike matching (Double Metaphone is English phonetics),
+   * apostrophe-free contractions, run-together words and suggestions from the
+   * whole known list; other languages match common words by spelling alone
+   * (their known lists come from subtitles and hold typos).
    */
   private readonly english: boolean;
 
+  /** Words known but never offered (names, slang from the subtitles). */
+  private readonly seen: SortedWordSet | null;
+
+  /**
+   * `known`: every other correct spelling. In English these are offered too,
+   * as rare words; `seen` holds the correct words that never are.
+   */
   constructor(
     ranked: string[],
     private readonly known: SortedWordSet,
-    options: { english?: boolean } = {},
+    options: { english?: boolean; seen?: SortedWordSet } = {},
   ) {
     this.english = options.english ?? true;
+    this.seen = options.seen ?? null;
     this.ranked = ranked;
-    this.alphabetical = [];
-    this.index();
+    ranked.forEach((word, i) => {
+      if (!this.rankOf.has(word)) this.rankOf.set(word, i);
+    });
+    const order = [...this.rankOf.values()].filter((i) => ranked[i]).sort((a, b) => (ranked[a] < ranked[b] ? -1 : 1));
+    this.sorted = new SortedWordSet(order.map((i) => ranked[i]).join("\n"));
+    this.rankAt = Uint32Array.from(order);
+    if (this.english) this.indexSounds();
   }
 
-  private index() {
-    this.rankOf.clear();
-    this.byLength = [];
-    this.bySound.clear();
+  private indexSounds() {
     this.ranked.forEach((word, i) => {
-      this.rankOf.set(word, i);
-      (this.byLength[word.length] ??= []).push(i);
-      if (!this.english) return;
       const keys = doubleMetaphone(word);
       this.soundOf[i] = keys;
       for (const key of new Set(keys)) {
@@ -271,7 +118,6 @@ export class WordEngine {
         else this.bySound.set(key, [i]);
       }
     });
-    this.alphabetical = this.ranked.map((_, i) => i).sort((a, b) => (this.ranked[a] < this.ranked[b] ? -1 : 1));
   }
 
   /** Words from the Personal Word List: always known, offered like common words. */
@@ -283,7 +129,7 @@ export class WordEngine {
     const lower = word.toLowerCase().replace(/’/g, "'");
     if (this.personal.has(lower)) return true;
     if (this.english && CONTRACTIONS[lower]) return false;
-    if (this.rankOf.has(lower) || this.known.has(lower)) return true;
+    if (this.rankOf.has(lower) || this.known.has(lower) || this.seen?.has(lower)) return true;
     if (this.english && CONTRACTION_SPELLINGS.has(lower)) return true;
     // Elision in French, Italian and friends: "l'homme", "qu'il", "dell'anno".
     if (!this.english && /\p{L}'\p{L}/u.test(lower)) {
@@ -324,26 +170,44 @@ export class WordEngine {
   /** Common words that start with what was typed. */
   private completions(prefix: string): string[] {
     if (prefix.length < 2 || prefix.includes("'")) return [];
-    let lo = 0;
-    let hi = this.alphabetical.length;
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1;
-      if (this.ranked[this.alphabetical[mid]] < prefix) lo = mid + 1;
-      else hi = mid;
-    }
     const hits: number[] = [];
-    for (let k = lo; k < this.alphabetical.length; k++) {
-      const i = this.alphabetical[k];
-      const w = this.ranked[i];
+    for (let k = this.sorted.lowerBound(prefix); k < this.sorted.size; k++) {
+      const w = this.sorted.at(k);
       if (!w.startsWith(prefix)) break;
-      if (w.length > prefix.length) hits.push(i);
+      if (w.length > prefix.length) hits.push(this.rankAt[k]);
     }
     const personal = [...this.personal].filter((w) => w.startsWith(prefix) && w.length > prefix.length);
     return [...personal, ...hits.sort((a, b) => a - b).map((i) => this.ranked[i])];
   }
 
+  /**
+   * Two common words run together ("findout", "alot"), as "find out". Scored
+   * by the rarer half. A one-letter half must be "a" or "I", and come first
+   * ("a lot", not "pacific a"); a two-letter one must be very common ("in",
+   * not "un").
+   */
+  private splits(bare: string): [string, number][] {
+    const out: [string, number][] = [];
+    const rank = (half: string, first: boolean) => {
+      if (half.length === 1 && (!first || (half !== "a" && half !== "i"))) return undefined;
+      if (FRAGMENTS.has(half)) return undefined;
+      const r = this.rankOf.get(half);
+      const floor = half.length <= 2 ? WEIGHTS.splitShortRank : WEIGHTS.splitRank;
+      return r !== undefined && r < floor ? r : undefined;
+    };
+    for (let k = 1; k < bare.length; k++) {
+      const left = rank(bare.slice(0, k), true);
+      const right = left === undefined ? undefined : rank(bare.slice(k), false);
+      if (left === undefined || right === undefined) continue;
+      const text = [bare.slice(0, k), bare.slice(k)].map((h) => (h === "i" ? "I" : h)).join(" ");
+      out.push([text, frequency(Math.max(left, right)) + WEIGHTS.split + WEIGHTS.firstLetter]);
+    }
+    return out;
+  }
+
   /** Likely intended words: close in spelling, or sounding the same. */
   private corrections(lower: string): string[] {
+    const W = WEIGHTS;
     const scores = new Map<string, number>();
     const bump = (w: string, score: number) => {
       const prev = scores.get(w);
@@ -355,25 +219,44 @@ export class WordEngine {
     // Only the primary pronunciation: the alternate one is often so loose
     // ("nolij" → "NL") that it matches half the dictionary.
     const [sound] = this.english ? doubleMetaphone(bare) : [""];
-    const frequency = (rank: number) => -Math.log(rank + 2);
-    const firstLetter = (w: string) => (w[0] === bare[0] ? 0.6 : 0);
-    const soundsAlike = (i: number) => !!sound && (this.soundOf[i]?.includes(sound) ?? false);
+    const firstLetter = (w: string) => (w[0] === bare[0] ? W.firstLetter : 0);
+    const score = (w: string, prior: number, d: number, soundsAlike: boolean) =>
+      prior - (d - 1) * W.edit + firstLetter(w) + (soundsAlike ? W.sound : 0);
 
-    for (let len = bare.length - maxEdits; len <= bare.length + maxEdits; len++) {
-      for (const i of this.byLength[len] ?? []) {
-        const w = this.ranked[i];
-        const d = editDistance(bare, w, maxEdits);
-        if (d > maxEdits) continue;
-        bump(w, frequency(i) - (d - 1) * 3.2 + firstLetter(w) + (soundsAlike(i) ? 3.2 : 0));
-      }
+    // How close the nearest common word is: a split, or a far sound-alike, is
+    // only worth offering when nothing common is a slip away.
+    let nearest = Infinity;
+    this.sorted.near(bare, maxEdits, (k, d) => {
+      const i = this.rankAt[k];
+      const w = this.ranked[i];
+      if (d < nearest) nearest = d;
+      bump(w, score(w, frequency(i), d, !!sound && (this.soundOf[i]?.includes(sound) ?? false)));
+    });
+
+    // Rare words ("gamet" → "gamut") take a flat prior below every common
+    // word, and must be a near slip: they win only when clearly closer.
+    if (this.english) {
+      this.known.near(bare, Math.min(maxEdits, W.rareEdits), (k, d) => {
+        const w = this.known.at(k);
+        bump(w, score(w, W.rare, d, !!sound && doubleMetaphone(w).includes(sound)));
+      });
     }
 
-    // Spelled the way it sounds ("nolij" → "knowledge"), even when far apart in letters.
-    for (const i of (sound && this.bySound.get(sound)) || []) {
+    const splits = this.english && !lower.includes("'") ? this.splits(bare) : [];
+    splits.sort((a, b) => b[1] - a[1]);
+    splits.forEach(([w, s], k) => bump(w, k === 0 && nearest > 1 ? CERTAIN : s));
+
+    // Spelled the way it sounds ("nolij" → "knowledge"), even when far apart
+    // in letters. Not when a common word is a slip away, and only within a
+    // share of the word's letters ("findout" isn't "wanted").
+    const farOk = nearest > 1 && !splits.length;
+    for (const i of (farOk && sound && this.bySound.get(sound)) || []) {
       const w = this.ranked[i];
-      const ratio = Math.max(w.length, bare.length) / Math.min(w.length, bare.length);
-      if (ratio > 2.2 || scores.has(w)) continue;
-      bump(w, frequency(i) - 2.5 + firstLetter(w));
+      const longer = Math.max(w.length, bare.length);
+      if (scores.has(w) || longer / Math.min(w.length, bare.length) > 2.2) continue;
+      const cap = Math.floor(W.farRatio * longer);
+      if (editDistance(bare, w, cap) > cap) continue;
+      bump(w, frequency(i) - W.far + firstLetter(w));
     }
 
     // Contractions by their apostrophe-free spelling, wherever the apostrophe
@@ -381,17 +264,17 @@ export class WordEngine {
     const apostrophe = lower.includes("'") ? APOSTROPHE_BONUS : 0;
     for (const [key, form] of this.english ? Object.entries(CONTRACTIONS) : []) {
       if (key === bare) {
-        bump(form, 100);
+        bump(form, CERTAIN * 2);
         continue;
       }
       const d = editDistance(bare, key, maxEdits);
       if (d > maxEdits) continue;
-      bump(form, frequency(CONTRACTION_RANK) - (d - 1) * 3.2 + firstLetter(key) + apostrophe);
+      bump(form, frequency(CONTRACTION_RANK) - (d - 1) * W.edit + firstLetter(key) + apostrophe);
     }
 
     for (const w of this.personal) {
       const d = editDistance(bare, w, maxEdits);
-      if (d <= maxEdits) bump(w, -2 - (d - 1) * 3.2);
+      if (d <= maxEdits) bump(w, -2 - (d - 1) * W.edit);
     }
 
     return [...scores.entries()].sort((a, b) => b[1] - a[1]).map(([w]) => w);

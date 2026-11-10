@@ -5,22 +5,27 @@
 //
 // Inputs
 // - Word frequencies: hermitdave/FrequencyWords `en_50k.txt` (OpenSubtitles
-//   2018, CC BY-SA 4.0). Downloaded when no path is given.
+//   2018, CC BY-SA 4.0). Downloaded (at a pinned commit) when no path is given.
 // - Spelling: the `word-list` package (MIT), a SCOWL-derived English list.
 //
 // Outputs (public/words/)
-// - ranked.txt  Words that may be offered as Candidates, most frequent first.
-//               Only real dictionary words, so slang and swearing from the
-//               subtitles never show up as a suggestion.
-// - known.txt   Extra words that are spelled correctly but are never offered
-//               (rare dictionary words, names, abbreviations), sorted for
-//               binary search.
+// - ranked.txt  Common words, most frequent first: Candidates scored by their
+//               frequency. Only real dictionary words, so slang and swearing
+//               from the subtitles never show up as a suggestion.
+// - known.txt   The other dictionary words, sorted for binary search. Never
+//               flagged, and offered with a flat prior below every ranked
+//               word, so one wins only when it's clearly the closest spelling
+//               ("gamet" → "gamut").
+// - seen.txt    Common words from the subtitles that aren't in the dictionary
+//               (names, "ok", slang, swearing), sorted: never flagged, never
+//               offered.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
-const FREQ_URL = "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/en/en_50k.txt";
+const FREQ_URL =
+  "https://cdn.jsdelivr.net/gh/hermitdave/FrequencyWords@525f9b560de45753a5ea01069454e72e9aa541c6/content/2018/en/en_50k.txt";
 
 /** Rare short dictionary words are far more often typos ("wat", "wen", "sed"). */
 const SHORT = 4;
@@ -41,6 +46,7 @@ const dict = new Set(
 const ranked = [];
 const rankedSet = new Set();
 const known = new Set();
+const seen = new Set();
 let rank = 0;
 for (const line of freqText.split("\n")) {
   const word = line.split(" ")[0]?.trim();
@@ -57,7 +63,7 @@ for (const line of freqText.split("\n")) {
     ranked.push(word);
     rankedSet.add(word);
   } else if (rank <= NON_DICT_MAX_RANK) {
-    known.add(word);
+    seen.add(word);
   }
 }
 for (const word of dict) {
@@ -67,14 +73,18 @@ for (const word of dict) {
 const outDir = path.join(root, "public/words");
 fs.mkdirSync(outDir, { recursive: true });
 fs.writeFileSync(path.join(outDir, "ranked.txt"), ranked.join("\n"));
-fs.writeFileSync(path.join(outDir, "known.txt"), [...known].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)).join("\n"));
+const sorted = (set) => [...set].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)).join("\n");
+fs.writeFileSync(path.join(outDir, "known.txt"), sorted(known));
+fs.writeFileSync(path.join(outDir, "seen.txt"), sorted(seen));
 fs.writeFileSync(
   path.join(outDir, "NOTICE.txt"),
   [
     "Word frequencies: FrequencyWords by Hermit Dave (https://github.com/hermitdave/FrequencyWords),",
     "derived from OpenSubtitles 2018, licensed CC BY-SA 4.0. ranked.txt is an adaptation of it.",
     "Spelling list: word-list by Sindre Sorhus (MIT), derived from SCOWL.",
+    "Language packs (Pebble Pro) are downloaded on request from the same FrequencyWords",
+    "project, at a pinned commit, and are adaptations of it under CC BY-SA 4.0.",
     "",
   ].join("\n"),
 );
-console.log(`ranked: ${ranked.length} words, known: ${known.size} words`);
+console.log(`ranked: ${ranked.length} words, known: ${known.size} words, seen: ${seen.size} words`);

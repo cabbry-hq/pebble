@@ -7,6 +7,8 @@ export interface WordAtCaret {
   node?: Text;
   start: number;
   end: number;
+  /** Rich text, a Mark spanning formatting (`for all <b>intensive</b> purposes`): the nodes it covers. */
+  range?: Range;
 }
 
 /** What a request rewrites: the selection, or the whole Field. */
@@ -248,6 +250,7 @@ class RichTextField implements Field {
   }
 
   wordRect(word: WordAtCaret) {
+    if (word.range) return rangeCaretRect(word.range.startContainer, word.range.startOffset);
     return word.node ? rangeWordRect(word.node, word.start, word.end) : this.caretRect();
   }
 
@@ -261,6 +264,8 @@ class RichTextField implements Field {
   }
 
   stillHas(word: WordAtCaret) {
+    // A Range follows edits around it, so its text shows whether the words are still there.
+    if (word.range) return this.el.contains(word.range.commonAncestorContainer) && word.range.toString() === word.word;
     return !!word.node?.isConnected && word.node.textContent?.slice(word.start, word.end) === word.word;
   }
 
@@ -271,15 +276,17 @@ class RichTextField implements Field {
   }
 
   replaceWord(word: WordAtCaret, text: string) {
-    if (!this.stillHas(word) || !word.node) return;
-    const node = word.node;
+    if (!this.stillHas(word) || !(word.node || word.range)) return;
     const selectWord = () => {
       this.el.focus({ preventScroll: true });
-      const range = document.createRange();
-      range.setStart(node, word.start);
-      range.setEnd(node, word.end);
+      const range = word.range?.cloneRange() ?? document.createRange();
+      if (!word.range) {
+        range.setStart(word.node!, word.start);
+        range.setEnd(word.node!, word.end);
+      }
       this.select(range);
     };
+    const node = word.node ?? this.el;
     const before = node.textContent;
     selectWord();
     // Typing over the selection works in ProseMirror, Lexical, Slate, Draft.js

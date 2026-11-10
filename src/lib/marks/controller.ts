@@ -1,9 +1,10 @@
-import { textControlSpanBoxes, type CaretRect, type FieldBox } from "@/lib/field/caret";
+import type { CaretRect } from "@/lib/field/caret";
 import { focusedEditable, type WordAtCaret } from "@/lib/field/field";
 import type { MarkStyle } from "@/lib/storage";
 import { MarksLayer, type PlacedMark } from "./layer";
+import { measure } from "./measure";
 import { shiftMarks } from "./shift";
-import { caretOffset, locate, rangeOf, readFieldText, type FieldText } from "./text";
+import { caretOffset, locate, readFieldText, sameTarget, type FieldText } from "./text";
 import type { Mark, MarksResult } from "./types";
 
 /** Typing pauses this long before the text is checked. */
@@ -12,6 +13,8 @@ const CHECK_AFTER_MS = 450;
 const HOVER_MS = 60;
 /** The pointer may leave a Mark this long, on its way to the Island, before it closes. */
 const LEAVE_MS = 300;
+/** A Mark on the word just typed waits this long after the last key before it shows. */
+const HOLD_MS = 2000;
 /** Text past this is checked only around the caret. */
 const MAX_CHECK = 20_000;
 /**
@@ -27,7 +30,8 @@ export interface MarksHost {
   /** Ask the background for Marks. */
   check(text: string, lang: string | undefined): Promise<MarksResult>;
   /** Show help for a Mark: the pointer rested on it, or the caret went into it. */
-  open(mark: Mark, word: WordAtCaret, anchor: () => CaretRect | null, via: "hover" | "caret"): void;
+  /** `field` is the Field the Mark is in, which may no longer have focus. */
+  open(mark: Mark, word: WordAtCaret, anchor: () => CaretRect | null, via: "hover" | "caret", field: HTMLElement): void;
   /** The pointer or caret left the Mark that was opened. */
   leave(via: "hover" | "caret"): void;
   /** Whether a pointer event is over Pebble's own UI (the Island). */
@@ -61,7 +65,7 @@ export class MarksController {
   private leaveTimer: number | undefined;
   private hovered: Mark | null = null;
   private overUi = false;
-  private opened: { mark: Mark; via: "hover" | "caret" } | null = null;
+  private opened: { mark: Mark; via: "hover" | "caret"; word: WordAtCaret } | null = null;
   private spellcheckBefore: string | null | undefined = undefined;
   private readonly stops: (() => void)[] = [];
 
@@ -114,6 +118,11 @@ export class MarksController {
     this.marks = this.marks.filter((m) => keyOf(m) !== keyOf(mark));
     if (this.opened?.mark === mark) this.opened = null;
     this.remeasure();
+  }
+
+  /** Check the Field again now: a setting that decides what's a mistake changed. */
+  recheck(): void {
+    if (this.el) this.scheduleCheck(0);
   }
 
   /** The Island closed: nothing is open any more. */
@@ -233,10 +242,14 @@ export class MarksController {
       .filter((m) => !this.ignored.has(keyOf(m)));
     // The writer may have typed since: carry the answer over to the text as it is now.
     let fresh = shiftMarks(found, full, this.ft.text);
-    // Hold back a Mark on the word still being typed; the next pause shows it.
+    // Hold back a Mark on the word still being typed, and look again once typing has paused for long enough.
     const at = caretOffset(el, this.ft);
-    if (at !== null && performance.now() - this.typedAt < 2000)
-      fresh = fresh.filter((m) => !(m.start <= at && at <= m.end));
+    const since = performance.now() - this.typedAt;
+    if (at !== null && since < HOLD_MS) {
+      const shown = fresh.filter((m) => !(m.start <= at && at <= m.end));
+      if (shown.length < fresh.length) this.scheduleCheck(HOLD_MS - since + 50);
+      fresh = shown;
+    }
     // Keep the objects of Marks already shown, so they don't animate in again.
     this.marks = fresh.map((m) => this.marks.find((old) => sameMark(old, m)) ?? m);
     this.remeasure();
@@ -252,10 +265,14 @@ export class MarksController {
       this.layer.show(el, this.placed);
       this.watch();
       const opened = this.opened;
-      if (opened && !this.marks.includes(opened.mark)) {
+      if (!opened) return;
+      // The text moved, or the editor swapped the nodes holding it: help for the Mark must
+      // replace it where it is now, or close.
+      const word = this.marks.includes(opened.mark) ? this.wordOf(opened.mark) : null;
+      if (!word) {
         this.opened = null;
         this.host.leave(opened.via);
-      }
+      } else if (!sameTarget(word, opened.word)) this.openMark(opened.mark, opened.via);
     });
   }
 
@@ -309,12 +326,16 @@ export class MarksController {
     }
   }
 
+  private wordOf(mark: Mark): WordAtCaret | null {
+    return locate(this.ft, mark.start, mark.end, mark.text);
+  }
+
   private openMark(mark: Mark, via: "hover" | "caret") {
-    const word = locate(this.ft, mark.start, mark.end, mark.text);
-    if (!word) return;
-    this.opened = { mark, via };
+    const word = this.wordOf(mark);
+    if (!word || !this.el) return;
+    this.opened = { mark, via, word };
     this.layer.setActive(mark);
-    this.host.open(mark, word, () => this.anchorOf(mark), via);
+    this.host.open(mark, word, () => this.anchorOf(mark), via, this.el);
   }
 
   /** Under the Mark's first line, in the viewport: where the Island points. */
@@ -364,32 +385,3 @@ export class MarksController {
 
 const keyOf = (m: Mark) => `${m.kind}:${m.text}:${m.message ?? ""}`;
 const sameMark = (a: Mark, b: Mark) => a.start === b.start && a.end === b.end && keyOf(a) === keyOf(b);
-
-/** Each Mark's boxes, in the Field's own coordinates. */
-function measure(el: HTMLElement, ft: FieldText, marks: Mark[]): PlacedMark[] {
-  if (!marks.length) return [];
-  if (isTextControl(el)) {
-    const boxes = textControlSpanBoxes(el, marks);
-    return marks.map((mark, i) => ({ mark, boxes: boxes[i] ?? [] }));
-  }
-  const r = el.getBoundingClientRect();
-  return marks.map((mark) => {
-    const range = rangeOf(ft, mark.start, mark.end);
-    const boxes: FieldBox[] = [];
-    for (const b of range?.getClientRects() ?? []) {
-      if (!b.width) continue;
-      const box = {
-        left: b.left - r.left + el.scrollLeft,
-        top: b.top - r.top + el.scrollTop,
-        width: b.width,
-        height: b.height,
-      };
-      // Inline formatting splits a word into touching rects: one line, one box.
-      const last = boxes[boxes.length - 1];
-      if (last && Math.abs(last.top - box.top) < 2 && box.left - (last.left + last.width) < 1)
-        last.width = box.left + box.width - last.left;
-      else boxes.push(box);
-    }
-    return { mark, boxes };
-  });
-}

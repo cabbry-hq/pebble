@@ -24,6 +24,7 @@ for (const group of [
   "marks",
   "marks-stale",
   "marks-steady",
+  "marks-review",
   "modal",
   "wrap",
   "onboarding",

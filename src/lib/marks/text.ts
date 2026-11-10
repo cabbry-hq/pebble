@@ -135,8 +135,8 @@ function pieceAt(pieces: NonNullable<FieldText["pieces"]>, at: number) {
 
 /**
  * The span `start`–`end` as a word the Field can replace, if it still reads
- * `expected`. Rich text: only a span inside one text node (a word split by
- * formatting can't be replaced as one).
+ * `expected`. Rich text: the text node holding it, or a Range when it crosses
+ * formatting.
  */
 export function locate(ft: FieldText, start: number, end: number, expected: string): WordAtCaret | null {
   if (ft.text.slice(start, end) !== expected) return null;
@@ -145,8 +145,10 @@ export function locate(ft: FieldText, start: number, end: number, expected: stri
   const piece = pieceAt(ft.pieces, start);
   const s = start - piece.at;
   const e = end - piece.at;
-  if (s < 0 || e > piece.node.data.length) return null;
-  return { word: expected, node: piece.node, start: s, end: e };
+  if (s >= 0 && e <= piece.node.data.length) return { word: expected, node: piece.node, start: s, end: e };
+  // Across formatting: replaced as one Range, which takes the formatting where it starts.
+  const range = rangeOf(ft, start, end);
+  return range && range.toString() === expected ? { word: expected, start, end, range } : null;
 }
 
 /** A DOM range over `start`–`end`, which may cross nodes (for measuring). */
@@ -176,4 +178,16 @@ export function caretOffset(el: HTMLElement, ft: FieldText): number | null {
   if (node.nodeType !== Node.TEXT_NODE) return null;
   const piece = ft.pieces.find((p) => p.node === node);
   return piece ? piece.at + sel.anchorOffset : null;
+}
+
+/** Whether two words point at the same place in the page. */
+export function sameTarget(a: WordAtCaret, b: WordAtCaret): boolean {
+  if (a.range || b.range) {
+    if (!a.range || !b.range) return false;
+    return (
+      a.range.compareBoundaryPoints(Range.START_TO_START, b.range) === 0 &&
+      a.range.compareBoundaryPoints(Range.END_TO_END, b.range) === 0
+    );
+  }
+  return a.node === b.node && a.start === b.start && a.end === b.end;
 }

@@ -1,5 +1,8 @@
+import { quietly } from "@/lib/extension-context";
+import { fieldFor } from "@/lib/field/field";
 import { MarksController } from "@/lib/marks/controller";
 import { request } from "@/lib/messages";
+import * as settings from "@/lib/storage";
 import { hide, islandState, reanchor, restingHighlight, setState, type IslandSession } from "./session";
 
 /**
@@ -12,11 +15,13 @@ export function startMarks(s: IslandSession): () => void {
   if (!shadow) return () => {};
   const marks = new MarksController(shadow, {
     check: (text, lang) => request("marks:check", { text, lang }),
-    open(mark, word, anchor, via) {
+    open(mark, word, anchor, via, el) {
       const st = islandState(s);
       // Help for a Mark never covers a Composer, Rewrites or a Charge.
       if (st.kind !== "hidden" && st.kind !== "candidates" && st.kind !== "learn") return;
       if (!mark.candidates.length) return;
+      // Focus may have gone to a button meanwhile: a pick still fixes the Field the Mark is in.
+      if (s.field?.el !== el) s.field = fieldFor(el);
       s.anchor = anchor;
       if (st.kind !== "candidates" || st.mark !== mark) reanchor(s, s.field);
       setState(s, {
@@ -42,6 +47,15 @@ export function startMarks(s: IslandSession): () => void {
     marks.setStyle(prefs.markStyle);
   };
   sync();
+  // What counts as a mistake changed: the Marks shown were found under the old rules.
+  const recheck = () => marks.recheck();
+  const unwatch = [
+    settings.grammarEnabled.watch(recheck),
+    settings.englishVariant.watch(recheck),
+    settings.languages.watch(recheck),
+    settings.license.watch(recheck),
+    settings.personalWords.watch(recheck),
+  ];
   const unsubscribe = s.store.subscribe((now, before) => {
     if (now.enabled !== before.enabled || now.prefs !== before.prefs) sync();
     const was = before.state.kind === "candidates" ? before.state.mark : undefined;
@@ -49,6 +63,7 @@ export function startMarks(s: IslandSession): () => void {
     if (was && !is) marks.closed();
   });
   return () => {
+    unwatch.forEach((u) => quietly(u));
     unsubscribe();
     marks.destroy();
     s.marks = null;

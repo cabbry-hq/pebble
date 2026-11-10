@@ -6,7 +6,7 @@ import { island, log, page, wait, want } from "../harness.mjs";
 // opening and closing the Island, moving the caret, typing that adds no
 // mistake, scrolling, resizing and refocusing must leave shown Marks still.
 
-const TEXT = "I recieve the letter becuase their is alot of work.";
+const TEXT = "I beleive the letter came becuase their is alot of work.";
 
 const marks = () =>
   page.evaluate(() => {

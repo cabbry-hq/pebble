@@ -91,6 +91,17 @@ const DIALECTS: Record<Exclude<EnglishVariant, "auto">, Dialect> = {
 
 let linter: Promise<LocalLinter> | null = null;
 let dialect: Dialect = Dialect.American;
+/**
+ * Every tab shares one linter, and switching its dialect frees what a check
+ * in flight is using: each check runs alone, its dialect switch included.
+ */
+let queue: Promise<unknown> = Promise.resolve();
+
+function alone<T>(job: () => Promise<T>): Promise<T> {
+  const run = queue.then(job, job);
+  queue = run.catch(() => {});
+  return run;
+}
 
 async function configure(l: LocalLinter) {
   const config = await l.getLintConfig();
@@ -118,9 +129,9 @@ async function linterFor(variant: Exclude<EnglishVariant, "auto">): Promise<Loca
   const l = await loadLinter();
   const want = DIALECTS[variant];
   if (want !== dialect) {
-    dialect = want;
     await l.setDialect(want);
     await configure(l);
+    dialect = want;
   }
   return l;
 }
@@ -158,8 +169,13 @@ function candidatesOf(lint: Lint, original: string): Candidate[] {
 /** Grammar Marks for English `text`, by the rules of one variant of English. */
 export async function grammarMarks(text: string, variant: Exclude<EnglishVariant, "auto"> = "us"): Promise<Mark[]> {
   if (!/\p{L}/u.test(text)) return [];
-  const l = await linterFor(variant);
-  const organized = await l.organizedLints(text, { language: "plaintext" });
+  // Read into plain Marks inside the turn: a Lint points into the linter's memory.
+  return alone(async () =>
+    toMarks(text, await (await linterFor(variant)).organizedLints(text, { language: "plaintext" })),
+  );
+}
+
+function toMarks(text: string, organized: Record<string, Lint[]>): Mark[] {
   const at = scalarToUtf16(text);
   const marks: Mark[] = [];
   for (const [rule, lints] of Object.entries(organized)) {

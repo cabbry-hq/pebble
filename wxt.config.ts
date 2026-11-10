@@ -105,8 +105,9 @@ export default defineConfig({
       if (lab >= 0) entrypoints.splice(lab, 1);
     },
   },
-  manifest: {
-    name: "Pebble",
+  // `pnpm dev` builds are named "dev: Pebble", to tell them apart from a release in chrome://extensions.
+  manifest: ({ mode }) => ({
+    name: mode === "development" ? "dev: Pebble" : "Pebble",
     description: "Spelling help while you type on any site, plus AI rewrites on a held key.",
     permissions: ["storage", "tabs"],
     host_permissions: [
@@ -120,5 +121,5 @@ export default defineConfig({
     content_security_policy: {
       extension_pages: "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';",
     },
-  },
+  }),
 });

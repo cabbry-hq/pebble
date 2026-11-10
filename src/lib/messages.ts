@@ -6,8 +6,11 @@ import type { Analysis } from "@/lib/words/engine";
 
 /** One-shot requests to the background worker, and what each one answers. */
 export interface Requests {
-  /** `lang`: the Field's or page's language, so its pack leads. */
-  "words:analyze": { args: { word: string; lang?: string }; result: Analysis };
+  /**
+   * `lang`: the Field's or page's language, so its pack leads. `layout`: the
+   * keyboard's letter rows (see `keyboardRows`), which the worker can't read.
+   */
+  "words:analyze": { args: { word: string; lang?: string; layout?: string[] }; result: Analysis };
   "words:learn": { args: { word: string }; result: null };
   /** Spelling and grammar Marks for a Field's text; `lang` as for words:analyze. */
   "marks:check": { args: { text: string; lang?: string }; result: MarksResult };

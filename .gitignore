@@ -29,3 +29,6 @@ web-ext.config.ts
 # The benchmark's Python environment (bench/py)
 bench/py/.venv
 __pycache__/
+
+# The spelling scorer's copy of the baseline engine (bench/spell/score.ts)
+bench/spell/.old

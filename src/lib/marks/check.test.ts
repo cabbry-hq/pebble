@@ -10,8 +10,9 @@ let en: LanguageEngine;
 beforeAll(() => {
   const dir = path.resolve(__dirname, "../../../public/words");
   const ranked = fs.readFileSync(path.join(dir, "ranked.txt"), "utf8").split("\n");
-  const known = new SortedWordSet(fs.readFileSync(path.join(dir, "known.txt"), "utf8"));
-  en = { code: "en", engine: new WordEngine(ranked, known) };
+  const list = (name: string) => new SortedWordSet(fs.readFileSync(path.join(dir, `${name}.txt`), "utf8"));
+  const known = list("known");
+  en = { code: "en", engine: new WordEngine(ranked, known, { seen: list("seen") }) };
 });
 
 const english: Detection = { isReliable: true, languages: [{ language: "en", percentage: 97 }] };

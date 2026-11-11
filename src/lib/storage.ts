@@ -196,10 +196,13 @@ export const languages = storage.defineItem<string[]>("local:languages", { fallb
 
 export interface License {
   paid: boolean;
-  /** Epoch ms. */
-  paidAt?: number | null;
-  email?: string | null;
-  /** Epoch ms of the last answer from the payment service. */
+  /** The license key from Polar's email, kept to check it again now and then. */
+  key?: string;
+  /** This browser's place on the key, when the key limits how many browsers it unlocks. */
+  activationId?: string | null;
+  /** The key as Polar shows it, mostly hidden ("****-4F2A"). */
+  displayKey?: string;
+  /** Epoch ms of the last answer from Polar. */
   checkedAt?: number;
   /** Set by tests and store screenshots: the payment service is never asked. */
   source?: "test";

@@ -16,7 +16,7 @@ const PREFIX = "pebble.sync.";
 const META = `${PREFIX}meta`;
 /** Bytes of one chunk as sync stores it (UTF-8 JSON); the item limit is 8,192 with its key. */
 const CHUNK = 7000;
-/** Sync holds 100 KB in all; ExtensionPay keeps a little there too. */
+/** Sync holds 100 KB in all; the rest is headroom. */
 const MAX_BYTES = 90_000;
 const PUSH_AFTER_MS = 1500;
 

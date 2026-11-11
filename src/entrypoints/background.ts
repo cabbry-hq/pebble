@@ -6,7 +6,7 @@ import { checkText } from "@/lib/marks/check";
 import { englishVariant } from "@/lib/marks/dialect";
 import { grammarMarks } from "@/lib/marks/grammar";
 import { handleRequests, REWRITE_PORT, type RewriteEvent, type RewriteRequest } from "@/lib/messages";
-import { openPayment, openRestore, refreshLicense, startLicense } from "@/lib/pro/license";
+import { activateKey, openCheckout, openPortal, refreshLicense, removeKey, startLicense } from "@/lib/pro/license";
 import * as settings from "@/lib/storage";
 import { startSync, syncNow } from "@/lib/sync";
 import { analyzeAcross, type LanguageEngine } from "@/lib/words/across";
@@ -137,14 +137,19 @@ export default defineBackground(() => {
       return null;
     },
     "pro:buy": async () => {
-      await openPayment();
+      await openCheckout();
       return null;
     },
-    "pro:restore": async () => {
-      await openRestore();
+    "pro:portal": async () => {
+      await openPortal();
       return null;
     },
-    "pro:refresh": () => refreshLicense(),
+    "pro:activate": ({ key }) => activateKey(key),
+    "pro:remove": async () => {
+      await removeKey();
+      return null;
+    },
+    "pro:refresh": () => refreshLicense(true),
     "lang:install": async ({ code }) => {
       if (!(await settings.license.getValue()).paid) throw new Error("Languages come with Pebble Pro.");
       await installPack(code);

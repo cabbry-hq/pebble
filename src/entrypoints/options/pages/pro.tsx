@@ -33,17 +33,27 @@ export function ProPage() {
         )}
       </div>
 
-      {pro && (
+      {pro && license?.source !== "test" && (
         <Group title="Your purchase">
-          {license?.email && <Row label="Paid with">{<Value>{license.email}</Value>}</Row>}
-          {license?.paidAt && (
-            <Row label="Since">
-              <Value>{new Date(license.paidAt).toLocaleDateString(undefined, { dateStyle: "long" })}</Value>
+          {license?.displayKey && (
+            <Row label="License key">
+              <Value>{license.displayKey}</Value>
             </Row>
           )}
-          <Row label="Receipt and devices" hint="See your receipt, or sign in on another browser.">
-            <Button size="sm" variant="outline" onClick={() => void request("pro:restore", null)}>
+          <Row
+            label="Receipt and key"
+            hint="Polar's page for your purchase: the receipt, the full key and where it's used."
+          >
+            <Button size="sm" variant="outline" onClick={() => void request("pro:portal", null)}>
               Open
+            </Button>
+          </Row>
+          <Row
+            label="Remove from this browser"
+            hint="Frees this browser's place on your key. Paste the key again to undo."
+          >
+            <Button size="sm" variant="outline" onClick={() => void request("pro:remove", null)}>
+              Remove
             </Button>
           </Row>
         </Group>
@@ -81,9 +91,13 @@ export function ProPage() {
               what Pebble does with them.
             </Faq>
             <Faq q="What if I paid on another computer?">
-              Choose Restore a purchase and sign in with the email you paid with.
+              Choose I have a key and paste the license key from Polar's email. Lost the email? Polar's customer portal
+              shows your key.
             </Faq>
-            <Faq q="Who handles the payment?">ExtensionPay with Stripe. Pebble never sees your card.</Faq>
+            <Faq q="Who handles the payment?">
+              Polar. They sell Pro for Pebble, so they handle your card, the receipt and any sales tax. Pebble never
+              sees your card.
+            </Faq>
           </Group>
           <div className={cn(PANEL, "px-4 py-4")}>
             <BuyButtons align="row" note="Yours for good, with every Pro feature added later." />

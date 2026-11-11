@@ -4,14 +4,16 @@ Everything the developer dashboard asks for, in the order its tabs ask. Images
 are in this folder; rebuild them with `pnpm build && node store/capture.mjs`
 (screenshot 4 makes a real AI request with your `~/.codex/auth.json`).
 
-Lines marked **[Polar]** describe Pro payments through Polar, which isn't built
-yet (the code still uses ExtensionPay). Re-check each one when the swap lands.
-
 ## Package
 
 - Upload the zip from `pnpm zip` (`.output/pebble-1.0.0-chrome.zip`).
 - The version comes from `package.json`: `1.0.0` for the first upload. Every later upload needs a higher number.
-- **Before upload [Polar]:** the Polar license swap must land; drop the extensionpay.com content script (`src/entrypoints/extpay.content.ts`); add `https://api.polar.sh/*` to `host_permissions` if the fetch needs it; re-check the data-usage answers.
+- **Before the first upload, set up Pebble Pro in Polar** (polar.sh):
+  1. Create the product: Pebble Pro, $4.99, one-time.
+  2. Give it a **License key** benefit. An activation limit (say 3) caps how many browsers one key unlocks; Pebble handles keys with or without one.
+  3. Make a checkout link for it.
+  4. Copy `.env.example` to `.env` and fill in the organization id, the checkout link and the customer portal link. `pnpm zip` reads `.env`; a build without them still works, but its Pro buttons say Pro isn't set up.
+  5. To try it first, point `WXT_POLAR_API` at `https://sandbox-api.polar.sh` with a sandbox organization, and buy with Stripe's test card.
 
 ## Store listing tab
 
@@ -76,8 +78,6 @@ Pebble Pro is one payment of $4.99, not a subscription. It adds:
 You pay on Polar's checkout page and get a license key by email. Paste it into Pebble to turn Pro on.
 ```
 
-**[Polar]** in the block above: the last line ("You pay on Polar's checkout page…").
-
 ## Privacy practices tab
 
 **Single purpose**
@@ -95,20 +95,19 @@ Pebble helps people write in text fields on websites: it suggests spelling corre
 | Host permission (content script on all sites)        | Spelling suggestions, underlines and rewrites work in any text field the user types in, so the script that shows them runs on every site, including frames inside a page. It reads the field being typed in, and the page's title and site name to send with a rewrite the user asks for.                                                                           |
 | `https://chatgpt.com/*`, `https://auth.openai.com/*` | Signing in with the user's ChatGPT account, listing the models it offers, and sending their text to it when they ask for a rewrite.                                                                                                                                                                                                                                 |
 | `https://openrouter.ai/*`                            | Listing OpenRouter models and sending the user's text to the model they chose, when they ask for a rewrite.                                                                                                                                                                                                                                                         |
-| `https://api.polar.sh/*` **[Polar]**                 | Only if the license check needs it: checking a Pebble Pro license key the user pasted in with Polar, the store that sold it. Only the key is sent.                                                                                                                                                                                                                  |
 
-Two downloads need no host permission (both are public files any page can fetch), but the privacy policy names them: language word lists from `cdn.jsdelivr.net`, and the latest Codex version number from `registry.npmjs.org`, which ChatGPT's model list needs.
+Three services need no host permission (each allows requests from any site), but the privacy policy names them: language word lists from `cdn.jsdelivr.net`, the latest Codex version number from `registry.npmjs.org`, which ChatGPT's model list needs, and Polar's license check at `api.polar.sh`, for Pebble Pro.
 
 **Remote code:** No, I am not using remote code. (All code is in the package, including the grammar checker's WebAssembly, which the `wasm-unsafe-eval` in the manifest's content security policy lets the package run. Language packs downloaded later are word lists, not code. The AI providers return text only.)
 
 **Data usage** (tick these and nothing else)
 
-- **Personally identifiable information:** the email address of the ChatGPT account, read from the sign-in token, shown on the settings page and stored on the device. **[Polar]** If the license check keeps the buyer's email from Polar's answer (the Pro page shows "Paid with" today), add it here.
-- **Authentication information:** the ChatGPT sign-in tokens or the OpenRouter key, stored on the device and sent only to that provider. **[Polar]** The Pebble Pro license key, stored on the device and sent only to Polar to check it.
+- **Personally identifiable information:** the email address of the ChatGPT account, read from the sign-in token, shown on the settings page and stored on the device.
+- **Authentication information:** the ChatGPT sign-in tokens or the OpenRouter key, stored on the device and sent only to that provider. The Pebble Pro license key, stored on the device and sent only to Polar to check it.
 - **Personal communications:** the text being rewritten can be an email or a chat message, and it is sent to the user's chosen AI provider when they ask.
 - **Website content:** the text in the field (or the selection), the page's title and the site name are sent to the user's chosen AI provider when they hold or tap the rewrite key. Spelling and grammar never send anything.
 
-Not ticked: **Financial and payment information.** **[Polar]** The buyer pays on Polar's own checkout page; Pebble never sees their card or payment details.
+Not ticked: **Financial and payment information.** The buyer pays on Polar's own checkout page; Pebble never sees their card or payment details.
 
 Pro sync isn't collection by the developer: Chrome keeps the synced settings in the user's own Google account, and only when they turn sync on. The privacy policy still says so.
 
@@ -136,10 +135,10 @@ Sync (Pebble Pro, only if you turn it on)
 Your words, Styles, Snippets and settings are stored with Chrome's own sync, in your Google account, so they're the same on every Chrome you sign in to. Google's privacy policy covers that storage. You can turn sync off on Pebble's Backup & sync page.
 
 Paying for Pebble Pro
-Pebble Pro is sold by Polar (polar.sh), which handles the payment as the merchant of record. Polar sees your email address and payment details; Pebble never does. Polar emails you a license key. When you paste it into Pebble, Pebble sends the key to Polar to check that it's valid. Polar's privacy policy covers what it keeps.
+Pebble Pro is sold by Polar (polar.sh), which handles the payment as the merchant of record. Polar sees your email address and payment details; Pebble never sees your card. Polar emails you a license key. When you paste it into Pebble, Pebble sends the key to Polar with a name for this browser (such as "Pebble in Chrome on Windows"), so you can see in Polar where the key is used. After that, Pebble checks the key with Polar about once a day, so a refunded key stops working. Removing the key on Pebble's Pro page frees this browser's place on it. Polar's privacy policy covers what it keeps.
 
 What the developer receives
-Nothing. Pebble has no server, no analytics and no tracking. It doesn't sell, share or transfer your data to anyone.
+Pebble has no server, no analytics and no tracking, and it doesn't sell, share or transfer your data to anyone. If you buy Pebble Pro, Polar shows the developer your email address and purchase, as any store shows a seller their orders.
 
 Removing your data
 Sign out or clear your OpenRouter key on Pebble's settings page, or remove the extension to delete everything it stored on your device. If you used sync, the synced copy stays in your Chrome sync data until you clear that data in your Google Account.
@@ -147,5 +146,3 @@ Sign out or clear your OpenRouter key on Pebble's settings page, or remove the e
 Contact
 <your contact email or the repo's issues page>
 ```
-
-**[Polar]** in the block above: the "Pebble Pro license key" in the stored list, and all of "Paying for Pebble Pro".

@@ -21,7 +21,10 @@ export interface Requests {
   /** `path`: a settings page and its query, like "/styles?site=app.slack.com". */
   "options:open": { args: { path?: string } | null; result: null };
   "pro:buy": { args: null; result: null };
-  "pro:restore": { args: null; result: null };
+  /** Polar's customer portal: the key, the receipt and where the key is used. */
+  "pro:portal": { args: null; result: null };
+  "pro:activate": { args: { key: string }; result: License };
+  "pro:remove": { args: null; result: null };
   "pro:refresh": { args: null; result: License };
   "lang:install": { args: { code: string }; result: null };
   "lang:remove": { args: { code: string }; result: null };

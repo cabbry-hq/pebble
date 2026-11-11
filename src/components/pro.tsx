@@ -1,6 +1,7 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { IconCloud, IconLanguage, IconPalette, IconSlash, IconWorld, IconX, type Icon } from "@tabler/icons-react";
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
+import { KeyForm } from "@/components/pro-key";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { request } from "@/lib/messages";
@@ -229,8 +230,8 @@ export function FeatureList({
 }
 
 /**
- * Buy, and restore for someone who paid on another browser. The payment page
- * opens in a tab; the sheet notices the purchase by itself.
+ * Buy, and a box for the license key Polar emails afterwards. The checkout
+ * opens in a tab; once the key checks out, the sheet notices by itself.
  */
 export function BuyButtons({
   className,
@@ -244,57 +245,57 @@ export function BuyButtons({
   align?: "center" | "start" | "row";
 }) {
   const [state, setState] = useState<"idle" | "opening" | "waiting" | "error">("idle");
-  const pro = usePro();
-  const was = useRef(pro);
-  useEffect(() => {
-    was.current = pro;
-  }, [pro]);
-  const go = async (kind: "pro:buy" | "pro:restore") => {
+  const [keyOpen, setKeyOpen] = useState(false);
+  const buy = async () => {
     setState("opening");
     try {
-      await request(kind, null);
+      await request("pro:buy", null);
       setState("waiting");
+      setKeyOpen(true);
     } catch {
       setState("error");
     }
   };
   return (
-    <div className={cn("flex gap-2.5", align === "row" ? "flex-wrap items-center gap-x-5" : "flex-col", className)}>
-      <Button
-        size="lg"
-        className={cn("h-10 rounded-lg text-[14px]", align === "row" ? "px-5" : "w-full")}
-        disabled={state === "opening"}
-        onClick={() => void go("pro:buy")}
-      >
-        {state === "opening" ? "Opening checkout…" : `Get Pebble Pro for ${PRICE}`}
-      </Button>
-      <p
-        className={cn(
-          "flex flex-wrap items-center gap-x-1 text-[12.5px] text-muted-foreground",
-          align === "center" ? "justify-center text-center" : "justify-start text-left",
-          align === "row" && "min-w-0 flex-1",
-        )}
-        aria-live="polite"
-      >
-        {state === "waiting" ? (
-          "Finish in the tab that opened. Pro turns on here by itself."
-        ) : state === "error" ? (
-          <span className="text-destructive">Couldn't reach checkout. Check your connection and try again.</span>
-        ) : note ? (
-          note
-        ) : (
-          <>
-            One payment, no subscription.
-            <button
-              type="button"
-              onClick={() => void go("pro:restore")}
-              className="rounded-sm font-medium text-foreground underline decoration-foreground/30 underline-offset-2 transition-[text-decoration-color] duration-150 outline-none hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              Restore a purchase
-            </button>
-          </>
-        )}
-      </p>
+    <div className={cn("flex flex-col gap-3", className)}>
+      <div className={cn("flex gap-2.5", align === "row" ? "flex-wrap items-center gap-x-5" : "flex-col")}>
+        <Button
+          size="lg"
+          className={cn("h-10 rounded-lg text-[14px]", align === "row" ? "px-5" : "w-full")}
+          disabled={state === "opening"}
+          onClick={() => void buy()}
+        >
+          {state === "opening" ? "Opening checkout…" : `Get Pebble Pro for ${PRICE}`}
+        </Button>
+        <p
+          className={cn(
+            "flex flex-wrap items-center gap-x-1 text-[12.5px] text-muted-foreground",
+            align === "center" ? "justify-center text-center" : "justify-start text-left",
+            align === "row" && "min-w-0 flex-1",
+          )}
+          aria-live="polite"
+        >
+          {state === "waiting" ? (
+            "After paying, Polar emails you a license key. Paste it below."
+          ) : state === "error" ? (
+            <span className="text-destructive">Couldn't open checkout. Check your connection and try again.</span>
+          ) : (
+            <>
+              {note ?? "One payment, no subscription."}
+              {!keyOpen && (
+                <button
+                  type="button"
+                  onClick={() => setKeyOpen(true)}
+                  className="rounded-sm font-medium text-foreground underline decoration-foreground/30 underline-offset-2 transition-[text-decoration-color] duration-150 outline-none hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  I have a key
+                </button>
+              )}
+            </>
+          )}
+        </p>
+      </div>
+      {keyOpen && <KeyForm autoFocus={state !== "waiting"} className={align === "row" ? "max-w-[460px]" : undefined} />}
     </div>
   );
 }

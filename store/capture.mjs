@@ -7,7 +7,7 @@ import { chromium } from "playwright-core";
 
 // Chrome Web Store screenshots, taken from the built extension on store/scenes.html.
 //   pnpm build && node store/capture.mjs [1 2 3 4 5 tiles]
-// Shots 3–5 make real AI requests with your local Codex login (~/.codex/auth.json).
+// Shot 4 makes a real AI request with your local Codex login (~/.codex/auth.json).
 // Captured at 2560x1600, then scaled to exactly 1280x800 (needs Python with Pillow).
 
 const ROOT = path.resolve(import.meta.dirname, "..");
@@ -37,22 +37,32 @@ const ctx = await chromium.launchPersistentContext(fs.mkdtempSync(path.join(os.t
   deviceScaleFactor: 2.5,
   colorScheme: "light",
 });
-const sw = ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent("serviceworker"));
+/** Writes extension settings, through the background worker (woken if it went idle). */
+const setStored = async (values) => {
+  const sw = ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent("serviceworker"));
+  await sw.evaluate((v) => chrome.storage.local.set(v), values);
+};
 const auth = JSON.parse(fs.readFileSync(path.join(os.homedir(), ".codex/auth.json"), "utf8")).tokens;
-await sw.evaluate(
-  (t) =>
-    chrome.storage.local.set({
-      provider: "chatgpt",
-      writingMode: "replace",
-      chatgptCredentials: {
-        accessToken: t.access_token,
-        refreshToken: t.refresh_token,
-        idToken: t.id_token,
-        accountId: t.account_id,
-      },
-    }),
-  auth,
-);
+await setStored({
+  provider: "chatgpt",
+  writingMode: "replace",
+  chatgptCredentials: {
+    accessToken: auth.access_token,
+    refreshToken: auth.refresh_token,
+    idToken: auth.id_token,
+    accountId: auth.account_id,
+  },
+  // A second Style, as a writer might add one (the free version has room for two):
+  // the default fixes mistakes and usually returns one version; this one offers a few.
+  styles: [
+    { id: "default", name: "Default", prompt: "Fix grammar mistakes" },
+    {
+      id: "versions",
+      name: "A few ways",
+      prompt: "Fix mistakes, then offer three versions: a light fix, a clearer one and a polished one.",
+    },
+  ],
+});
 const page = await ctx.newPage();
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -60,6 +70,8 @@ const open = async (scene, h, s) => {
   await page.goto(`http://localhost:8766/store/scenes.html?${new URLSearchParams({ scene, h, s })}`);
   await page.evaluate(() => document.fonts.ready);
   await page.click("#field");
+  // Out of the way: a pointer left over the Island would highlight what's under it.
+  await page.mouse.move(0, 0);
   await wait(900); // the content script mounts lazily
 };
 /**
@@ -75,6 +87,31 @@ const preset = async (text) => {
   }, text);
   await page.keyboard.press("Escape");
 };
+/**
+ * Waits until nothing in Pebble's shadow root (the Island, the Marks) is
+ * mid-animation, so no underline or pill is caught half-drawn. Endless
+ * animations (a loading shimmer) don't count.
+ */
+const settle = async () => {
+  for (let calm = 0, i = 0; calm < 3 && i < 60; i++) {
+    await wait(100);
+    const moving = await page.evaluate(
+      () =>
+        (document.querySelector("pebble-island")?.shadowRoot?.getAnimations() ?? []).filter(
+          (a) => a.playState === "running" && a.effect?.getComputedTiming().iterations !== Infinity,
+        ).length,
+    );
+    calm = moving ? 0 : calm + 1;
+  }
+};
+/** Puts the caret inside `word` (after its second letter), which opens that underline's fixes. */
+const caretInto = async (word) => {
+  await page.evaluate((w) => {
+    const f = document.getElementById("field");
+    const at = f.value.indexOf(w) + 2;
+    f.setSelectionRange(at, at);
+  }, word);
+};
 const untilRewrites = async () => {
   for (let i = 0; i < 80; i++) {
     await wait(300);
@@ -84,12 +121,13 @@ const untilRewrites = async () => {
           .querySelector("pebble-island")
           ?.shadowRoot?.querySelector("[aria-label=Rewrites]:not([aria-busy=true])"),
     );
-    if (done) return wait(900); // let the shell settle
+    if (done) return settle();
   }
   throw new Error("no Rewrites");
 };
 const save = async (n) => {
   const raw = path.join(os.tmpdir(), `pebble-store-${n}.png`);
+  await settle();
   await page.screenshot({ path: raw });
   const out = path.join(OUT, `screenshot-${n}.png`);
   execFileSync("python3", [
@@ -116,6 +154,22 @@ const shots = {
   },
   async 2() {
     await open(
+      "mail",
+      "Catch the slips you missed",
+      "Misspellings and grammar slips are underlined. Checked on your computer; nothing is sent.",
+    );
+    await preset(
+      "Hi Sam,\n\nThe slides look great. I’ll send them to the whole team tommorow, but their is one chart I want to check first.",
+    );
+    // Set without typing, so it's checked as a whole: tell the page it changed.
+    await page.evaluate(() => document.getElementById("field").dispatchEvent(new Event("input", { bubbles: true })));
+    await wait(2500);
+    await settle();
+    await caretInto("their is");
+    await wait(600);
+  },
+  async 3() {
+    await open(
       "chat",
       "Spell it the way it sounds",
       "Corrections come from a word list on your computer, so they’re instant and work offline.",
@@ -124,31 +178,17 @@ const shots = {
     await page.keyboard.type("fizics", { delay: 60 });
     await wait(900);
   },
-  async 3() {
-    await open(
-      "doc",
-      "Hold Alt to rewrite",
-      "A short hold sends the text to your own ChatGPT or OpenRouter account. Nothing is sent until you do.",
-    );
-    await preset(DOC);
-    await page.keyboard.down("Alt");
-    await wait(620);
-  },
   async 4() {
     await open(
       "doc",
-      "Pick the version you like",
-      "The words each rewrite changed are marked. Press a number to use one.",
+      "Hold Alt and pick a version",
+      "A short hold sends your text to your own ChatGPT or OpenRouter account. The words each version changed are marked.",
     );
+    await setStored({ defaultStyleId: "versions" });
     await preset(DOC);
-    // Asked for several through the Composer: the list is the point of this shot.
     await page.keyboard.down("Alt");
-    await wait(40);
-    await page.keyboard.up("Alt");
-    await wait(400);
-    await page.keyboard.type("give three versions: a light fix, a clearer one, a polished one", { delay: 5 });
-    await page.keyboard.press("Enter");
     await untilRewrites();
+    await setStored({ defaultStyleId: "default" });
   },
   async 5() {
     await open("mail", "Or say what you want", "Tap Alt and type an instruction: shorter, friendlier, more formal.");
@@ -175,6 +215,7 @@ const tile = async (name, width, height, scale = 1) => {
     await wait(700);
     await page.keyboard.press("Tab");
     await wait(700);
+    await settle();
   }
   const raw = path.join(os.tmpdir(), `pebble-store-${name}.png`);
   await page.screenshot({ path: raw });

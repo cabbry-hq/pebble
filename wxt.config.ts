@@ -87,7 +87,7 @@ export default defineConfig({
   // `pnpm dev` builds are named "Dev: Pebble", to tell them apart from a release in chrome://extensions.
   manifest: ({ mode }) => ({
     name: mode === "development" ? "Dev: Pebble" : "Pebble",
-    description: "Spelling help while you type on any site, plus AI rewrites on a held key.",
+    description: "Spelling and grammar help while you type on any site, plus AI rewrites on a held key.",
     permissions: ["storage", "tabs"],
     host_permissions: [
       // ChatGPT sign-in and Codex calls, made from the background worker.

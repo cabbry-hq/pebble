@@ -65,7 +65,7 @@ describe("SortedWordSet.near", () => {
 
 describe("WordEngine", () => {
   it("leaves known words alone", () => {
-    for (const w of ["the", "Hello", "knowledge", "teacher's", "don't", "NASA", "camelCase"]) {
+    for (const w of ["the", "Hello", "knowledge", "teacher's", "don't", "I'll", "we’re", "NASA", "camelCase"]) {
       expect(engine.analyze(w)).toMatchObject({ misspelled: false, candidates: [] });
     }
   });

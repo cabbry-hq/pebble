@@ -53,7 +53,17 @@ export const CONTRACTIONS: Record<string, string> = {
 export const CONTRACTION_RANK = 100;
 /** A typed apostrophe says a contraction was meant: "ins't", "does'nt". */
 export const APOSTROPHE_BONUS = 3;
-export const CONTRACTION_SPELLINGS = new Set(Object.values(CONTRACTIONS).map((w) => w.toLowerCase()));
+/**
+ * Contractions whose apostrophe-less form is a real word ("ill", "were",
+ * "shell", "wed") or too rare to guess at: known when typed with the
+ * apostrophe, never suggested for the bare form.
+ */
+const MORE_CONTRACTIONS =
+  "i'll i'd we're we'll we'd he'll he'd she'll she'd it'd that'll that'd there'll there'd who'll who'd what'll what'd what're where'd how'd why'd would've could've should've might've must've shan't o'clock ma'am";
+export const CONTRACTION_SPELLINGS = new Set([
+  ...Object.values(CONTRACTIONS).map((w) => w.toLowerCase()),
+  ...MORE_CONTRACTIONS.split(" "),
+]);
 
 /**
  * Pieces of contractions the subtitles' tokenizer counted as words ("ain" of

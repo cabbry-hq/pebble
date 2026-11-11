@@ -146,8 +146,8 @@ const shots = {
       "Fix a word without leaving the keyboard",
       "Suggestions appear under the word you’re typing. Tab picks one, Enter puts it in.",
     );
-    await preset("Hi Sam,\n\nThanks for sending the notes over. I’ll be a few minutes late on Thursday ");
-    await page.keyboard.type("becuase", { delay: 60 });
+    await preset("Hi Sam,\n\nThanks for sending the notes over. I’ll be a few minutes late on Thursday. Did you ");
+    await page.keyboard.type("recieve", { delay: 60 });
     await wait(700);
     await page.keyboard.press("Tab");
     await wait(700);
@@ -159,13 +159,13 @@ const shots = {
       "Misspellings and grammar slips are underlined. Checked on your computer; nothing is sent.",
     );
     await preset(
-      "Hi Sam,\n\nThe slides look great. I’ll send them to the whole team tommorow, but their is one chart I want to check first.",
+      "Hi Sam,\n\nThe slides look great. I’ll send them to the whole team tommorow, but I want to check there numbers first.",
     );
     // Set without typing, so it's checked as a whole: tell the page it changed.
     await page.evaluate(() => document.getElementById("field").dispatchEvent(new Event("input", { bubbles: true })));
     await wait(2500);
     await settle();
-    await caretInto("their is");
+    await caretInto("there numbers");
     await wait(600);
   },
   async 3() {
@@ -210,8 +210,8 @@ const tile = async (name, width, height, scale = 1) => {
   if (name === "marquee") {
     await page.click("#field");
     await wait(900);
-    await preset("Start without me, I’ll be a little late\n");
-    await page.keyboard.type("becuase", { delay: 60 });
+    await preset("Sorry for the late reply! Did you\n");
+    await page.keyboard.type("recieve", { delay: 60 });
     await wait(700);
     await page.keyboard.press("Tab");
     await wait(700);

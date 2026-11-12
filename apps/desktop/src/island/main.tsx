@@ -6,23 +6,50 @@ import ReactDOM from "react-dom/client";
 import { Island } from "@/components/island/Island";
 import { loadIslandFont } from "@/components/island/IslandApp";
 import { useResolvedTheme } from "@/lib/theme";
-import { onField, onIslandKey } from "~/native";
+import { onCharge, onField, onIslandKey } from "~/native";
 import { desktopController } from "./controller";
+import { watchPrefs } from "./prefs";
 import { createDesktopSession } from "./session";
 
 /**
  * The Island on desktop: one transparent window over the monitor with the
- * caret, which never takes focus and lets the pointer through. The Rust side
- * moves it there and reports the field; the shared Island draws itself at the
- * word, as it does on a web page.
+ * caret, which lets the pointer through and takes the keyboard only for the
+ * Composer. The Rust side moves it there and reports the field; the shared
+ * Island draws itself at the word, as it does on a web page.
  */
 function DesktopIsland() {
   const [session] = useState(createDesktopSession);
+  // The VM tests (built with the fake AI) read the session over Chromium's debugging port.
+  if (import.meta.env.VITE_PEBBLE_FAKE_AI === "1") Object.assign(window, { pebble: session });
   const now = useSyncExternalStore(session.store.subscribe, session.store.get);
   useEffect(() => {
-    const stops = [onField((f) => void session.onField(f)), onIslandKey(session.onKey)];
+    const stops = [
+      onField((f) => void session.onField(f)),
+      onIslandKey(session.onKey),
+      onCharge(session.rewrites.onCharge),
+    ];
+    const stopPrefs = watchPrefs(session.store);
+    // While the Composer has the keyboard, the overlay takes the pointer too:
+    // a click beside the Island closes it, and going to another window does.
+    const away = (e: PointerEvent) => {
+      if (session.store.get().state.kind !== "composer") return;
+      if (!(e.target instanceof Element && e.target.closest("[popover]"))) session.rewrites.cancelComposer();
+    };
+    // Windows hands the keyboard over with a blur and a focus or two: the
+    // Composer closes only if the window is still without focus a moment later.
+    const blurred = () => {
+      const run = session.rewrites.composerRun();
+      setTimeout(() => {
+        if (!document.hasFocus()) session.rewrites.blurred(run);
+      }, 150);
+    };
+    window.addEventListener("pointerdown", away);
+    window.addEventListener("blur", blurred);
     return () => {
       for (const stop of stops) void stop.then((unlisten) => unlisten());
+      stopPrefs();
+      window.removeEventListener("pointerdown", away);
+      window.removeEventListener("blur", blurred);
     };
   }, [session]);
   const controller = useMemo(() => desktopController(session, now), [session, now]);

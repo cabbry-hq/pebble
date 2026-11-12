@@ -5,12 +5,16 @@ A Tauri v2 app. The plan and its milestones are in [`docs/desktop.md`](../../doc
 ## How it fits together
 
 - `src-tauri/src/win/` is everything Windows:
-  - `hook.rs`, low-level keyboard and mouse hooks on their own thread. It keeps keys the way the extension's Island takes them: Tab and Esc while Candidates show; in Pick Mode also the digits up to the number of Candidates, Enter, Space and the arrows. It owns that level: the webview can raise it only for the field it was last told about (each `field` event has a number), and any key or click that reaches the app drops it until the box is read again. A kept key the Island can't use any more goes back to the app (`pass_key`).
+  - `hook.rs`, low-level keyboard and mouse hooks on their own thread. It keeps keys the way the extension's Island takes them: Tab and Esc while Candidates show; in Pick Mode also the digits up to the number of Candidates, Enter, Space and the arrows; over Rewrites Tab, the up and down arrows, Enter, Esc, the digits, and any other key that types a character (it starts an Instruction); while a Charge or a Rewrite is on its way, Esc alone. It owns that level: the webview can raise it only for the field it was last told about (each `field` event has a number), and any key or click that reaches the app drops it until the box is read again. A kept key the Island can't use any more goes back to the app (`pass_key`). It also hears the Charge key, only while the box read last is one a Charge works in (a text box, outside the apps Pebble is off in): a press alone sends `charge` down, its release up, and any other key or click meanwhile cancels it. There an Alt released alone is masked with `vkE8` so the menu bar stays shut; everywhere else Alt works as usual.
   - `uia.rs` reads the focused box through UI Automation: 64 characters before the caret, 16 after, and where the word before the caret is on screen. It stays out of password boxes, browsers and Pebble itself.
+  - `target.rs` takes what a Charge rewrites (the selection, else the whole box) and writes the Rewrite back over it, after checking the text hasn't changed meanwhile.
+  - `clipboard.rs` pastes: it keeps the clipboard (or pastes nothing if it can't), puts the text there, checks the box still has focus, sends Ctrl+V, waits until the box shows the text (2 s at most), and puts the old contents back unless another app has copied meanwhile. The Island's window owns the clipboard while Pebble has it; that's how it tells.
+  - `focus.rs` hands the keyboard to the Island while the Composer is open, and back to the app after.
   - `overlay.rs` is the Island's window: transparent, click-through, never focused, covering the caret's monitor.
   - `input.rs` types text with `SendInput`, marked so the hook lets it pass.
   - `mod.rs` is the watcher thread that owns UI Automation: it reads the box once typing settles (and once more, since the hook hears a key before the app handles it), and sends the result to the webview as the `field` event. A write-back happens only in the field the Candidate was offered for, checked again right before typing.
-- `src/` is the webview. `host.ts` is the shared code's host (see `packages/app/src/lib/host.ts`), `native.ts` the commands and events of the Rust side, and `island/` the session that turns a `field` into Candidates for the shared `<Island>`.
+- `src-tauri/src/auth.rs` catches the ChatGPT sign-in's redirect on `localhost:1455`.
+- `src/` is the webview. `host.ts` is the shared code's host (see `packages/app/src/lib/host.ts`): settings in `settings.json` through the store plugin (`host/storage.ts`), and every `https` request through the HTTP plugin (`host/fetch.ts`). `native.ts` holds the commands and events of the Rust side. `island/` is the session: `session.ts` turns a `field` into Candidates or Snippets, `rewrites.ts` runs Charges, the Composer and Rewrites, `prefs.ts` reads the settings they use.
 
 ## Building
 
@@ -31,3 +35,10 @@ vm ssh win "cd C:\cache\src\pebble\apps\desktop; pnpm app"
 ```
 
 `pnpm app` builds `src-tauri/target/release/pebble-desktop.exe` without an installer. Start it on the visible desktop with `C:\vmlab\run-interactive.ps1`; anything started over SSH runs where no window is seen.
+
+## Testing on the VM
+
+Two switches help a script drive the app:
+
+- `VITE_PEBBLE_FAKE_AI=1` at build time (`$env:VITE_PEBBLE_FAKE_AI="1"; pnpm app`) answers Rewrites with a stand-in model (`Rewritten: …`, `Also: …`) and puts the session on `window.pebble`.
+- `PEBBLE_DEVTOOLS_PORT=9222` at run time opens the Island webview's debugging port, for a CDP client to read its state and console.

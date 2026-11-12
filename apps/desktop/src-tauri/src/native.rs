@@ -10,6 +10,39 @@ pub enum KeyLevel {
     None,
     Offering,
     Picking,
+    Rewrites,
+    Escape,
+}
+
+/// The key that Charges (`ChargeKey` in the shared settings).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+pub enum ChargeKey {
+    Alt,
+    AltRight,
+    Control,
+}
+
+/// The Charge key went down alone, came up alone, or something else happened meanwhile.
+#[derive(Debug, Clone, Copy, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ChargeEvent {
+    Down,
+    Up,
+    Cancel,
+}
+
+/// What a Rewrite would replace: the selection, or else the whole box (`NativeTarget` in `src/native.ts`).
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TargetInfo {
+    /// This capture's number, which `apply_rewrite` quotes back.
+    pub id: u64,
+    /// Up to the limit asked for and one character more, so the webview can tell it's too long.
+    pub text: String,
+    /// No selection: the whole box.
+    pub whole: bool,
+    /// The character before the caret, so an inserted Rewrite can keep a gap from it.
+    pub before_caret: String,
 }
 
 /// Where the Island points: the word before the caret, in the overlay's CSS pixels.
@@ -24,9 +57,14 @@ pub struct Anchor {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Field {
     pub app: String,
+    /// The window's title, which tells the model what's being written.
+    pub title: String,
     pub before: String,
     pub after: String,
+    /// The word before the caret, which Candidates point at.
     pub anchor: Option<Anchor>,
+    /// The caret, or near it, which a Charge points at.
+    pub caret: Option<Anchor>,
 }
 
 /// A field and its number, which the webview quotes back when it raises the key level.
@@ -40,13 +78,23 @@ pub struct FieldEvent {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "key", rename_all = "lowercase")]
 pub enum IslandKey {
-    Tab { shift: bool },
-    Digit { digit: u8 },
+    Tab {
+        shift: bool,
+    },
+    Digit {
+        digit: u8,
+    },
     Enter,
     Space,
     Esc,
     Left,
     Right,
+    Up,
+    Down,
+    /// A character typed over Rewrites: it starts an Instruction.
+    Text {
+        text: String,
+    },
 }
 
 #[cfg(windows)]
@@ -78,18 +126,107 @@ pub fn pass_key(key: IslandKey) {
 }
 
 /// Replace the `delete_before` characters before the caret, which must read `expect`, with `text`,
-/// in field `seq`: the one the Candidate was offered for.
+/// in field `seq`: the one the Candidate was offered for. `paste` goes through the clipboard
+/// (a Snippet, which may span lines); otherwise it's typed.
 #[tauri::command]
-pub async fn replace_before_caret(seq: u64, delete_before: usize, expect: String, text: String) -> Result<(), String> {
+pub async fn replace_before_caret(
+    seq: u64,
+    delete_before: usize,
+    expect: String,
+    text: String,
+    paste: bool,
+) -> Result<(), String> {
     #[cfg(windows)]
     {
-        tauri::async_runtime::spawn_blocking(move || crate::win::replace_before_caret(seq, delete_before, expect, text))
-            .await
-            .map_err(|e| e.to_string())?
+        blocking(move || crate::win::replace_before_caret(seq, delete_before, expect, text, paste)).await
     }
     #[cfg(not(windows))]
     {
-        let _ = (seq, delete_before, expect, text);
-        Err("Writing back works on Windows only, so far.".into())
+        let _ = (seq, delete_before, expect, text, paste);
+        Err(ELSEWHERE.into())
     }
+}
+
+/// Which key Charges; none turns Charging off (Rewrites off, or Pebble paused). Not in the `off` apps.
+#[tauri::command]
+pub fn set_charge_key(key: Option<ChargeKey>, off: Vec<String>) {
+    #[cfg(windows)]
+    crate::win::set_charge_key(key, off);
+    #[cfg(not(windows))]
+    let _ = (key, off);
+}
+
+/// Remember what a Rewrite would replace in the focused box, up to `limit` characters (and one more).
+/// Fails, saying which step did, when there's no text box or the app won't say what's in it.
+#[tauri::command]
+pub async fn capture_target(limit: i32) -> Result<TargetInfo, String> {
+    #[cfg(windows)]
+    {
+        blocking(move || crate::win::capture_target(limit)).await
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = limit;
+        Err(ELSEWHERE.into())
+    }
+}
+
+/// Write a Rewrite over target `id`, the one captured last, or (`insert`) at the caret.
+/// Fails with "changed" when replacing and the text is no longer what was captured.
+#[tauri::command]
+pub async fn apply_rewrite(id: u64, text: String, insert: bool) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        blocking(move || crate::win::apply_rewrite(id, text, insert)).await
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (id, text, insert);
+        Err(ELSEWHERE.into())
+    }
+}
+
+/// Put `text` on the clipboard, kept out of the clipboard's history.
+#[tauri::command]
+pub async fn copy_text(text: String) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        blocking(move || crate::win::copy_text(&text)).await
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = text;
+        Err(ELSEWHERE.into())
+    }
+}
+
+/// Bring the Island forward to take typing (the Composer), remembering the window it came from.
+#[tauri::command]
+pub fn focus_island(window: tauri::WebviewWindow) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        crate::win::focus::take(&window)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = window;
+        Err(ELSEWHERE.into())
+    }
+}
+
+/// Give the keyboard back: to the window the Composer came from (`back`), or to whatever has it now.
+#[tauri::command]
+pub fn release_island(window: tauri::WebviewWindow, back: bool) {
+    #[cfg(windows)]
+    crate::win::focus::give_back(&window, back);
+    #[cfg(not(windows))]
+    let _ = (window, back);
+}
+
+#[cfg(not(windows))]
+const ELSEWHERE: &str = "Writing back works on Windows only, so far.";
+
+#[cfg(windows)]
+async fn blocking<T: Send + 'static>(work: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(work).await.map_err(|e| e.to_string())?
 }

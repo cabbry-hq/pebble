@@ -1,22 +1,24 @@
+import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { setHost, type PebbleHost, type StorageChange } from "@/lib/host";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { setHost, type PebbleHost } from "@/lib/host";
 import type { Handlers } from "@/lib/messages";
+import { startLicense } from "@/lib/pro/license";
 import { createServices, runRewrite } from "@/lib/services";
+import { fakeAi } from "./host/fake-ai";
+import { routeFetchThroughRust } from "./host/fetch";
+import { fileStorage } from "./host/storage";
 
 /**
- * The shared code's host on desktop. The engines run here, in the Island's
- * window, so a request is a function call, not a message.
- *
- * Milestone 2 keeps settings in memory; milestone 3 moves them to the
- * settings file the Rust side owns, and AI calls to Tauri's HTTP client.
+ * The shared code's host on desktop. The engines run in each window that
+ * uses them, so a request is a function call, not a message; settings are one
+ * file every window shares, and web requests go out through Rust.
  */
-const values = new Map<string, unknown>();
-const listeners = new Set<(changes: Record<string, StorageChange>) => void>();
-
 let services: Handlers | null = null;
 const handlers = (): Handlers =>
   (services ??= createServices({
-    catchRedirect: () => Promise.reject(new Error("ChatGPT sign-in comes with the settings window.")),
+    // ChatGPT sends the browser back to localhost:1455, where Rust listens for it.
+    catchRedirect: (url) => invoke<string>("catch_redirect", { url }),
     openSettings: () => Promise.resolve(),
     uiLanguage: () => navigator.language,
     detectLanguage: () => Promise.resolve({ isReliable: false, languages: [] }),
@@ -24,36 +26,7 @@ const handlers = (): Handlers =>
 
 export const desktopHost: PebbleHost = {
   kind: "desktop",
-  storage: {
-    get(keys) {
-      const out: Record<string, unknown> = {};
-      for (const key of keys ?? values.keys()) if (values.has(key)) out[key] = structuredClone(values.get(key));
-      return Promise.resolve(out);
-    },
-    set(items) {
-      const changes: Record<string, StorageChange> = {};
-      for (const [key, value] of Object.entries(items)) {
-        changes[key] = { oldValue: values.get(key), newValue: value };
-        values.set(key, structuredClone(value));
-      }
-      for (const listener of listeners) listener(changes);
-      return Promise.resolve();
-    },
-    remove(keys) {
-      const changes: Record<string, StorageChange> = {};
-      for (const key of keys) {
-        if (!values.has(key)) continue;
-        changes[key] = { oldValue: values.get(key) };
-        values.delete(key);
-      }
-      for (const listener of listeners) listener(changes);
-      return Promise.resolve();
-    },
-    onChanged(listener) {
-      listeners.add(listener);
-      return () => void listeners.delete(listener);
-    },
-  },
+  storage: fileStorage(),
 
   async request(type, args) {
     const handler = handlers()[type] as (a: typeof args) => unknown;
@@ -69,12 +42,12 @@ export const desktopHost: PebbleHost = {
   alive: () => true,
   // The words and Harper's wasm are bundled with the window's own files.
   assetUrl: (path) => path,
-  openUrl(url) {
-    window.open(url, "_blank");
-    return Promise.resolve();
-  },
+  openUrl: (url) => openUrl(url),
   closeWindow: () => getCurrentWindow().close(),
   deviceLabel: () => Promise.resolve("Pebble for Windows"),
 };
 
-setHost(desktopHost);
+routeFetchThroughRust();
+setHost(import.meta.env.VITE_PEBBLE_FAKE_AI === "1" ? fakeAi(desktopHost) : desktopHost);
+// The Island's window lives as long as the app: it keeps the licence fresh.
+if (getCurrentWindow().label === "island") startLicense();

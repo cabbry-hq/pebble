@@ -4,11 +4,9 @@ import type { DesktopIslandState } from "./store";
 
 const nothing = () => {};
 
-/**
- * The shared Island's controller over the desktop session. What milestone 2
- * doesn't do yet (Rewrites, the Composer, Styles, Learn) is inert here.
- */
+/** The shared Island's controller over the desktop session. Learn and Marks aren't on desktop. */
 export function desktopController(session: DesktopSession, now: DesktopIslandState): IslandController {
+  const { rewrites } = session;
   return {
     state: now.state,
     anchor: () => session.store.get().anchor,
@@ -20,12 +18,12 @@ export function desktopController(session: DesktopSession, now: DesktopIslandSta
       return () => window.removeEventListener("resize", resized);
     },
     enabled: true,
-    highlightChanges: true,
-    chargeKey: "Alt",
+    highlightChanges: now.prefs.highlightChanges,
+    chargeKey: now.prefs.chargeKey,
     learnable: false,
     noKeys: false,
     preferAbove: false,
-    history: [],
+    history: now.history,
     next: () => session.step(1),
     previous: () => session.step(-1),
     pick: (index) => session.pick(index),
@@ -36,18 +34,28 @@ export function desktopController(session: DesktopSession, now: DesktopIslandSta
     leavePickMode: () => session.leavePick(),
     dismiss: () => session.dismiss(),
     learn: nothing,
-    submitInstruction: nothing,
-    cancelComposer: () => session.hide(),
-    backToRewrites: nothing,
-    refine: nothing,
-    moveRewrite: nothing,
-    applyRewrite: () => Promise.resolve(false),
-    styles: [],
-    styleId: undefined,
-    cycleStyle: nothing,
-    setStyle: nothing,
-    styleMenu: nothing,
-    openSettings: nothing,
-    openStyles: nothing,
+    submitInstruction: (instruction) => rewrites.submitInstruction(instruction),
+    cancelComposer: () => rewrites.cancelComposer(),
+    backToRewrites: () => rewrites.cancelComposer(),
+    refine: () => rewrites.refine(),
+    moveRewrite: (delta) => rewrites.move(delta),
+    applyRewrite: (index, mode) => rewrites.apply(index, mode),
+    styles: now.styles,
+    styleId: now.styleId,
+    cycleStyle(delta) {
+      const { styles, styleId } = session.store.get();
+      if (styles.length < 2) return;
+      const at = Math.max(
+        0,
+        styles.findIndex((st) => st.id === styleId),
+      );
+      session.store.set({ styleId: styles[(at + delta + styles.length) % styles.length].id });
+    },
+    setStyle(id) {
+      if (session.store.get().styles.some((st) => st.id === id)) session.store.set({ styleId: id });
+    },
+    styleMenu: (close) => rewrites.styleMenu(close),
+    openSettings: () => rewrites.openSettings(),
+    openStyles: () => rewrites.openSettings("/styles"),
   };
 }

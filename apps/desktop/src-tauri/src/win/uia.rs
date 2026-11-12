@@ -59,10 +59,12 @@ pub struct Snapshot {
     pub before: String,
     pub after: String,
     pub word: Option<ScreenRect>,
+    /// The caret, or near it.
+    pub at: Option<ScreenRect>,
 }
 
 pub struct Uia {
-    automation: IUIAutomation,
+    pub(super) automation: IUIAutomation,
 }
 
 impl Uia {
@@ -81,34 +83,41 @@ impl Uia {
 
     /// The focused element's text pattern and its app, unless Pebble stays out of it
     /// (a password box, a browser, Pebble itself, no text pattern at all).
-    fn focused(&self) -> Option<(IUIAutomationTextPattern, String)> {
+    pub(super) fn focused(&self) -> Option<(IUIAutomationTextPattern, String)> {
+        self.focus().ok()
+    }
+
+    /// `focused`, saying why not.
+    pub(super) fn focus(&self) -> std::result::Result<(IUIAutomationTextPattern, String), String> {
         unsafe {
             // Pebble's own windows: their web content belongs to msedgewebview2.exe, not this process.
             let mut owner = 0;
             GetWindowThreadProcessId(GetForegroundWindow(), Some(&mut owner));
             if owner == std::process::id() {
-                return None;
+                return Err("Pebble's own window has focus".into());
             }
-            let el = self.automation.GetFocusedElement().ok()?;
-            if el.CurrentIsPassword().ok()?.as_bool() {
-                return None;
+            let el = self.automation.GetFocusedElement().map_err(|e| format!("no focused element: {e}"))?;
+            if el.CurrentIsPassword().map(|b| b.as_bool()).unwrap_or(true) {
+                return Err("a password box has focus".into());
             }
-            let app = exe_name(el.CurrentProcessId().ok()? as u32)?;
+            let pid = el.CurrentProcessId().map_err(|e| format!("no process: {e}"))?;
+            let app = exe_name(pid as u32).ok_or("no app name")?;
             if BROWSERS.contains(&app.as_str()) {
-                return None;
+                return Err(format!("{app} is a browser"));
             }
             let pattern = el
                 .GetCurrentPatternAs::<IUIAutomationTextPattern2>(UIA_TextPattern2Id)
                 .ok()
                 .and_then(|p| p.cast::<IUIAutomationTextPattern>().ok())
-                .or_else(|| el.GetCurrentPatternAs::<IUIAutomationTextPattern>(UIA_TextPatternId).ok())?;
-            Some((pattern, app))
+                .or_else(|| el.GetCurrentPatternAs::<IUIAutomationTextPattern>(UIA_TextPatternId).ok())
+                .ok_or_else(|| format!("no text pattern in {app}"))?;
+            Ok((pattern, app))
         }
     }
 
     /// The caret as an empty range: TextPattern2 knows it; a plain TextPattern
     /// has only the selection, whose end is where typing goes.
-    fn caret(pattern: &IUIAutomationTextPattern) -> Option<IUIAutomationTextRange> {
+    pub(super) fn caret(pattern: &IUIAutomationTextPattern) -> Option<IUIAutomationTextRange> {
         unsafe {
             if let Ok(pattern2) = pattern.cast::<IUIAutomationTextPattern2>() {
                 let mut active = BOOL(0);
@@ -127,7 +136,7 @@ impl Uia {
     }
 
     /// The text of the first selected range.
-    fn selected(pattern: &IUIAutomationTextPattern) -> Option<String> {
+    pub(super) fn selected(pattern: &IUIAutomationTextPattern) -> Option<String> {
         unsafe {
             let selection = pattern.GetSelection().ok()?;
             Some(selection.GetElement(0).ok()?.GetText(-1).ok()?.to_string())
@@ -146,7 +155,9 @@ impl Uia {
             let after = after_range.GetText(-1).ok()?.to_string();
             let word_chars = before.chars().rev().take_while(|c| is_word_char(*c)).count() as i32;
             let word = if word_chars > 0 { word_rect(&caret, word_chars).or_else(gui_caret) } else { None };
-            Some(Snapshot { app, before, after, word })
+            // Where a Charge points when there's no word: the character before the caret, or the caret itself.
+            let at = word.or_else(|| if before.is_empty() { None } else { word_rect(&caret, 1) }).or_else(gui_caret);
+            Some(Snapshot { app, before, after, word, at })
         }
     }
 

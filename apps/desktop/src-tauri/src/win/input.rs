@@ -2,7 +2,7 @@
 
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     INPUT, INPUT_0, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP,
-    KEYEVENTF_UNICODE, SendInput, VIRTUAL_KEY, VK_ESCAPE, VK_LEFT, VK_RETURN, VK_RIGHT, VK_TAB,
+    KEYEVENTF_UNICODE, SendInput, VIRTUAL_KEY, VK_DOWN, VK_ESCAPE, VK_LEFT, VK_RETURN, VK_RIGHT, VK_TAB, VK_UP,
 };
 
 use super::hook::PEBBLE_INPUT;
@@ -40,20 +40,29 @@ pub fn type_text(text: &str) -> Result<(), String> {
     send(&inputs)
 }
 
+/// Press and release keys in order: `(key, flags)` for each event.
+pub fn keys(events: &[(VIRTUAL_KEY, KEYBD_EVENT_FLAGS)]) -> Result<(), String> {
+    let inputs: Vec<INPUT> = events.iter().map(|(vk, flags)| event(*vk, 0, *flags)).collect();
+    send(&inputs)
+}
+
 /// Press `key` in the app, as the user did before the hook kept it. Shift, if
 /// held, is still down, so Tab arrives as Shift+Tab.
 pub fn press(key: &IslandKey) -> Result<(), String> {
     let vk = match key {
         IslandKey::Digit { digit } => return type_text(&digit.to_string()),
         IslandKey::Space => return type_text(" "),
+        IslandKey::Text { text } => return type_text(text),
         IslandKey::Tab { .. } => VK_TAB,
         IslandKey::Enter => VK_RETURN,
         IslandKey::Esc => VK_ESCAPE,
         IslandKey::Left => VK_LEFT,
         IslandKey::Right => VK_RIGHT,
+        IslandKey::Up => VK_UP,
+        IslandKey::Down => VK_DOWN,
     };
     let flags = match key {
-        IslandKey::Left | IslandKey::Right => KEYEVENTF_EXTENDEDKEY,
+        IslandKey::Left | IslandKey::Right | IslandKey::Up | IslandKey::Down => KEYEVENTF_EXTENDEDKEY,
         _ => KEYBD_EVENT_FLAGS(0),
     };
     send(&[event(vk, 0, flags), event(vk, 0, flags | KEYEVENTF_KEYUP)])

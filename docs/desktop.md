@@ -38,7 +38,7 @@ The agreed sketch split `packages/app` into island, settings, onboarding and cor
 
 1. **The host seam, inside the extension.** Shared code moves to `packages/app` and reaches Chrome only through the host; the extension behaves exactly as before (`pnpm check`, e2e).
 2. **Windows proof.** A Tauri app reads the focused field and caret in Notepad and Word, shows the Candidates view at the caret from the keyboard hook, and Tab then a digit writes the word back. Done in Notepad on the VM (2026-11-12); the VM has no Office, so Word waits for milestone 5. A Candidate is written back by typing it over the selected word; pasting with the clipboard restored comes with Rewrites, where the text is long.
-3. **The desktop host.** Settings file and events, the engine in the webview, Rewrites through the HTTP plugin, ChatGPT sign-in, license, Snippets.
+3. **The desktop host.** Settings file and events, the engine in the webview, Rewrites through the HTTP plugin, ChatGPT sign-in, license, Snippets. Done in Notepad on the VM with a stand-in model (2026-11-12): a hold rewrites the selection or the whole box, a tap opens the Composer, Snippets paste and the clipboard comes back. Still to see: a real model through the HTTP plugin (the plugin sends `Origin: http://tauri.localhost`), and the ChatGPT sign-in, which starts from the settings window. Differences from the extension for now: Candidates never pre-select the first one, the list always closes after a pick, and the Island takes clicks only while the Composer is open.
 4. **Tray, settings window, onboarding**, from the shared pages with the desktop's host.
 5. **The must-work apps**, each checked by a script on the Windows VM.
 6. **Shipping**: installer, updater, the release job, the download link.

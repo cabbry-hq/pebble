@@ -1,20 +1,24 @@
 //! Windows: the hooks say when something was typed or clicked, UI Automation
 //! reads the focused box, and the Island hears about it on the "field" event.
 
+mod clipboard;
+pub mod focus;
 pub mod hook;
 mod input;
 mod overlay;
 mod safearray;
+mod target;
 mod uia;
 
-use std::sync::OnceLock;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
+use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use tauri::{AppHandle, Emitter, WebviewWindow};
-use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
+use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowTextW};
 
-use crate::native::{Field, FieldEvent, IslandKey};
+use crate::native::{ChargeKey, Field, FieldEvent, TargetInfo};
+use hook::Heard;
 
 pub enum Msg {
     /// A key or click went to the app: the text or the caret may have changed.
@@ -25,12 +29,19 @@ pub enum Msg {
         delete_before: usize,
         expect: String,
         text: String,
+        paste: bool,
         deadline: Instant,
         reply: Sender<Result<(), String>>,
     },
+    /// Remember what a Rewrite would replace, up to `limit` characters (and one more).
+    Capture { limit: i32, reply: Sender<Result<TargetInfo, String>> },
+    /// Write a Rewrite over target `id`, if it's the one captured last, or at the caret.
+    Apply { id: u64, text: String, insert: bool, deadline: Instant, reply: Sender<Result<(), String>> },
 }
 
 static EVENTS: OnceLock<Sender<Msg>> = OnceLock::new();
+/// The apps the writer turned Pebble off in: no Charge there.
+static OFF: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
 /// How long typing settles before the box is read again.
 const SETTLE: Duration = Duration::from_millis(35);
@@ -42,38 +53,77 @@ const IDLE: Duration = Duration::from_millis(250);
 const REPLACE_WAIT: Duration = Duration::from_secs(2);
 
 pub fn start(app: AppHandle, island: WebviewWindow) -> tauri::Result<()> {
+    clipboard::set_owner(island.hwnd()?);
     let overlay = overlay::Overlay::new(island)?;
     let (tx, rx) = channel();
-    let (keys_tx, keys_rx) = channel::<IslandKey>();
+    let (heard_tx, heard_rx) = channel::<Heard>();
     let _ = EVENTS.set(tx.clone());
-    hook::start(tx, keys_tx);
-    // Kept keys go straight to the Island, never behind a slow read of the box.
+    hook::start(tx, heard_tx);
+    // Kept keys and the Charge key go straight to the Island, never behind a slow read of the box.
     let keys_app = app.clone();
     std::thread::Builder::new().name("pebble-keys".into()).spawn(move || {
-        for key in keys_rx {
-            let _ = keys_app.emit_to("island", "island-key", key);
+        for heard in heard_rx {
+            let _ = match heard {
+                Heard::Key(key) => keys_app.emit_to("island", "island-key", key),
+                Heard::Charge(event) => keys_app.emit_to("island", "charge", event),
+            };
         }
     })?;
     std::thread::Builder::new().name("pebble-watch".into()).spawn(move || watch(app, overlay, rx))?;
     Ok(())
 }
 
-/// Called from a command's blocking task: the watcher thread owns UI Automation.
-pub fn replace_before_caret(seq: u64, delete_before: usize, expect: String, text: String) -> Result<(), String> {
+/// Ask the watcher thread, which owns UI Automation, and wait for its answer
+/// a little past `REPLACE_WAIT`: it answers for work it has started.
+fn ask<T>(msg: impl FnOnce(Sender<T>) -> Msg) -> Result<T, String> {
     let (reply, answer) = channel();
-    let deadline = Instant::now() + REPLACE_WAIT;
     let events = EVENTS.get().ok_or("Pebble isn't watching the keyboard.")?;
-    events
-        .send(Msg::Replace { seq, delete_before, expect, text, deadline, reply })
-        .map_err(|_| "Pebble stopped watching the keyboard.")?;
-    // A little past the deadline: the watcher answers for a write-back it has started.
-    answer
-        .recv_timeout(REPLACE_WAIT + Duration::from_millis(500))
-        .map_err(|_| "The app didn't answer in time.".to_string())?
+    events.send(msg(reply)).map_err(|_| "Pebble stopped watching the keyboard.")?;
+    answer.recv_timeout(REPLACE_WAIT + Duration::from_millis(500)).map_err(|_| "The app didn't answer in time.".into())
 }
 
-pub fn pass_key(key: &IslandKey) {
+/// Called from a command's blocking task, as are the two below.
+pub fn replace_before_caret(
+    seq: u64,
+    delete_before: usize,
+    expect: String,
+    text: String,
+    paste: bool,
+) -> Result<(), String> {
+    let deadline = Instant::now() + REPLACE_WAIT;
+    ask(|reply| Msg::Replace { seq, delete_before, expect, text, paste, deadline, reply })?
+}
+
+pub fn capture_target(limit: i32) -> Result<TargetInfo, String> {
+    ask(|reply| Msg::Capture { limit, reply })?
+}
+
+pub fn apply_rewrite(id: u64, text: String, insert: bool) -> Result<(), String> {
+    let deadline = Instant::now() + REPLACE_WAIT;
+    ask(|reply| Msg::Apply { id, text, insert, deadline, reply })?
+}
+
+/// The Charge key, and the apps it doesn't Charge in. Takes effect from the next read of the box.
+pub fn set_charge_key(key: Option<ChargeKey>, off: Vec<String>) {
+    hook::set_charge_key(key);
+    if let Ok(mut apps) = OFF.lock() {
+        *apps = off;
+    }
+}
+
+pub fn copy_text(text: &str) -> Result<(), String> {
+    clipboard::copy(text)
+}
+
+pub fn pass_key(key: &crate::native::IslandKey) {
     let _ = input::press(key);
+}
+
+/// The foreground window's title.
+fn window_title() -> String {
+    let mut buf = [0u16; 256];
+    let n = unsafe { GetWindowTextW(GetForegroundWindow(), &mut buf) };
+    String::from_utf16_lossy(&buf[..n.max(0) as usize])
 }
 
 fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
@@ -88,6 +138,8 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
     let mut foreground = unsafe { GetForegroundWindow() };
     // A new field drops the key level until the webview answers for it.
     let emit = |field: Option<Field>, last: &mut Option<Field>| {
+        let off = |app: &String| OFF.lock().map(|apps| apps.contains(app)).unwrap_or(false);
+        hook::set_chargeable(field.as_ref().is_some_and(|f| !off(&f.app)));
         if field == *last {
             hook::same_field();
         } else {
@@ -99,18 +151,44 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
     let read = |overlay: &mut overlay::Overlay| -> Option<Field> {
         let snap = uia.read()?;
         let anchor = snap.word.and_then(|w| overlay.place(w));
-        Some(Field { app: snap.app, before: snap.before, after: snap.after, anchor })
+        let caret = snap.at.and_then(|w| overlay.place(w));
+        Some(Field { app: snap.app, title: window_title(), before: snap.before, after: snap.after, anchor, caret })
     };
     // When to read the box next, and whether to read it once more after that.
     let mut due: Option<(Instant, bool)> = None;
+    // What the last Charge would rewrite, and its number.
+    let mut target: Option<(u64, target::Target)> = None;
+    let mut captures = 0;
     loop {
         let wait = due.map_or(IDLE, |(at, _)| at.saturating_duration_since(Instant::now()));
         match rx.recv_timeout(wait) {
             // Each key pushes the read back, so a burst of keys is read once.
             Ok(Msg::Typed) => due = Some((Instant::now() + SETTLE, true)),
-            Ok(Msg::Replace { seq, delete_before, expect, text, deadline, reply }) => {
-                let _ = reply.send(replace(&uia, seq, delete_before, &expect, &text, deadline));
+            Ok(Msg::Replace { seq, delete_before, expect, text, paste, deadline, reply }) => {
+                let _ = reply.send(replace(&uia, seq, delete_before, &expect, &text, paste, deadline));
                 // Pebble's own typing passes the hook unseen, so a write-back reads the box itself.
+                due = Some((Instant::now() + SETTLE, true));
+            }
+            Ok(Msg::Capture { limit, reply }) => {
+                // A failed capture leaves the last one: Rewrites on show may still need it.
+                let captured = uia.capture(limit).map(|(kept, mut info)| {
+                    captures += 1;
+                    info.id = captures;
+                    target = Some((captures, kept));
+                    info
+                });
+                let _ = reply.send(captured);
+            }
+            Ok(Msg::Apply { id, text, insert, deadline, reply }) => {
+                let done = match &target {
+                    _ if Instant::now() > deadline => Err("The app didn't answer in time.".into()),
+                    Some((n, t)) if *n == id => uia.apply(t, insert, &text),
+                    _ => Err("Charge again: the text to rewrite is gone.".into()),
+                };
+                if done.is_ok() {
+                    target = None;
+                }
+                let _ = reply.send(done);
                 due = Some((Instant::now() + SETTLE, true));
             }
             Err(RecvTimeoutError::Timeout) => match due.take() {
@@ -137,7 +215,15 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
 
 /// Write `text` over the word before the caret, only in the field the
 /// Candidate was offered for (`seq`) and only while nothing has moved on.
-fn replace(uia: &uia::Uia, seq: u64, count: usize, expect: &str, text: &str, deadline: Instant) -> Result<(), String> {
+fn replace(
+    uia: &uia::Uia,
+    seq: u64,
+    count: usize,
+    expect: &str,
+    text: &str,
+    paste: bool,
+    deadline: Instant,
+) -> Result<(), String> {
     let moved_on = || Err("The text changed. Try again.".to_string());
     if hook::current_field() != seq {
         return moved_on();
@@ -145,12 +231,14 @@ fn replace(uia: &uia::Uia, seq: u64, count: usize, expect: &str, text: &str, dea
     let window = unsafe { GetForegroundWindow() };
     uia.select_before_caret(count, expect)?;
     std::thread::sleep(Duration::from_millis(10));
-    // Checked again right before typing: focus may have moved while the app selected.
-    if hook::current_field() != seq || unsafe { GetForegroundWindow() } != window {
+    // Checked again right before typing (and before Ctrl+V, after getting the
+    // clipboard): focus may have moved while the app selected.
+    let still = || hook::current_field() == seq && unsafe { GetForegroundWindow() } == window;
+    if !still() {
         return moved_on();
     }
     if Instant::now() > deadline {
         return Err("The app didn't answer in time.".into());
     }
-    input::type_text(text)
+    if paste { clipboard::paste(text, still, || uia.landed(text)) } else { input::type_text(text) }
 }

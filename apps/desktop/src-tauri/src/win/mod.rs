@@ -6,6 +6,7 @@ mod clipboard;
 pub mod focus;
 pub mod hook;
 mod input;
+mod marks;
 mod overlay;
 mod safearray;
 pub mod startup;
@@ -19,7 +20,9 @@ use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, WebviewWindow};
 use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowTextW};
 
+use self::marks::PixelRect;
 use crate::keys::{self, Heard};
+use crate::marks::{BoxText, Placed, Span};
 use crate::native::{ChargeKey, Field, FieldEvent, TargetInfo};
 
 pub enum Msg {
@@ -40,6 +43,10 @@ pub enum Msg {
     Capture { limit: i32, reply: Sender<Result<TargetInfo, String>> },
     /// Write a Rewrite over target `id`, if it's the one captured last, or at the caret.
     Apply { id: u64, text: String, insert: bool, deadline: Instant, reply: Sender<Result<(), String>> },
+    /// The focused box's text for Marks, up to `limit` UTF-16 units around the caret.
+    Text { limit: usize, reply: Sender<Option<BoxText>> },
+    /// Where Marks' spans sit in the focused box.
+    Boxes { spans: Vec<Span>, reply: Sender<Option<Placed>> },
 }
 
 static EVENTS: OnceLock<Sender<Msg>> = OnceLock::new();
@@ -99,13 +106,12 @@ pub fn replace_before_caret(
     ask(|reply| Msg::Replace { seq, delete_before, delete_after, expect, text, paste, deadline, reply })?
 }
 
-/// Marks aren't read on Windows yet: no box, so none show.
-pub fn box_text(_limit: usize) -> Result<Option<crate::marks::BoxText>, String> {
-    Ok(None)
+pub fn box_text(limit: usize) -> Result<Option<BoxText>, String> {
+    ask(|reply| Msg::Text { limit, reply })
 }
 
-pub fn mark_boxes(_spans: Vec<crate::marks::Span>) -> Result<Option<crate::marks::Placed>, String> {
-    Ok(None)
+pub fn mark_boxes(spans: Vec<Span>) -> Result<Option<Placed>, String> {
+    ask(|reply| Msg::Boxes { spans, reply })
 }
 
 pub fn capture_target(limit: i32) -> Result<TargetInfo, String> {
@@ -166,6 +172,7 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
         let snap = uia.read()?;
         let anchor = snap.word.and_then(|w| overlay.place(w));
         let caret = snap.at.and_then(|w| overlay.place(w));
+        let (offset, length) = snap.offsets.unzip();
         Some(Field {
             app: snap.app,
             app_name: snap.app_name,
@@ -174,8 +181,8 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
             after: snap.after,
             anchor,
             caret,
-            offset: None,
-            length: None,
+            offset,
+            length,
         })
     };
     // When to read the box next, and whether to read it once more after that.
@@ -215,6 +222,21 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
                 }
                 let _ = reply.send(done);
                 due = Some((Instant::now() + SETTLE, true));
+            }
+            Ok(Msg::Text { limit, reply }) => {
+                let text = uia.box_text(limit).map(|t| BoxText { app: t.app, text: t.text, offset: t.offset });
+                let _ = reply.send(text);
+            }
+            Ok(Msg::Boxes { spans, reply }) => {
+                let placed = uia.mark_rects(&spans).and_then(|found| {
+                    // The overlay covers the box's monitor, which no read may have placed it on yet.
+                    let PixelRect { left, top, height, .. } = found.frame;
+                    overlay.place(uia::ScreenRect { left, top, height })?;
+                    let frame = overlay.css(found.frame)?;
+                    let css = |rects: Vec<_>| rects.into_iter().filter_map(|r| overlay.css(r)).collect();
+                    Some(Placed { frame, boxes: found.boxes.into_iter().map(|b| b.map(css)).collect() })
+                });
+                let _ = reply.send(placed);
             }
             Err(RecvTimeoutError::Timeout) => match due.take() {
                 Some((_, again)) => {

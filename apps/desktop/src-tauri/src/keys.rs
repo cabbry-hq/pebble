@@ -58,7 +58,7 @@ pub enum Heard {
 }
 
 /// When the Island last heard `Moving`, in ms since the epoch: a scroll or a
-/// drag sends many events, and the Island needs to hear only that it started.
+/// drag sends many events, and the Island needs to hear only that it goes on.
 static MOVED_AT: AtomicU64 = AtomicU64::new(0);
 const MOVING_EVERY_MS: u64 = 150;
 
@@ -78,7 +78,10 @@ fn heard(event: Heard) {
 /// A scroll or a drag: the Marks hide until the box is read again.
 pub fn moving() {
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
-    if now.saturating_sub(MOVED_AT.swap(now, Ordering::SeqCst)) >= MOVING_EVERY_MS {
+    let last = MOVED_AT.load(Ordering::SeqCst);
+    if now.saturating_sub(last) >= MOVING_EVERY_MS
+        && MOVED_AT.compare_exchange(last, now, Ordering::SeqCst, Ordering::SeqCst).is_ok()
+    {
         heard(Heard::Moving);
     }
 }

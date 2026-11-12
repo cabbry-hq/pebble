@@ -1,0 +1,151 @@
+//! What Marks need from the focused box on Windows: its text, where the caret
+//! is in it, the part on screen, and where each Mark's words are, a box per
+//! line. Offsets are UTF-16 units of the text UI Automation hands back; a span
+//! is found by moving a range by characters and checked against its text, so
+//! an app that counts otherwise loses the Mark rather than misplacing it.
+
+use windows::Win32::UI::Accessibility::{
+    IUIAutomationTextPattern, IUIAutomationTextRange, TextPatternRangeEndpoint_End, TextPatternRangeEndpoint_Start,
+    TextUnit_Character,
+};
+
+use super::safearray::doubles;
+use super::uia::Uia;
+use crate::marks::Span;
+
+/// A box longer than this has no offsets, so no Marks: reading it whole after each key would be slow.
+const MAX_TEXT: i32 = 200_000;
+
+/// The box's text for a check: all of it, or `limit` UTF-16 units around the caret.
+pub struct Text {
+    pub app: String,
+    pub text: String,
+    pub offset: usize,
+}
+
+/// A rectangle in physical screen pixels.
+#[derive(Debug, Clone, Copy)]
+pub struct PixelRect {
+    pub left: f64,
+    pub top: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
+/// Where the Marks are; the overlay turns them into the webview's pixels.
+pub struct Boxes {
+    pub frame: PixelRect,
+    pub boxes: Vec<Option<Vec<PixelRect>>>,
+}
+
+/// How long `range`'s text is, in UTF-16 units; none past `MAX_TEXT`.
+fn units(range: &IUIAutomationTextRange) -> Option<usize> {
+    let text = unsafe { range.GetText(MAX_TEXT + 1) }.ok()?.to_string();
+    let n = text.encode_utf16().count();
+    (n <= MAX_TEXT as usize).then_some(n)
+}
+
+/// Where `at` starts, counted from the box's start.
+fn offset_of(pattern: &IUIAutomationTextPattern, at: &IUIAutomationTextRange) -> Option<usize> {
+    unsafe {
+        let range = pattern.DocumentRange().ok()?;
+        range.MoveEndpointByRange(TextPatternRangeEndpoint_End, at, TextPatternRangeEndpoint_Start).ok()?;
+        units(&range)
+    }
+}
+
+/// The span `from`..`to` units past where `base` starts, if it reads `text`.
+fn span_range(base: &IUIAutomationTextRange, from: usize, to: usize, text: &str) -> Option<IUIAutomationTextRange> {
+    unsafe {
+        let range = base.Clone().ok()?;
+        range.MoveEndpointByRange(TextPatternRangeEndpoint_End, &range, TextPatternRangeEndpoint_Start).ok()?;
+        range.MoveEndpointByUnit(TextPatternRangeEndpoint_End, TextUnit_Character, to as i32).ok()?;
+        range.MoveEndpointByUnit(TextPatternRangeEndpoint_Start, TextUnit_Character, from as i32).ok()?;
+        let got = range.GetText(text.encode_utf16().count() as i32 + 1).ok()?.to_string();
+        (got == text).then_some(range)
+    }
+}
+
+/// One box per line `range` covers: UI Automation answers with them already.
+fn lines(range: &IUIAutomationTextRange) -> Option<Vec<PixelRect>> {
+    let values = unsafe { doubles(range.GetBoundingRectangles().ok()?) };
+    let out: Vec<PixelRect> = values
+        .chunks_exact(4)
+        .map(|r| PixelRect { left: r[0], top: r[1], width: r[2], height: r[3] })
+        .filter(|r| r.width > 0.0 && r.height > 0.0)
+        .collect();
+    (!out.is_empty()).then_some(out)
+}
+
+impl Uia {
+    /// Where the caret is in the box and how long its text is, in UTF-16 units.
+    pub(super) fn offsets(
+        pattern: &IUIAutomationTextPattern,
+        caret: &IUIAutomationTextRange,
+    ) -> Option<(usize, usize)> {
+        let length = units(&unsafe { pattern.DocumentRange() }.ok()?)?;
+        Some((offset_of(pattern, caret)?, length))
+    }
+
+    pub fn box_text(&self, limit: usize) -> Option<Text> {
+        let (pattern, app) = self.focused()?;
+        unsafe {
+            let all = pattern.DocumentRange().ok()?.GetText(limit as i32 + 1).ok()?.to_string();
+            if all.encode_utf16().count() <= limit {
+                return Some(Text { app: app.exe, text: all, offset: 0 });
+            }
+            let range = Self::caret(&pattern)?;
+            let half = (limit / 2) as i32;
+            range.MoveEndpointByUnit(TextPatternRangeEndpoint_Start, TextUnit_Character, -half).ok()?;
+            range.MoveEndpointByUnit(TextPatternRangeEndpoint_End, TextUnit_Character, half).ok()?;
+            let offset = offset_of(&pattern, &range)?;
+            let text = range.GetText(limit as i32).ok()?.to_string();
+            Some(Text { app: app.exe, text, offset })
+        }
+    }
+
+    /// Where each span is, if it still holds its text and is in sight.
+    pub fn mark_rects(&self, spans: &[Span]) -> Option<Boxes> {
+        let (pattern, _) = self.focused()?;
+        unsafe {
+            let el = self.automation.GetFocusedElement().ok()?;
+            let r = el.CurrentBoundingRectangle().ok()?;
+            let frame = PixelRect {
+                left: r.left as f64,
+                top: r.top as f64,
+                width: (r.right - r.left) as f64,
+                height: (r.bottom - r.top) as f64,
+            };
+            if frame.width <= 0.0 || frame.height <= 0.0 {
+                return None;
+            }
+            // The part on screen, so a span is reached by a short move from where it starts.
+            let seen = pattern.GetVisibleRanges().ok().and_then(|ranges| {
+                let n = ranges.Length().ok()?;
+                let first = ranges.GetElement(0).ok()?;
+                let last = ranges.GetElement(n - 1).ok()?;
+                let from = offset_of(&pattern, &first)?;
+                let end = pattern.DocumentRange().ok()?;
+                end.MoveEndpointByRange(TextPatternRangeEndpoint_End, &last, TextPatternRangeEndpoint_End).ok()?;
+                Some((first, from, units(&end)?))
+            });
+            let (base, from, to) = match seen {
+                Some(seen) => seen,
+                None => (pattern.DocumentRange().ok()?, 0, usize::MAX),
+            };
+            let boxes = spans
+                .iter()
+                .map(|span| {
+                    if span.end <= from || span.start >= to {
+                        return None;
+                    }
+                    // A span starting above the part on screen is measured from the box's start.
+                    let (base, origin) =
+                        if span.start >= from { (base.clone(), from) } else { (pattern.DocumentRange().ok()?, 0) };
+                    lines(&span_range(&base, span.start - origin, span.end - origin, &span.text)?)
+                })
+                .collect();
+            Some(Boxes { frame, boxes })
+        }
+    }
+}

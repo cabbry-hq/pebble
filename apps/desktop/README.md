@@ -7,6 +7,7 @@ A Tauri v2 app. The plan and its milestones are in [`docs/desktop.md`](../../doc
 - `src-tauri/src/win/` is everything Windows:
   - `hook.rs`, low-level keyboard and mouse hooks on their own thread. It keeps keys the way the extension's Island takes them: Tab and Esc while Candidates show; in Pick Mode also the digits up to the number of Candidates, Enter, Space and the arrows; over Rewrites Tab, the up and down arrows, Enter, Esc, the digits, and any other key that types a character (it starts an Instruction); while a Charge or a Rewrite is on its way, Esc alone. It owns that level: the webview can raise it only for the field it was last told about (each `field` event has a number), and any key or click that reaches the app drops it until the box is read again. A kept key the Island can't use any more goes back to the app (`pass_key`). It also hears the Charge key, only while the box read last is one a Charge works in (a text box, outside the apps Pebble is off in): a press alone sends `charge` down, its release up, and any other key or click meanwhile cancels it. There an Alt released alone is masked with `vkE8` so the menu bar stays shut; everywhere else Alt works as usual.
   - `uia.rs` reads the focused box through UI Automation: 64 characters before the caret, 16 after, and where the word before the caret is on screen. It stays out of password boxes, browsers and Pebble itself.
+  - `marks.rs` gives Marks the box's text and offsets, and a box per line for each Mark. A Mark is found by moving a range from the part on screen, and its text checked.
   - `target.rs` takes what a Charge rewrites (the selection, else the whole box) and writes the Rewrite back over it, after checking the text hasn't changed meanwhile.
   - `clipboard.rs` pastes: it keeps the clipboard (or pastes nothing if it can't), puts the text there, checks the box still has focus, sends Ctrl+V, waits until the box shows the text (2 s at most), and puts the old contents back unless another app has copied meanwhile. The Island's window owns the clipboard while Pebble has it; that's how it tells.
   - `focus.rs` hands the keyboard to the Island while the Composer is open, and back to the app after.
@@ -17,7 +18,8 @@ A Tauri v2 app. The plan and its milestones are in [`docs/desktop.md`](../../doc
   - `mod.rs` is the watcher thread that owns UI Automation: it reads the box once typing settles (and once more, since the hook hears a key before the app handles it), and sends the result to the webview as the `field` event. A write-back happens only in the field the Candidate was offered for, checked again right before typing.
 - `src-tauri/src/auth.rs` catches the ChatGPT sign-in's redirect on `localhost:1455`.
 - `src-tauri/src/pages.rs` opens Settings and setup in their own windows, once each, and opens setup on the first start (no settings file yet). Pebble runs once: a second start opens Settings in the running one. Every window gets the same browser arguments: WebView2 won't open one whose arguments differ.
-- `src/` is the webview. `host.ts` is the shared code's host (see `packages/app/src/lib/host.ts`): settings in `settings.json` through the store plugin (`host/storage.ts`), and every `https` request through the HTTP plugin (`host/fetch.ts`). `native.ts` holds the commands and events of the Rust side. `island/` is the session: `session.ts` turns a `field` into Candidates or Snippets, `rewrites.ts` runs Charges, the Composer and Rewrites, `prefs.ts` reads the settings they use, `tray.ts` is the icon by the clock and its menu, `switch.ts` the tray's on and pause settings. `settings/` and `onboarding/` mount the shared pages in their windows.
+- `src-tauri/src/mac/` is the same for macOS, through the Accessibility API and an event tap (`tap.rs`). `src-tauri/src/marks.rs` holds the two Marks commands both share.
+- `src/` is the webview. `host.ts` is the shared code's host (see `packages/app/src/lib/host.ts`): settings in `settings.json` through the store plugin (`host/storage.ts`), and every `https` request through the HTTP plugin (`host/fetch.ts`). `native.ts` holds the commands and events of the Rust side. `island/` is the session: `session.ts` turns a `field` into Candidates or Snippets, `rewrites.ts` runs Charges, the Composer and Rewrites, `marks.ts` checks the box and draws its Marks, `prefs.ts` reads the settings they use, `tray.ts` is the icon by the clock and its menu, `switch.ts` the tray's on and pause settings. `settings/` and `onboarding/` mount the shared pages in their windows.
 
 ## Building
 
@@ -27,6 +29,8 @@ Rust cross-checks from Linux, which is quick for type errors:
 rustup target add x86_64-pc-windows-msvc
 cd apps/desktop/src-tauri
 PATH=/usr/lib/llvm-18/bin:$PATH cargo clippy --target x86_64-pc-windows-msvc   # llvm-rc builds the icon resource
+# macOS (rustup target add x86_64-apple-darwin): clang builds objc2's helper; links only on a Mac
+PATH=/usr/lib/llvm-18/bin:$PATH CC_x86_64_apple_darwin=clang AR_x86_64_apple_darwin=llvm-ar cargo check --target x86_64-apple-darwin
 ```
 
 The app itself builds and runs on the Windows VM (`/vmlab/tools/vmlab/AGENTS.md`):

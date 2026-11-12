@@ -4,6 +4,7 @@
 
 use std::cell::Cell;
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender;
 
 use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
@@ -17,7 +18,8 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 use windows::Win32::UI::WindowsAndMessaging::{
     CallNextHookEx, DispatchMessageW, GetForegroundWindow, GetMessageW, GetWindowThreadProcessId, HC_ACTION,
     KBDLLHOOKSTRUCT, MSG, SetWindowsHookExW, TranslateMessage, WH_KEYBOARD_LL, WH_MOUSE_LL, WM_KEYDOWN, WM_LBUTTONDOWN,
-    WM_MBUTTONDOWN, WM_RBUTTONDOWN, WM_SYSKEYDOWN, WM_XBUTTONDOWN,
+    WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MOUSEHWHEEL, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONDOWN, WM_SYSKEYDOWN,
+    WM_XBUTTONDOWN,
 };
 
 use super::{Msg, input};
@@ -28,6 +30,8 @@ use crate::native::ChargeKey;
 pub const PEBBLE_INPUT: usize = 0x5042_4C45;
 
 static TYPED: OnceLock<Sender<Msg>> = OnceLock::new();
+/// The left button is down: moving the pointer drags (a window, a selection, a scroll bar).
+static LEFT_DOWN: AtomicBool = AtomicBool::new(false);
 
 thread_local! {
     /// Keys whose key-down was kept: their key-up is kept too.
@@ -226,15 +230,32 @@ unsafe extern "system" fn keyboard(code: i32, wparam: WPARAM, lparam: LPARAM) ->
 }
 
 /// A click may move the caret or the focus: the Island waits for a fresh read.
+/// The end of a drag (a window moved or resized, text selected) and scrolling
+/// move the text on screen: the Marks follow it.
 unsafe extern "system" fn mouse(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
-    if code == HC_ACTION as i32
-        && matches!(wparam.0 as u32, WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN | WM_XBUTTONDOWN)
-    {
-        keys::drop_level();
-        if keys::charging() {
-            keys::spoil_charge();
+    if code == HC_ACTION as i32 {
+        match wparam.0 as u32 {
+            message @ (WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN | WM_XBUTTONDOWN) => {
+                if message == WM_LBUTTONDOWN {
+                    LEFT_DOWN.store(true, Ordering::Relaxed);
+                }
+                keys::drop_level();
+                if keys::charging() {
+                    keys::spoil_charge();
+                }
+                typed();
+            }
+            WM_LBUTTONUP => {
+                LEFT_DOWN.store(false, Ordering::Relaxed);
+                typed();
+            }
+            WM_MOUSEWHEEL | WM_MOUSEHWHEEL => {
+                keys::moving();
+                typed();
+            }
+            WM_MOUSEMOVE if LEFT_DOWN.load(Ordering::Relaxed) => keys::moving(),
+            _ => {}
         }
-        typed();
     }
     unsafe { CallNextHookEx(None, code, wparam, lparam) }
 }

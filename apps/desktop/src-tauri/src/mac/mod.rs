@@ -217,6 +217,13 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
             }
             Ok(Msg::Boxes { spans, reply }) => {
                 let placed = reader.mark_rects(&spans).and_then(|found| {
+                    // The overlay covers the box's display, which no read may have placed it on yet.
+                    let origin = found.frame.origin;
+                    overlay.place(field::ScreenRect {
+                        left: origin.x,
+                        top: origin.y,
+                        height: found.frame.size.height,
+                    })?;
                     let frame = overlay.css(found.frame)?;
                     let css = |rects: Vec<_>| rects.into_iter().filter_map(|r| overlay.css(r)).collect();
                     Some(Placed { frame, boxes: found.boxes.into_iter().map(|b| b.map(css)).collect() })

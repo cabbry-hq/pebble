@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- Option 4, Smooth: a spelling squiggle that straightens out and ends at the caret. -->
+  <rect x="16" y="16" width="96" height="96" rx="22" fill="#1B42E2"/>
+  <path d="M30 70 q5.5 -11 11 0 t11 0 t11 0 L80 70" fill="none" stroke="#FFFFFF" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="86.5" y="46" width="8.5" height="38" rx="4.25" fill="#FFFFFF"/>
+</svg>

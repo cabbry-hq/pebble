@@ -1,0 +1,12 @@
+/* The demo's caret: on, off, on, like a text box's. Opacity only. */
+@keyframes pebble-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+/* The card stays put when a step grows past the window and a scrollbar appears;
+   no width change also means no re-wrap for AutoHeight's observer to chase. */
+html {
+  scrollbar-gutter: stable;
+}

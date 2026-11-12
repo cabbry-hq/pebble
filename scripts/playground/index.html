@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pebble playground</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f6f6f4;
+        --card: #fff;
+        --ink: #1a1a19;
+        --muted: #5c5b57;
+        --line: #dcdbd6;
+        --accent: #1d5fd1;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #161615;
+          --card: #1f1f1e;
+          --ink: #efeeea;
+          --muted: #a8a7a1;
+          --line: #353533;
+          --accent: #7aa7f5;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 40px 16px 80px;
+      }
+      h1 {
+        font-size: 22px;
+        margin: 0 0 4px;
+      }
+      h2 {
+        font-size: 15px;
+        margin: 32px 0 8px;
+      }
+      p,
+      li {
+        color: var(--muted);
+        font-size: 14px;
+      }
+      ul {
+        margin: 8px 0 0;
+        padding-left: 18px;
+      }
+      textarea,
+      input,
+      [contenteditable] {
+        display: block;
+        width: 100%;
+        padding: 10px 12px;
+        font: inherit;
+        color: var(--ink);
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+      }
+      textarea {
+        height: 140px;
+        resize: vertical;
+      }
+      [contenteditable] {
+        min-height: 90px;
+      }
+      .samples {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin: 0 0 10px;
+      }
+      button {
+        font: inherit;
+        font-size: 13px;
+        color: var(--ink);
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 4px 12px;
+        cursor: pointer;
+      }
+      button:hover {
+        border-color: var(--accent);
+      }
+      button.clear {
+        color: var(--muted);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Pebble playground</h1>
+      <p>
+        Pick a sample to fill a field, or type your own. Underlines appear about half a second after typing stops.
+        Grammar is English only.
+      </p>
+      <ul>
+        <li>
+          Spanish spelling needs Pro (the <b>Dev Pro</b> switch in the popup, in a dev build) and the Spanish pack
+          (Options → Languages). Spanish gets no grammar underlines.
+        </li>
+        <li>Nothing underlined after <code>pnpm dev</code> rebuilt? Reload the extension, then the page.</li>
+      </ul>
+
+      <h2>English</h2>
+      <div class="samples" data-for="en"></div>
+      <textarea id="en" spellcheck="false"></textarea>
+
+      <h2>Spanish</h2>
+      <div class="samples" data-for="es"></div>
+      <textarea id="es" lang="es" spellcheck="false"></textarea>
+
+      <h2>Rich text</h2>
+      <div class="samples" data-for="ce"></div>
+      <div id="ce" contenteditable="true" spellcheck="false"></div>
+
+      <h2>One line</h2>
+      <input id="line" type="text" spellcheck="false" />
+    </main>
+    <script>
+      // Each sample: a button label and the text it puts in the field.
+      const SAMPLES = {
+        en: [
+          ["Spelling", "I want more nolij about this. Tommorow I will recieve the package."],
+          ["Grammar", "This is a example of a error. Their going to the park later."],
+          ["Verb form", "He go to school every day."],
+          ["Run together", "I want to findout more, I have alot of questions."],
+          ["Both", "I recieve the letter because their is alot of work. He go to school every day."],
+        ],
+        es: [["Spelling", "Mañana voy a la ofisina con mi ermano y su espossa."]],
+        ce: [["English", "I recieve the letter because their is alot of work. He go to school every day."]],
+      };
+
+      // Typing into the field the way a person does, so Pebble hears an input event.
+      function fill(el, text) {
+        el.focus();
+        if (el.isContentEditable) el.textContent = text;
+        else el.value = text;
+        el.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: text }));
+        const end = text.length;
+        if (el.isContentEditable) getSelection().collapse(el.firstChild ?? el, el.firstChild ? end : 0);
+        else el.setSelectionRange(end, end);
+      }
+
+      for (const row of document.querySelectorAll(".samples")) {
+        const field = document.getElementById(row.dataset.for);
+        for (const [label, text] of SAMPLES[row.dataset.for]) {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.textContent = label;
+          b.onclick = () => fill(field, text);
+          row.append(b);
+        }
+        const clear = document.createElement("button");
+        clear.type = "button";
+        clear.className = "clear";
+        clear.textContent = "Clear";
+        clear.onclick = () => fill(field, "");
+        row.append(clear);
+      }
+    </script>
+  </body>
+</html>

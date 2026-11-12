@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- Toolbar sizes (16, 32): the toolbar adds its own spacing, so the tile fills the square. -->
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="#1B42E2"/>
+  <rect x="21" y="62" width="66" height="28" rx="14" fill="#FFFFFF"/>
+  <rect x="94" y="40" width="12" height="50" rx="6" fill="#FFFFFF"/>
+</svg>

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- Option 1, Refit: the current mark on a 96x96 tile with 16px transparent padding. -->
+  <rect x="16" y="16" width="96" height="96" rx="22" fill="#1B42E2"/>
+  <rect x="31.5" y="60.5" width="51.5" height="21.5" rx="10.75" fill="#FFFFFF"/>
+  <rect x="87.5" y="45.5" width="8.5" height="36.5" rx="4.25" fill="#FFFFFF"/>
+</svg>

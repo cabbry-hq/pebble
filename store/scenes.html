@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Pebble store scenes</title>
+    <!--
+  Staging page for the Chrome Web Store screenshots and promo tiles. The real
+  extension runs on it; store/capture.mjs types into the fields and captures.
+  ?scene=mail|chat|doc picks the window, ?h= and ?s= set the caption.
+  ?tile=small|marquee renders a promo tile instead.
+-->
+    <style>
+      @font-face {
+        font-family: "Geist";
+        src: url("/node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2") format("woff2");
+        font-weight: 100 900;
+      }
+      :root {
+        /* A step deeper than the icon's #4F8DF0, so white captions clear 4.5:1. */
+        --blue-1: #3a6dd6;
+        --blue-2: #1d3c96;
+        --ink: #16181d;
+        --muted: #5d6470;
+        --line: #e6e8ec;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+      }
+      body {
+        width: 1024px;
+        height: 640px;
+        overflow: hidden;
+        font-family: "Geist", system-ui, sans-serif;
+        color: var(--ink);
+        background: linear-gradient(135deg, var(--blue-1), var(--blue-2));
+        display: grid;
+        grid-template-columns: 330px 1fr;
+        align-items: center;
+        gap: 40px;
+        padding: 0 48px 0 56px;
+        position: relative;
+      }
+      /* The name in the screenshots' empty top corner, over the caption column. */
+      .corner {
+        position: absolute;
+        top: 34px;
+        left: 56px;
+        display: flex;
+        align-items: center;
+        gap: 9px;
+      }
+      .corner .pebble {
+        width: 38px;
+      }
+      .corner b {
+        color: #fff;
+        font-size: 22px;
+        font-weight: 650;
+        letter-spacing: -0.03em;
+      }
+      .caption h1 {
+        margin: 0;
+        font-size: 40px;
+        line-height: 1.06;
+        letter-spacing: -0.025em;
+        font-weight: 650;
+        color: #fff;
+        text-wrap: balance;
+      }
+      .caption p {
+        margin: 18px 0 0;
+        font-size: 17px;
+        line-height: 1.45;
+        color: #fff;
+        text-wrap: pretty;
+      }
+      .window {
+        background: #fff;
+        border-radius: 18px;
+        box-shadow:
+          0 30px 70px -24px rgb(0 0 0 / 0.42),
+          0 8px 20px -8px rgb(0 0 0 / 0.22);
+        overflow: hidden;
+        width: 550px;
+      }
+      .bar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        height: 40px;
+        padding: 0 16px;
+        border-bottom: 1px solid var(--line);
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .dots {
+        display: flex;
+        gap: 7px;
+        margin-right: 10px;
+      }
+      .dots i {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: #dfe2e7;
+        display: block;
+      }
+      .row {
+        display: flex;
+        gap: 14px;
+        padding: 10px 18px;
+        border-bottom: 1px solid var(--line);
+        font-size: 15px;
+      }
+      .row span {
+        color: var(--muted);
+        width: 58px;
+      }
+      textarea {
+        display: block;
+        width: 100%;
+        border: 0;
+        outline: none;
+        resize: none;
+        font:
+          16px/1.55 "Geist",
+          system-ui,
+          sans-serif;
+        color: var(--ink);
+        background: transparent;
+        caret-color: #1d3c96;
+      }
+      .mail textarea {
+        height: 230px;
+        padding: 14px 18px;
+      }
+      .mail .foot {
+        display: flex;
+        padding: 10px 18px 14px;
+      }
+      .send {
+        background: #1d3c96;
+        color: #fff;
+        border-radius: 999px;
+        padding: 7px 18px;
+        font-size: 14px;
+        font-weight: 600;
+      }
+
+      .chat .log {
+        padding: 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        justify-content: flex-end;
+      }
+      .bubble {
+        max-width: 78%;
+        padding: 8px 13px;
+        border-radius: 16px;
+        font-size: 15px;
+        line-height: 1.45;
+      }
+      .them {
+        background: #f0f2f5;
+        align-self: flex-start;
+        border-bottom-left-radius: 6px;
+      }
+      .me {
+        background: #2f5fd0;
+        color: #fff;
+        align-self: flex-end;
+        border-bottom-right-radius: 6px;
+      }
+      .chat .compose {
+        border-top: 1px solid var(--line);
+        padding: 10px 14px;
+      }
+      /* Room under the line being typed, so the Candidates open inside the window. */
+      .chat textarea {
+        height: 92px;
+        padding: 4px 4px;
+      }
+
+      /* Higher up: the Rewrites list opens under the text and needs the room. */
+      .window.doc {
+        align-self: start;
+        margin-top: 48px;
+      }
+      .doc .page {
+        padding: 24px 24px 30px;
+        height: 490px;
+      }
+      .doc h2 {
+        margin: 0 0 10px;
+        font-size: 22px;
+        letter-spacing: -0.01em;
+      }
+      .doc textarea {
+        height: 200px;
+      }
+
+      /* Promo tiles: the mark and the name, and on the marquee a real Island. */
+      body.tile {
+        display: flex;
+        align-items: center;
+        padding: 0;
+      }
+      body.small {
+        width: 440px;
+        height: 280px;
+        justify-content: center;
+        gap: 18px;
+      }
+      /* Laid out at 1120x448 and drawn at 2.5x, so the Island matches the screenshots' scale. */
+      body.marquee {
+        width: 1120px;
+        height: 448px;
+        padding: 0 84px 0 76px;
+        justify-content: space-between;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+      }
+      .brand b {
+        color: #fff;
+        font-weight: 650;
+        letter-spacing: -0.03em;
+      }
+      .small .pebble {
+        width: 128px;
+      }
+      .small .brand b {
+        font-size: 50px;
+      }
+      .marquee .pebble {
+        width: 150px;
+      }
+      .marquee .brand {
+        gap: 22px;
+      }
+      .marquee .brand b {
+        font-size: 70px;
+      }
+      .card {
+        width: 452px;
+        background: #fff;
+        border-radius: 18px;
+        padding: 20px 22px 72px;
+        box-shadow:
+          0 30px 70px -24px rgb(0 0 0 / 0.42),
+          0 8px 20px -8px rgb(0 0 0 / 0.22);
+      }
+      .card textarea {
+        height: 56px;
+        font-size: 18px;
+        line-height: 1.5;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="caption">
+      <h1 id="h"></h1>
+      <p id="s"></p>
+    </div>
+    <div class="corner"><span data-pebble></span><b>Pebble</b></div>
+
+    <template id="mail">
+      <div class="window mail">
+        <div class="bar">
+          <span class="dots"><i></i><i></i><i></i></span>New message
+        </div>
+        <div class="row"><span>To</span>Sam Rivera</div>
+        <div class="row"><span>Subject</span>Thursday</div>
+        <textarea id="field" spellcheck="false"></textarea>
+        <div class="foot"><span class="send">Send</span></div>
+      </div>
+    </template>
+
+    <template id="chat">
+      <div class="window chat">
+        <div class="bar">
+          <span class="dots"><i></i><i></i><i></i></span>Alex Chen
+        </div>
+        <div class="log">
+          <div class="bubble them">Did you get a chance to read the article I sent?</div>
+          <div class="bubble me">Just finished it on the train</div>
+          <div class="bubble them">And? Worth it?</div>
+        </div>
+        <div class="compose"><textarea id="field" spellcheck="false" placeholder="Message"></textarea></div>
+      </div>
+    </template>
+
+    <template id="doc">
+      <div class="window doc">
+        <div class="bar">
+          <span class="dots"><i></i><i></i><i></i></span>Notes
+        </div>
+        <div class="page">
+          <h2>Team update</h2>
+          <textarea id="field" spellcheck="false"></textarea>
+        </div>
+      </div>
+    </template>
+
+    <template id="pebble">
+      <!-- The icon's pebble on its own, without the square (design/logo/final/logo.svg). -->
+      <svg class="pebble" viewBox="22 24 84 80" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <defs>
+          <linearGradient id="peb" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#FFFFFF" />
+            <stop offset="1" stop-color="#EEF4F9" />
+          </linearGradient>
+          <linearGradient id="band" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="#1D3C96" stop-opacity="0" />
+            <stop offset=".5" stop-color="#1D3C96" stop-opacity=".2" />
+            <stop offset="1" stop-color="#1D3C96" stop-opacity="0" />
+          </linearGradient>
+          <clipPath id="c"><rect x="32" y="40" width="64" height="44" rx="22" /></clipPath>
+          <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4" /></filter>
+        </defs>
+        <ellipse cx="64" cy="94" rx="26" ry="4.5" fill="#08143F" fill-opacity=".35" filter="url(#soft)" />
+        <g transform="rotate(-10 64 62)">
+          <rect x="32" y="40" width="64" height="44" rx="22" fill="url(#peb)" />
+          <g clip-path="url(#c)">
+            <rect x="40" y="30" width="22" height="64" fill="url(#band)" transform="rotate(20 51 62)" />
+          </g>
+        </g>
+      </svg>
+    </template>
+
+    <template id="small">
+      <div class="brand"><span data-pebble></span><b>Pebble</b></div>
+    </template>
+
+    <template id="marquee">
+      <div class="brand"><span data-pebble></span><b>Pebble</b></div>
+      <div class="card"><textarea id="field" spellcheck="false"></textarea></div>
+    </template>
+
+    <script>
+      const q = new URLSearchParams(location.search);
+      const tile = q.get("tile");
+      if (tile) {
+        document.querySelector(".caption").remove();
+        document.querySelector(".corner").remove();
+        document.body.classList.add("tile", tile);
+        document.body.append(document.getElementById(tile).content.cloneNode(true));
+      } else {
+        document.getElementById("h").textContent = q.get("h") ?? "";
+        document.getElementById("s").textContent = q.get("s") ?? "";
+        document.body.append(document.getElementById(q.get("scene") ?? "mail").content.cloneNode(true));
+      }
+      for (const slot of document.querySelectorAll("[data-pebble]")) {
+        slot.replaceWith(document.getElementById("pebble").content.cloneNode(true));
+      }
+    </script>
+  </body>
+</html>

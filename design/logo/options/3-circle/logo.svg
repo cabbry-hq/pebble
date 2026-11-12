@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- Option 3, Circle: the current capsule and caret on a 112px disc (87.5% of the width). -->
+  <circle cx="64" cy="64" r="56" fill="#1B42E2"/>
+  <rect x="28" y="62" width="54" height="23" rx="11.5" fill="#FFFFFF"/>
+  <rect x="88" y="44" width="9.5" height="41" rx="4.75" fill="#FFFFFF"/>
+</svg>

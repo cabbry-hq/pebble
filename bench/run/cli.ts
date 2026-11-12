@@ -1,0 +1,164 @@
+/**
+ * Pebble's grammar benchmark: runs every registered checker on every set, then scores.
+ *
+ *   pnpm bench                       run what isn't cached, score, update history and report
+ *   pnpm bench --system es-v1        only these systems (comma-separated ids)
+ *   pnpm bench --set wiki-en-fix     only these sets
+ *   pnpm bench --jobs 2              checker processes at once (default 2, kept low: the
+ *                                    machine trains models too; each run is `nice`d)
+ *   pnpm bench list                  the systems and sets it knows
+ *
+ * Sets come from bench/data/sets.json (built by `pnpm bench:data`), checked against their
+ * checksums before anything runs. Runs are cached by system, code and set checksum.
+ */
+import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { SYSTEMS } from "../registry";
+import { BENCH, CACHE, ROOT } from "./paths";
+import { codeChecksum, resolveSystems } from "./systems";
+import type { SetInfo, System } from "./types";
+
+interface Manifest {
+  version: number;
+  sets: SetInfo[];
+}
+
+function args() {
+  const argv = process.argv.slice(2);
+  const opt = (name: string) => {
+    const i = argv.indexOf(`--${name}`);
+    return i >= 0 ? argv[i + 1] : undefined;
+  };
+  const list = (name: string) => opt(name)?.split(",").filter(Boolean);
+  return {
+    command: argv[0] && !argv[0].startsWith("--") ? argv[0] : "run",
+    systems: list("system"),
+    sets: list("set"),
+    jobs: Number(opt("jobs") ?? 2),
+    acceptChanged: list("accept-changed") ?? [],
+  };
+}
+
+function loadSets(): Manifest {
+  const file = join(BENCH, "data/sets.json");
+  if (!existsSync(file)) throw new Error("No bench/data/sets.json: build the data first (pnpm bench:data).");
+  const manifest = JSON.parse(readFileSync(file, "utf8")) as Manifest;
+  for (const set of manifest.sets) {
+    const path = join(CACHE, set.file);
+    if (!existsSync(path)) throw new Error(`${set.id}: ${path} is missing. Rebuild the data (pnpm bench:data).`);
+    const sum = createHash("sha256").update(readFileSync(path)).digest("hex");
+    if (sum !== set.sha256)
+      throw new Error(
+        `${set.id}: ${path} doesn't match its checksum. Rebuild it, or bump the benchmark version if the data was meant to change.`,
+      );
+  }
+  return manifest;
+}
+
+const outputPath = (version: number, code: string, system: System, set: SetInfo) =>
+  join(
+    CACHE,
+    `v${version}`,
+    "runs",
+    `${system.id}@${system.checksum.slice(0, 12)}`,
+    code.slice(0, 12),
+    `${set.id}@${set.sha256.slice(0, 12)}.jsonl`,
+  );
+
+function runWorker(system: System, set: SetInfo, out: string): Promise<void> {
+  mkdirSync(join(out, ".."), { recursive: true });
+  const systemFile = `${out}.system.json`;
+  writeFileSync(systemFile, JSON.stringify(system));
+  const assets = {};
+  const node = [
+    process.execPath,
+    "--experimental-transform-types",
+    "--no-warnings",
+    "--import",
+    join(BENCH, "node/register.mjs"),
+  ];
+  const child = spawn(
+    "nice",
+    ["-n", "10", ...node, join(BENCH, "run/worker.ts"), systemFile, join(CACHE, set.file), out],
+    {
+      cwd: ROOT,
+      env: { ...process.env, PEBBLE_BENCH_ASSETS: JSON.stringify(assets) },
+      stdio: ["ignore", "inherit", "inherit"],
+    },
+  );
+  return new Promise((resolve, reject) =>
+    child.on("exit", (code) =>
+      code === 0 ? resolve() : reject(new Error(`${system.id} on ${set.id} failed (${code})`)),
+    ),
+  );
+}
+
+async function pool<T>(tasks: (() => Promise<T>)[], jobs: number): Promise<T[]> {
+  const results: T[] = [];
+  let next = 0;
+  const lane = async () => {
+    while (next < tasks.length) {
+      const i = next++;
+      results[i] = await tasks[i]();
+    }
+  };
+  await Promise.all(Array.from({ length: Math.max(1, jobs) }, lane));
+  return results;
+}
+
+async function main() {
+  const a = args();
+  const manifest = loadSets();
+  const all = resolveSystems(SYSTEMS, a.acceptChanged);
+  if (a.command === "list") {
+    for (const s of all)
+      console.log(
+        `${s.id.padEnd(28)} ${s.lang} ${s.kind.padEnd(7)} ${s.checksum.slice(0, 12)}${s.ships ? "  (ships)" : ""}`,
+      );
+    for (const s of manifest.sets) console.log(`${s.id.padEnd(28)} ${s.lang} ${s.domain.padEnd(12)} ${s.items} items`);
+    return;
+  }
+  const code = codeChecksum(all.flatMap((s) => (s.kind === "module" && s.module ? [s.module] : [])));
+  const systems = all.filter((s) => !a.systems || a.systems.includes(s.id));
+  const sets = manifest.sets.filter((s) => !a.sets || a.sets.includes(s.id));
+  const runs: { system: System; set: SetInfo; output: string }[] = [];
+  const todo: (() => Promise<void>)[] = [];
+  for (const system of systems)
+    for (const set of sets.filter((s) => s.lang === system.lang)) {
+      const out = outputPath(manifest.version, code, system, set);
+      runs.push({ system, set, output: out });
+      if (!existsSync(out))
+        todo.push(() => (console.log(`running ${system.id} on ${set.id}`), runWorker(system, set, out)));
+    }
+  await pool(todo, a.jobs);
+  const runsFile = join(CACHE, `v${manifest.version}`, "runs.json");
+  writeFileSync(runsFile, JSON.stringify({ version: manifest.version, code, systems: all, runs }, null, 1));
+  const py = spawn(
+    "nice",
+    [
+      "-n",
+      "10",
+      "uv",
+      "run",
+      "--project",
+      join(BENCH, "py"),
+      "--no-sync",
+      "python",
+      "-I",
+      "-m",
+      "pebble_bench.score",
+      runsFile,
+    ],
+    {
+      cwd: ROOT,
+      stdio: "inherit",
+    },
+  );
+  await new Promise<void>((resolve, reject) =>
+    py.on("exit", (c) => (c === 0 ? resolve() : reject(new Error(`scoring failed (${c})`)))),
+  );
+}
+
+await main();

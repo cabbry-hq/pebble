@@ -1,0 +1,403 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Icon options</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 28px;
+        background: #e7e7e4;
+        font:
+          14px/1.4 system-ui,
+          sans-serif;
+        color: #222;
+      }
+      main {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 20px;
+      }
+      section {
+        background: #fff;
+        border-radius: 16px;
+        padding: 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      h2 {
+        margin: 0;
+        font-size: 17px;
+      }
+      p {
+        margin: 0;
+        color: #555;
+        min-height: 40px;
+      }
+      .guide {
+        position: relative;
+        width: 256px;
+        height: 256px;
+        margin: 0 auto;
+        background: repeating-conic-gradient(#eee 0 25%, #fff 0 50%) 0 0/16px 16px;
+        border-radius: 6px;
+      }
+      .guide img {
+        display: block;
+      }
+      .guide i {
+        position: absolute;
+        inset: 32px;
+        border: 1.5px dashed #e5484d;
+        border-radius: 2px;
+        pointer-events: none;
+      }
+      .sizes {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-around;
+        padding: 16px 10px 10px;
+        border-radius: 10px;
+      }
+      figure {
+        margin: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+      }
+      figcaption {
+        font-size: 11px;
+      }
+      footer {
+        margin-top: 14px;
+        color: #555;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section>
+        <h2>1 · Refit</h2>
+        <p>Today's mark, shrunk to the 96px tile with 16px padding. Least change.</p>
+        <div class="guide">
+          <img
+            src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4IiB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCI+CiAgPCEtLSBPcHRpb24gMSwgUmVmaXQ6IHRoZSBjdXJyZW50IG1hcmsgb24gYSA5Nng5NiB0aWxlIHdpdGggMTZweCB0cmFuc3BhcmVudCBwYWRkaW5nLiAtLT4KICA8cmVjdCB4PSIxNiIgeT0iMTYiIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgcng9IjIyIiBmaWxsPSIjMUI0MkUyIi8+CiAgPHJlY3QgeD0iMzEuNSIgeT0iNjAuNSIgd2lkdGg9IjUxLjUiIGhlaWdodD0iMjEuNSIgcng9IjEwLjc1IiBmaWxsPSIjRkZGRkZGIi8+CiAgPHJlY3QgeD0iODcuNSIgeT0iNDUuNSIgd2lkdGg9IjguNSIgaGVpZ2h0PSIzNi41IiByeD0iNC4yNSIgZmlsbD0iI0ZGRkZGRiIvPgo8L3N2Zz4K"
+            width="256"
+            height="256"
+          /><i></i>
+        </div>
+        <div class="sizes" style="background: #f3f3f1; color: #555">
+          <figure>
+            <img
+              src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4IiB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCI+CiAgPCEtLSBUb29sYmFyIHNpemVzICgxNiwgMzIpOiB0aGUgdG9vbGJhciBhZGRzIGl0cyBvd24gc3BhY2luZywgc28gdGhlIHRpbGUgZmlsbHMgdGhlIHNxdWFyZS4gLS0+CiAgPHJlY3QgeD0iNCIgeT0iNCIgd2lkdGg9IjEyMCIgaGVpZ2h0PSIxMjAiIHJ4PSIyOCIgZmlsbD0iIzFCNDJFMiIvPgogIDxyZWN0IHg9IjIxIiB5PSI2MiIgd2lkdGg9IjY2IiBoZWlnaHQ9IjI4IiByeD0iMTQiIGZpbGw9IiNGRkZGRkYiLz4KICA8cmVjdCB4PSI5NCIgeT0iNDAiIHdpZHRoPSIxMiIgaGVpZ2h0PSI1MCIgcng9IjYiIGZpbGw9IiNGRkZGRkYiLz4KPC9zdmc+Cg=="
+              width="16"
+              height="16"
+            />
+            <figcaption>16</figcaption>
+          </figure>
+          <figure>
+            <img
+              src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4IiB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCI+CiAgPCEtLSBUb29sYmFyIHNpemVzICgxNiwgMzIpOiB0aGUgdG9vbGJhciBhZGRzIGl0cyBvd24gc3BhY2luZywgc28gdGhlIHRpbGUgZmlsbHMgdGhlIHNxdWFyZS4gLS0+CiAgPHJlY3QgeD0iNCIgeT0iNCIgd2lkdGg9IjEyMCIgaGVpZ2h0PSIxMjAiIHJ4PSIyOCIgZmlsbD0iIzFCNDJFMiIvPgogIDxyZWN0IHg9IjIxIiB5PSI2MiIgd2lkdGg9IjY2IiBoZWlnaHQ9IjI4IiByeD0iMTQiIGZpbGw9IiNGRkZGRkYiLz4KICA8cmVjdCB4PSI5NCIgeT0iNDAiIHdpZHRoPSIxMiIgaGVpZ2h0PSI1MCIgcng9IjYiIGZpbGw9IiNGRkZGRkYiLz4KPC9zdmc+Cg=="
+              width="32"
+              height="32"
+            />
+            <figcaption>32</figcaption>
+          </figure>
+          <figure>
+            <img
+              src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4IiB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCI+CiAgPCEtLSBPcHRpb24gMSwgUmVmaXQ6IHRoZSBjdXJyZW50IG1hcmsgb24gYSA5Nng5NiB0aWxlIHdpdGggMTZweCB0cmFuc3BhcmVudCBwYWRkaW5nLiAtLT4KICA8cmVjdCB4PSIxNiIgeT0iMTYiIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgcng9IjIyIiBmaWxsPSIjMUI0MkUyIi8+CiAgPHJlY3QgeD0iMzEuNSIgeT0iNjAuNSIgd2lkdGg9IjUxLjUiIGhlaWdodD0iMjEuNSIgcng9IjEwLjc1IiBmaWxsPSIjRkZGRkZGIi8+CiAgPHJlY3QgeD0iODcuNSIgeT0iNDUuNSIgd2lkdGg9IjguNSIgaGVpZ2h0PSIzNi41IiByeD0iNC4yNSIgZmlsbD0iI0ZGRkZGRiIvPgo8L3N2Zz4K"
+              width="48"
+              height="48"
+            />
+            <figcaption>48</figcaption>
+          </figure>
+          <figure>
+            <img
+              src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4IiB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCI+CiAgPCEtLSBPcHRpb24gMSwgUmVmaXQ6IHRoZSBjdXJyZW50IG1hcmsgb24gYSA5Nng5NiB0aWxlIHdpdGggMTZweCB0cmFuc3BhcmVudCBwYWRkaW5nLiAtLT4KICA8cmVjdCB4PSIxNiIgeT0iMTYiIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgcng9IjIyIiBmaWxsPSIjMUI0MkUyIi8+CiAgPHJlY3QgeD0iMzEuNSIgeT0iNjAuNSIgd2lkdGg9IjUxLjUiIGhlaWdodD0iMjEuNSIgcng9IjEwLjc1IiBmaWxsPSIjRkZGRkZGIi8+CiAgPHJlY3QgeD0iODcuNSIgeT0iNDUuNSIgd2lkdGg9IjguNSIgaGVpZ2h0PSIzNi41IiByeD0iNC4yNSIgZmlsbD0iI0ZGRkZGRiIvPgo8L3N2Zz4K"
+              width="128"
+              height="128"
+            />
+            <figcaption>128</figcaption>
+          </figure>
+        </div>
+        <div class="sizes" style="background: #202124; color: #aaa">
+          <figure>
+            <img
+              src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4IiB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCI+CiAgPCEtLSBUb29sYmFyIHNpemVzICgxNiwgMzIpOiB0aGUgdG9vbGJhciBhZGRzIGl0cyBvd24gc3BhY2luZywgc28gdGhlIHRpbGUgZmlsbHMgdGhlIHNxdWFyZS4gLS0+CiAgPHJlY3QgeD0iNCIgeT0iNCIgd2lkdGg9IjEyMCIgaGVpZ2h0PSIxMjAiIHJ4PSIyOCIgZmlsbD0iIzFCNDJFMiIvPgogIDxyZWN0IHg9IjIxIiB5PSI2MiIgd2lkdGg9IjY2IiBoZWlnaHQ9IjI4IiByeD0iMTQiIGZpbGw9IiNGRkZGRkYiLz4KICA8cmVjdCB4PSI5NCIgeT0iNDAiIHdpZHRoPSIxMiIgaGVpZ2h0PSI1MCIgcng9IjYiIGZpbGw9IiNGRkZGRkYiLz4KPC9zdmc+Cg=="
+              width="16"
+              height="16"
+            />
+            <figcaption>16</figcaption>
+          </figure>
+          <figure>
+            <img
+              src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4IiB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCI+CiAgPCEtLSBUb29sYmFyIHNpemVzICgxNiwgMzIpOiB0aGUgdG9vbGJhciBhZGRzIGl0cyBvd24gc3BhY2luZywgc28gdGhlIHRpbGUgZmlsbHMgdGhlIHNxdWFyZS4gLS0+CiAgPHJlY3QgeD0iNCIgeT0iNCIgd2lkdGg9IjEyMCIgaGVpZ2h0PSIxMjAiIHJ4PSIyOCIgZmlsbD0iIzFCNDJFMiIvPgogIDxyZWN0IHg9IjIxIiB5PSI2MiIgd2lkdGg9IjY2IiBoZWlnaHQ9IjI4IiByeD0iMTQiIGZpbGw9IiNGRkZGRkYiLz4KICA8cmVjdCB4PSI5NCIgeT0iNDAiIHdpZHRoPSIxMiIgaGVpZ2h0PSI1MCIgcng9IjYiIGZpbGw9IiNGRkZGRkYiLz4KPC9zdmc+Cg=="
+              width="32"
+              height="32"
+            />
+            <figcaption>32</figcaption>
+          </figure>
+          <figure>
+            <img
+              src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4IiB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCI+CiAgPCEtLSBPcHRpb24gMSwgUmVmaXQ6IHRoZSBjdXJyZW50IG1hcmsgb24gYSA5Nng5NiB0aWxlIHdpdGggMTZweCB0cmFuc3BhcmVudCBwYWRkaW5nLiAtLT4KICA8cmVjdCB4PSIxNiIgeT0iMTYiIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgcng9IjIyIiBmaWxsPSIjMUI0MkUyIi8+CiAgPHJlY3QgeD0iMzEuNSIgeT0iNjAuNSIgd2lkdGg9IjUxLjUiIGhlaWdodD0iMjEuNSIgcng9IjEwLjc1IiBmaWxsPSIjRkZGRkZGIi8+CiAgPHJlY3QgeD0iODcuNSIgeT0iNDUuNSIgd2lkdGg9IjguNSIgaGVpZ2h0PSIzNi41IiByeD0iNC4yNSIgZmlsbD0iI0ZGRkZGRiIvPgo8L3N2Zz4K"
+              width="48"
+              height="48"
+            />
+            <figcaption>48</figcaption>
+          </figure>
+          <figure>
+            <img
+              src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4IiB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCI+CiAgPCEtLSBPcHRpb24gMSwgUmVmaXQ6IHRoZSBjdXJyZW50IG1hcmsgb24gYSA5Nng5NiB0aWxlIHdpdGggMTZweCB0cmFuc3BhcmVudCBwYWRkaW5nLiAtLT4KICA8cmVjdCB4PSIxNiIgeT0iMTYiIHdpZHRoPSI5NiIgaGVpZ2h0PSI5NiIgcng9IjIyIiBmaWxsPSIjMUI0MkUyIi8+CiAgPHJlY3QgeD0iMzEuNSIgeT0iNjAuNSIgd2lkdGg9IjUxLjUiIGhlaWdodD0iMjEuNSIgcng9IjEwLjc1IiBmaWxsPSIjRkZGRkZGIi8+CiAgPHJlY3QgeD0iODcuNSIgeT0iNDUuNSIgd2lkdGg9IjguNSIgaGVpZ2h0PSIzNi41IiByeD0iNC4yNSIgZmlsbD0iI0ZGRkZGRiIvPgo8L3N2Zz4K"
+              width="128"
+              height="128"
+            />
+            <figcaption>128</figcaption>
+          </figure>
+        </div>
+      </section>
+      <section>
+        <h2>2 · Float</h2>
+        <p>No tile: the Island floating above the caret, as it does on a page.</p>
+        <div class="guide">
+          <img
+            src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4IiB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCI+CiAgPCEtLSBPcHRpb24gMiwgRmxvYXQ6IG5vIHRpbGUuIFRoZSBJc2xhbmQgZmxvYXRzIGFib3ZlIHRoZSBjYXJldCwgYXMgaXQgZG9lcyBvbiBhIHBhZ2U6CiAgICAgICB0aGUgcGlja2VkIENhbmRpZGF0ZSBpbiB3aGl0ZSwgdGhlIG90aGVycyBhcyBkb3RzLiAtLT4KICA8cmVjdCB4PSIxNCIgeT0iMTgiIHdpZHRoPSIxMDAiIGhlaWdodD0iNTAiIHJ4PSIyNSIgZmlsbD0iIzFCNDJFMiIvPgogIDxyZWN0IHg9IjI3IiB5PSIzMiIgd2lkdGg9IjQ0IiBoZWlnaHQ9IjIyIiByeD0iMTEiIGZpbGw9IiNGRkZGRkYiLz4KICA8Y2lyY2xlIGN4PSI4NCIgY3k9IjQzIiByPSI1IiBmaWxsPSIjRkZGRkZGIiBmaWxsLW9wYWNpdHk9IjAuNyIvPgogIDxjaXJjbGUgY3g9Ijk5IiBjeT0iNDMiIHI9IjUiIGZpbGw9IiNGRkZGRkYiIGZpbGwtb3BhY2l0eT0iMC43Ii8+CiAgPHJlY3QgeD0iNDQiIHk9Ijc3IiB3aWR0aD0iMTEiIGhlaWdodD0iMzUiIHJ4PSI1LjUiIGZpbGw9IiMxQjQyRTIiLz4KPC9zdmc+Cg=="
+            width="256"
+            height="256"
+          /><i></i>
+        </div>
+        <div class="sizes" style="background: #f3f3f1; color: #555">
+          <figure>
+            <img
+              src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4IiB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCI+CiAgPCEtLSBUb29sYmFyIHNpemVzOiB0aGUgZG90cyBkcm9wIG91dDsgdGhlIElzbGFuZCBhbmQgY2FyZXQgZmlsbCB0aGUgc3F1YXJlLiAtLT4KICA8cmVjdCB4PSIyIiB5PSI0IiB3aWR0aD0iMTI0IiBoZWlnaHQ9IjY2IiByeD0iMzMiIGZpbGw9IiMxQjQyRTIiLz4KICA8cmVjdCB4PSIyMCIgeT0iMjIiIHdpZHRoPSI2MiIgaGVpZ2h0PSIzMCIgcng9IjE1IiBmaWxsPSIjRkZGRkZGIi8+CiAgPHJlY3QgeD0iMzgiIHk9IjgwIiB3aWR0aD0iMTgiIGhlaWdodD0iNDYiIHJ4PSI5IiBmaWxsPSIjMUI0MkUyIi8+Cjwvc3ZnPgo="
+              width="16"
+              height="16"
+            />
+            <figcaption>16</figcaption>
+          </figure>
+          <figure>
+            <img
+              src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4IiB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCI+CiAgPCEtLSBUb29sYmFyIHNpemVzOiB0aGUgZG90cyBkcm9wIG91dDsgdGhlIElzbGFuZCBhbmQgY2FyZXQgZmlsbCB0aGUgc3F1YXJlLiAtLT4KICA8cmVjdCB4PSIyIiB5PSI0IiB3aWR0aD0iMTI0IiBoZWlnaHQ9IjY2IiByeD0iMzMiIGZpbGw9IiMxQjQyRTIiLz4KICA8cmVjdCB4PSIyMCIgeT0iMjIiIHdpZHRoPSI2MiIgaGVpZ2h0PSIzMCIgcng9IjE1IiBmaWxsPSIjRkZGRkZGIi8+CiAgPHJlY3QgeD0iMzgiIHk9IjgwIiB3aWR0aD0iMTgiIGhlaWdodD0iNDYiIHJ4PSI5IiBmaWxsPSIjMUI0MkUyIi8+Cjwvc3ZnPgo="
+              width="32"
+              height="32"
+            />
+            <figcaption>32</figcaption>
+          </figure>
+          <figure>
+            <img
+              src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4IiB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCI+CiAgPCEtLSBPcHRpb24gMiwgRmxvYXQ6IG5vIHRpbGUuIFRoZSBJc2xhbmQgZmxvYXRzIGFib3ZlIHRoZSBjYXJldCwgYXMgaXQgZG9lcyBvbiBhIHBhZ2U6CiAgICAgICB0aGUgcGlja2VkIENhbmRpZGF0ZSBpbiB3aGl0ZSwgdGhlIG90aGVycyBhcyBkb3RzLiAtLT4KICA8cmVjdCB4PSIxNCIgeT0iMTgiIHdpZHRoPSIxMDAiIGhlaWdodD0iNTAiIHJ4PSIyNSIgZmlsbD0iIzFCNDJFMiIvPgogIDxyZWN0IHg9IjI3IiB5PSIzMiIgd2lkdGg9IjQ0IiBoZWlnaHQ9IjIyIiByeD0iMTEiIGZpbGw9IiNGRkZGRkYiLz4KICA8Y2lyY2xlIGN4PSI4NCIgY3k9IjQzIiByPSI1IiBmaWxsPSIjRkZGRkZGIiBmaWxsLW9wYWNpdHk9IjAuNyIvPgogIDxjaXJjbGUgY3g9Ijk5IiBjeT0iNDMiIHI9IjUiIGZpbGw9IiNGRkZGRkYiIGZpbGwtb3BhY2l0eT0iMC43Ii8+CiAgPHJlY3QgeD0iNDQiIHk9Ijc3IiB3aWR0aD0iMTEiIGhlaWdodD0iMzUiIHJ4PSI1LjUiIGZpbGw9IiMxQjQyRTIiLz4KPC9zdmc+Cg=="
+              width="48"
+              height="48"
+            />
+            <figcaption>48</figcaption>
+          </figure>
+          <figure>
+            <img
+              src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4IiB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCI+CiAgPCEtLSBPcHRpb24gMiwgRmxvYXQ6IG5vIHRpbGUuIFRoZSBJc2xhbmQgZmxvYXRzIGFib3ZlIHRoZSBjYXJldCwgYXMgaXQgZG9lcyBvbiBhIHBhZ2U6CiAgICAgICB0aGUgcGlja2VkIENhbmRpZGF0ZSBpbiB3aGl0ZSwgdGhlIG90aGVycyBhcyBkb3RzLiAtLT4KICA8cmVjdCB4PSIxNCIgeT0iMTgiIHdpZHRoPSIxMDAiIGhlaWdodD0iNTAiIHJ4PSIyNSIgZmlsbD0iIzFCNDJFMiIvPgogIDxyZWN0IHg9IjI3IiB5PSIzMiIgd2lkdGg9IjQ0IiBoZWlnaHQ9IjIyIiByeD0iMTEiIGZpbGw9IiNGRkZGRkYiLz4KICA8Y2lyY2xlIGN4PSI4NCIgY3k9IjQzIiByPSI1IiBmaWxsPSIjRkZGRkZGIiBmaWxsLW9wYWNpdHk9IjAuNyIvPgogIDxjaXJjbGUgY3g9Ijk5IiBjeT0iNDMiIHI9IjUiIGZpbGw9IiNGRkZGRkYiIGZpbGwtb3BhY2l0eT0iMC43Ii8+CiAgPHJlY3QgeD0iNDQiIHk9Ijc3IiB3aWR0aD0iMTEiIGhlaWdodD0iMzUiIHJ4PSI1LjUiIGZpbGw9IiMxQjQyRTIiLz4KPC9zdmc+Cg=="
+              width="128"
+              height="128"
+            />
+            <figcaption>128</figcaption>
+          </figure>
+        </div>
+        <div class="sizes" style="background: #202124; color: #aaa">
+          <figure>
+            <img
+              src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4IiB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCI+CiAgPCEtLSBUb29sYmFyIHNpemVzOiB0aGUgZG90cyBkcm9wIG91dDsgdGhlIElzbGFuZCBhbmQgY2FyZXQgZmlsbCB0aGUgc3F1YXJlLiAtLT4KICA8cmVjdCB4PSIyIiB5PSI0IiB3aWR0aD0iMTI0IiBoZWlnaHQ9IjY2IiByeD0iMzMiIGZpbGw9IiMxQjQyRTIiLz4KICA8cmVjdCB4PSIyMCIgeT0iMjIiIHdpZHRoPSI2MiIgaGVpZ2h0PSIzMCIgcng9IjE1IiBmaWxsPSIjRkZGRkZGIi8+CiAgPHJlY3QgeD0iMzgiIHk9IjgwIiB3aWR0aD0iMTgiIGhlaWdodD0iNDYiIHJ4PSI5IiBmaWxsPSIjMUI0MkUyIi8+Cjwvc3ZnPgo="
+              width="16"
+              height="16"
+            />
+            <figcaption>16</figcaption>
+          </figure>
+          <figure>
+            <img
+              src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4IiB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCI+CiAgPCEtLSBUb29sYmFyIHNpemVzOiB0aGUgZG90cyBkcm9wIG91dDsgdGhlIElzbGFuZCBhbmQgY2FyZXQgZmlsbCB0aGUgc3F1YXJlLiAtLT4KICA8cmVjdCB4PSIyIiB5PSI0IiB3aWR0aD0iMTI0IiBoZWlnaHQ9IjY2IiByeD0iMzMiIGZpbGw9IiMxQjQyRTIiLz4KICA8cmVjdCB4PSIyMCIgeT0iMjIiIHdpZHRoPSI2MiIgaGVpZ2h0PSIzMCIgcng9IjE1IiBmaWxsPSIjRkZGRkZGIi8+CiAgPHJlY3QgeD0iMzgiIHk9IjgwIiB3aWR0aD0iMTgiIGhlaWdodD0iNDYiIHJ4PSI5IiBmaWxsPSIjMUI0MkUyIi8+Cjwvc3ZnPgo="
+              width="32"
+              height="32"
+            />
+            <figcaption>32</figcaption>
+          </figure>
+          <figure>
+            <img
+              src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4IiB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCI+CiAgPCEtLSBPcHRpb24gMiwgRmxvYXQ6IG5vIHRpbGUuIFRoZSBJc2xhbmQgZmxvYXRzIGFib3ZlIHRoZSBjYXJldCwgYXMgaXQgZG9lcyBvbiBhIHBhZ2U6CiAgICAgICB0aGUgcGlja2VkIENhbmRpZGF0ZSBpbiB3aGl0ZSwgdGhlIG90aGVycyBhcyBkb3RzLiAtLT4KICA8cmVjdCB4PSIxNCIgeT0iMTgiIHdpZHRoPSIxMDAiIGhlaWdodD0iNTAiIHJ4PSIyNSIgZmlsbD0iIzFCNDJFMiIvPgogIDxyZWN0IHg9IjI3IiB5PSIzMiIgd2lkdGg9IjQ0IiBoZWlnaHQ9IjIyIiByeD0iMTEiIGZpbGw9IiNGRkZGRkYiLz4KICA8Y2lyY2xlIGN4PSI4NCIgY3k9IjQzIiByPSI1IiBmaWxsPSIjRkZGRkZGIiBmaWxsLW9wYWNpdHk9IjAuNyIvPgogIDxjaXJjbGUgY3g9Ijk5IiBjeT0iNDMiIHI9IjUiIGZpbGw9IiNGRkZGRkYiIGZpbGwtb3BhY2l0eT0iMC43Ii8+CiAgPHJlY3QgeD0iNDQiIHk9Ijc3IiB3aWR0aD0iMTEiIGhlaWdodD0iMzUiIHJ4PSI1LjUiIGZpbGw9IiMxQjQyRTIiLz4KPC9zdmc+Cg=="
+              width="48"
+              height="48"
+            />
+            <figcaption>48</figcaption>
+          </figure>
+          <figure>
+            <img
+              src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4IiB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCI+CiAgPCEtLSBPcHRpb24gMiwgRmxvYXQ6IG5vIHRpbGUuIFRoZSBJc2xhbmQgZmxvYXRzIGFib3ZlIHRoZSBjYXJldCwgYXMgaXQgZG9lcyBvbiBhIHBhZ2U6CiAgICAgICB0aGUgcGlja2VkIENhbmRpZGF0ZSBpbiB3aGl0ZSwgdGhlIG90aGVycyBhcyBkb3RzLiAtLT4KICA8cmVjdCB4PSIxNCIgeT0iMTgiIHdpZHRoPSIxMDAiIGhlaWdodD0iNTAiIHJ4PSIyNSIgZmlsbD0iIzFCNDJFMiIvPgogIDxyZWN0IHg9IjI3IiB5PSIzMiIgd2lkdGg9IjQ0IiBoZWlnaHQ9IjIyIiByeD0iMTEiIGZpbGw9IiNGRkZGRkYiLz4KICA8Y2lyY2xlIGN4PSI4NCIgY3k9IjQzIiByPSI1IiBmaWxsPSIjRkZGRkZGIiBmaWxsLW9wYWNpdHk9IjAuNyIvPgogIDxjaXJjbGUgY3g9Ijk5IiBjeT0iNDMiIHI9IjUiIGZpbGw9IiNGRkZGRkYiIGZpbGwtb3BhY2l0eT0iMC43Ii8+CiAgPHJlY3QgeD0iNDQiIHk9Ijc3IiB3aWR0aD0iMTEiIGhlaWdodD0iMzUiIHJ4PSI1LjUiIGZpbGw9IiMxQjQyRTIiLz4KPC9zdmc+Cg=="
+              width="128"
+              height="128"
+            />
+            <figcaption>128</figcaption>
+          </figure>
+        </div>
+      </section>
+      <section>
+        <h2>3 · Circle</h2>
+        <p>Today's mark on a 112px disc, the size Chrome gives round icons.</p>
+        <div class="guide">
+          <img
+            src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4IiB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCI+CiAgPCEtLSBPcHRpb24gMywgQ2lyY2xlOiB0aGUgY3VycmVudCBjYXBzdWxlIGFuZCBjYXJldCBvbiBhIDExMnB4IGRpc2MgKDg3LjUlIG9mIHRoZSB3aWR0aCkuIC0tPgogIDxjaXJjbGUgY3g9IjY0IiBjeT0iNjQiIHI9IjU2IiBmaWxsPSIjMUI0MkUyIi8+CiAgPHJlY3QgeD0iMjgiIHk9IjYyIiB3aWR0aD0iNTQiIGhlaWdodD0iMjMiIHJ4PSIxMS41IiBmaWxsPSIjRkZGRkZGIi8+CiAgPHJlY3QgeD0iODgiIHk9IjQ0IiB3aWR0aD0iOS41IiBoZWlnaHQ9IjQxIiByeD0iNC43NSIgZmlsbD0iI0ZGRkZGRiIvPgo8L3N2Zz4K"
+            width="256"
+            height="256"
+          /><i></i>
+        </div>
+        <div class="sizes" style="background: #f3f3f1; color: #555">
+          <figure>
+            <img
+              src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4IiB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCI+CiAgPGNpcmNsZSBjeD0iNjQiIGN5PSI2NCIgcj0iNjIiIGZpbGw9IiMxQjQyRTIiLz4KICA8cmVjdCB4PSIyMCIgeT0iNjIiIHdpZHRoPSI2NCIgaGVpZ2h0PSIyOCIgcng9IjE0IiBmaWxsPSIjRkZGRkZGIi8+CiAgPHJlY3QgeD0iOTIiIHk9IjM4IiB3aWR0aD0iMTMiIGhlaWdodD0iNTIiIHJ4PSI2LjUiIGZpbGw9IiNGRkZGRkYiLz4KPC9zdmc+Cg=="
+              width="16"
+              height="16"
+            />
+            <figcaption>16</figcaption>
+          </figure>
+          <figure>
+            <img
+              src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4IiB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCI+CiAgPGNpcmNsZSBjeD0iNjQiIGN5PSI2NCIgcj0iNjIiIGZpbGw9IiMxQjQyRTIiLz4KICA8cmVjdCB4PSIyMCIgeT0iNjIiIHdpZHRoPSI2NCIgaGVpZ2h0PSIyOCIgcng9IjE0IiBmaWxsPSIjRkZGRkZGIi8+CiAgPHJlY3QgeD0iOTIiIHk9IjM4IiB3aWR0aD0iMTMiIGhlaWdodD0iNTIiIHJ4PSI2LjUiIGZpbGw9IiNGRkZGRkYiLz4KPC9zdmc+Cg=="
+              width="32"
+              height="32"
+            />
+            <figcaption>32</figcaption>
+          </figure>
+          <figure>
+            <img
+              src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4IiB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCI+CiAgPCEtLSBPcHRpb24gMywgQ2lyY2xlOiB0aGUgY3VycmVudCBjYXBzdWxlIGFuZCBjYXJldCBvbiBhIDExMnB4IGRpc2MgKDg3LjUlIG9mIHRoZSB3aWR0aCkuIC0tPgogIDxjaXJjbGUgY3g9IjY0IiBjeT0iNjQiIHI9IjU2IiBmaWxsPSIjMUI0MkUyIi8+CiAgPHJlY3QgeD0iMjgiIHk9IjYyIiB3aWR0aD0iNTQiIGhlaWdodD0iMjMiIHJ4PSIxMS41IiBmaWxsPSIjRkZGRkZGIi8+CiAgPHJlY3QgeD0iODgiIHk9IjQ0IiB3aWR0aD0iOS41IiBoZWlnaHQ9IjQxIiByeD0iNC43NSIgZmlsbD0iI0ZGRkZGRiIvPgo8L3N2Zz4K"
+              width="48"
+              height="48"
+            />
+            <figcaption>48</figcaption>
+          </figure>
+          <figure>
+            <img
+              src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4IiB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCI+CiAgPCEtLSBPcHRpb24gMywgQ2lyY2xlOiB0aGUgY3VycmVudCBjYXBzdWxlIGFuZCBjYXJldCBvbiBhIDExMnB4IGRpc2MgKDg3LjUlIG9mIHRoZSB3aWR0aCkuIC0tPgogIDxjaXJjbGUgY3g9IjY0IiBjeT0iNjQiIHI9IjU2IiBmaWxsPSIjMUI0MkUyIi8+CiAgPHJlY3QgeD0iMjgiIHk9IjYyIiB3aWR0aD0iNTQiIGhlaWdodD0iMjMiIHJ4PSIxMS41IiBmaWxsPSIjRkZGRkZGIi8+CiAgPHJlY3QgeD0iODgiIHk9IjQ0IiB3aWR0aD0iOS41IiBoZWlnaHQ9IjQxIiByeD0iNC43NSIgZmlsbD0iI0ZGRkZGRiIvPgo8L3N2Zz4K"
+              width="128"
+              height="128"
+            />
+            <figcaption>128</figcaption>
+          </figure>
+        </div>
+        <div class="sizes" style="background: #202124; color: #aaa">
+          <figure>
+            <img
+              src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4IiB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCI+CiAgPGNpcmNsZSBjeD0iNjQiIGN5PSI2NCIgcj0iNjIiIGZpbGw9IiMxQjQyRTIiLz4KICA8cmVjdCB4PSIyMCIgeT0iNjIiIHdpZHRoPSI2NCIgaGVpZ2h0PSIyOCIgcng9IjE0IiBmaWxsPSIjRkZGRkZGIi8+CiAgPHJlY3QgeD0iOTIiIHk9IjM4IiB3aWR0aD0iMTMiIGhlaWdodD0iNTIiIHJ4PSI2LjUiIGZpbGw9IiNGRkZGRkYiLz4KPC9zdmc+Cg=="
+              width="16"
+              height="16"
+            />
+            <figcaption>16</figcaption>
+          </figure>
+          <figure>
+            <img
+              src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4IiB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCI+CiAgPGNpcmNsZSBjeD0iNjQiIGN5PSI2NCIgcj0iNjIiIGZpbGw9IiMxQjQyRTIiLz4KICA8cmVjdCB4PSIyMCIgeT0iNjIiIHdpZHRoPSI2NCIgaGVpZ2h0PSIyOCIgcng9IjE0IiBmaWxsPSIjRkZGRkZGIi8+CiAgPHJlY3QgeD0iOTIiIHk9IjM4IiB3aWR0aD0iMTMiIGhlaWdodD0iNTIiIHJ4PSI2LjUiIGZpbGw9IiNGRkZGRkYiLz4KPC9zdmc+Cg=="
+              width="32"
+              height="32"
+            />
+            <figcaption>32</figcaption>
+          </figure>
+          <figure>
+            <img
+              src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4IiB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCI+CiAgPCEtLSBPcHRpb24gMywgQ2lyY2xlOiB0aGUgY3VycmVudCBjYXBzdWxlIGFuZCBjYXJldCBvbiBhIDExMnB4IGRpc2MgKDg3LjUlIG9mIHRoZSB3aWR0aCkuIC0tPgogIDxjaXJjbGUgY3g9IjY0IiBjeT0iNjQiIHI9IjU2IiBmaWxsPSIjMUI0MkUyIi8+CiAgPHJlY3QgeD0iMjgiIHk9IjYyIiB3aWR0aD0iNTQiIGhlaWdodD0iMjMiIHJ4PSIxMS41IiBmaWxsPSIjRkZGRkZGIi8+CiAgPHJlY3QgeD0iODgiIHk9IjQ0IiB3aWR0aD0iOS41IiBoZWlnaHQ9IjQxIiByeD0iNC43NSIgZmlsbD0iI0ZGRkZGRiIvPgo8L3N2Zz4K"
+              width="48"
+              height="48"
+            />
+            <figcaption>48</figcaption>
+          </figure>
+          <figure>
+            <img
+              src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4IiB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCI+CiAgPCEtLSBPcHRpb24gMywgQ2lyY2xlOiB0aGUgY3VycmVudCBjYXBzdWxlIGFuZCBjYXJldCBvbiBhIDExMnB4IGRpc2MgKDg3LjUlIG9mIHRoZSB3aWR0aCkuIC0tPgogIDxjaXJjbGUgY3g9IjY0IiBjeT0iNjQiIHI9IjU2IiBmaWxsPSIjMUI0MkUyIi8+CiAgPHJlY3QgeD0iMjgiIHk9IjYyIiB3aWR0aD0iNTQiIGhlaWdodD0iMjMiIHJ4PSIxMS41IiBmaWxsPSIjRkZGRkZGIi8+CiAgPHJlY3QgeD0iODgiIHk9IjQ0IiB3aWR0aD0iOS41IiBoZWlnaHQ9IjQxIiByeD0iNC43NSIgZmlsbD0iI0ZGRkZGRiIvPgo8L3N2Zz4K"
+              width="128"
+              height="128"
+            />
+            <figcaption>128</figcaption>
+          </figure>
+        </div>
+      </section>
+      <section>
+        <h2>4 · Smooth</h2>
+        <p>A spelling squiggle that straightens out and ends at the caret.</p>
+        <div class="guide">
+          <img
+            src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4IiB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCI+CiAgPCEtLSBPcHRpb24gNCwgU21vb3RoOiBhIHNwZWxsaW5nIHNxdWlnZ2xlIHRoYXQgc3RyYWlnaHRlbnMgb3V0IGFuZCBlbmRzIGF0IHRoZSBjYXJldC4gLS0+CiAgPHJlY3QgeD0iMTYiIHk9IjE2IiB3aWR0aD0iOTYiIGhlaWdodD0iOTYiIHJ4PSIyMiIgZmlsbD0iIzFCNDJFMiIvPgogIDxwYXRoIGQ9Ik0zMCA3MCBxNS41IC0xMSAxMSAwIHQxMSAwIHQxMSAwIEw4MCA3MCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjRkZGRkZGIiBzdHJva2Utd2lkdGg9IjcuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+CiAgPHJlY3QgeD0iODYuNSIgeT0iNDYiIHdpZHRoPSI4LjUiIGhlaWdodD0iMzgiIHJ4PSI0LjI1IiBmaWxsPSIjRkZGRkZGIi8+Cjwvc3ZnPgo="
+            width="256"
+            height="256"
+          /><i></i>
+        </div>
+        <div class="sizes" style="background: #f3f3f1; color: #555">
+          <figure>
+            <img
+              src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4IiB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCI+CiAgPHJlY3QgeD0iNCIgeT0iNCIgd2lkdGg9IjEyMCIgaGVpZ2h0PSIxMjAiIHJ4PSIyOCIgZmlsbD0iIzFCNDJFMiIvPgogIDxwYXRoIGQ9Ik0yMiA3NCBxMTAgLTIwIDIwIDAgdDIwIDAgTDgyIDc0IiBmaWxsPSJub25lIiBzdHJva2U9IiNGRkZGRkYiIHN0cm9rZS13aWR0aD0iMTMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgogIDxyZWN0IHg9Ijk0IiB5PSIzOCIgd2lkdGg9IjEzIiBoZWlnaHQ9IjU0IiByeD0iNi41IiBmaWxsPSIjRkZGRkZGIi8+Cjwvc3ZnPgo="
+              width="16"
+              height="16"
+            />
+            <figcaption>16</figcaption>
+          </figure>
+          <figure>
+            <img
+              src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4IiB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCI+CiAgPHJlY3QgeD0iNCIgeT0iNCIgd2lkdGg9IjEyMCIgaGVpZ2h0PSIxMjAiIHJ4PSIyOCIgZmlsbD0iIzFCNDJFMiIvPgogIDxwYXRoIGQ9Ik0yMiA3NCBxMTAgLTIwIDIwIDAgdDIwIDAgTDgyIDc0IiBmaWxsPSJub25lIiBzdHJva2U9IiNGRkZGRkYiIHN0cm9rZS13aWR0aD0iMTMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgogIDxyZWN0IHg9Ijk0IiB5PSIzOCIgd2lkdGg9IjEzIiBoZWlnaHQ9IjU0IiByeD0iNi41IiBmaWxsPSIjRkZGRkZGIi8+Cjwvc3ZnPgo="
+              width="32"
+              height="32"
+            />
+            <figcaption>32</figcaption>
+          </figure>
+          <figure>
+            <img
+              src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4IiB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCI+CiAgPCEtLSBPcHRpb24gNCwgU21vb3RoOiBhIHNwZWxsaW5nIHNxdWlnZ2xlIHRoYXQgc3RyYWlnaHRlbnMgb3V0IGFuZCBlbmRzIGF0IHRoZSBjYXJldC4gLS0+CiAgPHJlY3QgeD0iMTYiIHk9IjE2IiB3aWR0aD0iOTYiIGhlaWdodD0iOTYiIHJ4PSIyMiIgZmlsbD0iIzFCNDJFMiIvPgogIDxwYXRoIGQ9Ik0zMCA3MCBxNS41IC0xMSAxMSAwIHQxMSAwIHQxMSAwIEw4MCA3MCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjRkZGRkZGIiBzdHJva2Utd2lkdGg9IjcuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+CiAgPHJlY3QgeD0iODYuNSIgeT0iNDYiIHdpZHRoPSI4LjUiIGhlaWdodD0iMzgiIHJ4PSI0LjI1IiBmaWxsPSIjRkZGRkZGIi8+Cjwvc3ZnPgo="
+              width="48"
+              height="48"
+            />
+            <figcaption>48</figcaption>
+          </figure>
+          <figure>
+            <img
+              src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4IiB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCI+CiAgPCEtLSBPcHRpb24gNCwgU21vb3RoOiBhIHNwZWxsaW5nIHNxdWlnZ2xlIHRoYXQgc3RyYWlnaHRlbnMgb3V0IGFuZCBlbmRzIGF0IHRoZSBjYXJldC4gLS0+CiAgPHJlY3QgeD0iMTYiIHk9IjE2IiB3aWR0aD0iOTYiIGhlaWdodD0iOTYiIHJ4PSIyMiIgZmlsbD0iIzFCNDJFMiIvPgogIDxwYXRoIGQ9Ik0zMCA3MCBxNS41IC0xMSAxMSAwIHQxMSAwIHQxMSAwIEw4MCA3MCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjRkZGRkZGIiBzdHJva2Utd2lkdGg9IjcuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+CiAgPHJlY3QgeD0iODYuNSIgeT0iNDYiIHdpZHRoPSI4LjUiIGhlaWdodD0iMzgiIHJ4PSI0LjI1IiBmaWxsPSIjRkZGRkZGIi8+Cjwvc3ZnPgo="
+              width="128"
+              height="128"
+            />
+            <figcaption>128</figcaption>
+          </figure>
+        </div>
+        <div class="sizes" style="background: #202124; color: #aaa">
+          <figure>
+            <img
+              src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4IiB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCI+CiAgPHJlY3QgeD0iNCIgeT0iNCIgd2lkdGg9IjEyMCIgaGVpZ2h0PSIxMjAiIHJ4PSIyOCIgZmlsbD0iIzFCNDJFMiIvPgogIDxwYXRoIGQ9Ik0yMiA3NCBxMTAgLTIwIDIwIDAgdDIwIDAgTDgyIDc0IiBmaWxsPSJub25lIiBzdHJva2U9IiNGRkZGRkYiIHN0cm9rZS13aWR0aD0iMTMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgogIDxyZWN0IHg9Ijk0IiB5PSIzOCIgd2lkdGg9IjEzIiBoZWlnaHQ9IjU0IiByeD0iNi41IiBmaWxsPSIjRkZGRkZGIi8+Cjwvc3ZnPgo="
+              width="16"
+              height="16"
+            />
+            <figcaption>16</figcaption>
+          </figure>
+          <figure>
+            <img
+              src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4IiB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCI+CiAgPHJlY3QgeD0iNCIgeT0iNCIgd2lkdGg9IjEyMCIgaGVpZ2h0PSIxMjAiIHJ4PSIyOCIgZmlsbD0iIzFCNDJFMiIvPgogIDxwYXRoIGQ9Ik0yMiA3NCBxMTAgLTIwIDIwIDAgdDIwIDAgTDgyIDc0IiBmaWxsPSJub25lIiBzdHJva2U9IiNGRkZGRkYiIHN0cm9rZS13aWR0aD0iMTMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgogIDxyZWN0IHg9Ijk0IiB5PSIzOCIgd2lkdGg9IjEzIiBoZWlnaHQ9IjU0IiByeD0iNi41IiBmaWxsPSIjRkZGRkZGIi8+Cjwvc3ZnPgo="
+              width="32"
+              height="32"
+            />
+            <figcaption>32</figcaption>
+          </figure>
+          <figure>
+            <img
+              src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4IiB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCI+CiAgPCEtLSBPcHRpb24gNCwgU21vb3RoOiBhIHNwZWxsaW5nIHNxdWlnZ2xlIHRoYXQgc3RyYWlnaHRlbnMgb3V0IGFuZCBlbmRzIGF0IHRoZSBjYXJldC4gLS0+CiAgPHJlY3QgeD0iMTYiIHk9IjE2IiB3aWR0aD0iOTYiIGhlaWdodD0iOTYiIHJ4PSIyMiIgZmlsbD0iIzFCNDJFMiIvPgogIDxwYXRoIGQ9Ik0zMCA3MCBxNS41IC0xMSAxMSAwIHQxMSAwIHQxMSAwIEw4MCA3MCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjRkZGRkZGIiBzdHJva2Utd2lkdGg9IjcuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+CiAgPHJlY3QgeD0iODYuNSIgeT0iNDYiIHdpZHRoPSI4LjUiIGhlaWdodD0iMzgiIHJ4PSI0LjI1IiBmaWxsPSIjRkZGRkZGIi8+Cjwvc3ZnPgo="
+              width="48"
+              height="48"
+            />
+            <figcaption>48</figcaption>
+          </figure>
+          <figure>
+            <img
+              src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4IiB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCI+CiAgPCEtLSBPcHRpb24gNCwgU21vb3RoOiBhIHNwZWxsaW5nIHNxdWlnZ2xlIHRoYXQgc3RyYWlnaHRlbnMgb3V0IGFuZCBlbmRzIGF0IHRoZSBjYXJldC4gLS0+CiAgPHJlY3QgeD0iMTYiIHk9IjE2IiB3aWR0aD0iOTYiIGhlaWdodD0iOTYiIHJ4PSIyMiIgZmlsbD0iIzFCNDJFMiIvPgogIDxwYXRoIGQ9Ik0zMCA3MCBxNS41IC0xMSAxMSAwIHQxMSAwIHQxMSAwIEw4MCA3MCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjRkZGRkZGIiBzdHJva2Utd2lkdGg9IjcuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+CiAgPHJlY3QgeD0iODYuNSIgeT0iNDYiIHdpZHRoPSI4LjUiIGhlaWdodD0iMzgiIHJ4PSI0LjI1IiBmaWxsPSIjRkZGRkZGIi8+Cjwvc3ZnPgo="
+              width="128"
+              height="128"
+            />
+            <figcaption>128</figcaption>
+          </figure>
+        </div>
+      </section>
+    </main>
+    <footer>
+      Red dashes: Chrome's 96×96 artwork area inside the 128 icon (16px transparent padding). 16 and 32 are the toolbar
+      sizes and fill their square; 48 and 128 keep the padding.
+    </footer>
+  </body>
+</html>

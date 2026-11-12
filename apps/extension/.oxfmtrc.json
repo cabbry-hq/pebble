@@ -12,14 +12,8 @@
     "sortScripts": false
   },
   "ignorePatterns": [
-    "pnpm-lock.yaml",
-    "skills-lock.json",
     "src/entrypoints/options/routeTree.gen.ts",
     "public/words/",
-    ".agents/",
-    "break/",
-    ".fx/",
-    ".impeccable/",
     "bench/data/",
     "bench/report/",
     "bench/RESULTS.md"

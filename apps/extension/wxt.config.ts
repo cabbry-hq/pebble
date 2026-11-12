@@ -41,6 +41,8 @@ const shadowRootDefaults = (): PostCssPlugin => ({
 
 // See https://wxt.dev/api/reference/wxt/interfaces/inlineconfig.html
 export default defineConfig({
+  // The store zip keeps its name, pebble-<version>-chrome.zip, under the scoped package name.
+  zip: { name: "pebble" },
   modules: ["@wxt-dev/module-react"],
   react: {
     // React Compiler, through plugin-react's native (oxc) port: memoises every

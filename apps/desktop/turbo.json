@@ -1,0 +1,21 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    // The Island and the word engine are the shared package, which has no
+    // build of its own to depend on: its files are inputs here.
+    "build": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        ".env",
+        ".env.*",
+        "$TURBO_ROOT$/packages/app/**",
+        "!$TURBO_ROOT$/packages/app/node_modules/**"
+      ],
+      "outputs": ["dist/**"]
+    },
+    "check": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/app/**", "!$TURBO_ROOT$/packages/app/node_modules/**"]
+    }
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "name": "@pebble/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Pebble for Windows (and later macOS): the Island at the caret in any app.",
+  "type": "module",
+  "scripts": {
+    "dev": "tauri dev",
+    "build": "vite build",
+    "tauri": "tauri",
+    "app": "tauri build --no-bundle",
+    "check": "tsc --noEmit && oxlint --deny-warnings && oxfmt --check",
+    "test": "true",
+    "fmt": "oxfmt"
+  },
+  "dependencies": {
+    "@pebble/app": "workspace:*",
+    "@tauri-apps/api": "^2.12.4",
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.4",
+    "@tauri-apps/cli": "^2.12.4",
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^6.2.1",
+    "oxc-transform-react": "0.156.0",
+    "oxfmt": "^0.76.0",
+    "oxlint": "^1.91.0",
+    "oxlint-tsgolint": "^7.0.2006",
+    "tailwindcss": "^4.3.4",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.5"
+  }
+}

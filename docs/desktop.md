@@ -37,7 +37,7 @@ The agreed sketch split `packages/app` into island, settings, onboarding and cor
 ## Milestones
 
 1. **The host seam, inside the extension.** Shared code moves to `packages/app` and reaches Chrome only through the host; the extension behaves exactly as before (`pnpm check`, e2e).
-2. **Windows proof.** A Tauri app reads the focused field and caret in Notepad and Word, shows the Candidates view at the caret from the keyboard hook, and Tab then a digit writes the word back.
+2. **Windows proof.** A Tauri app reads the focused field and caret in Notepad and Word, shows the Candidates view at the caret from the keyboard hook, and Tab then a digit writes the word back. Done in Notepad on the VM (2026-11-12); the VM has no Office, so Word waits for milestone 5. A Candidate is written back by typing it over the selected word; pasting with the clipboard restored comes with Rewrites, where the text is long.
 3. **The desktop host.** Settings file and events, the engine in the webview, Rewrites through the HTTP plugin, ChatGPT sign-in, license, Snippets.
 4. **Tray, settings window, onboarding**, from the shared pages with the desktop's host.
 5. **The must-work apps**, each checked by a script on the Windows VM.

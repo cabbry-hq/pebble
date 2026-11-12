@@ -8,6 +8,8 @@
         font: 16px/1.5 system-ui;
         margin: 40px;
         max-width: 720px;
+        /* Room to scroll the last field clear of the fixed one at the bottom. */
+        padding-bottom: 200px;
         background: #f6f6f4;
       }
       textarea,
@@ -57,6 +59,8 @@
     ></iframe>
     <h3>Editor that re-applies its selection after typing (Medium-style)</h3>
     <div id="reselect" contenteditable="true"></div>
+    <h3>Composer with its own suggestion list (X-style)</h3>
+    <div id="mention" contenteditable="true" role="textbox" aria-autocomplete="list"></div>
     <input id="pw" type="password" placeholder="password" />
     <textarea id="bottom" class="bottom" placeholder="near the bottom edge"></textarea>
     <script>

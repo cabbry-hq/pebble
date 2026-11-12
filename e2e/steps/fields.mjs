@@ -160,6 +160,33 @@ if (want("words")) {
   await wait(300);
   log("ce now:", JSON.stringify(await page.innerText("#ce")));
 
+  log("== a tall box with its own list: at the word, not the box's top");
+  // X's composer lists @mentions itself, so it reads like a search box; five
+  // lines down, the box's top edge is far from the word being typed.
+  await page.evaluate(() => {
+    const el = document.getElementById("mention");
+    el.innerHTML = "<div>One</div><div>Two</div><div>Three</div><div>Four</div><div><br></div>";
+    el.scrollIntoView({ block: "center" }); // clear of the fixed field at the bottom
+    el.focus({ preventScroll: true });
+    const r = document.createRange();
+    r.setStart(el.lastElementChild, 0);
+    getSelection().removeAllRanges();
+    getSelection().addRange(r);
+  });
+  await page.keyboard.type("recieve", { delay: 30 });
+  await wait(600);
+  const tall = await island();
+  const line = await page.evaluate(() => {
+    const r = getSelection().getRangeAt(0).getBoundingClientRect();
+    return { top: Math.round(r.top), bottom: Math.round(r.bottom) };
+  });
+  log("island:", tall, "word line:", line);
+  if (!tall?.text) throw new Error("tall box: expected Candidates");
+  const gap = Math.min(Math.abs(tall.y + tall.h - line.top), Math.abs(tall.y - line.bottom));
+  if (gap > 24) throw new Error(`tall box: the Island should sit at the word's line, ${gap}px away`);
+  await shot("04b-tall-own-list");
+  await page.keyboard.press("Escape");
+
   log("== password ignored");
   await page.click("#pw");
   await page.keyboard.type("becuase", { delay: 30 });

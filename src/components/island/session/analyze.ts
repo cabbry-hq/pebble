@@ -43,8 +43,11 @@ export async function analyze(s: IslandSession): Promise<void> {
     s.anchor = () => {
       const r = f.wordRect(at);
       if (!r || !hasOwnSuggestions(f.el)) return r;
-      // Over a search box, sit just outside the box, not on its text line.
       const box = f.el.getBoundingClientRect();
+      // Below a box's first line (X's composer lists @mentions itself, and grows
+      // with the post), its edge is lines away from the word: stay at the word.
+      if (r.top - box.top > r.height) return r;
+      // On a search box's line, sit just outside the box, not on its text line.
       return { left: r.left, top: box.top, height: box.height };
     };
     if (!sameWord) reanchor(s, f);

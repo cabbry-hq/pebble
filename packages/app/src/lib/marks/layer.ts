@@ -1,6 +1,7 @@
 import type { FieldBox } from "@/lib/field/caret";
 import type { MarkStyle } from "@/lib/storage";
 import { raise } from "@/lib/top-layer";
+import { type Box, clipPath } from "./region";
 import type { Mark } from "./types";
 
 /** A Mark and where it sits, in the Field's own coordinates (border-box corner, unscrolled). */
@@ -153,6 +154,14 @@ export class MarksLayer {
   /** Keep the Marks but hide them, while what they're on moves (on desktop: a scroll or a drag). */
   setHidden(hidden: boolean): void {
     this.root.style.visibility = hidden ? "hidden" : "";
+  }
+
+  /**
+   * Draw only inside `region` (viewport rectangles that don't overlap), or
+   * everywhere (null). On desktop: the part of the box no other window covers.
+   */
+  setRegion(region: Box[] | null): void {
+    this.root.style.clipPath = region ? clipPath(region) : "";
   }
 
   /** Light up one Mark (hovered, or the one the Island is open for). */

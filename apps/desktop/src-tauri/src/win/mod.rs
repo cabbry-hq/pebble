@@ -3,6 +3,7 @@
 
 mod app_name;
 mod clipboard;
+mod covers;
 pub mod focus;
 pub mod hook;
 mod input;
@@ -18,11 +19,12 @@ use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use tauri::{AppHandle, Emitter, WebviewWindow};
+use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowTextW};
 
 use self::marks::PixelRect;
 use crate::keys::{self, Heard};
-use crate::marks::{BoxText, Placed, Span};
+use crate::marks::{BoxText, Placed, Rect, Span};
 use crate::native::{ChargeKey, Field, FieldEvent, TargetInfo};
 
 pub enum Msg {
@@ -47,6 +49,8 @@ pub enum Msg {
     Text { limit: usize, reply: Sender<Option<BoxText>> },
     /// Where Marks' spans sit in the focused box.
     Boxes { spans: Vec<Span>, reply: Sender<Option<Placed>> },
+    /// What covers the box the Marks were last placed in.
+    Covers { reply: Sender<Option<Vec<Rect>>> },
 }
 
 static EVENTS: OnceLock<Sender<Msg>> = OnceLock::new();
@@ -112,6 +116,10 @@ pub fn box_text(limit: usize) -> Result<Option<BoxText>, String> {
 
 pub fn mark_boxes(spans: Vec<Span>) -> Result<Option<Placed>, String> {
     ask(|reply| Msg::Boxes { spans, reply })
+}
+
+pub fn mark_covers() -> Result<Option<Vec<Rect>>, String> {
+    ask(|reply| Msg::Covers { reply })
 }
 
 pub fn capture_target(limit: i32) -> Result<TargetInfo, String> {
@@ -190,6 +198,8 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
     // What the last Charge would rewrite, and its number.
     let mut target: Option<(u64, target::Target)> = None;
     let mut captures = 0;
+    // The window the Marks were last placed in, and where its box is, in physical pixels.
+    let mut boxed: Option<(HWND, PixelRect)> = None;
     loop {
         let wait = due.map_or(IDLE, |(at, _)| at.saturating_duration_since(Instant::now()));
         match rx.recv_timeout(wait) {
@@ -233,10 +243,21 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
                     let PixelRect { left, top, height, .. } = found.frame;
                     overlay.place(uia::ScreenRect { left, top, height })?;
                     let frame = overlay.css(found.frame)?;
-                    let css = |rects: Vec<_>| rects.into_iter().filter_map(|r| overlay.css(r)).collect();
-                    Some(Placed { frame, boxes: found.boxes.into_iter().map(|b| b.map(css)).collect() })
+                    let css = |rects: Vec<_>| rects.into_iter().filter_map(|r| overlay.css(r)).collect::<Vec<_>>();
+                    // The box has focus, so its window is the one in front.
+                    let window = unsafe { GetForegroundWindow() };
+                    boxed = Some((window, found.frame));
+                    let covers = covers::covers(window, &found.frame).map(css).unwrap_or_default();
+                    Some(Placed { frame, boxes: found.boxes.into_iter().map(|b| b.map(css)).collect(), covers })
                 });
                 let _ = reply.send(placed);
+            }
+            Ok(Msg::Covers { reply }) => {
+                let found = match boxed {
+                    Some((window, frame)) => covers::covers(window, &frame),
+                    None => Some(Vec::new()),
+                };
+                let _ = reply.send(found.map(|rects| rects.into_iter().filter_map(|r| overlay.css(r)).collect()));
             }
             Err(RecvTimeoutError::Timeout) => match due.take() {
                 Some((_, again)) => {

@@ -58,6 +58,7 @@ pub fn run() {
             native::replace_before_caret,
             marks::box_text,
             marks::mark_boxes,
+            marks::mark_covers,
             native::set_charge_key,
             native::capture_target,
             native::apply_rewrite,

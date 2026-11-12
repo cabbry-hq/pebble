@@ -41,6 +41,9 @@ pub struct Placed {
     /// For each span, one box per line it covers; none when it's scrolled
     /// away or no longer holds its text.
     pub boxes: Vec<Option<Vec<Rect>>>,
+    /// The parts of `frame` other windows cover, in front of the box's own:
+    /// nothing is drawn there either.
+    pub covers: Vec<Rect>,
 }
 
 #[cfg(windows)]
@@ -74,6 +77,20 @@ pub async fn mark_boxes(spans: Vec<Span>) -> Result<Option<Placed>, String> {
     #[cfg(not(any(windows, target_os = "macos")))]
     {
         let _ = spans;
+        Ok(None)
+    }
+}
+
+/// What covers the box the Marks were last placed in, as `Placed.covers`;
+/// none when its window is no longer on screen, so no Mark should show.
+#[tauri::command]
+pub async fn mark_covers() -> Result<Option<Vec<Rect>>, String> {
+    #[cfg(any(windows, target_os = "macos"))]
+    {
+        crate::native::blocking(os::mark_covers).await
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
         Ok(None)
     }
 }

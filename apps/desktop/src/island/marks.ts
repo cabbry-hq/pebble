@@ -1,9 +1,10 @@
 import type { CaretRect } from "@/lib/field/caret";
 import { MarksLayer, type PlacedMark } from "@/lib/marks/layer";
+import { subtract } from "@/lib/marks/region";
 import type { Mark } from "@/lib/marks/types";
 import { request } from "@/lib/messages";
 import * as settings from "@/lib/storage";
-import { boxText, markBoxes, type FieldEvent, type NativeField, type NativeRect } from "~/native";
+import { boxText, markBoxes, markCovers, type FieldEvent, type NativeField, type NativeRect } from "~/native";
 import type { IslandStore } from "./store";
 
 /** Typing pauses this long before the box is checked. */
@@ -16,6 +17,10 @@ const SETTLE_MS = 250;
 const HOLD_MS = 2000;
 /** Text past this is checked only around the caret. */
 const MAX_CHECK = 20_000;
+/** While Marks show, how often to ask which windows are in front of the box. */
+const COVERS_EVERY_MS = 250;
+/** How far past the box a Mark may draw (an underline below the last line). */
+const SPILL = 8;
 
 /** The Mark the caret is in, its text either side of the caret, and where its first line is. */
 export interface MarkAtCaret {
@@ -58,6 +63,10 @@ export function createMarks(store: IslandStore, changed: () => void) {
   let marks: Mark[] = [];
   let placed: PlacedMark[] = [];
   let frame: NativeRect | null = null;
+  /** The parts of the box other windows cover, or null when its window left the screen. */
+  let covers: NativeRect[] | null = [];
+  let coversTimer: ReturnType<typeof setInterval> | undefined;
+  let asking = false;
   let visible = false;
   let active: Mark | null = null;
   let typedAt = 0;
@@ -88,11 +97,45 @@ export function createMarks(store: IslandStore, changed: () => void) {
     layer.show(stand, placed);
     layer.setActive(active);
     layer.setHidden(false);
+    cut();
     const now = placed.length > 0;
+    if (now) watchCovers();
+    else stopCovers();
     if (now !== visible) {
       visible = now;
       changed();
     }
+  }
+
+  /** Draw only where no other window is in front of the box. */
+  function cut() {
+    if (!frame || !covers) return layer.setRegion(covers ? null : []);
+    const { left, top, width, height } = frame;
+    const room = { left: left - SPILL, top: top - SPILL, width: width + 2 * SPILL, height: height + 2 * SPILL };
+    layer.setRegion(covers.length ? subtract(room, covers) : null);
+  }
+
+  // Windows move, open and come forward without a key or a click in the box: ask now and then.
+  function watchCovers() {
+    coversTimer ??= setInterval(() => void askCovers(), COVERS_EVERY_MS);
+  }
+
+  function stopCovers() {
+    clearInterval(coversTimer);
+    coversTimer = undefined;
+  }
+
+  async function askCovers() {
+    if (asking) return;
+    asking = true;
+    const mine = placings;
+    const got = await markCovers().catch(() => covers);
+    asking = false;
+    // A placing since brought its own.
+    if (mine !== placings || !placed.length) return;
+    if (JSON.stringify(got) === JSON.stringify(covers)) return;
+    covers = got;
+    cut();
   }
 
   function clear() {
@@ -103,6 +146,7 @@ export function createMarks(store: IslandStore, changed: () => void) {
     marks = [];
     placed = [];
     active = null;
+    stopCovers();
     layer.clear();
     if (visible) {
       visible = false;
@@ -161,6 +205,7 @@ export function createMarks(store: IslandStore, changed: () => void) {
     if (mine !== placings || list !== marks) return;
     if (!got) return clear();
     frame = got.frame;
+    covers = got.covers;
     const { left, top } = got.frame;
     placed = list.flatMap((mark, i) => {
       const rects = got.boxes[i];

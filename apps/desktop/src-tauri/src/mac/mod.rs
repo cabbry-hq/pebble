@@ -6,6 +6,7 @@
 mod app;
 mod ax;
 mod clipboard;
+mod covers;
 mod field;
 pub mod focus;
 mod input;
@@ -19,10 +20,11 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
+use core_graphics::geometry::CGRect;
 use tauri::{AppHandle, Emitter, WebviewWindow};
 
 use crate::keys::{self, Heard};
-use crate::marks::{BoxText, Placed, Span};
+use crate::marks::{BoxText, Placed, Rect, Span};
 use crate::native::{ChargeKey, Field, FieldEvent, TargetInfo};
 use field::Reader;
 
@@ -48,6 +50,8 @@ pub enum Msg {
     Text { limit: usize, reply: Sender<Option<BoxText>> },
     /// Where Marks sit.
     Boxes { spans: Vec<Span>, reply: Sender<Option<Placed>> },
+    /// What covers the box the Marks were last placed in.
+    Covers { reply: Sender<Option<Vec<Rect>>> },
 }
 
 static EVENTS: OnceLock<Sender<Msg>> = OnceLock::new();
@@ -116,6 +120,10 @@ pub fn mark_boxes(spans: Vec<Span>) -> Result<Option<Placed>, String> {
     ask(|reply| Msg::Boxes { spans, reply })
 }
 
+pub fn mark_covers() -> Result<Option<Vec<Rect>>, String> {
+    ask(|reply| Msg::Covers { reply })
+}
+
 pub fn capture_target(limit: i32) -> Result<TargetInfo, String> {
     ask(|reply| Msg::Capture { limit, reply })?
 }
@@ -178,6 +186,8 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
     // What the last Charge would rewrite, and its number.
     let mut target: Option<(u64, target::Target)> = None;
     let mut captures = 0;
+    // The window the Marks were last placed in, and where its box is, in screen points.
+    let mut boxed: Option<(i64, CGRect)> = None;
     loop {
         let wait = due.map_or(IDLE, |(at, _)| at.saturating_duration_since(Instant::now()));
         match rx.recv_timeout(wait) {
@@ -225,10 +235,21 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
                         height: found.frame.size.height,
                     })?;
                     let frame = overlay.css(found.frame)?;
-                    let css = |rects: Vec<_>| rects.into_iter().filter_map(|r| overlay.css(r)).collect();
-                    Some(Placed { frame, boxes: found.boxes.into_iter().map(|b| b.map(css)).collect() })
+                    let css = |rects: Vec<_>| rects.into_iter().filter_map(|r| overlay.css(r)).collect::<Vec<_>>();
+                    let window = reader.focused_pid().and_then(|pid| covers::window_of(pid, &found.frame));
+                    boxed = window.map(|id| (id, found.frame));
+                    let covers = window.and_then(|id| covers::covers(id, &found.frame)).map(css).unwrap_or_default();
+                    Some(Placed { frame, boxes: found.boxes.into_iter().map(|b| b.map(css)).collect(), covers })
                 });
                 let _ = reply.send(placed);
+            }
+            Ok(Msg::Covers { reply }) => {
+                // A window that couldn't be found among those on screen hides nothing.
+                let found = match boxed {
+                    Some((id, frame)) => covers::covers(id, &frame),
+                    None => Some(Vec::new()),
+                };
+                let _ = reply.send(found.map(|rects| rects.into_iter().filter_map(|r| overlay.css(r)).collect()));
             }
             Err(RecvTimeoutError::Timeout) => match due.take() {
                 Some((_, again)) => {

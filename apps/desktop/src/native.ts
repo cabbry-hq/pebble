@@ -51,10 +51,14 @@ export interface MarkSpan {
   text: string;
 }
 
-/** Where Marks sit: the part of the box on screen, and per span a box per line (null: not to draw). */
+/**
+ * Where Marks sit: the part of the box on screen, per span a box per line
+ * (null: not to draw), and the parts of the box other windows cover.
+ */
 export interface MarkBoxes {
   frame: NativeRect;
   boxes: (NativeRect[] | null)[];
+  covers: NativeRect[];
 }
 
 /** What a Rewrite would replace: the selection, or else the whole box. */
@@ -145,6 +149,9 @@ export const boxText = (limit: number): Promise<BoxText | null> => invoke("box_t
 
 /** Where `spans` sit in the focused box; null when there's no box. */
 export const markBoxes = (spans: MarkSpan[]): Promise<MarkBoxes | null> => invoke("mark_boxes", { spans });
+
+/** What covers the box the Marks were last placed in; null when its window left the screen. */
+export const markCovers = (): Promise<NativeRect[] | null> => invoke("mark_covers");
 
 /** Which key Charges, except in the `off` apps; null turns Charging off. */
 export const setChargeKey = (key: ChargeKey | null, off: string[]): Promise<void> =>

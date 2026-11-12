@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { setHost, type PebbleHost } from "@/lib/host";
+import { isMac } from "@/lib/keys";
 import type { Handlers } from "@/lib/messages";
 import { startLicense } from "@/lib/pro/license";
 import { createServices, runRewrite } from "@/lib/services";
@@ -52,7 +53,7 @@ export const desktopHost: PebbleHost = {
     get: () => invoke<boolean>("start_at_login"),
     set: (on) => invoke<void>("set_start_at_login", { on }),
   },
-  deviceLabel: () => Promise.resolve("Pebble for Windows"),
+  deviceLabel: () => Promise.resolve(isMac ? "Pebble for Mac" : "Pebble for Windows"),
 };
 
 routeFetchThroughRust();

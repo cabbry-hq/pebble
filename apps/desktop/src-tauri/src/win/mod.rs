@@ -19,8 +19,8 @@ use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, WebviewWindow};
 use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowTextW};
 
+use crate::keys::{self, Heard};
 use crate::native::{ChargeKey, Field, FieldEvent, TargetInfo};
-use hook::Heard;
 
 pub enum Msg {
     /// A key or click went to the app: the text or the caret may have changed.
@@ -107,7 +107,7 @@ pub fn apply_rewrite(id: u64, text: String, insert: bool) -> Result<(), String> 
 
 /// The Charge key, and the apps it doesn't Charge in. Takes effect from the next read of the box.
 pub fn set_charge_key(key: Option<ChargeKey>, off: Vec<String>) {
-    hook::set_charge_key(key);
+    keys::set_charge_key(key);
     if let Ok(mut apps) = OFF.lock() {
         *apps = off;
     }
@@ -141,11 +141,11 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
     // A new field drops the key level until the webview answers for it.
     let emit = |field: Option<Field>, last: &mut Option<Field>| {
         let off = |app: &String| OFF.lock().map(|apps| apps.contains(app)).unwrap_or(false);
-        hook::set_chargeable(field.as_ref().is_some_and(|f| !off(&f.app)));
+        keys::set_chargeable(field.as_ref().is_some_and(|f| !off(&f.app)));
         if field == *last {
-            hook::same_field();
+            keys::same_field();
         } else {
-            let seq = hook::new_field();
+            let seq = keys::new_field();
             let _ = app.emit_to("island", "field", FieldEvent { seq, field: field.clone() });
             *last = field;
         }
@@ -235,7 +235,7 @@ fn replace(
     deadline: Instant,
 ) -> Result<(), String> {
     let moved_on = || Err("The text changed. Try again.".to_string());
-    if hook::current_field() != seq {
+    if keys::current_field() != seq {
         return moved_on();
     }
     let window = unsafe { GetForegroundWindow() };
@@ -243,7 +243,7 @@ fn replace(
     std::thread::sleep(Duration::from_millis(10));
     // Checked again right before typing (and before Ctrl+V, after getting the
     // clipboard): focus may have moved while the app selected.
-    let still = || hook::current_field() == seq && unsafe { GetForegroundWindow() } == window;
+    let still = || keys::current_field() == seq && unsafe { GetForegroundWindow() } == window;
     if !still() {
         return moved_on();
     }

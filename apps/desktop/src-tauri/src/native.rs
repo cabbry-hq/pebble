@@ -1,5 +1,5 @@
-//! What the Island asks of the platform, the same on every OS. Windows is
-//! the only implementation so far; elsewhere the app starts and does nothing.
+//! What the Island asks of the platform, the same on every OS: Windows (`win`)
+//! and macOS (`mac`) each answer it; elsewhere the app starts and does nothing.
 
 use serde::{Deserialize, Serialize};
 
@@ -101,9 +101,15 @@ pub enum IslandKey {
 }
 
 #[cfg(windows)]
-pub use crate::win::start;
+use crate::win as os;
 
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
+use crate::mac as os;
+
+#[cfg(any(windows, target_os = "macos"))]
+pub use os::start;
+
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn start(_app: tauri::AppHandle, _island: tauri::WebviewWindow) -> tauri::Result<()> {
     Ok(())
 }
@@ -112,19 +118,19 @@ pub fn start(_app: tauri::AppHandle, _island: tauri::WebviewWindow) -> tauri::Re
 /// Candidates the digits pick from, and whether the overlay is needed at all.
 #[tauri::command]
 pub fn set_island(window: tauri::WebviewWindow, level: KeyLevel, count: u8, seq: u64, visible: bool) {
-    #[cfg(windows)]
-    crate::win::hook::raise(level, count, seq);
-    #[cfg(not(windows))]
-    let _ = (level, count, seq);
+    crate::keys::raise(level, count, seq);
+    #[cfg(target_os = "macos")]
+    os::overlay::show(&window, visible);
+    #[cfg(not(target_os = "macos"))]
     let _ = if visible { window.show() } else { window.hide() };
 }
 
 /// Give the app a key the hook kept but the Island had no use for after all.
 #[tauri::command]
 pub fn pass_key(key: IslandKey) {
-    #[cfg(windows)]
-    crate::win::pass_key(&key);
-    #[cfg(not(windows))]
+    #[cfg(any(windows, target_os = "macos"))]
+    os::pass_key(&key);
+    #[cfg(not(any(windows, target_os = "macos")))]
     let _ = key;
 }
 
@@ -139,11 +145,11 @@ pub async fn replace_before_caret(
     text: String,
     paste: bool,
 ) -> Result<(), String> {
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     {
-        blocking(move || crate::win::replace_before_caret(seq, delete_before, expect, text, paste)).await
+        blocking(move || os::replace_before_caret(seq, delete_before, expect, text, paste)).await
     }
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         let _ = (seq, delete_before, expect, text, paste);
         Err(ELSEWHERE.into())
@@ -153,9 +159,9 @@ pub async fn replace_before_caret(
 /// Which key Charges; none turns Charging off (Rewrites off, or Pebble paused). Not in the `off` apps.
 #[tauri::command]
 pub fn set_charge_key(key: Option<ChargeKey>, off: Vec<String>) {
-    #[cfg(windows)]
-    crate::win::set_charge_key(key, off);
-    #[cfg(not(windows))]
+    #[cfg(any(windows, target_os = "macos"))]
+    os::set_charge_key(key, off);
+    #[cfg(not(any(windows, target_os = "macos")))]
     let _ = (key, off);
 }
 
@@ -163,11 +169,11 @@ pub fn set_charge_key(key: Option<ChargeKey>, off: Vec<String>) {
 /// Fails, saying which step did, when there's no text box or the app won't say what's in it.
 #[tauri::command]
 pub async fn capture_target(limit: i32) -> Result<TargetInfo, String> {
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     {
-        blocking(move || crate::win::capture_target(limit)).await
+        blocking(move || os::capture_target(limit)).await
     }
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         let _ = limit;
         Err(ELSEWHERE.into())
@@ -178,11 +184,11 @@ pub async fn capture_target(limit: i32) -> Result<TargetInfo, String> {
 /// Fails with "changed" when replacing and the text is no longer what was captured.
 #[tauri::command]
 pub async fn apply_rewrite(id: u64, text: String, insert: bool) -> Result<(), String> {
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     {
-        blocking(move || crate::win::apply_rewrite(id, text, insert)).await
+        blocking(move || os::apply_rewrite(id, text, insert)).await
     }
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         let _ = (id, text, insert);
         Err(ELSEWHERE.into())
@@ -192,11 +198,11 @@ pub async fn apply_rewrite(id: u64, text: String, insert: bool) -> Result<(), St
 /// Put `text` on the clipboard, kept out of the clipboard's history.
 #[tauri::command]
 pub async fn copy_text(text: String) -> Result<(), String> {
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     {
-        blocking(move || crate::win::copy_text(&text)).await
+        blocking(move || os::copy_text(&text)).await
     }
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         let _ = text;
         Err(ELSEWHERE.into())
@@ -206,11 +212,11 @@ pub async fn copy_text(text: String) -> Result<(), String> {
 /// Bring the Island forward to take typing (the Composer), remembering the window it came from.
 #[tauri::command]
 pub fn focus_island(window: tauri::WebviewWindow) -> Result<(), String> {
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     {
-        crate::win::focus::take(&window)
+        os::focus::take(&window)
     }
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         let _ = window;
         Err(ELSEWHERE.into())
@@ -220,40 +226,40 @@ pub fn focus_island(window: tauri::WebviewWindow) -> Result<(), String> {
 /// Give the keyboard back: to the window the Composer came from (`back`), or to whatever has it now.
 #[tauri::command]
 pub fn release_island(window: tauri::WebviewWindow, back: bool) {
-    #[cfg(windows)]
-    crate::win::focus::give_back(&window, back);
-    #[cfg(not(windows))]
+    #[cfg(any(windows, target_os = "macos"))]
+    os::focus::give_back(&window, back);
+    #[cfg(not(any(windows, target_os = "macos")))]
     let _ = (window, back);
 }
 
 /// Whether Pebble starts when the writer signs in.
 #[tauri::command]
 pub fn start_at_login() -> bool {
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     {
-        crate::win::startup::enabled()
+        os::startup::enabled()
     }
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "macos")))]
     false
 }
 
 #[tauri::command]
 pub fn set_start_at_login(on: bool) -> Result<(), String> {
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     {
-        crate::win::startup::set(on)
+        os::startup::set(on)
     }
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         let _ = on;
         Err(ELSEWHERE.into())
     }
 }
 
-#[cfg(not(windows))]
-const ELSEWHERE: &str = "Writing back works on Windows only, so far.";
+#[cfg(not(any(windows, target_os = "macos")))]
+const ELSEWHERE: &str = "Writing back works on Windows and macOS only, so far.";
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 async fn blocking<T: Send + 'static>(work: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, String> {
     tauri::async_runtime::spawn_blocking(work).await.map_err(|e| e.to_string())?
 }

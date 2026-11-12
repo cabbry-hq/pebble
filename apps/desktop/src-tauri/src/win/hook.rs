@@ -1,17 +1,9 @@
 //! The low-level keyboard and mouse hooks. They run on their own thread with
 //! a message loop and must answer within the system's timeout, so they only
-//! decide whether to keep a key and hand everything else to other threads.
-//!
-//! The hook owns the key level. The webview raises it for the field it was
-//! shown (`raise`, checked against `FIELD`); anything that may have moved on
-//! from there (a new field, a key or click that reached the app) drops it.
-//!
-//! It also watches the Charge key: held alone it starts a Charge, released
-//! alone it ends one, and anything else meanwhile calls it off.
+//! read the key and leave the rules to `keys`, and everything else to other threads.
 
 use std::cell::Cell;
 use std::sync::OnceLock;
-use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
 use std::sync::mpsc::Sender;
 
 use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
@@ -29,112 +21,23 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 
 use super::{Msg, input};
-use crate::native::{ChargeEvent, ChargeKey, IslandKey, KeyLevel};
+use crate::keys::{self, Heard, Pressed};
+use crate::native::ChargeKey;
 
 /// Marks the input Pebble sends itself (`SendInput`'s extra info), so the hook lets it through unseen.
 pub const PEBBLE_INPUT: usize = 0x5042_4C45;
 
-const NONE: u8 = 0;
-const OFFERING: u8 = 1;
-const PICKING: u8 = 2;
-const REWRITES: u8 = 3;
-/// Only Esc, to stop a Charge or the Rewrites being written.
-const ESCAPE: u8 = 4;
-
-static LEVEL: AtomicU8 = AtomicU8::new(NONE);
-/// The level the webview last set for the current field, for `same_field` to restore.
-static RAISED: AtomicU8 = AtomicU8::new(NONE);
-/// How many Candidates the digits can pick from.
-static COUNT: AtomicU8 = AtomicU8::new(0);
-/// The field the webview last heard about; it may raise the level only for that one.
-static FIELD: AtomicU64 = AtomicU64::new(0);
-
-/// What the hook heard for the Island: a key it kept, or the Charge key.
-pub enum Heard {
-    Key(IslandKey),
-    Charge(ChargeEvent),
-}
-
-struct Channels {
-    typed: Sender<Msg>,
-    heard: Sender<Heard>,
-}
-static CHANNELS: OnceLock<Channels> = OnceLock::new();
-
-/// The Charge key the webview set: none, either Alt, the right Alt, or either Control.
-static CHARGE: AtomicU8 = AtomicU8::new(CHARGE_OFF);
-const CHARGE_OFF: u8 = 0;
-const CHARGE_ALT: u8 = 1;
-const CHARGE_ALT_RIGHT: u8 = 2;
-const CHARGE_CONTROL: u8 = 3;
-/// The box read last is one a Charge works in (a text box, not in an app the writer turned Pebble off for).
-/// Elsewhere the Charge key is left alone: no Charge, and Alt opens the menu bar as usual.
-static CHARGEABLE: AtomicBool = AtomicBool::new(false);
-
-/// Where the Charge key is: up, down alone, or down but called off by another key or a click.
-const IDLE: u8 = 0;
-const ALONE: u8 = 1;
-const SPOILED: u8 = 2;
-static HOLD: AtomicU8 = AtomicU8::new(IDLE);
+static TYPED: OnceLock<Sender<Msg>> = OnceLock::new();
 
 thread_local! {
     /// Keys whose key-down was kept: their key-up is kept too.
     static KEPT: Cell<[bool; 256]> = const { Cell::new([false; 256]) };
 }
 
-/// Which key Charges, from the setting (`ChargeKey` in the shared settings); `None` turns Charging off.
-pub fn set_charge_key(key: Option<ChargeKey>) {
-    let n = match key {
-        None => CHARGE_OFF,
-        Some(ChargeKey::Alt) => CHARGE_ALT,
-        Some(ChargeKey::AltRight) => CHARGE_ALT_RIGHT,
-        Some(ChargeKey::Control) => CHARGE_CONTROL,
-    };
-    CHARGE.store(n, Ordering::SeqCst);
-}
-
-/// Whether the box read last is one a Charge works in.
-pub fn set_chargeable(yes: bool) {
-    CHARGEABLE.store(yes, Ordering::SeqCst);
-}
-
-/// A new field is going to the webview: keys go to the app until it answers for this one.
-pub fn new_field() -> u64 {
-    LEVEL.store(NONE, Ordering::SeqCst);
-    RAISED.store(NONE, Ordering::SeqCst);
-    FIELD.fetch_add(1, Ordering::SeqCst) + 1
-}
-
-/// The field the webview last heard about.
-pub fn current_field() -> u64 {
-    FIELD.load(Ordering::SeqCst)
-}
-
-/// A read found the field as it was (the key that reached the app changed
-/// nothing): what the Island shows still holds, and so do its keys.
-pub fn same_field() {
-    LEVEL.store(RAISED.load(Ordering::SeqCst), Ordering::SeqCst);
-}
-
-/// The webview's level for field `seq`. Lowering always holds; raising only for the current field.
-pub fn raise(level: KeyLevel, count: u8, seq: u64) {
-    let n = match level {
-        KeyLevel::None => NONE,
-        KeyLevel::Offering => OFFERING,
-        KeyLevel::Picking => PICKING,
-        KeyLevel::Rewrites => REWRITES,
-        KeyLevel::Escape => ESCAPE,
-    };
-    if n == NONE || seq == FIELD.load(Ordering::SeqCst) {
-        COUNT.store(count, Ordering::SeqCst);
-        RAISED.store(n, Ordering::SeqCst);
-        LEVEL.store(n, Ordering::SeqCst);
-    }
-}
-
 /// Install both hooks on a thread of their own, which then pumps its messages forever.
 pub fn start(typed: Sender<Msg>, heard: Sender<Heard>) {
-    let _ = CHANNELS.set(Channels { typed, heard });
+    let _ = TYPED.set(typed);
+    keys::start(heard);
     std::thread::Builder::new()
         .name("pebble-hooks".into())
         .spawn(|| unsafe {
@@ -207,80 +110,36 @@ fn typed_char(vk: VIRTUAL_KEY, scan: u32) -> Option<String> {
     (!text.is_empty() && !text.chars().any(char::is_control)).then_some(text)
 }
 
-/// The Island key `vk` is at this level, if the Island wants it. As in the
-/// extension: Tab and Esc while Candidates show; in Pick Mode also the digits
-/// up to the number of Candidates, Enter, Space and the arrows. Over Rewrites:
-/// Tab, the up and down arrows, Enter, Esc and the digits, and any other key
-/// that types a character, which starts an Instruction. While a Rewrite is on
-/// its way, Esc alone. Never with Control, Alt or Windows held, nor Enter with
-/// Shift (a new line).
-fn island_key(vk: VIRTUAL_KEY, scan: u32, level: u8) -> Option<IslandKey> {
-    if level == NONE || held(VK_CONTROL) || held(VK_MENU) || held(VK_LWIN) || held(VK_RWIN) {
-        return None;
-    }
-    if level == ESCAPE {
-        return (vk == VK_ESCAPE).then_some(IslandKey::Esc);
-    }
-    let shift = held(VK_SHIFT);
-    if level == REWRITES {
-        match vk {
-            VK_UP => return Some(IslandKey::Up),
-            VK_DOWN => return Some(IslandKey::Down),
-            VK_LEFT | VK_RIGHT => return None,
-            _ => {}
-        }
-    }
-    let picking = level == PICKING || level == REWRITES;
-    let digit = match vk {
-        _ if !picking || shift => None,
-        VIRTUAL_KEY(0x31..=0x39) => layout_digit(vk),
-        v if (VK_NUMPAD1.0..=VK_NUMPAD9.0).contains(&v.0) => Some((v.0 - VK_NUMPAD1.0 + 1) as u8),
-        _ => None,
-    };
-    if let Some(digit) = digit {
-        return (digit <= COUNT.load(Ordering::SeqCst)).then_some(IslandKey::Digit { digit });
-    }
+/// The key `vk` as the Island reads it.
+fn pressed(vk: VIRTUAL_KEY) -> Pressed {
     match vk {
-        VK_TAB => Some(IslandKey::Tab { shift }),
-        VK_ESCAPE => Some(IslandKey::Esc),
-        VK_RETURN if picking && !shift => Some(IslandKey::Enter),
-        VK_SPACE if level == PICKING && !shift => Some(IslandKey::Space),
-        VK_LEFT if picking => Some(IslandKey::Left),
-        VK_RIGHT if picking => Some(IslandKey::Right),
-        _ if level == REWRITES => typed_char(vk, scan).map(|text| IslandKey::Text { text }),
-        _ => None,
-    }
-}
-
-/// The level right after `key`, before the webview answers: the next key may come first.
-fn level_after(key: &IslandKey, level: u8) -> u8 {
-    match key {
-        IslandKey::Tab { .. } | IslandKey::Up | IslandKey::Down if level == REWRITES => REWRITES,
-        IslandKey::Tab { .. } | IslandKey::Left | IslandKey::Right => PICKING,
-        IslandKey::Esc if level == PICKING => OFFERING,
-        _ => NONE,
+        VK_TAB => Pressed::Tab,
+        VK_ESCAPE => Pressed::Esc,
+        VK_RETURN => Pressed::Enter,
+        VK_SPACE => Pressed::Space,
+        VK_LEFT => Pressed::Left,
+        VK_RIGHT => Pressed::Right,
+        VK_UP => Pressed::Up,
+        VK_DOWN => Pressed::Down,
+        VIRTUAL_KEY(0x31..=0x39) => layout_digit(vk).map_or(Pressed::Other, Pressed::Digit),
+        v if (VK_NUMPAD1.0..=VK_NUMPAD9.0).contains(&v.0) => Pressed::Digit((v.0 - VK_NUMPAD1.0 + 1) as u8),
+        _ => Pressed::Other,
     }
 }
 
 fn typed() {
-    if let Some(c) = CHANNELS.get() {
-        let _ = c.typed.send(Msg::Typed);
-    }
-}
-
-fn heard(event: Heard) {
-    if let Some(c) = CHANNELS.get() {
-        let _ = c.heard.send(event);
+    if let Some(typed) = TYPED.get() {
+        let _ = typed.send(Msg::Typed);
     }
 }
 
 /// Whether `vk` is the Charge key the setting names.
 fn is_charge_key(vk: VIRTUAL_KEY) -> bool {
-    match CHARGE.load(Ordering::SeqCst) {
-        CHARGE_ALT => vk == VK_LMENU || vk == VK_RMENU,
-        CHARGE_ALT_RIGHT => vk == VK_RMENU,
-        CHARGE_CONTROL => vk == VK_LCONTROL || vk == VK_RCONTROL,
-        _ => false,
+    match keys::charge_key() {
+        Some(ChargeKey::Alt) => vk == VK_LMENU || vk == VK_RMENU,
+        Some(ChargeKey::AltRight) => vk == VK_RMENU,
+        Some(ChargeKey::Control) => vk == VK_LCONTROL || vk == VK_RCONTROL,
+        None => false,
     }
 }
 
@@ -293,49 +152,21 @@ fn others_held(vk: VIRTUAL_KEY) -> bool {
 
 /// The Charge key is down now, by the keyboard's own account.
 fn charge_key_held() -> bool {
-    match CHARGE.load(Ordering::SeqCst) {
-        CHARGE_ALT => held(VK_LMENU) || held(VK_RMENU),
-        CHARGE_ALT_RIGHT => held(VK_RMENU),
-        CHARGE_CONTROL => held(VK_LCONTROL) || held(VK_RCONTROL),
-        _ => false,
-    }
-}
-
-/// A release the hook never heard (Windows hands focus over while the key is
-/// down, as when the Composer opens over Rewrites) would leave the key down
-/// here for good, and the next Charge spoiled. Before each key the hook takes
-/// the keyboard's word for it: if the key is up, so is the hold.
-fn forget_lost_release() {
-    if HOLD.load(Ordering::SeqCst) != IDLE && !charge_key_held() {
-        HOLD.store(IDLE, Ordering::SeqCst);
-    }
-}
-
-/// Something other than the Charge key happened while it was down: no Charge.
-fn spoil_charge() {
-    if HOLD.swap(SPOILED, Ordering::SeqCst) == ALONE {
-        heard(Heard::Charge(ChargeEvent::Cancel));
+    match keys::charge_key() {
+        Some(ChargeKey::Alt) => held(VK_LMENU) || held(VK_RMENU),
+        Some(ChargeKey::AltRight) => held(VK_RMENU),
+        Some(ChargeKey::Control) => held(VK_LCONTROL) || held(VK_RCONTROL),
+        None => false,
     }
 }
 
 /// The Charge key, down or up. True when the hook keeps this event from the app.
 fn charge_key(vk: VIRTUAL_KEY, down: bool) -> bool {
     if down {
-        // Held, the key repeats: the Charge started with the first press.
-        if HOLD.load(Ordering::SeqCst) == IDLE {
-            let alone = CHARGEABLE.load(Ordering::SeqCst) && !others_held(vk);
-            HOLD.store(if alone { ALONE } else { SPOILED }, Ordering::SeqCst);
-            if alone {
-                heard(Heard::Charge(ChargeEvent::Down));
-            }
-        }
+        keys::charge_down(!others_held(vk));
         return false;
     }
-    if HOLD.swap(IDLE, Ordering::SeqCst) != ALONE {
-        return false;
-    }
-    heard(Heard::Charge(ChargeEvent::Up));
-    if vk != VK_LMENU && vk != VK_RMENU {
+    if !keys::charge_up() || (vk != VK_LMENU && vk != VK_RMENU) {
         return false;
     }
     // Alt pressed and released alone opens the app's menu bar. A key Windows
@@ -355,14 +186,14 @@ unsafe extern "system" fn keyboard(code: i32, wparam: WPARAM, lparam: LPARAM) ->
             let down = matches!(wparam.0 as u32, WM_KEYDOWN | WM_SYSKEYDOWN);
             // The keyboard's state is from before this key, so a release is still "held" here.
             if down {
-                forget_lost_release();
+                keys::forget_lost_release(charge_key_held);
             }
             if is_charge_key(vk) {
                 if charge_key(vk, down) {
                     return LRESULT(1);
                 }
-            } else if down && HOLD.load(Ordering::SeqCst) == ALONE {
-                spoil_charge();
+            } else if down && keys::charging() {
+                keys::spoil_charge();
             }
             let mut kept = KEPT.get();
             if down && kept[slot] {
@@ -370,19 +201,18 @@ unsafe extern "system" fn keyboard(code: i32, wparam: WPARAM, lparam: LPARAM) ->
                 return LRESULT(1);
             }
             if down {
-                let level = LEVEL.load(Ordering::SeqCst);
-                if let Some(key) = island_key(vk, info.scanCode, level) {
-                    let next = level_after(&key, level);
-                    LEVEL.store(next, Ordering::SeqCst);
-                    RAISED.store(next, Ordering::SeqCst);
+                let level = keys::level();
+                let chord = held(VK_CONTROL) || held(VK_MENU) || held(VK_LWIN) || held(VK_RWIN);
+                let typing = || typed_char(vk, info.scanCode);
+                if let Some(key) = keys::island_key(pressed(vk), held(VK_SHIFT), chord, level, typing) {
                     kept[slot] = true;
                     KEPT.set(kept);
-                    heard(Heard::Key(key));
+                    keys::keep(key, level);
                     return LRESULT(1);
                 }
                 if !is_modifier(vk) {
                     // The app has the key: what the Island shows may be out of date.
-                    LEVEL.store(NONE, Ordering::SeqCst);
+                    keys::drop_level();
                     typed();
                 }
             } else if kept[slot] {
@@ -400,9 +230,9 @@ unsafe extern "system" fn mouse(code: i32, wparam: WPARAM, lparam: LPARAM) -> LR
     if code == HC_ACTION as i32
         && matches!(wparam.0 as u32, WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN | WM_XBUTTONDOWN)
     {
-        LEVEL.store(NONE, Ordering::SeqCst);
-        if HOLD.load(Ordering::SeqCst) == ALONE {
-            spoil_charge();
+        keys::drop_level();
+        if keys::charging() {
+            keys::spoil_charge();
         }
         typed();
     }

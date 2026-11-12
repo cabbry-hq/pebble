@@ -1,7 +1,7 @@
 [package]
 name = "pebble-desktop"
 version = "0.1.0"
-description = "Pebble for Windows: the Island at the caret in any app."
+description = "Pebble for Windows and macOS: the Island at the caret in any app."
 edition = "2024"
 publish = false
 
@@ -13,7 +13,7 @@ crate-type = ["rlib"]
 tauri-build = { version = "2.7.4", features = [] }
 
 [dependencies]
-tauri = { version = "2.12.5", features = ["tray-icon"] }
+tauri = { version = "2.12.5", features = ["image-png", "tray-icon"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # Windows' own TLS (schannel), which needs no C compiler to build and follows the system's certificates.
@@ -39,6 +39,25 @@ windows = { version = "0.62.2", features = [
   "Win32_UI_Input_KeyboardAndMouse",
   "Win32_UI_WindowsAndMessaging",
 ] }
+
+# The versions Tauri already brings in: Core Graphics for the event tap and typing,
+# AppKit for the pasteboard and the apps, the Accessibility API declared by hand in `mac/ax.rs`.
+[target.'cfg(target_os = "macos")'.dependencies]
+core-foundation = "0.10.1"
+core-graphics = "0.25.0"
+foreign-types = "0.5.0"
+objc2 = "0.6.5"
+objc2-app-kit = { version = "0.3.2", default-features = false, features = [
+  "std",
+  "libc",
+  "NSPasteboard",
+  "NSPasteboardItem",
+  "NSResponder",
+  "NSRunningApplication",
+  "NSWindow",
+  "NSWorkspace",
+] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSArray", "NSData", "NSString"] }
 
 [profile.release]
 strip = "symbols"

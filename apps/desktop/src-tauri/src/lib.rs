@@ -1,12 +1,17 @@
 //! Pebble's desktop shell. The React Island runs in one overlay window; this
 //! side watches the keyboard and the focused text box (UI Automation on
-//! Windows), tells the Island what's there, and writes picks back.
+//! Windows, the Accessibility API on macOS), tells the Island what's there,
+//! and writes picks back.
 
 mod auth;
+mod keys;
+#[cfg(target_os = "macos")]
+mod mac;
 mod native;
 mod pages;
 #[cfg(windows)]
 mod win;
+mod words;
 
 use tauri::{WebviewUrl, WebviewWindowBuilder};
 
@@ -34,7 +39,12 @@ pub fn run() {
                 .focused(false)
                 .focusable(false)
                 .visible(false);
+            #[cfg(target_os = "macos")]
+            let island = island.visible_on_all_workspaces(true);
             let island = pages::browser_args(island).build()?;
+            // A menu bar app: no Dock icon, and the app the writer is in keeps the menu bar.
+            #[cfg(target_os = "macos")]
+            app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             native::start(app.handle().clone(), island)?;
             if pages::first_run(app.handle()) {
                 pages::open(app.handle(), "onboarding", None)?;

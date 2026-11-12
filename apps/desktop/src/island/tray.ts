@@ -2,12 +2,23 @@ import { defaultWindowIcon } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu } from "@tauri-apps/api/menu";
 import { TrayIcon } from "@tauri-apps/api/tray";
+import { isMac } from "@/lib/keys";
 import * as settings from "@/lib/storage";
 import { onField } from "~/native";
 import type { IslandStore } from "./store";
 import { desktopOn, PAUSE_MS, pausedUntil } from "./switch";
+import template from "./tray-template.png?url";
 
 const TRAY_ID = "pebble";
+
+/**
+ * The menu bar on a Mac takes a template, black on clear, which macOS tints
+ * to match it: Pebble's mark with the pebbles cut out. Windows shows the app's icon.
+ */
+async function trayIcon() {
+  if (isMac) return { icon: new Uint8Array(await (await fetch(template)).arrayBuffer()), iconAsTemplate: true };
+  return { icon: (await defaultWindowIcon()) ?? undefined };
+}
 
 /** The app the writer was last in, which the menu can turn Pebble off for. */
 interface LastApp {
@@ -122,7 +133,7 @@ export function startTray(store: IslandStore): () => void {
     built = await buildMenu(v, redraw);
     return TrayIcon.new({
       id: TRAY_ID,
-      icon: (await defaultWindowIcon()) ?? undefined,
+      ...(await trayIcon()),
       tooltip: tooltip(v),
       menu: built.menu,
       showMenuOnLeftClick: true,

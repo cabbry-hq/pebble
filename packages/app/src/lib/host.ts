@@ -40,6 +40,13 @@ export interface PebbleHost {
   openUrl(url: string): Promise<void>;
   /** Close the page this code runs in (onboarding's last step): its tab, or its window. */
   closeWindow(): Promise<void>;
+  /** Open setup (onboarding) again, from Settings. */
+  openOnboarding(): Promise<void>;
+  /** Desktop: whether Pebble starts when the writer signs in to the computer. */
+  readonly startAtLogin?: {
+    get(): Promise<boolean>;
+    set(on: boolean): Promise<void>;
+  };
   /** How this install names itself in Polar's list of where a key is used: "Pebble in Chrome on Windows". */
   deviceLabel(): Promise<string>;
 }

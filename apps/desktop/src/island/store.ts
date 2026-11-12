@@ -5,8 +5,15 @@ import type { ChargeKey, Snippet, WritingMode } from "@/lib/storage";
 
 /** The settings the desktop Island acts on (see `prefs.ts`). */
 export interface DesktopPrefs {
+  /** Pebble's switch in the tray is on (it may still be paused). */
+  on: boolean;
+  /** Paused from the tray until then (epoch ms), or 0. */
+  pausedUntil: number;
+  /** Pro, which the tray's last item names. */
+  paid: boolean;
   chargeKey: ChargeKey;
   chargeMs: number;
+  /** Candidates and Rewrites as Settings has them, both off while Pebble is off or paused. */
   candidates: boolean;
   rewrites: boolean;
   highlightChanges: boolean;
@@ -38,6 +45,9 @@ export interface DesktopIslandState {
 type Listener = () => void;
 
 export const DEFAULT_PREFS: DesktopPrefs = {
+  on: true,
+  pausedUntil: 0,
+  paid: false,
   chargeKey: "Alt",
   chargeMs: 1000,
   candidates: true,

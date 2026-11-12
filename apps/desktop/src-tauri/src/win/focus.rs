@@ -28,11 +28,23 @@ pub fn take(island: &WebviewWindow) -> Result<(), String> {
     island.set_focusable(true).map_err(|e| e.to_string())?;
     // The pointer reaches the Island too, so a click beside the Composer can close it.
     let _ = island.set_ignore_cursor_events(false);
-    let taken = unsafe {
+    let before = unsafe { GetForegroundWindow() };
+    if before != hwnd {
+        BEFORE.store(before.0 as isize, Ordering::SeqCst);
+    }
+    if bring_forward(hwnd) {
+        Ok(())
+    } else {
+        give_back(island, false);
+        Err("Windows didn't let Pebble take the keyboard.".into())
+    }
+}
+
+/// Make `hwnd` the foreground window with the keyboard (as `take` describes).
+/// tao's own `set_focus` presses an Alt to get the right, which the hook would hear as a Charge.
+pub fn bring_forward(hwnd: HWND) -> bool {
+    unsafe {
         let before = GetForegroundWindow();
-        if before != hwnd {
-            BEFORE.store(before.0 as isize, Ordering::SeqCst);
-        }
         let theirs = GetWindowThreadProcessId(before, None);
         let ours = GetCurrentThreadId();
         let mask = VIRTUAL_KEY(0xE8);
@@ -46,12 +58,6 @@ pub fn take(island: &WebviewWindow) -> Result<(), String> {
             let _ = AttachThreadInput(ours, theirs, false);
         }
         taken
-    };
-    if taken {
-        Ok(())
-    } else {
-        give_back(island, false);
-        Err("Windows didn't let Pebble take the keyboard.".into())
     }
 }
 

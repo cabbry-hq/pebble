@@ -57,6 +57,9 @@ pub struct Anchor {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Field {
     pub app: String,
+    /// The app's name as people know it ("Notepad").
+    #[serde(rename = "appName")]
+    pub app_name: String,
     /// The window's title, which tells the model what's being written.
     pub title: String,
     pub before: String,
@@ -221,6 +224,30 @@ pub fn release_island(window: tauri::WebviewWindow, back: bool) {
     crate::win::focus::give_back(&window, back);
     #[cfg(not(windows))]
     let _ = (window, back);
+}
+
+/// Whether Pebble starts when the writer signs in.
+#[tauri::command]
+pub fn start_at_login() -> bool {
+    #[cfg(windows)]
+    {
+        crate::win::startup::enabled()
+    }
+    #[cfg(not(windows))]
+    false
+}
+
+#[tauri::command]
+pub fn set_start_at_login(on: bool) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        crate::win::startup::set(on)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = on;
+        Err(ELSEWHERE.into())
+    }
 }
 
 #[cfg(not(windows))]

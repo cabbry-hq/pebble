@@ -56,6 +56,8 @@ pub struct ScreenRect {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Snapshot {
     pub app: String,
+    /// The app's name as people know it.
+    pub app_name: String,
     pub before: String,
     pub after: String,
     pub word: Option<ScreenRect>,
@@ -83,12 +85,12 @@ impl Uia {
 
     /// The focused element's text pattern and its app, unless Pebble stays out of it
     /// (a password box, a browser, Pebble itself, no text pattern at all).
-    pub(super) fn focused(&self) -> Option<(IUIAutomationTextPattern, String)> {
+    pub(super) fn focused(&self) -> Option<(IUIAutomationTextPattern, App)> {
         self.focus().ok()
     }
 
     /// `focused`, saying why not.
-    pub(super) fn focus(&self) -> std::result::Result<(IUIAutomationTextPattern, String), String> {
+    pub(super) fn focus(&self) -> std::result::Result<(IUIAutomationTextPattern, App), String> {
         unsafe {
             // Pebble's own windows: their web content belongs to msedgewebview2.exe, not this process.
             let mut owner = 0;
@@ -101,16 +103,16 @@ impl Uia {
                 return Err("a password box has focus".into());
             }
             let pid = el.CurrentProcessId().map_err(|e| format!("no process: {e}"))?;
-            let app = exe_name(pid as u32).ok_or("no app name")?;
-            if BROWSERS.contains(&app.as_str()) {
-                return Err(format!("{app} is a browser"));
+            let app = app_of(pid as u32).ok_or("no app name")?;
+            if BROWSERS.contains(&app.exe.as_str()) {
+                return Err(format!("{} is a browser", app.exe));
             }
             let pattern = el
                 .GetCurrentPatternAs::<IUIAutomationTextPattern2>(UIA_TextPattern2Id)
                 .ok()
                 .and_then(|p| p.cast::<IUIAutomationTextPattern>().ok())
                 .or_else(|| el.GetCurrentPatternAs::<IUIAutomationTextPattern>(UIA_TextPatternId).ok())
-                .ok_or_else(|| format!("no text pattern in {app}"))?;
+                .ok_or_else(|| format!("no text pattern in {}", app.exe))?;
             Ok((pattern, app))
         }
     }
@@ -157,7 +159,7 @@ impl Uia {
             let word = if word_chars > 0 { word_rect(&caret, word_chars).or_else(gui_caret) } else { None };
             // Where a Charge points when there's no word: the character before the caret, or the caret itself.
             let at = word.or_else(|| if before.is_empty() { None } else { word_rect(&caret, 1) }).or_else(gui_caret);
-            Some(Snapshot { app, before, after, word, at })
+            Some(Snapshot { app: app.exe, app_name: app.name, before, after, word, at })
         }
     }
 
@@ -239,8 +241,13 @@ fn gui_caret() -> Option<ScreenRect> {
     }
 }
 
-/// The lowercase file name of process `pid`'s executable ("notepad.exe").
-fn exe_name(pid: u32) -> Option<String> {
+/// An app: its program file ("slack.exe"), which settings keep, and the name people know it by.
+pub struct App {
+    pub exe: String,
+    pub name: String,
+}
+
+fn app_of(pid: u32) -> Option<App> {
     unsafe {
         let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
         let mut buf = [0u16; 1024];
@@ -249,6 +256,7 @@ fn exe_name(pid: u32) -> Option<String> {
         let _ = CloseHandle(process);
         ok.ok()?;
         let path = String::from_utf16_lossy(&buf[..len as usize]);
-        Some(path.rsplit('\\').next()?.to_lowercase())
+        let exe = path.rsplit('\\').next()?.to_lowercase();
+        Some(App { exe, name: super::app_name::friendly(&path) })
     }
 }

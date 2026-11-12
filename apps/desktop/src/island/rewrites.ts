@@ -84,7 +84,7 @@ export function createRewrites(h: RewritesHost) {
     const f = source;
     return {
       targetText: t.text,
-      context: f ? `${f.title || f.app} (${f.app})` : undefined,
+      context: f ? `${f.title || f.appName} (${f.appName})` : undefined,
       host: f?.app,
       ...extra,
     };

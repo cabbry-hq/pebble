@@ -12,9 +12,12 @@ A Tauri v2 app. The plan and its milestones are in [`docs/desktop.md`](../../doc
   - `focus.rs` hands the keyboard to the Island while the Composer is open, and back to the app after.
   - `overlay.rs` is the Island's window: transparent, click-through, never focused, covering the caret's monitor.
   - `input.rs` types text with `SendInput`, marked so the hook lets it pass.
+  - `startup.rs` starts Pebble with Windows, from the writer's own `Run` key (never the machine's, even as an administrator).
+  - `app_name.rs` names an app the way people know it ("Notepad"), from its program file.
   - `mod.rs` is the watcher thread that owns UI Automation: it reads the box once typing settles (and once more, since the hook hears a key before the app handles it), and sends the result to the webview as the `field` event. A write-back happens only in the field the Candidate was offered for, checked again right before typing.
 - `src-tauri/src/auth.rs` catches the ChatGPT sign-in's redirect on `localhost:1455`.
-- `src/` is the webview. `host.ts` is the shared code's host (see `packages/app/src/lib/host.ts`): settings in `settings.json` through the store plugin (`host/storage.ts`), and every `https` request through the HTTP plugin (`host/fetch.ts`). `native.ts` holds the commands and events of the Rust side. `island/` is the session: `session.ts` turns a `field` into Candidates or Snippets, `rewrites.ts` runs Charges, the Composer and Rewrites, `prefs.ts` reads the settings they use.
+- `src-tauri/src/pages.rs` opens Settings and setup in their own windows, once each, and opens setup on the first start (no settings file yet). Pebble runs once: a second start opens Settings in the running one. Every window gets the same browser arguments: WebView2 won't open one whose arguments differ.
+- `src/` is the webview. `host.ts` is the shared code's host (see `packages/app/src/lib/host.ts`): settings in `settings.json` through the store plugin (`host/storage.ts`), and every `https` request through the HTTP plugin (`host/fetch.ts`). `native.ts` holds the commands and events of the Rust side. `island/` is the session: `session.ts` turns a `field` into Candidates or Snippets, `rewrites.ts` runs Charges, the Composer and Rewrites, `prefs.ts` reads the settings they use, `tray.ts` is the icon by the clock and its menu, `switch.ts` the tray's on and pause settings. `settings/` and `onboarding/` mount the shared pages in their windows.
 
 ## Building
 
@@ -41,4 +44,6 @@ vm ssh win "cd C:\cache\src\pebble\apps\desktop; pnpm app"
 Two switches help a script drive the app:
 
 - `VITE_PEBBLE_FAKE_AI=1` at build time (`$env:VITE_PEBBLE_FAKE_AI="1"; pnpm app`) answers Rewrites with a stand-in model (`Rewritten: …`, `Also: …`) and puts the session on `window.pebble`.
-- `PEBBLE_DEVTOOLS_PORT=9222` at run time opens the Island webview's debugging port, for a CDP client to read its state and console.
+- `PEBBLE_DEVTOOLS_PORT=9222` at run time opens the webviews' debugging port (the Island, Settings and setup are each a page there), for a CDP client to read their state and console.
+
+To see setup again, delete `%APPDATA%\com.cabbry.pebble\settings.json`. The tray icon may sit under the taskbar's "Show Hidden Icons" arrow; a script finds it with UI Automation (a button named `Pebble`) and works its menu with the arrow keys.

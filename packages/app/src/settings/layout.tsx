@@ -20,6 +20,7 @@ import type { ReactNode } from "react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { ProBadge, UpgradeProvider, useUpgrade } from "@/components/pro";
 import { Button } from "@/components/ui/button";
+import { host } from "@/lib/host";
 import { KeyCaps } from "@/lib/keys";
 import { PRICE, PRO_PITCH, usePro } from "@/lib/pro";
 import * as settings from "@/lib/storage";
@@ -188,19 +189,22 @@ export function ThemeSwitcher({ className }: { className?: string }) {
       </span>
       <Tabs variant="segment" value={value ?? "system"} onValueChange={(v) => setValue(v as settings.ThemeSetting)}>
         <TabsList aria-labelledby="theme-label" className="bg-foreground/[0.05] p-0.5">
-          {THEMES.map(({ value: v, label, icon: ThemeIcon }) => (
-            <TabsTrigger
-              key={v}
-              value={v}
-              title={label}
-              className="px-1.5 py-1 [&>[data-tabs-label]]:text-foreground"
-              indicatorClassName="bg-background shadow-[0_1px_2px_rgb(0_0_0/0.12),0_0_0_0.5px_rgb(0_0_0/0.06)] dark:bg-white/[0.13] dark:shadow-[inset_0_0_0_1px_rgb(255_255_255/0.07),0_1px_2px_rgb(0_0_0/0.4)]"
-            >
-              {/* As content, not `icon`: that slot keeps a gap for a label, and these have none. */}
-              <ThemeIcon className="size-3.5" stroke={1.75} aria-hidden />
-              <span className="sr-only">{label}</span>
-            </TabsTrigger>
-          ))}
+          {/* Desktop has no sites to match. */}
+          {THEMES.filter((t) => t.value !== "page" || host().kind !== "desktop").map(
+            ({ value: v, label, icon: ThemeIcon }) => (
+              <TabsTrigger
+                key={v}
+                value={v}
+                title={label}
+                className="px-1.5 py-1 [&>[data-tabs-label]]:text-foreground"
+                indicatorClassName="bg-background shadow-[0_1px_2px_rgb(0_0_0/0.12),0_0_0_0.5px_rgb(0_0_0/0.06)] dark:bg-white/[0.13] dark:shadow-[inset_0_0_0_1px_rgb(255_255_255/0.07),0_1px_2px_rgb(0_0_0/0.4)]"
+              >
+                {/* As content, not `icon`: that slot keeps a gap for a label, and these have none. */}
+                <ThemeIcon className="size-3.5" stroke={1.75} aria-hidden />
+                <span className="sr-only">{label}</span>
+              </TabsTrigger>
+            ),
+          )}
         </TabsList>
       </Tabs>
     </div>

@@ -10,6 +10,7 @@ import { onCharge, onField, onIslandKey } from "~/native";
 import { desktopController } from "./controller";
 import { watchPrefs } from "./prefs";
 import { createDesktopSession } from "./session";
+import { startTray } from "./tray";
 
 /**
  * The Island on desktop: one transparent window over the monitor with the
@@ -28,7 +29,8 @@ function DesktopIsland() {
       onIslandKey(session.onKey),
       onCharge(session.rewrites.onCharge),
     ];
-    const stopPrefs = watchPrefs(session.store);
+    const stopPrefs = watchPrefs(session.store, session.hide);
+    const stopTray = startTray(session.store);
     // While the Composer has the keyboard, the overlay takes the pointer too:
     // a click beside the Island closes it, and going to another window does.
     const away = (e: PointerEvent) => {
@@ -48,6 +50,7 @@ function DesktopIsland() {
     return () => {
       for (const stop of stops) void stop.then((unlisten) => unlisten());
       stopPrefs();
+      stopTray();
       window.removeEventListener("pointerdown", away);
       window.removeEventListener("blur", blurred);
     };

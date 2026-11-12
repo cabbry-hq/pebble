@@ -15,11 +15,14 @@ import { fileStorage } from "./host/storage";
  * file every window shares, and web requests go out through Rust.
  */
 let services: Handlers | null = null;
+/** Settings or setup in its own window, opened once and brought forward after that. */
+const openPage = (page: "settings" | "onboarding", path?: string) => invoke<void>("open_page", { page, path });
+
 const handlers = (): Handlers =>
   (services ??= createServices({
     // ChatGPT sends the browser back to localhost:1455, where Rust listens for it.
     catchRedirect: (url) => invoke<string>("catch_redirect", { url }),
-    openSettings: () => Promise.resolve(),
+    openSettings: (path) => openPage("settings", path),
     uiLanguage: () => navigator.language,
     detectLanguage: () => Promise.resolve({ isReliable: false, languages: [] }),
   }));
@@ -44,6 +47,11 @@ export const desktopHost: PebbleHost = {
   assetUrl: (path) => path,
   openUrl: (url) => openUrl(url),
   closeWindow: () => getCurrentWindow().close(),
+  openOnboarding: () => openPage("onboarding"),
+  startAtLogin: {
+    get: () => invoke<boolean>("start_at_login"),
+    set: (on) => invoke<void>("set_start_at_login", { on }),
+  },
   deviceLabel: () => Promise.resolve("Pebble for Windows"),
 };
 

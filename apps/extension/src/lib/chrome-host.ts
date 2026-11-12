@@ -86,6 +86,10 @@ export const chromeHost: PebbleHost = {
     else window.close();
   },
 
+  async openOnboarding() {
+    await browser.tabs.create({ url: browser.runtime.getURL("/onboarding.html") });
+  },
+
   async deviceLabel() {
     const names: Record<string, string> = { mac: "Mac", win: "Windows", linux: "Linux", cros: "ChromeOS" };
     const { os } = await browser.runtime.getPlatformInfo();

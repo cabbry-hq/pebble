@@ -1,12 +1,14 @@
 //! Windows: the hooks say when something was typed or clicked, UI Automation
 //! reads the focused box, and the Island hears about it on the "field" event.
 
+mod app_name;
 mod clipboard;
 pub mod focus;
 pub mod hook;
 mod input;
 mod overlay;
 mod safearray;
+pub mod startup;
 mod target;
 mod uia;
 
@@ -152,7 +154,15 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
         let snap = uia.read()?;
         let anchor = snap.word.and_then(|w| overlay.place(w));
         let caret = snap.at.and_then(|w| overlay.place(w));
-        Some(Field { app: snap.app, title: window_title(), before: snap.before, after: snap.after, anchor, caret })
+        Some(Field {
+            app: snap.app,
+            app_name: snap.app_name,
+            title: window_title(),
+            before: snap.before,
+            after: snap.after,
+            anchor,
+            caret,
+        })
     };
     // When to read the box next, and whether to read it once more after that.
     let mut due: Option<(Instant, bool)> = None;

@@ -10,14 +10,17 @@ import { cn } from "@/lib/utils";
 import { AiStep } from "./ai-step";
 import { Heading } from "./choices";
 import { Demo } from "./Demo";
+import { DesktopStep } from "./desktop-step";
 import { answersEnter, typing } from "./keys";
 import { SkipSignInDialog, useUnfinishedProvider } from "./skip-dialog";
 import { KeyStep, ModeStep, ThemeStep, TryStep } from "./steps";
 
-const STEPS = ["welcome", "ai", "key", "mode", "theme", "try"] as const;
+const STEPS = ["welcome", "ai", "key", "mode", "theme", "desktop", "try"] as const;
 type Step = (typeof STEPS)[number];
 /** Only asked when rewrites are on. */
 const REWRITE_STEPS: readonly Step[] = ["key", "mode"];
+/** Only asked on desktop. */
+const DESKTOP_STEPS: readonly Step[] = ["desktop"];
 
 /**
  * Opened once, on install: one card, one question at a time. Every answer is
@@ -26,7 +29,10 @@ const REWRITE_STEPS: readonly Step[] = ["key", "mode"];
  */
 export function App() {
   const [rewrites] = useStored(settings.rewritesEnabled);
-  const steps = STEPS.filter((s) => rewrites !== false || !REWRITE_STEPS.includes(s));
+  const desktop = host().kind === "desktop";
+  const steps = STEPS.filter(
+    (s) => (rewrites !== false || !REWRITE_STEPS.includes(s)) && (desktop || !DESKTOP_STEPS.includes(s)),
+  );
   const [step, setStep] = useState<Step>("welcome");
   const index = Math.max(0, steps.indexOf(step));
   const last = index === steps.length - 1;
@@ -179,6 +185,8 @@ function StepView({ step, onCommit }: { step: Step; onCommit: () => void }) {
       return <ModeStep onCommit={onCommit} />;
     case "theme":
       return <ThemeStep onCommit={onCommit} />;
+    case "desktop":
+      return <DesktopStep onCommit={onCommit} />;
     case "try":
       return <TryStep />;
   }

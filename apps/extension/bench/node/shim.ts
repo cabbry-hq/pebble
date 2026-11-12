@@ -52,6 +52,7 @@ const benchHost: PebbleHost = {
   assetUrl,
   openUrl: unavailable,
   closeWindow: unavailable,
+  openOnboarding: unavailable,
   deviceLabel: () => Promise.resolve("Pebble benchmark"),
 };
 setHost(benchHost);

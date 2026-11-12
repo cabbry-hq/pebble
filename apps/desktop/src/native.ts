@@ -11,6 +11,8 @@ import type { ChargeKey } from "@/lib/storage";
 export interface NativeField {
   /** The app's executable ("notepad.exe"), for per-app settings. */
   app: string;
+  /** The app's name as people know it ("Notepad"). */
+  appName: string;
   /** The window's title, which tells the model what's being written. */
   title: string;
   /** Up to 64 characters before the caret. */

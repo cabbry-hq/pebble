@@ -4,6 +4,7 @@
 
 mod auth;
 mod native;
+mod pages;
 #[cfg(windows)]
 mod win;
 
@@ -11,11 +12,18 @@ use tauri::{WebviewUrl, WebviewWindowBuilder};
 
 pub fn run() {
     tauri::Builder::default()
+        // First: a second start (from the Start menu, while Pebble already runs
+        // from sign-in) opens Settings in the running one and exits. Off the main
+        // thread, which building the window waits on.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            let app = app.clone();
+            std::thread::spawn(move || pages::open(&app, "settings", None));
+        }))
         .plugin(tauri_plugin_store::Builder::new().build())
         .plugin(tauri_plugin_http::init())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
-            let mut island = WebviewWindowBuilder::new(app, "island", WebviewUrl::App("island.html".into()))
+            let island = WebviewWindowBuilder::new(app, "island", WebviewUrl::App("island.html".into()))
                 .title("Pebble Island")
                 .transparent(true)
                 .decorations(false)
@@ -26,14 +34,11 @@ pub fn run() {
                 .focused(false)
                 .focusable(false)
                 .visible(false);
-            // For testing on the Windows VM: the webview opens Chromium's debugging port.
-            if let Ok(port) = std::env::var("PEBBLE_DEVTOOLS_PORT") {
-                island = island.additional_browser_args(&format!(
-                    "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port={port}"
-                ));
-            }
-            let island = island.build()?;
+            let island = pages::browser_args(island).build()?;
             native::start(app.handle().clone(), island)?;
+            if pages::first_run(app.handle()) {
+                pages::open(app.handle(), "onboarding", None)?;
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -46,7 +51,11 @@ pub fn run() {
             native::copy_text,
             native::focus_island,
             native::release_island,
+            native::start_at_login,
+            native::set_start_at_login,
             auth::catch_redirect,
+            pages::open_page,
+            pages::quit,
         ])
         .run(tauri::generate_context!())
         .expect("Pebble couldn't start");

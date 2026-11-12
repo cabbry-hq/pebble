@@ -1,8 +1,9 @@
 import { IconPin, IconPuzzle } from "@tabler/icons-react";
+import { host } from "@/lib/host";
 import { CHARGE_KEY_LABELS, isMac } from "@/lib/keys";
 import * as settings from "@/lib/storage";
 import { useStored } from "@/lib/use-stored";
-import { Choices, Heading } from "./choices";
+import { Choices, Heading, type Option } from "./choices";
 import { Practice } from "./Practice";
 
 const KEY_HINTS: Record<settings.ChargeKey, string> = isMac
@@ -59,10 +60,14 @@ export function ModeStep({ onCommit }: { onCommit: () => void }) {
 
 export function ThemeStep({ onCommit }: { onCommit: () => void }) {
   const [theme, setTheme] = useStored(settings.theme);
+  // Desktop has no sites to match, so "page" would only mean the system.
+  const desktop = host().kind === "desktop";
   return (
     <>
       <Heading id="theme-title" title="Light or dark?">
-        For the suggestions under your words, the toolbar button and Settings.
+        {desktop
+          ? "For the suggestions at your words and Settings."
+          : "For the suggestions under your words, the toolbar button and Settings."}
       </Heading>
       {theme && (
         <Choices<settings.ThemeSetting>
@@ -70,12 +75,14 @@ export function ThemeStep({ onCommit }: { onCommit: () => void }) {
           value={theme}
           onChange={setTheme}
           onCommit={onCommit}
-          options={[
-            { value: "system", label: "Match my computer", hint: "Switches with it" },
-            { value: "page", label: "Match each site", hint: "Dark on dark sites" },
-            { value: "light", label: "Light" },
-            { value: "dark", label: "Dark" },
-          ]}
+          options={(
+            [
+              { value: "system", label: "Match my computer", hint: "Switches with it" },
+              { value: "page", label: "Match each site", hint: "Dark on dark sites" },
+              { value: "light", label: "Light" },
+              { value: "dark", label: "Dark" },
+            ] satisfies Option<settings.ThemeSetting>[]
+          ).filter((o) => !desktop || o.value !== "page")}
         />
       )}
     </>
@@ -94,14 +101,27 @@ export function TryStep() {
       <div className="mt-5">
         <Practice placeholder="Start typing…" />
       </div>
-      <p className="mt-4 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[13px] leading-5 text-muted-foreground">
-        To keep Pebble one click away, open
-        <IconPuzzle aria-label="Extensions" className="size-4 text-foreground" stroke={1.75} />
-        in the toolbar and press
-        <IconPin aria-label="Pin" className="size-4 text-foreground" stroke={1.75} />
-        next to Pebble.
-      </p>
+      {host().kind === "desktop" ? (
+        <p className="mt-4 text-[13px] leading-5 text-pretty text-muted-foreground">
+          Pebble's icon sits by the clock (under the arrow if it's hidden): it pauses Pebble, turns it off for one app
+          and opens Settings.
+        </p>
+      ) : (
+        <PinHint />
+      )}
     </>
+  );
+}
+
+function PinHint() {
+  return (
+    <p className="mt-4 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[13px] leading-5 text-muted-foreground">
+      To keep Pebble one click away, open
+      <IconPuzzle aria-label="Extensions" className="size-4 text-foreground" stroke={1.75} />
+      in the toolbar and press
+      <IconPin aria-label="Pin" className="size-4 text-foreground" stroke={1.75} />
+      next to Pebble.
+    </p>
   );
 }
 

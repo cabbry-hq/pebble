@@ -1,0 +1,59 @@
+import { IconBrandChrome } from "@tabler/icons-react";
+import { useEffect, useState } from "react";
+import { host } from "@/lib/host";
+import { Choices, Heading } from "./choices";
+
+/**
+ * Where the browser extension is listed. Pebble for Windows stays out of
+ * browsers, where the extension does the job, so setup points there.
+ * Still a search: the listing's own address isn't known yet.
+ */
+export const CHROME_EXTENSION_URL = "https://chromewebstore.google.com/search/Pebble";
+
+type Start = "login" | "manual";
+
+/** Desktop only: start with Windows, and the extension for the browser. */
+export function DesktopStep({ onCommit }: { onCommit: () => void }) {
+  const startAtLogin = host().startAtLogin;
+  const [start, setStart] = useState<Start | null>(null);
+  useEffect(() => {
+    void startAtLogin?.get().then(
+      (on) => setStart(on ? "login" : "manual"),
+      () => setStart("manual"),
+    );
+  }, [startAtLogin]);
+  const change = (next: Start) => {
+    setStart(next);
+    void startAtLogin?.set(next === "login").catch(() => {});
+  };
+  return (
+    <>
+      <Heading id="desktop-title" title="Start Pebble with Windows?">
+        Pebble waits by the clock and helps in every app. If it starts on its own, it's there whenever you write.
+      </Heading>
+      {start && (
+        <Choices<Start>
+          labelledBy="desktop-title"
+          value={start}
+          onChange={change}
+          onCommit={onCommit}
+          options={[
+            { value: "login", label: "Start with Windows", hint: "Most people pick this" },
+            { value: "manual", label: "Only when I open it" },
+          ]}
+        />
+      )}
+      <p className="mt-5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[13px] leading-5 text-muted-foreground">
+        <IconBrandChrome aria-hidden className="size-4 text-foreground" stroke={1.75} />
+        In Chrome, Pebble works as an extension.
+        <button
+          type="button"
+          className="font-medium text-foreground underline decoration-foreground/30 underline-offset-2 hover:decoration-foreground"
+          onClick={() => void host().openUrl(CHROME_EXTENSION_URL)}
+        >
+          Get it for Chrome
+        </button>
+      </p>
+    </>
+  );
+}

@@ -127,9 +127,14 @@ export const chargeMs = defineItem<number>("local:chargeMs", {
   fallback: 1000,
 });
 
-/** Hostnames where the extension stays out of the way. */
+/** Hostnames where the extension stays out of the way (on desktop, apps by file). */
 export const disabledSites = defineItem<string[]>("local:disabledSites", {
   fallback: [],
+});
+
+/** Desktop, where `disabledSites` holds apps by file ("notepad.exe"): what people call each one. */
+export const appNames = defineItem<Record<string, string>>("local:appNames", {
+  fallback: {},
 });
 
 /** The Personal Word List. */

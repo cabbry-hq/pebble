@@ -204,6 +204,9 @@ export function createDesktopSession() {
     // Meanwhile a Charge may have brought Rewrites, which a late word mustn't replace.
     const now = store.get().state.kind;
     if (mine !== lookup || rewrites.busy() || !["hidden", "candidates", "message"].includes(now)) return;
+    // Or Pebble was paused, or turned off here, while the word was looked up.
+    const { prefs: current } = store.get();
+    if (!current.candidates || current.offIn.includes(field.app)) return hideCandidates();
     if (!result.candidates.length) return hideCandidates();
     showCandidates(event.seq, field, hit.word, result.candidates);
   }

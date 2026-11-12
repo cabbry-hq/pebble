@@ -1,3 +1,4 @@
+import "~/lib/use-chrome";
 import "@fontsource-variable/geist";
 import "@/styles/globals.css";
 import React from "react";

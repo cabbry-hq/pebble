@@ -1,0 +1,56 @@
+import type { Requests, RewriteEvent, RewriteRequest } from "@/lib/messages";
+
+/** One key's change, as `chrome.storage.onChanged` reports it. */
+export interface StorageChange {
+  oldValue?: unknown;
+  newValue?: unknown;
+}
+
+/** Where settings live: `chrome.storage.local` in the extension, the settings file on desktop. */
+export interface HostStorage {
+  /** The values stored under `keys`; every stored value when `keys` is null. Missing keys are left out. */
+  get(keys: readonly string[] | null): Promise<Record<string, unknown>>;
+  set(items: Record<string, unknown>): Promise<void>;
+  remove(keys: readonly string[]): Promise<void>;
+  /** Changes from anywhere (this page, another window, the background), until the returned stop. */
+  onChanged(listener: (changes: Record<string, StorageChange>) => void): () => void;
+}
+
+/**
+ * Everything the shared code needs from the platform it runs on. The
+ * extension implements it with `chrome.*`, the desktop app with Tauri; the
+ * code in this package reaches neither directly.
+ */
+export interface PebbleHost {
+  readonly kind: "extension" | "desktop";
+  readonly storage: HostStorage;
+  /** A one-shot request to wherever the engines run (the background worker, or this webview). */
+  request<K extends keyof Requests>(type: K, args: Requests[K]["args"]): Promise<Requests[K]["result"]>;
+  /**
+   * Stream Rewrites for `req` into `onEvent`, which hears partials, then one
+   * done or error. Returns a stop. Throws when the stream can't start.
+   */
+  rewrite(req: RewriteRequest, onEvent: (event: RewriteEvent) => void): () => void;
+  /** False once this code is orphaned (the extension reloaded under an open tab). */
+  alive(): boolean;
+  /** A file shipped with the app, as a URL to fetch: "/words/ranked.txt", "/harper/harper.wasm". */
+  assetUrl(path: string): string;
+  /** Open a web page (checkout, the customer portal) in the browser. */
+  openUrl(url: string): Promise<void>;
+  /** Close the page this code runs in (onboarding's last step): its tab, or its window. */
+  closeWindow(): Promise<void>;
+  /** How this install names itself in Polar's list of where a key is used: "Pebble in Chrome on Windows". */
+  deviceLabel(): Promise<string>;
+}
+
+let current: PebbleHost | null = null;
+
+/** Called once per page or worker, before anything else touches storage or sends a request. */
+export function setHost(host: PebbleHost): void {
+  current = host;
+}
+
+export function host(): PebbleHost {
+  if (!current) throw new Error("Pebble: setHost() must run before the shared code is used.");
+  return current;
+}

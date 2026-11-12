@@ -17,7 +17,7 @@ Pebble's own grammar models (English and Spanish) were removed for v1; see
 - **Harper** runs in the background worker. Only mistake-type rules are kept
   (agreement, wrong word, repeated word, typo, word choice, and a few extras
   like "its/it's"). Style, readability and formatting advice is dropped, plus
-  13 rules that misfired on normal writing (`OFF` in `src/lib/marks/grammar.ts`).
+  13 rules that misfired on normal writing (`OFF` in `packages/app/src/lib/marks/grammar.ts`).
 - **English variant** (`englishVariant`, default "auto") picks US, UK,
   Australian, Canadian or Indian rules: from the page, then the browser.
 - **Spelling and grammar on the same words**: the spelling Mark wins, and the
@@ -137,16 +137,16 @@ in it, and then it offers to "learn" a correctly spelled word.
 
 ## 5. Timing at a glance
 
-| What                                            | Value                  | Where                                                         |
-| ----------------------------------------------- | ---------------------- | ------------------------------------------------------------- |
-| Pause before checking                           | 450 ms                 | `CHECK_AFTER_MS`, `src/lib/marks/controller.ts`               |
-| Hold back the underline on the word being typed | 2 s after the last key | `runCheck`, same file                                         |
-| Pointer rest before help opens                  | 60 ms                  | `HOVER_MS`                                                    |
-| Grace period to reach the Island                | 300 ms                 | `LEAVE_MS`                                                    |
-| Caret moves ignored after typing                | 150 ms                 | `onCaret`                                                     |
-| Pause before Candidates for the typed word      | 280 ms                 | `SETTLE_MS`, `src/components/island/session/page-events.ts`   |
-| Second-Esc window for Learn                     | 2.5 s                  | `LEARN_WINDOW_MS`, `src/components/island/session/actions.ts` |
-| Longest text checked whole                      | 20,000 characters      | `MAX_CHECK`                                                   |
+| What                                            | Value                  | Where                                                                      |
+| ----------------------------------------------- | ---------------------- | -------------------------------------------------------------------------- |
+| Pause before checking                           | 450 ms                 | `CHECK_AFTER_MS`, `packages/app/src/lib/marks/controller.ts`               |
+| Hold back the underline on the word being typed | 2 s after the last key | `runCheck`, same file                                                      |
+| Pointer rest before help opens                  | 60 ms                  | `HOVER_MS`                                                                 |
+| Grace period to reach the Island                | 300 ms                 | `LEAVE_MS`                                                                 |
+| Caret moves ignored after typing                | 150 ms                 | `onCaret`                                                                  |
+| Pause before Candidates for the typed word      | 280 ms                 | `SETTLE_MS`, `packages/app/src/components/island/session/page-events.ts`   |
+| Second-Esc window for Learn                     | 2.5 s                  | `LEARN_WINDOW_MS`, `packages/app/src/components/island/session/actions.ts` |
+| Longest text checked whole                      | 20,000 characters      | `MAX_CHECK`                                                                |
 
 ## 6. Settings involved
 

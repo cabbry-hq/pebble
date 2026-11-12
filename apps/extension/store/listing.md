@@ -23,7 +23,7 @@ are in this folder; rebuild them with `pnpm build && node store/capture.mjs`
 | Summary                | Spelling and grammar help while you type on any site, plus AI rewrites on a held key. (from the manifest, 132 characters at most: 85) |
 | Category               | Productivity › Tools                                                                                                                  |
 | Language               | English                                                                                                                               |
-| Store icon             | `icon-128.png` (the same file as `public/icon/128.png`: 96 px artwork inside 16 px of transparent padding)                            |
+| Store icon             | `icon-128.png` (the same file as `packages/app/public/icon/128.png`: 96 px artwork inside 16 px of transparent padding)               |
 | Screenshots            | `screenshot-1.png` … `screenshot-5.png`, 1280×800, in that order (see below)                                                          |
 | Small promo tile       | `promo-small-440x280.png`                                                                                                             |
 | Marquee promo tile     | `promo-marquee-1400x560.png` (only used if the store features Pebble)                                                                 |

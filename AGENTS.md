@@ -4,7 +4,8 @@
 
 A pnpm workspace run by Turborepo. `pnpm check`, `pnpm build`, `pnpm test` and `pnpm fmt` at the root run that script in every package; `pnpm dev`, `pnpm zip`, `pnpm e2e` and `pnpm playground` pass through to the extension.
 
-- `apps/extension/`: the Chrome extension (WXT), with its own `README.md`, `docs/`, `bench/`, `e2e/` and `store/`. Its paths below are relative to it.
+- `packages/app/`: what the extension and the desktop app share (the Island, Settings, onboarding, the word engine, Marks, Rewrites, the words and icons in `public/`). It reaches the platform only through the host (`src/lib/host.ts`), set first thing by each app's entrypoints; nothing in it imports `#imports`, `chrome` or Tauri.
+- `apps/extension/`: the Chrome extension (WXT), with its own `README.md`, `docs/`, `bench/`, `e2e/` and `store/`. Its own files import as `~/…`; `@/…` is `packages/app/src/` in every app.
 - `apps/`, `packages/`: a new app or a shared package gets its own folder and `package.json`; the desktop app will live in `apps/desktop/`.
 - At the root: what holds for the whole product (`PRODUCT.md`, `GLOSSARY.md`, `design/`).
 
@@ -20,7 +21,7 @@ A card is one flat surface. Its content sits directly on it, grouped by spacing 
 
 A file holds at most 400 lines, so it stays one concern an agent can read whole. Split by what the code is (a view, a hook, a store, a group of e2e steps), each part in its own file beside the others, with the entry point re-exporting what callers already import. oxlint's `max-lines` enforces this in `pnpm check`.
 
-The one exception is code copied in as it ships (the beui Motion components in the extension's `src/components/motion/`), listed in its `.oxlintrc.json` so it stays comparable with its source.
+The one exception is code copied in as it ships (the beui Motion components in `packages/app/src/components/motion/`), listed in that package's `.oxlintrc.json` so it stays comparable with its source.
 
 ## Checks
 

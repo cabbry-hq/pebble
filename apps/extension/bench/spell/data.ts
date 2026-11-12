@@ -13,7 +13,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { SortedWordSet } from "../../src/lib/words/engine.ts";
+import { SortedWordSet } from "../../../../packages/app/src/lib/words/engine.ts";
 import type { Item } from "./types.ts";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
@@ -57,7 +57,7 @@ async function download(name: keyof typeof SOURCES): Promise<string> {
 const WORD = /^[a-z]+$/;
 
 function lists() {
-  const dir = join(ROOT, "public/words");
+  const dir = join(ROOT, "../../packages/app/public/words");
   const ranked = new Set(readFileSync(join(dir, "ranked.txt"), "utf8").split("\n"));
   const [known, seen] = ["known", "seen"].map((l) => new SortedWordSet(readFileSync(join(dir, `${l}.txt`), "utf8")));
   return (w: string) => ranked.has(w) || known.has(w) || seen.has(w);

@@ -6,6 +6,8 @@
  *   node --experimental-transform-types --import ./bench/node/register.mjs \
  *     bench/run/worker.ts <system.json> <set.jsonl> <out.jsonl>
  */
+// First: sets the host the shared code finds its files through.
+import "../node/shim.ts";
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import type { Mark } from "@/lib/marks/types";
 import { toFlag } from "./flags";

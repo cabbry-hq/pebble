@@ -1,3 +1,4 @@
+import "~/lib/use-chrome";
 import geistFont from "@fontsource-variable/geist/files/geist-latin-wght-normal.woff2?inline";
 import { useEffect, useState, type CSSProperties } from "react";
 import ReactDOM from "react-dom/client";
@@ -8,7 +9,7 @@ import { DATASETS, fixture, styleFixture, TIP_VIEWS, tipFixture, VIEWS, type Dat
 // Dev-only (dropped from production builds in wxt.config.ts): the real Island,
 // in a shadow root like on a site, fed fixture states behind a Demo / Worst
 // case toggle. Open chrome-extension://<id>/island-lab.html in a dev build.
-import islandCss from "../content/style.css?inline";
+import islandCss from "@/components/island/island.css?inline";
 
 type Params = { view: ViewName; data: Dataset; dark: boolean; rtl: boolean };
 

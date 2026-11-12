@@ -94,7 +94,7 @@ up in the grammar round before the v1 beta. Whatever that round doesn't fix land
   - the uv cache: 3.4 GB, plus 0.67 GB of temporary files;
   - the Hugging Face cache: 0.63 GB.
 - **Flaky tests:**
-  - `src/lib/words/engine.test.ts › is fast enough to run on every keystroke` fails now
+  - `packages/app/src/lib/words/engine.test.ts › is fast enough to run on every keystroke` fails now
     and then on a busy machine.
   - The e2e `modal` step fails most runs: after Esc, focus sometimes doesn't return to
     the Field. Each of the seven dialogs passes most of the time, but some dialog fails in

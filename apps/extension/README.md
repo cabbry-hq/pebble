@@ -34,22 +34,28 @@ Calls are made from the background service worker with the Vercel AI SDK.
 ```sh
 pnpm install
 pnpm dev          # Chrome with the extension loaded, hot reload
-pnpm test         # word engine + diff unit tests
+pnpm test         # bench unit tests (the word engine's and the rest live in packages/app)
 pnpm build && pnpm e2e words pages   # real-browser checks, screenshots in .output/e2e/
 pnpm e2e ai       # also hits ChatGPT using your ~/.codex/auth.json (throwaway profile)
-pnpm words        # rebuild public/words/ from the frequency list
+pnpm words        # rebuild packages/app/public/words/ from the frequency list
 ```
 
 ### Layout
 
+This app's own code imports as `~/…`; `@/…` is the code it shares with the desktop app, in `packages/app/src/`.
+
 ```
-src/entrypoints/background.ts   word engine host, ChatGPT sign-in, streaming Rewrites (port)
+src/entrypoints/background.ts   the shared services (word engine, Marks, sign-in) behind messages; streaming Rewrites (port)
 src/entrypoints/content/        mounts the Island in a shadow root, lazily on first focus
-src/entrypoints/options|popup/  settings (shadcn on Base UI)
-src/components/island/          use-island.ts (state machine), Island.tsx (views + morph), IslandKeys.tsx (TanStack Hotkeys scopes)
-src/lib/words/engine.ts         Corrections/Completions: weighted edit distance + Double Metaphone over a frequency-ranked list
-src/lib/field/                  inputs, textareas, contenteditable: word at caret, caret geometry, undoable replace
-src/lib/ai/                     providers, model lists, Rewrites stream
+src/entrypoints/options|onboarding/  the shared Settings and onboarding, mounted
+src/entrypoints/popup/          the toolbar popup (this site on/off, Style here)
+src/lib/chrome-host.ts          the shared code's host: chrome.storage, messages, tabs
+src/lib/sync.ts, here.ts        Chrome sync; what the popup asks the page
+
+packages/app/src/components/island/  use-island.ts (state machine), Island.tsx (views + morph), IslandKeys.tsx (TanStack Hotkeys scopes)
+packages/app/src/lib/words/engine.ts Corrections/Completions: weighted edit distance + Double Metaphone over a frequency-ranked list
+packages/app/src/lib/field/          inputs, textareas, contenteditable: word at caret, caret geometry, undoable replace
+packages/app/src/lib/ai/             providers, model lists, Rewrites stream
 ```
 
 ### Notes for the shadow root
@@ -59,4 +65,4 @@ src/lib/ai/                     providers, model lists, Rewrites stream
 - `@font-face` doesn't work inside shadow roots, so the Island's Geist is added to the page through the FontFace API under a private family name. The font bytes and the Island's CSS are inlined into `content.js`, so a page never loads a `chrome-extension://` URL and nothing is web-accessible (sites can't probe for the extension).
 - Build targets are Chrome 123+. Older targets made the CSS minifier drop the unprefixed `backdrop-filter`.
 
-Word data: FrequencyWords (CC BY-SA 4.0) and word-list (MIT). See `public/words/NOTICE.txt`.
+Word data: FrequencyWords (CC BY-SA 4.0) and word-list (MIT). See `packages/app/public/words/NOTICE.txt`.

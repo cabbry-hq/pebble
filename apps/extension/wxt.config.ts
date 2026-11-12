@@ -1,7 +1,8 @@
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import type { Plugin as PostCssPlugin } from "postcss";
+import type { Plugin as VitePlugin } from "vite";
 import { defineConfig } from "wxt";
 
 /**
@@ -32,11 +33,25 @@ const shadowRootDefaults = (): PostCssPlugin => ({
   postcssPlugin: "pebble-shadow-root-defaults",
   AtRule: {
     supports(rule) {
-      if (!rule.source?.input.file?.includes("/entrypoints/content/style.css")) return;
+      if (!rule.source?.input.file?.includes("/components/island/island.css")) return;
       if (rule.parent?.type === "atrule" && (rule.parent as typeof rule).params === "properties")
         rule.replaceWith(rule.nodes ?? []);
     },
   },
+});
+
+/** What the extension shares with the desktop app: the Island, Settings, onboarding, the engines. */
+const shared = resolve(import.meta.dirname, "../../packages/app");
+
+/**
+ * `@/` is the shared package's src/; this app's own files use `~/`. WXT points
+ * `@` at this app's src/ and can't be told otherwise, so this plugin's config
+ * runs after WXT's ("post") and replaces it (a later alias object wins).
+ */
+const sharedAlias = (): VitePlugin => ({
+  name: "pebble-shared-alias",
+  enforce: "post",
+  config: () => ({ resolve: { alias: { "@": join(shared, "src") } } }),
 });
 
 // See https://wxt.dev/api/reference/wxt/interfaces/inlineconfig.html
@@ -54,8 +69,8 @@ export default defineConfig({
       tanstackRouter({
         target: "react",
         autoCodeSplitting: true,
-        routesDirectory: "src/entrypoints/options/routes",
-        generatedRouteTree: "src/entrypoints/options/routeTree.gen.ts",
+        routesDirectory: join(shared, "src/settings/routes"),
+        generatedRouteTree: join(shared, "src/settings/routeTree.gen.ts"),
       }),
     ],
   },
@@ -63,20 +78,23 @@ export default defineConfig({
     disabled: true,
   },
   vite: () => ({
-    plugins: [tailwindcss()],
+    plugins: [sharedAlias(), tailwindcss()],
+    // One React, though the shared package and this app each depend on it.
+    resolve: { dedupe: ["react", "react-dom"] },
     css: { postcss: { plugins: [remToPx(), shadowRootDefaults()] } },
     // Chromium only (see manifest). Older targets make the CSS minifier rewrite
     // backdrop-filter to the -webkit- form Chrome ignores and flatten color-mix().
     build: { target: "chrome123", cssTarget: "chrome123" },
   }),
-  // Entrypoints, public assets and `@/` imports all live under src/.
+  // Entrypoints and `~/` imports live under src/; the words and icons are shared.
   srcDir: "src",
+  publicDir: join(shared, "public"),
   hooks: {
     // Harper's WebAssembly (grammar Marks), copied from the package at build
     // time rather than committed: 20 MB that changes with each Harper release.
     "build:publicAssets"(wxt, files) {
       // The package doesn't export the file, so it's found on disk.
-      const wasm = resolve(wxt.config.root, "node_modules/harper.js/dist/harper_wasm_bg.wasm");
+      const wasm = join(shared, "node_modules/harper.js/dist/harper_wasm_bg.wasm");
       files.push({ absoluteSrc: wasm, relativeDest: "harper/harper.wasm" });
     },
     // The Island lab (worst-case fixtures) is a dev tool: never ship it.

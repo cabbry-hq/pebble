@@ -2,7 +2,7 @@
  * What a run's flags can depend on, for the keys its cache and history use:
  *
  * - every local file reachable by import from the entry points, followed the way
- *   `bench/node/loader.mjs` resolves them ("@/…" is src/, "#imports" is the shim, a
+ *   `bench/node/loader.mjs` resolves them ("@/…" is packages/app/src/, "#imports" is the shim, a
  *   relative import may leave out ".ts" or "/index.ts"). Type-only imports are skipped:
  *   they never run;
  * - every package those files import, as Node finds it from the importing file (a module
@@ -13,7 +13,7 @@
  */
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { BENCH, ROOT } from "./paths";
+import { APP, BENCH } from "./paths";
 
 const STATIC = /^\s*(?:import|export)\s+(type\s+)?[^;]*?\bfrom\s*["']([^"']+)["']/gm;
 const DYNAMIC = /\bimport\s*\(\s*["']([^"']+)["']\s*\)|^\s*import\s+["']([^"']+)["']/gm;
@@ -21,7 +21,7 @@ const DYNAMIC = /\bimport\s*\(\s*["']([^"']+)["']\s*\)|^\s*import\s+["']([^"']+)
 function local(spec: string, from: string): string | undefined {
   let base: string | undefined;
   if (spec === "#imports") base = join(BENCH, "node/shim.ts");
-  else if (spec.startsWith("@/")) base = join(ROOT, "src", spec.slice(2));
+  else if (spec.startsWith("@/")) base = join(APP, "src", spec.slice(2));
   else if (spec.startsWith(".")) base = resolve(dirname(from), spec);
   if (!base) return undefined;
   return [base, `${base}.ts`, join(base, "index.ts")].find((p) => existsSync(p) && statSync(p).isFile());

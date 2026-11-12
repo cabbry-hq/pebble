@@ -2,6 +2,7 @@ import { browser } from "#imports";
 import { clean, PORTABLE_KEYS, type PortableKey } from "@/lib/backup";
 import * as settings from "@/lib/storage";
 import { split, storedBytes } from "@/lib/sync-chunks";
+import { syncState, type SyncState } from "@/lib/sync-state";
 
 /**
  * Background only. Pro: the portable settings ride chrome.storage.sync, which
@@ -29,12 +30,6 @@ interface Meta {
   device: string;
 }
 
-export interface SyncState {
-  /** Epoch ms of the last successful exchange. */
-  at?: number;
-  error?: string;
-}
-export const syncState = settings.storageItem<SyncState>("local:syncState", {});
 const stamps = settings.storageItem<Partial<Record<PortableKey, number>>>("local:syncStamps", {});
 const deviceId = settings.storageItem<string>("local:syncDevice", "");
 

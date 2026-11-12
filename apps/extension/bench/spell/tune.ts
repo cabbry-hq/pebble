@@ -1,12 +1,12 @@
 /**
- * Searches the Correction weights (src/lib/words/weights.ts) on the dev half
+ * Searches the Correction weights (packages/app/src/lib/words/weights.ts) on the dev half
  * of the spelling sets, one weight at a time, and prints the best it found.
  * Copy them into weights.ts by hand, then report with score.ts on the test half.
  *
  *   node --experimental-transform-types --no-warnings --import ./bench/spell/register.mjs bench/spell/tune.ts [--rounds 2]
  */
-import { rebuildCosts } from "../../src/lib/words/distance.ts";
-import { WEIGHTS } from "../../src/lib/words/weights.ts";
+import { rebuildCosts } from "../../../../packages/app/src/lib/words/distance.ts";
+import { WEIGHTS } from "../../../../packages/app/src/lib/words/weights.ts";
 import { loadSets } from "./data.ts";
 import { newEngine, score, type Report } from "./score.ts";
 

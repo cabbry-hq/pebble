@@ -3,7 +3,7 @@
 Measures Pebble's grammar checkers on mistakes people really made and someone really fixed,
 for every version of every checker, so a new version's change can be told apart from noise.
 
-What it scores is the shipping code: Harper through `src/lib/marks/grammar.ts`, exactly as
+What it scores is the shipping code: Harper through `packages/app/src/lib/marks/grammar.ts`, exactly as
 the extension runs it, plus any checker listed as a module (below). Pebble's own grammar
 models were removed for v1; their branches, with their adapters and results, are kept as
 `archive/*` tags. Where the data comes from, its licences and how each
@@ -48,7 +48,7 @@ Add one line to `bench/registry.ts` and run `pnpm bench`:
 
 - `module` names a TypeScript or JavaScript file whose default export takes the folder
   and returns a checker: `(folder) => Promise<(text) => Promise<Mark[]>>`.
-- Each mark is a `Mark` from `src/lib/marks/types.ts`: offsets in UTF-16 units, as
+- Each mark is a `Mark` from `packages/app/src/lib/marks/types.ts`: offsets in UTF-16 units, as
   JavaScript strings index them, and suggestions in `candidates`, best first.
 - Its checksum covers the module's own code (the file and whatever it imports from
   outside the extension's `src/`) and every file in the folder. Code it imports from
@@ -192,7 +192,7 @@ not an estimate. Three things show how far below the truth it sits:
 
 `bench/history.jsonl` is append-only and committed. It gets one line per system and set,
 holding the version's checksum, the benchmark version, the scoring checksum, the shipping
-code's checksum, the git commit (marked `+dirty` when `bench/` or `src/lib/marks/` held
+code's checksum, the git commit (marked `+dirty` when `bench/` or `packages/app/src/lib/marks/` held
 uncommitted changes besides the run's own outputs), the date, and every metric of the
 locked split with its interval. Speed is never recorded: it depends on what else the
 machine is doing.

@@ -8,7 +8,7 @@
 //   2018, CC BY-SA 4.0). Downloaded (at a pinned commit) when no path is given.
 // - Spelling: the `word-list` package (MIT), a SCOWL-derived English list.
 //
-// Outputs (public/words/)
+// Outputs (packages/app/public/words/)
 // - ranked.txt  Common words, most frequent first: Candidates scored by their
 //               frequency. Only real dictionary words, so slang and swearing
 //               from the subtitles never show up as a suggestion.
@@ -70,7 +70,7 @@ for (const word of dict) {
   if (word.length > SHORT && !rankedSet.has(word)) known.add(word);
 }
 
-const outDir = path.join(root, "public/words");
+const outDir = path.join(root, "../../packages/app/public/words");
 fs.mkdirSync(outDir, { recursive: true });
 fs.writeFileSync(path.join(outDir, "ranked.txt"), ranked.join("\n"));
 const sorted = (set) => [...set].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)).join("\n");

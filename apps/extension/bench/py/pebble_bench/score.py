@@ -51,7 +51,7 @@ OUTPUTS = ["bench/RESULTS.md", "bench/report", "bench/history.jsonl", "bench/dat
 def git_commit() -> str:
     try:
         head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=REPO, capture_output=True, text=True).stdout.strip()
-        dirty = subprocess.run(["git", "status", "--porcelain", "--", "bench", "src/lib/marks",
+        dirty = subprocess.run(["git", "status", "--porcelain", "--", "bench", "../../packages/app/src/lib/marks",
                                 *(f":(exclude){p}" for p in OUTPUTS)], cwd=REPO,
                                capture_output=True, text=True).stdout.strip()
         return head + ("+dirty" if dirty else "")

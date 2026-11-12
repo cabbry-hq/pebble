@@ -57,21 +57,6 @@
   },
   "overrides": [
     {
-      // Motion components copied in from beui, kept as they ship so updates
-      // can be compared with the original. Nothing else joins this list.
-      "files": ["src/components/motion/loader.tsx", "src/components/motion/tabs.tsx"],
-      "rules": { "eslint/max-lines": "off" }
-    },
-    {
-      // Shadcn components, copied in as they ship.
-      "files": ["src/components/ui/**"],
-      "rules": {
-        "jsx-a11y/click-events-have-key-events": "off",
-        "jsx-a11y/no-noninteractive-element-interactions": "off",
-        "jsx-a11y/label-has-associated-control": "off"
-      }
-    },
-    {
       // A usage note for the live driver, with no code yet.
       "files": ["e2e/live/batch.mjs"],
       "rules": { "unicorn/no-empty-file": "off" }
@@ -82,13 +67,5 @@
       "env": { "node": true }
     }
   ],
-  "ignorePatterns": [
-    "src/entrypoints/options/routeTree.gen.ts",
-    "public/words/",
-    ".agents/",
-    "break/",
-    ".fx/",
-    ".impeccable/",
-    "design/"
-  ]
+  "ignorePatterns": [".agents/", "break/", ".fx/", ".impeccable/", "design/"]
 }

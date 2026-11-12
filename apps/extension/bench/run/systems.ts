@@ -9,7 +9,7 @@
 import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
-import { BENCH, CACHE, ROOT } from "./paths";
+import { APP, BENCH, CACHE, REPO } from "./paths";
 import { closure, packageVersions, runtime } from "./sources";
 import type { System, SystemSpec } from "./types";
 
@@ -24,11 +24,11 @@ function filesUnder(dir: string): string[] {
     .flatMap((e) => (e.isDirectory() ? filesUnder(join(dir, e.name)) : [join(dir, e.name)]));
 }
 
-const SRC = join(ROOT, "src/");
+const SRC = join(APP, "src/");
 
 /**
  * A module system's checksum: its own code (the module and every file it imports from
- * outside the extension's src/, which the code checksum covers) and every file in its
+ * outside the shared packages/app/src/, which the code checksum covers) and every file in its
  * folder, byte for byte. Files are named by their path from the module, so a module checks
  * the same wherever it is kept.
  */
@@ -40,7 +40,7 @@ export function moduleChecksum(module: string, folder?: string): string {
 }
 
 const packageVersion = (name: string) =>
-  (JSON.parse(readFileSync(join(ROOT, "node_modules", name, "package.json"), "utf8")) as { version: string }).version;
+  (JSON.parse(readFileSync(join(APP, "node_modules", name, "package.json"), "utf8")) as { version: string }).version;
 
 /**
  * What decides every system's output besides its own version (`sources.ts`): the code the
@@ -54,7 +54,7 @@ export function codeChecksum(modules: string[] = []): string {
   const files = [...new Set([...runner.files, ...used.files.filter((f) => f.startsWith(SRC))])].sort();
   const packages = { ...runner.packages };
   for (const [name, dirs] of Object.entries(used.packages)) packages[name] = [...(packages[name] ?? []), ...dirs];
-  const parts = files.map((f) => `${f.slice(ROOT.length)}:${sha256(readFileSync(f))}`);
+  const parts = files.map((f) => `${relative(REPO, f)}:${sha256(readFileSync(f))}`);
   return sha256([...parts, ...packageVersions(packages), ...runtime()].join("\n"));
 }
 

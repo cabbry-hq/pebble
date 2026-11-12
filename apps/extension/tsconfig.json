@@ -4,6 +4,11 @@
     "allowImportingTsExtensions": true,
     "jsx": "react-jsx",
     // The word engine and diff are index-heavy numeric loops; per-access `| undefined` adds noise, not safety.
-    "noUncheckedIndexedAccess": false
+    "noUncheckedIndexedAccess": false,
+    // "@" is the shared package (packages/app); "~" is this app's own src/.
+    "paths": {
+      "@/*": ["../../packages/app/src/*"],
+      "~/*": ["./src/*"]
+    }
   }
 }

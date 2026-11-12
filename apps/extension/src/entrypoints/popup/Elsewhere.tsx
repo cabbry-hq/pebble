@@ -1,7 +1,7 @@
 import { IconArrowUpRight, IconRefresh } from "@tabler/icons-react";
 import { browser } from "#imports";
 import { Button } from "@/components/ui/button";
-import type { Place } from "@/lib/here";
+import type { Place } from "~/lib/here";
 import { Scene } from "./Scene";
 
 type Away = Exclude<Place, { kind: "site" } | { kind: "file" }>;

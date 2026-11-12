@@ -1,10 +1,11 @@
+import "~/lib/use-chrome";
 import "@fontsource-variable/geist";
 import "@/styles/globals.css";
-import "./style.css";
+import "@/onboarding/style.css";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { syncDocumentTheme } from "@/lib/theme";
-import { App } from "./App";
+import { App } from "@/onboarding/App";
 
 syncDocumentTheme();
 

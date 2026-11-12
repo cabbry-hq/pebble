@@ -1,6 +1,6 @@
 # Spelling benchmark
 
-Scores the English Candidate engine (`src/lib/words/`) on misspellings people really made:
+Scores the English Candidate engine (`packages/app/src/lib/words/`) on misspellings people really made:
 how often the fix is the first Candidate (top-1) or among the first four, which the pill
 shows (top-4), and how often a correctly spelled word gets a Correction anyway (false
 offers). Grammar is measured separately, by the benchmark in `bench/`.

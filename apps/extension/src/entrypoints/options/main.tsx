@@ -1,10 +1,11 @@
+import "~/lib/use-chrome";
 import "@fontsource-variable/geist";
 import "@/styles/globals.css";
 import { RouterProvider } from "@tanstack/react-router";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { syncDocumentTheme } from "@/lib/theme";
-import { router } from "./router";
+import { router } from "@/settings/router";
 
 syncDocumentTheme();
 // Switching between a short page and a long one never shifts the layout sideways.

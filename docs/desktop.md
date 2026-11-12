@@ -1,0 +1,44 @@
+# Pebble for desktop
+
+The plan agreed on 2026-11-12 for a Windows (then macOS) app beside the Chrome extension. Each milestone ends verified, reviewed and committed.
+
+## Shape
+
+- **Rust** (`apps/desktop/src-tauri`) does what only the OS can: the keyboard hook, reading the focused field and its caret through UI Automation, writing text back, the always-on-top Island window that never takes focus, the tray, the settings file and the ChatGPT sign-in on `localhost:1455`.
+- **React** draws everything, from `packages/app`, the code the extension and the desktop share. That code reaches the platform only through a **host** (`packages/app/src/lib/host.ts`): storage, requests, the rewrite stream, opening links. The extension implements it with `chrome.*`, the desktop with Tauri.
+- **The word engine, Harper and the AI calls stay in TypeScript**, running in the one long-lived Island webview. AI requests go through Tauri's HTTP plugin (no CORS). Rust is only the OS layer.
+
+```text
+apps/extension/   WXT: entrypoints, the chrome host, Chrome sync, the popup
+apps/desktop/     Tauri v2: the desktop host, Island window, settings window, tray
+packages/app/     Island, settings pages, onboarding, word engine, AI, license, storage items
+```
+
+The agreed sketch split `packages/app` into island, settings, onboarding and core packages. Their imports form one web (storage types come from marks, messages from sync, keys from the ui components), so they stay one package, with those folders inside it, until a cut falls out cleanly.
+
+## Decisions
+
+| | |
+| --- | --- |
+| Platform | Windows first; macOS later, behind the same Rust interface (`focused_field`, `caret_rect`, `replace_range`) |
+| v1 features | Candidates, Rewrites with the Composer, Snippets. No Marks, no Tips |
+| Browsers | The desktop app stays out of every browser; the extension covers the web |
+| Settings | One JSON file owned by Rust; each window hears changes. Same keys as the extension's backup, so a backup imports across |
+| Keys | As in the extension. Alt holds and taps go through a mask key (`vkE8`) so Windows doesn't open the menu bar; Tab and digits are swallowed only while the Island offers something |
+| Writing back | Select the word or range through UI Automation, paste, restore the clipboard; typing as the fallback |
+| Tray | A native menu: Pebble on, Pause for 1 hour, Off in this app, Style ▸, Settings…, Pebble Pro, Quit |
+| Apps | Known by their program file (`slack.exe`), shown by its friendly name. Never in password fields |
+| Pro | One Polar key for both |
+| Sync | Backup file export and import only |
+| Ships as | NSIS installer from cabbry.com, updating from GitHub Releases, starting at login; signed before any public link |
+| Builds | The Windows VM day to day; GitHub Actions `windows-latest` on `desktop-v*` tags for releases |
+| Must work in | Notepad, Word, new Outlook, Teams, Slack, Discord |
+
+## Milestones
+
+1. **The host seam, inside the extension.** Shared code moves to `packages/app` and reaches Chrome only through the host; the extension behaves exactly as before (`pnpm check`, e2e).
+2. **Windows proof.** A Tauri app reads the focused field and caret in Notepad and Word, shows the Candidates view at the caret from the keyboard hook, and Tab then a digit writes the word back.
+3. **The desktop host.** Settings file and events, the engine in the webview, Rewrites through the HTTP plugin, ChatGPT sign-in, license, Snippets.
+4. **Tray, settings window, onboarding**, from the shared pages with the desktop's host.
+5. **The must-work apps**, each checked by a script on the Windows VM.
+6. **Shipping**: installer, updater, the release job, the download link.

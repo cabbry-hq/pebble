@@ -60,8 +60,8 @@ async function oldEngine(): Promise<Analyzer> {
 }
 
 export async function newEngine(): Promise<Analyzer> {
-  const mod = (await import("../../src/lib/words/engine.ts")) as unknown as EngineModule;
-  const dir = join(ROOT, "public/words");
+  const mod = (await import("../../../../packages/app/src/lib/words/engine.ts")) as unknown as EngineModule;
+  const dir = join(ROOT, "../../packages/app/public/words");
   return measure(() => {
     const [ranked, known, seen] = ["ranked", "known", "seen"].map((l) => readFileSync(join(dir, `${l}.txt`), "utf8"));
     return new mod.WordEngine(ranked.split("\n"), new mod.SortedWordSet(known), { seen: new mod.SortedWordSet(seen) });

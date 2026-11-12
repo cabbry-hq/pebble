@@ -5,17 +5,11 @@
     "newlinesBetween": false
   },
   "sortTailwindcss": {
-    "stylesheet": "./src/styles/globals.css",
+    "stylesheet": "../../packages/app/src/styles/globals.css",
     "functions": ["cn", "cva", "clsx"]
   },
   "sortPackageJson": {
     "sortScripts": false
   },
-  "ignorePatterns": [
-    "src/entrypoints/options/routeTree.gen.ts",
-    "public/words/",
-    "bench/data/",
-    "bench/report/",
-    "bench/RESULTS.md"
-  ]
+  "ignorePatterns": ["bench/data/", "bench/report/", "bench/RESULTS.md"]
 }

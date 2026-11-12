@@ -9,7 +9,6 @@ import { Kbd } from "@/components/ui/kbd";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { useAiStatus } from "@/lib/ai/use-ai-status";
-import { type Place, placeOf } from "@/lib/here";
 import { chargeKeyLabel } from "@/lib/keys";
 import { request } from "@/lib/messages";
 import { PRICE, PRO_PITCH, usePro } from "@/lib/pro";
@@ -17,6 +16,7 @@ import { sitePitch, siteOf } from "@/lib/site-kinds";
 import * as settings from "@/lib/storage";
 import { useStored } from "@/lib/use-stored";
 import { cn } from "@/lib/utils";
+import { type Place, placeOf } from "~/lib/here";
 import { Elsewhere } from "./Elsewhere";
 import { Scene } from "./Scene";
 

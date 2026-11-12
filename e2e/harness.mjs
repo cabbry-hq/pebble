@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
@@ -96,6 +97,18 @@ export const tabCycle = async (label, fieldId) => {
   await page.keyboard.press("Tab");
   await wait(80);
 };
+/**
+ * A fixture page script in e2e/fixtures/<name>.jsx, bundled with the real
+ * libraries it imports (Vite comes with WXT, so its CLI rather than an import).
+ */
+export function bundleFixture(name) {
+  execFileSync(path.join(ROOT, "node_modules/.bin/vite"), ["build", "--config", "e2e/fixtures/vite.config.mjs"], {
+    cwd: ROOT,
+    env: { ...process.env, FIXTURE: name },
+    stdio: ["ignore", "ignore", "inherit"],
+  });
+  return path.join(SHOTS, `fixtures/${name}.js`);
+}
 export const shot = (name) => page.screenshot({ path: path.join(SHOTS, `${name}.png`) });
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 

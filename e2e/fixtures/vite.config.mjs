@@ -1,22 +1,25 @@
 import path from "node:path";
 
-// Bundles the base-ui Dialog fixture for the modal e2e step (see e2e/modal-fixtures.mjs).
+// Bundles one fixture (FIXTURE, a .jsx file here; base-ui-dialog by default) for
+// the e2e steps; see bundleFixture in e2e/harness.mjs.
 const root = path.resolve(import.meta.dirname, "../..");
+const name = process.env.FIXTURE ?? "base-ui-dialog";
 
 export default {
   configFile: false,
   logLevel: "error",
   root,
-  define: { "process.env.NODE_ENV": JSON.stringify("production") },
+  // Draft.js's helpers (fbjs) expect Node's `global`.
+  define: { "process.env.NODE_ENV": JSON.stringify("production"), global: "globalThis" },
   build: {
     outDir: path.join(root, ".output/e2e/fixtures"),
     emptyOutDir: false,
     minify: false,
     lib: {
-      entry: path.join(import.meta.dirname, "base-ui-dialog.jsx"),
+      entry: path.join(import.meta.dirname, `${name}.jsx`),
       formats: ["iife"],
-      name: "BaseUiDialog",
-      fileName: () => "base-ui-dialog.js",
+      name: "Fixture",
+      fileName: () => `${name}.js`,
     },
   },
 };

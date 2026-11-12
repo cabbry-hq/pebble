@@ -1,0 +1,29 @@
+/** Helpers both kinds of Field write and read text with. */
+
+export const WORD_CHAR = /[\p{L}\p{M}'’]/u;
+
+/** Insert text as if typed: keeps the page's undo stack and its input events. */
+export function insertText(text: string): boolean {
+  try {
+    return document.execCommand("insertText", false, text);
+  } catch {
+    return false;
+  }
+}
+
+/** Text compared without the whitespace editors add or drop around paragraphs. */
+export const squash = (t: string) => t.replace(/\s+/g, " ").trim();
+
+export function wordBefore(text: string, caret: number): { start: number; word: string } | null {
+  if (caret < text.length && WORD_CHAR.test(text[caret])) return null; // mid-word
+  let start = caret;
+  while (start > 0 && WORD_CHAR.test(text[start - 1])) start--;
+  while (start < caret && /['’]/.test(text[start])) start++;
+  if (start === caret) return null;
+  return { start, word: text.slice(start, caret) };
+}
+
+/** A space to put before `text` so it doesn't run into the character before it. */
+export function gapAfter(before: string | undefined, text: string): string {
+  return before && !/\s/.test(before) && !/^\s/.test(text) ? " " : "";
+}

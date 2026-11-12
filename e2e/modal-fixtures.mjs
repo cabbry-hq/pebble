@@ -1,6 +1,4 @@
-import { execFileSync } from "node:child_process";
-import path from "node:path";
-import { ROOT, SHOTS } from "./harness.mjs";
+import { bundleFixture } from "./harness.mjs";
 
 // Dialogs that keep focus and presses inside themselves, each built the way a
 // common library builds it, for the modal step. Each mounts a field (`field`)
@@ -117,14 +115,8 @@ export const FIXTURES = [
   },
 ];
 
-/** The base-ui Dialog fixture, bundled for the page (Vite comes with WXT, so its CLI rather than an import). */
-export function baseUiBundle() {
-  execFileSync(path.join(ROOT, "node_modules/.bin/vite"), ["build", "--config", "e2e/fixtures/vite.config.mjs"], {
-    cwd: ROOT,
-    stdio: ["ignore", "ignore", "inherit"],
-  });
-  return path.join(SHOTS, "fixtures/base-ui-dialog.js");
-}
+/** The base-ui Dialog fixture, bundled for the page. */
+export const baseUiBundle = () => bundleFixture("base-ui-dialog");
 
 /**
  * Parents whose rules count children from the end: what the host can change

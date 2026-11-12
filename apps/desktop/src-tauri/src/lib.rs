@@ -11,25 +11,22 @@ use tauri::{WebviewUrl, WebviewWindowBuilder};
 pub fn run() {
     tauri::Builder::default()
         .setup(|app| {
-            let island =
-                WebviewWindowBuilder::new(app, "island", WebviewUrl::App("island.html".into()))
-                    .title("Pebble Island")
-                    .transparent(true)
-                    .decorations(false)
-                    .shadow(false)
-                    .always_on_top(true)
-                    .skip_taskbar(true)
-                    .resizable(false)
-                    .focused(false)
-                    .visible(false)
-                    .build()?;
+            let island = WebviewWindowBuilder::new(app, "island", WebviewUrl::App("island.html".into()))
+                .title("Pebble Island")
+                .transparent(true)
+                .decorations(false)
+                .shadow(false)
+                .always_on_top(true)
+                .skip_taskbar(true)
+                .resizable(false)
+                .focused(false)
+                .focusable(false)
+                .visible(false)
+                .build()?;
             native::start(app.handle().clone(), island)?;
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![
-            native::set_key_level,
-            native::replace_before_caret
-        ])
+        .invoke_handler(tauri::generate_handler![native::set_island, native::pass_key, native::replace_before_caret])
         .run(tauri::generate_context!())
         .expect("Pebble couldn't start");
 }

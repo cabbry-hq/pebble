@@ -1,9 +1,10 @@
-//! Windows: a keyboard hook says when something was typed, UI Automation
+//! Windows: the hooks say when something was typed or clicked, UI Automation
 //! reads the focused box, and the Island hears about it on the "field" event.
 
 pub mod hook;
 mod input;
 mod overlay;
+mod safearray;
 mod uia;
 
 use std::sync::OnceLock;
@@ -13,18 +14,18 @@ use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, WebviewWindow};
 use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
 
-use crate::native::{Field, IslandKey};
+use crate::native::{Field, FieldEvent, IslandKey};
 
 pub enum Msg {
-    /// A key went to the app: the text may have changed.
+    /// A key or click went to the app: the text or the caret may have changed.
     Typed,
-    /// A key the hook kept for the Island.
-    Key(IslandKey),
-    /// Replace the characters before the caret; answer on `reply`.
+    /// Replace the characters before the caret, unless `deadline` has passed; answer on `reply`.
     Replace {
+        seq: u64,
         delete_before: usize,
         expect: String,
         text: String,
+        deadline: Instant,
         reply: Sender<Result<(), String>>,
     },
 }
@@ -35,39 +36,44 @@ static EVENTS: OnceLock<Sender<Msg>> = OnceLock::new();
 const SETTLE: Duration = Duration::from_millis(35);
 /// How long after that the box is read once more.
 const CONFIRM: Duration = Duration::from_millis(120);
-/// How often focus is checked when nothing is typed (a click elsewhere, an app switch).
+/// How often focus is checked when nothing is typed (an app switch from the taskbar).
 const IDLE: Duration = Duration::from_millis(250);
+/// How long a write-back may wait for the watcher before it's called off.
+const REPLACE_WAIT: Duration = Duration::from_secs(2);
 
 pub fn start(app: AppHandle, island: WebviewWindow) -> tauri::Result<()> {
     let overlay = overlay::Overlay::new(island)?;
     let (tx, rx) = channel();
+    let (keys_tx, keys_rx) = channel::<IslandKey>();
     let _ = EVENTS.set(tx.clone());
-    hook::start(tx);
-    std::thread::Builder::new()
-        .name("pebble-watch".into())
-        .spawn(move || watch(app, overlay, rx))?;
+    hook::start(tx, keys_tx);
+    // Kept keys go straight to the Island, never behind a slow read of the box.
+    let keys_app = app.clone();
+    std::thread::Builder::new().name("pebble-keys".into()).spawn(move || {
+        for key in keys_rx {
+            let _ = keys_app.emit_to("island", "island-key", key);
+        }
+    })?;
+    std::thread::Builder::new().name("pebble-watch".into()).spawn(move || watch(app, overlay, rx))?;
     Ok(())
 }
 
 /// Called from a command's blocking task: the watcher thread owns UI Automation.
-pub fn replace_before_caret(
-    delete_before: usize,
-    expect: String,
-    text: String,
-) -> Result<(), String> {
+pub fn replace_before_caret(seq: u64, delete_before: usize, expect: String, text: String) -> Result<(), String> {
     let (reply, answer) = channel();
+    let deadline = Instant::now() + REPLACE_WAIT;
     let events = EVENTS.get().ok_or("Pebble isn't watching the keyboard.")?;
     events
-        .send(Msg::Replace {
-            delete_before,
-            expect,
-            text,
-            reply,
-        })
+        .send(Msg::Replace { seq, delete_before, expect, text, deadline, reply })
         .map_err(|_| "Pebble stopped watching the keyboard.")?;
+    // A little past the deadline: the watcher answers for a write-back it has started.
     answer
-        .recv_timeout(Duration::from_secs(2))
+        .recv_timeout(REPLACE_WAIT + Duration::from_millis(500))
         .map_err(|_| "The app didn't answer in time.".to_string())?
+}
+
+pub fn pass_key(key: &IslandKey) {
+    let _ = input::press(key);
 }
 
 fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
@@ -80,21 +86,20 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
     };
     let mut last: Option<Field> = None;
     let mut foreground = unsafe { GetForegroundWindow() };
+    // A new field drops the key level until the webview answers for it.
     let emit = |field: Option<Field>, last: &mut Option<Field>| {
-        if field != *last {
-            let _ = app.emit_to("island", "field", &field);
+        if field == *last {
+            hook::same_field();
+        } else {
+            let seq = hook::new_field();
+            let _ = app.emit_to("island", "field", FieldEvent { seq, field: field.clone() });
             *last = field;
         }
     };
     let read = |overlay: &mut overlay::Overlay| -> Option<Field> {
         let snap = uia.read()?;
         let anchor = snap.word.and_then(|w| overlay.place(w));
-        Some(Field {
-            app: snap.app,
-            before: snap.before,
-            after: snap.after,
-            anchor,
-        })
+        Some(Field { app: snap.app, before: snap.before, after: snap.after, anchor })
     };
     // When to read the box next, and whether to read it once more after that.
     let mut due: Option<(Instant, bool)> = None;
@@ -103,11 +108,10 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
         match rx.recv_timeout(wait) {
             // Each key pushes the read back, so a burst of keys is read once.
             Ok(Msg::Typed) => due = Some((Instant::now() + SETTLE, true)),
-            Ok(other) => {
+            Ok(Msg::Replace { seq, delete_before, expect, text, deadline, reply }) => {
+                let _ = reply.send(replace(&uia, seq, delete_before, &expect, &text, deadline));
                 // Pebble's own typing passes the hook unseen, so a write-back reads the box itself.
-                if handle(&app, &uia, other) {
-                    due = Some((Instant::now() + SETTLE, true));
-                }
+                due = Some((Instant::now() + SETTLE, true));
             }
             Err(RecvTimeoutError::Timeout) => match due.take() {
                 Some((_, again)) => {
@@ -131,29 +135,22 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
     }
 }
 
-/// Act on `msg`; true when the box's text changed.
-fn handle(app: &AppHandle, uia: &uia::Uia, msg: Msg) -> bool {
-    match msg {
-        Msg::Typed => false,
-        Msg::Key(key) => {
-            let _ = app.emit_to("island", "island-key", key);
-            false
-        }
-        Msg::Replace {
-            delete_before,
-            expect,
-            text,
-            reply,
-        } => {
-            let result = uia
-                .select_before_caret(delete_before, &expect)
-                .and_then(|()| {
-                    std::thread::sleep(Duration::from_millis(10));
-                    input::type_text(&text)
-                });
-            let wrote = result.is_ok();
-            let _ = reply.send(result);
-            wrote
-        }
+/// Write `text` over the word before the caret, only in the field the
+/// Candidate was offered for (`seq`) and only while nothing has moved on.
+fn replace(uia: &uia::Uia, seq: u64, count: usize, expect: &str, text: &str, deadline: Instant) -> Result<(), String> {
+    let moved_on = || Err("The text changed. Try again.".to_string());
+    if hook::current_field() != seq {
+        return moved_on();
     }
+    let window = unsafe { GetForegroundWindow() };
+    uia.select_before_caret(count, expect)?;
+    std::thread::sleep(Duration::from_millis(10));
+    // Checked again right before typing: focus may have moved while the app selected.
+    if hook::current_field() != seq || unsafe { GetForegroundWindow() } != window {
+        return moved_on();
+    }
+    if Instant::now() > deadline {
+        return Err("The app didn't answer in time.".into());
+    }
+    input::type_text(text)
 }

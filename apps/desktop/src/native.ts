@@ -18,31 +18,50 @@ export interface NativeField {
   anchor: CaretRect | null;
 }
 
+/** A field (or none) and its number, which `setIsland` quotes back. */
+export interface FieldEvent {
+  seq: number;
+  field: NativeField | null;
+}
+
 /** A key the Rust hook kept from the app because the Island was offering something. */
 export type IslandKey =
   | { key: "tab"; shift: boolean }
   | { key: "digit"; digit: number }
   | { key: "enter" }
   | { key: "space" }
-  | { key: "esc" };
+  | { key: "esc" }
+  | { key: "left" }
+  | { key: "right" };
 
 /**
- * Which keys the hook keeps from the app: none; Tab, the digits and Esc while
- * Candidates show; also Enter and Space while picking one with Tab.
+ * Which keys the hook keeps from the app, as the extension's Island takes
+ * them: none; Tab and Esc while Candidates show; in Pick Mode also the digits
+ * up to the number of Candidates, Enter, Space and the arrows.
  */
 export type KeyLevel = "none" | "offering" | "picking";
 
-export const onField = (cb: (field: NativeField | null) => void): Promise<UnlistenFn> =>
-  listen<NativeField | null>("field", (e) => cb(e.payload));
+export const onField = (cb: (event: FieldEvent) => void): Promise<UnlistenFn> =>
+  listen<FieldEvent>("field", (e) => cb(e.payload));
 
 export const onIslandKey = (cb: (key: IslandKey) => void): Promise<UnlistenFn> =>
   listen<IslandKey>("island-key", (e) => cb(e.payload));
 
-export const setKeyLevel = (level: KeyLevel): Promise<void> => invoke("set_key_level", { level });
+/**
+ * What the Island shows for field `seq`. Rust keeps keys only for the field it
+ * last reported, so a level meant for an older one is ignored; `visible`
+ * shows or hides the overlay window.
+ */
+export const setIsland = (island: { level: KeyLevel; count: number; seq: number; visible: boolean }): Promise<void> =>
+  invoke("set_island", island);
+
+/** Give the app back a key the hook kept but the Island had no use for. */
+export const passKey = (key: IslandKey): Promise<void> => invoke("pass_key", { key });
 
 /**
  * Replace the `deleteBefore` characters before the caret, which must read
- * `expect`, with `text`. Rejects with a message when the text changed.
+ * `expect`, with `text`, in field `seq` (the one the Candidate was offered
+ * for). Rejects with a message when the text or the focus moved on.
  */
-export const replaceBeforeCaret = (deleteBefore: number, expect: string, text: string): Promise<void> =>
-  invoke("replace_before_caret", { deleteBefore, expect, text });
+export const replaceBeforeCaret = (seq: number, deleteBefore: number, expect: string, text: string): Promise<void> =>
+  invoke("replace_before_caret", { seq, deleteBefore, expect, text });

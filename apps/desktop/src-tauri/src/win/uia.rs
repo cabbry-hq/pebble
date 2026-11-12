@@ -2,29 +2,29 @@
 //! where the word before it is on screen, and selecting a range to replace.
 
 use windows::Win32::Foundation::{CloseHandle, HWND, POINT, RECT};
-use windows::Win32::Graphics::Gdi::ClientToScreen;
-use windows::Win32::System::Com::{
-    CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, SAFEARRAY,
-};
-use windows::Win32::System::Ole::{
-    SafeArrayAccessData, SafeArrayDestroy, SafeArrayGetUBound, SafeArrayUnaccessData,
-};
+use windows::Win32::Graphics::Gdi::{ClientToScreen, MONITOR_DEFAULTTONEAREST, MonitorFromWindow};
+use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx};
 use windows::Win32::System::Threading::{
     OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
 };
 use windows::Win32::UI::Accessibility::{
-    CUIAutomation8, IUIAutomation, IUIAutomationTextPattern2, IUIAutomationTextRange,
-    TextPatternRangeEndpoint_End, TextPatternRangeEndpoint_Start, TextUnit_Character,
-    UIA_TextPattern2Id,
+    CUIAutomation8, IUIAutomation, IUIAutomation2, IUIAutomationTextPattern, IUIAutomationTextPattern2,
+    IUIAutomationTextRange, TextPatternRangeEndpoint_End, TextPatternRangeEndpoint_Start, TextUnit_Character,
+    UIA_TextPattern2Id, UIA_TextPatternId,
 };
+use windows::Win32::UI::HiDpi::{GetDpiForMonitor, GetDpiForWindow, MDT_EFFECTIVE_DPI};
 use windows::Win32::UI::WindowsAndMessaging::{
     GUITHREADINFO, GetForegroundWindow, GetGUIThreadInfo, GetWindowThreadProcessId,
 };
-use windows::core::{BOOL, PWSTR, Result};
+use windows::core::{BOOL, Interface, PWSTR, Result};
+
+use super::safearray::doubles;
 
 /// How much text either side of the caret the Island hears.
 const BEFORE: i32 = 64;
 const AFTER: i32 = 16;
+/// How long a call into an app may take before it's given up on, so a hung app can't stall Pebble.
+const TIMEOUT_MS: u32 = 1000;
 
 /// Browsers get the extension, which knows the page; the desktop app stays out of them.
 const BROWSERS: &[&str] = &[
@@ -70,38 +70,68 @@ impl Uia {
     pub fn new() -> Result<Self> {
         unsafe {
             CoInitializeEx(None, COINIT_MULTITHREADED).ok()?;
-            let automation: IUIAutomation =
-                CoCreateInstance(&CUIAutomation8, None, CLSCTX_INPROC_SERVER)?;
+            let automation: IUIAutomation = CoCreateInstance(&CUIAutomation8, None, CLSCTX_INPROC_SERVER)?;
+            if let Ok(timeouts) = automation.cast::<IUIAutomation2>() {
+                let _ = timeouts.SetConnectionTimeout(TIMEOUT_MS);
+                let _ = timeouts.SetTransactionTimeout(TIMEOUT_MS);
+            }
             Ok(Self { automation })
         }
     }
 
     /// The focused element's text pattern and its app, unless Pebble stays out of it
     /// (a password box, a browser, Pebble itself, no text pattern at all).
-    fn focused(&self) -> Option<(IUIAutomationTextPattern2, String)> {
+    fn focused(&self) -> Option<(IUIAutomationTextPattern, String)> {
         unsafe {
+            // Pebble's own windows: their web content belongs to msedgewebview2.exe, not this process.
+            let mut owner = 0;
+            GetWindowThreadProcessId(GetForegroundWindow(), Some(&mut owner));
+            if owner == std::process::id() {
+                return None;
+            }
             let el = self.automation.GetFocusedElement().ok()?;
             if el.CurrentIsPassword().ok()?.as_bool() {
                 return None;
             }
-            let pid = el.CurrentProcessId().ok()? as u32;
-            if pid == std::process::id() {
-                return None;
-            }
-            let app = exe_name(pid)?;
+            let app = exe_name(el.CurrentProcessId().ok()? as u32)?;
             if BROWSERS.contains(&app.as_str()) {
                 return None;
             }
             let pattern = el
                 .GetCurrentPatternAs::<IUIAutomationTextPattern2>(UIA_TextPattern2Id)
-                .ok()?;
+                .ok()
+                .and_then(|p| p.cast::<IUIAutomationTextPattern>().ok())
+                .or_else(|| el.GetCurrentPatternAs::<IUIAutomationTextPattern>(UIA_TextPatternId).ok())?;
             Some((pattern, app))
         }
     }
 
-    fn caret(pattern: &IUIAutomationTextPattern2) -> Option<IUIAutomationTextRange> {
-        let mut active = BOOL(0);
-        unsafe { pattern.GetCaretRange(&mut active).ok() }
+    /// The caret as an empty range: TextPattern2 knows it; a plain TextPattern
+    /// has only the selection, whose end is where typing goes.
+    fn caret(pattern: &IUIAutomationTextPattern) -> Option<IUIAutomationTextRange> {
+        unsafe {
+            if let Ok(pattern2) = pattern.cast::<IUIAutomationTextPattern2>() {
+                let mut active = BOOL(0);
+                if let Ok(caret) = pattern2.GetCaretRange(&mut active) {
+                    return Some(caret);
+                }
+            }
+            let selection = pattern.GetSelection().ok()?;
+            if selection.Length().ok()? < 1 {
+                return None;
+            }
+            let range = selection.GetElement(0).ok()?;
+            range.MoveEndpointByRange(TextPatternRangeEndpoint_Start, &range, TextPatternRangeEndpoint_End).ok()?;
+            Some(range)
+        }
+    }
+
+    /// The text of the first selected range.
+    fn selected(pattern: &IUIAutomationTextPattern) -> Option<String> {
+        unsafe {
+            let selection = pattern.GetSelection().ok()?;
+            Some(selection.GetElement(0).ok()?.GetText(-1).ok()?.to_string())
+        }
     }
 
     pub fn read(&self) -> Option<Snapshot> {
@@ -109,120 +139,91 @@ impl Uia {
         let caret = Self::caret(&pattern)?;
         unsafe {
             let before_range = caret.Clone().ok()?;
-            before_range
-                .MoveEndpointByUnit(TextPatternRangeEndpoint_Start, TextUnit_Character, -BEFORE)
-                .ok()?;
+            before_range.MoveEndpointByUnit(TextPatternRangeEndpoint_Start, TextUnit_Character, -BEFORE).ok()?;
             let before = before_range.GetText(-1).ok()?.to_string();
             let after_range = caret.Clone().ok()?;
-            after_range
-                .MoveEndpointByUnit(TextPatternRangeEndpoint_End, TextUnit_Character, AFTER)
-                .ok()?;
+            after_range.MoveEndpointByUnit(TextPatternRangeEndpoint_End, TextUnit_Character, AFTER).ok()?;
             let after = after_range.GetText(-1).ok()?.to_string();
-            let word_chars = before
-                .chars()
-                .rev()
-                .take_while(|c| is_word_char(*c))
-                .count() as i32;
-            let word = if word_chars > 0 {
-                word_rect(&caret, word_chars).or_else(gui_caret)
-            } else {
-                None
-            };
-            Some(Snapshot {
-                app,
-                before,
-                after,
-                word,
-            })
+            let word_chars = before.chars().rev().take_while(|c| is_word_char(*c)).count() as i32;
+            let word = if word_chars > 0 { word_rect(&caret, word_chars).or_else(gui_caret) } else { None };
+            Some(Snapshot { app, before, after, word })
         }
     }
 
     /// Select the `count` characters before the caret if they read `expect`.
-    pub fn select_before_caret(
-        &self,
-        count: usize,
-        expect: &str,
-    ) -> std::result::Result<(), String> {
+    pub fn select_before_caret(&self, count: usize, expect: &str) -> std::result::Result<(), String> {
         let gone = || "The text box isn't focused any more.".to_string();
         let (pattern, _) = self.focused().ok_or_else(gone)?;
         let caret = Self::caret(&pattern).ok_or_else(gone)?;
         unsafe {
             let range = caret.Clone().map_err(|e| e.to_string())?;
             range
-                .MoveEndpointByUnit(
-                    TextPatternRangeEndpoint_Start,
-                    TextUnit_Character,
-                    -(count as i32),
-                )
+                .MoveEndpointByUnit(TextPatternRangeEndpoint_Start, TextUnit_Character, -(count as i32))
                 .map_err(|e| e.to_string())?;
             let text = range.GetText(-1).map_err(|e| e.to_string())?.to_string();
             if text != expect {
                 return Err("The text changed. Try again.".into());
             }
-            range.Select().map_err(|e| e.to_string())
+            range.Select().map_err(|e| e.to_string())?;
+        }
+        // Some apps accept the selection and don't make it: typing then would add, not replace.
+        if Self::selected(&pattern).as_deref() == Some(expect) {
+            Ok(())
+        } else {
+            Err("This app didn't let Pebble select the word.".into())
         }
     }
 }
 
+/// A letter, a combining mark or an apostrophe, as the shared `wordBefore` counts them.
 pub fn is_word_char(c: char) -> bool {
-    c.is_alphabetic() || c == '\'' || c == '\u{2019}'
+    c.is_alphabetic() || c == '\'' || c == '\u{2019}' || is_mark(c)
+}
+
+/// The combining marks `char::is_alphabetic` leaves out (accents typed
+/// separately, Indic viramas, variation selectors).
+fn is_mark(c: char) -> bool {
+    matches!(c,
+        '\u{0300}'..='\u{036F}' | '\u{0483}'..='\u{0489}' | '\u{0591}'..='\u{05BD}' | '\u{064B}'..='\u{065F}'
+        | '\u{094D}' | '\u{09CD}' | '\u{0A4D}' | '\u{0ACD}' | '\u{0B4D}' | '\u{0BCD}' | '\u{0C4D}' | '\u{0CCD}'
+        | '\u{0D4D}' | '\u{1AB0}'..='\u{1AFF}' | '\u{1DC0}'..='\u{1DFF}' | '\u{20D0}'..='\u{20FF}'
+        | '\u{FE00}'..='\u{FE0F}' | '\u{FE20}'..='\u{FE2F}')
 }
 
 /// The box around the `chars` characters before the caret: its first line's left, top and height.
 unsafe fn word_rect(caret: &IUIAutomationTextRange, chars: i32) -> Option<ScreenRect> {
     unsafe {
         let range = caret.Clone().ok()?;
-        range
-            .MoveEndpointByUnit(TextPatternRangeEndpoint_Start, TextUnit_Character, -chars)
-            .ok()?;
+        range.MoveEndpointByUnit(TextPatternRangeEndpoint_Start, TextUnit_Character, -chars).ok()?;
         let rects = doubles(range.GetBoundingRectangles().ok()?);
         let [left, top, _width, height] = rects.get(..4)?.try_into().ok()?;
         (height > 0.0).then_some(ScreenRect { left, top, height })
     }
 }
 
-/// The values of a SAFEARRAY of doubles, which is then freed.
-unsafe fn doubles(array: *mut SAFEARRAY) -> Vec<f64> {
-    if array.is_null() {
-        return Vec::new();
-    }
-    unsafe {
-        let mut out = Vec::new();
-        if let Ok(upper) = SafeArrayGetUBound(array, 1) {
-            let mut data = std::ptr::null_mut();
-            if SafeArrayAccessData(array, &mut data).is_ok() {
-                let len = (upper + 1).max(0) as usize;
-                out.extend_from_slice(std::slice::from_raw_parts(data as *const f64, len));
-                let _ = SafeArrayUnaccessData(array);
-            }
-        }
-        let _ = SafeArrayDestroy(array);
-        out
-    }
-}
-
 /// The system caret of the foreground window, for apps whose text ranges have no boxes.
 fn gui_caret() -> Option<ScreenRect> {
     unsafe {
-        let window = GetForegroundWindow();
-        let thread = GetWindowThreadProcessId(window, None);
-        let mut info = GUITHREADINFO {
-            cbSize: size_of::<GUITHREADINFO>() as u32,
-            ..Default::default()
-        };
+        let thread = GetWindowThreadProcessId(GetForegroundWindow(), None);
+        let mut info = GUITHREADINFO { cbSize: size_of::<GUITHREADINFO>() as u32, ..Default::default() };
         GetGUIThreadInfo(thread, &mut info).ok()?;
-        if info.hwndCaret == HWND::default() {
+        let window = info.hwndCaret;
+        if window == HWND::default() {
             return None;
         }
-        let RECT {
-            left, top, bottom, ..
-        } = info.rcCaret;
-        let mut at = POINT { x: left, y: top };
-        ClientToScreen(info.hwndCaret, &mut at).ok().ok()?;
+        // The caret is in the window's own client units, which Windows scales
+        // for apps that aren't DPI aware; the client origin comes out physical.
+        let mut origin = POINT::default();
+        ClientToScreen(window, &mut origin).ok().ok()?;
+        let (mut dpi, mut _dpi_y) = (96, 96);
+        let monitor = MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST);
+        let _ = GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut dpi, &mut _dpi_y);
+        let scale = dpi as f64 / GetDpiForWindow(window).max(1) as f64;
+        let RECT { left, top, bottom, .. } = info.rcCaret;
         Some(ScreenRect {
-            left: at.x as f64,
-            top: at.y as f64,
-            height: (bottom - top) as f64,
+            left: origin.x as f64 + left as f64 * scale,
+            top: origin.y as f64 + top as f64 * scale,
+            height: (bottom - top) as f64 * scale,
         })
     }
 }
@@ -233,12 +234,7 @@ fn exe_name(pid: u32) -> Option<String> {
         let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
         let mut buf = [0u16; 1024];
         let mut len = buf.len() as u32;
-        let ok = QueryFullProcessImageNameW(
-            process,
-            PROCESS_NAME_WIN32,
-            PWSTR(buf.as_mut_ptr()),
-            &mut len,
-        );
+        let ok = QueryFullProcessImageNameW(process, PROCESS_NAME_WIN32, PWSTR(buf.as_mut_ptr()), &mut len);
         let _ = CloseHandle(process);
         ok.ok()?;
         let path = String::from_utf16_lossy(&buf[..len as usize]);

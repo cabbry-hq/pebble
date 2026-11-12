@@ -13,8 +13,12 @@ export function desktopController(session: DesktopSession, now: DesktopIslandSta
     state: now.state,
     anchor: () => session.store.get().anchor,
     anchorTick: now.anchorTick,
-    // The overlay never scrolls; it moves with the caret instead.
-    onViewportChange: () => nothing,
+    // The overlay never scrolls, but it resizes when it moves to another monitor.
+    onViewportChange(listener) {
+      const resized = () => listener(true);
+      window.addEventListener("resize", resized);
+      return () => window.removeEventListener("resize", resized);
+    },
     enabled: true,
     highlightChanges: true,
     chargeKey: "Alt",
@@ -25,14 +29,11 @@ export function desktopController(session: DesktopSession, now: DesktopIslandSta
     next: () => session.step(1),
     previous: () => session.step(-1),
     pick: (index) => session.pick(index),
-    acceptHighlighted() {
+    acceptHighlighted(suffix) {
       const st = session.store.get().state;
-      if (st.kind === "candidates" && st.highlight >= 0) session.pick(st.highlight);
+      if (st.kind === "candidates" && st.highlight >= 0) session.pick(st.highlight, suffix);
     },
-    leavePickMode() {
-      const st = session.store.get().state;
-      if (st.kind === "candidates") session.store.set({ state: { ...st, picking: false, highlight: -1 } });
-    },
+    leavePickMode: () => session.leavePick(),
     dismiss: () => session.dismiss(),
     learn: nothing,
     submitInstruction: nothing,

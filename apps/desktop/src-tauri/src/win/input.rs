@@ -1,29 +1,31 @@
 //! Typing into the focused app as if from the keyboard, marked so the hook lets it pass.
 
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, SendInput,
-    VIRTUAL_KEY,
+    INPUT, INPUT_0, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP,
+    KEYEVENTF_UNICODE, SendInput, VIRTUAL_KEY, VK_ESCAPE, VK_LEFT, VK_RETURN, VK_RIGHT, VK_TAB,
 };
 
 use super::hook::PEBBLE_INPUT;
+use crate::native::IslandKey;
 
-fn unit(code: u16, up: bool) -> INPUT {
-    let flags = if up {
-        KEYEVENTF_UNICODE | KEYEVENTF_KEYUP
-    } else {
-        KEYEVENTF_UNICODE
-    };
+fn event(vk: VIRTUAL_KEY, scan: u16, flags: KEYBD_EVENT_FLAGS) -> INPUT {
     INPUT {
         r#type: INPUT_KEYBOARD,
         Anonymous: INPUT_0 {
-            ki: KEYBDINPUT {
-                wVk: VIRTUAL_KEY(0),
-                wScan: code,
-                dwFlags: flags,
-                time: 0,
-                dwExtraInfo: PEBBLE_INPUT,
-            },
+            ki: KEYBDINPUT { wVk: vk, wScan: scan, dwFlags: flags, time: 0, dwExtraInfo: PEBBLE_INPUT },
         },
+    }
+}
+
+fn send(inputs: &[INPUT]) -> Result<(), String> {
+    if inputs.is_empty() {
+        return Ok(());
+    }
+    let sent = unsafe { SendInput(inputs, size_of::<INPUT>() as i32) };
+    if sent as usize == inputs.len() {
+        Ok(())
+    } else {
+        Err("Windows blocked the typing (the app may run as administrator).".into())
     }
 }
 
@@ -31,15 +33,28 @@ fn unit(code: u16, up: bool) -> INPUT {
 pub fn type_text(text: &str) -> Result<(), String> {
     let inputs: Vec<INPUT> = text
         .encode_utf16()
-        .flat_map(|c| [unit(c, false), unit(c, true)])
+        .flat_map(|c| {
+            [event(VIRTUAL_KEY(0), c, KEYEVENTF_UNICODE), event(VIRTUAL_KEY(0), c, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP)]
+        })
         .collect();
-    if inputs.is_empty() {
-        return Ok(());
-    }
-    let sent = unsafe { SendInput(&inputs, size_of::<INPUT>() as i32) };
-    if sent as usize == inputs.len() {
-        Ok(())
-    } else {
-        Err("Windows blocked the typing (the app may run as administrator).".into())
-    }
+    send(&inputs)
+}
+
+/// Press `key` in the app, as the user did before the hook kept it. Shift, if
+/// held, is still down, so Tab arrives as Shift+Tab.
+pub fn press(key: &IslandKey) -> Result<(), String> {
+    let vk = match key {
+        IslandKey::Digit { digit } => return type_text(&digit.to_string()),
+        IslandKey::Space => return type_text(" "),
+        IslandKey::Tab { .. } => VK_TAB,
+        IslandKey::Enter => VK_RETURN,
+        IslandKey::Esc => VK_ESCAPE,
+        IslandKey::Left => VK_LEFT,
+        IslandKey::Right => VK_RIGHT,
+    };
+    let flags = match key {
+        IslandKey::Left | IslandKey::Right => KEYEVENTF_EXTENDEDKEY,
+        _ => KEYBD_EVENT_FLAGS(0),
+    };
+    send(&[event(vk, 0, flags), event(vk, 0, flags | KEYEVENTF_KEYUP)])
 }

@@ -10,7 +10,6 @@
     "tauri": "tauri",
     "app": "tauri build --no-bundle",
     "check": "tsc --noEmit && oxlint --deny-warnings && oxfmt --check",
-    "test": "true",
     "fmt": "oxfmt"
   },
   "dependencies": {

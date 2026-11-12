@@ -11,6 +11,7 @@ use objc2_app_kit::{NSWindow, NSWindowCollectionBehavior};
 use tauri::{LogicalPosition, LogicalSize, WebviewWindow};
 
 use super::field::ScreenRect;
+use crate::marks::Rect;
 use crate::native::Anchor;
 
 /// Above other apps' floating panels, below menus and the screen saver (`NSStatusWindowLevel`).
@@ -63,6 +64,12 @@ impl Overlay {
             let _ = self.window.set_position(LogicalPosition::new(origin.x, origin.y));
         }
         Some(Anchor { left: word.left - origin.x, top: word.top - origin.y, height: word.height })
+    }
+
+    /// `rect` in the window's CSS pixels, on the display it covers now.
+    pub fn css(&self, rect: CGRect) -> Option<Rect> {
+        let (x, y, _, _) = self.display?;
+        Some(Rect { left: rect.origin.x - x, top: rect.origin.y - y, width: rect.size.width, height: rect.size.height })
     }
 }
 

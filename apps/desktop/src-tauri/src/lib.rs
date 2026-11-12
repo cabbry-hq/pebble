@@ -7,6 +7,7 @@ mod auth;
 mod keys;
 #[cfg(target_os = "macos")]
 mod mac;
+mod marks;
 mod native;
 mod pages;
 #[cfg(windows)]
@@ -55,6 +56,8 @@ pub fn run() {
             native::set_island,
             native::pass_key,
             native::replace_before_caret,
+            marks::box_text,
+            marks::mark_boxes,
             native::set_charge_key,
             native::capture_target,
             native::apply_rewrite,

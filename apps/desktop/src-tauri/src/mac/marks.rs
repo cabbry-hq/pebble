@@ -1,0 +1,129 @@
+//! What Marks need from the focused box: its text, the part of it on screen,
+//! and where each Mark's words are, a box per line.
+
+use core_graphics::geometry::{CGPoint, CGRect, CGSize};
+
+use super::ax::{Element, Range};
+use super::field::{self, Reader};
+use crate::marks::Span;
+
+/// How far up from the box an enclosing scroll area is looked for.
+const SCROLL_AREA_DEPTH: usize = 4;
+
+/// The box's text for a check: all of it, or `limit` UTF-16 units around the caret.
+pub struct Text {
+    pub app: String,
+    pub text: String,
+    pub offset: usize,
+}
+
+/// Where the Marks are, in screen points; the webview's pixels are the overlay's to work out.
+pub struct Boxes {
+    pub frame: CGRect,
+    pub boxes: Vec<Option<Vec<CGRect>>>,
+}
+
+impl Reader {
+    pub fn box_text(&self, limit: usize) -> Option<Text> {
+        let (el, app) = self.focus().ok()?;
+        let length = field::count(&el)?;
+        let limit = limit as isize;
+        let start = if length <= limit {
+            0
+        } else {
+            let caret = field::caret(&el).unwrap_or(0);
+            (caret - limit / 2).clamp(0, length - limit)
+        };
+        let text = field::text(&el, Range::new(start, length.min(limit)))?;
+        Some(Text { app: app.id, text, offset: start as usize })
+    }
+
+    /// Where each span is, if it still holds its text and is in sight.
+    pub fn mark_rects(&self, spans: &[Span]) -> Option<Boxes> {
+        let (el, _) = self.focus().ok()?;
+        let frame = visible_frame(&el)?;
+        let seen = el.range("AXVisibleCharacterRange");
+        let boxes = spans
+            .iter()
+            .map(|span| {
+                let range = Range::new(span.start as isize, span.end as isize - span.start as isize);
+                if seen.is_some_and(|v| range.end() <= v.location || range.location >= v.end()) {
+                    return None;
+                }
+                if field::text(&el, range).as_deref() != Some(span.text.as_str()) {
+                    return None;
+                }
+                lines(&el, range, &span.text)
+            })
+            .collect();
+        Some(Boxes { frame, boxes })
+    }
+}
+
+/// The part of the box on screen: its frame, cut down by the scroll area it sits in
+/// (a long text view is as tall as its text, most of it scrolled away).
+fn visible_frame(el: &Element) -> Option<CGRect> {
+    let mut frame = el.frame()?;
+    let mut up = el.element("AXParent");
+    for _ in 0..SCROLL_AREA_DEPTH {
+        let Some(parent) = up else { break };
+        if parent.string("AXRole").as_deref() == Some("AXScrollArea") {
+            frame = meet(frame, parent.frame()?);
+            break;
+        }
+        up = parent.element("AXParent");
+    }
+    (frame.size.width > 0.0 && frame.size.height > 0.0).then_some(frame)
+}
+
+/// One box per line `range` covers. Apps answer for a range across lines with
+/// the box around all of them, so each word is asked for alone and the words
+/// on one line joined.
+fn lines(el: &Element, range: Range, text: &str) -> Option<Vec<CGRect>> {
+    let mut out: Vec<CGRect> = Vec::new();
+    let mut at = range.location;
+    let mut word: Option<isize> = None;
+    let mut add = |from: isize, to: isize| {
+        let Some(b) = el.bounds_for(Range::new(from, to - from)) else { return };
+        if b.size.height <= 0.0 {
+            return;
+        }
+        match out.last_mut() {
+            Some(line) if (b.origin.y - line.origin.y).abs() < line.size.height / 2.0 => *line = join(*line, b),
+            _ => out.push(b),
+        }
+    };
+    for c in text.chars() {
+        let units = c.len_utf16() as isize;
+        if c.is_whitespace() {
+            if let Some(from) = word.take() {
+                add(from, at);
+            }
+        } else if word.is_none() {
+            word = Some(at);
+        }
+        at += units;
+    }
+    if let Some(from) = word {
+        add(from, at);
+    }
+    (!out.is_empty()).then_some(out)
+}
+
+/// The part two rectangles share (empty when none).
+fn meet(a: CGRect, b: CGRect) -> CGRect {
+    let left = a.origin.x.max(b.origin.x);
+    let top = a.origin.y.max(b.origin.y);
+    let right = (a.origin.x + a.size.width).min(b.origin.x + b.size.width);
+    let bottom = (a.origin.y + a.size.height).min(b.origin.y + b.size.height);
+    CGRect::new(&CGPoint::new(left, top), &CGSize::new((right - left).max(0.0), (bottom - top).max(0.0)))
+}
+
+/// The rectangle around both.
+fn join(a: CGRect, b: CGRect) -> CGRect {
+    let left = a.origin.x.min(b.origin.x);
+    let top = a.origin.y.min(b.origin.y);
+    let right = (a.origin.x + a.size.width).max(b.origin.x + b.size.width);
+    let bottom = (a.origin.y + a.size.height).max(b.origin.y + b.size.height);
+    CGRect::new(&CGPoint::new(left, top), &CGSize::new(right - left, bottom - top))
+}

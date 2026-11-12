@@ -164,16 +164,21 @@ impl Uia {
         }
     }
 
-    /// Select the `count` characters before the caret if they read `expect`.
-    pub fn select_before_caret(&self, count: usize, expect: &str) -> std::result::Result<(), String> {
+    /// Select the `before` characters before the caret and the `after` after it if they read `expect`.
+    pub fn select_around_caret(&self, before: usize, after: usize, expect: &str) -> std::result::Result<(), String> {
         let gone = || "The text box isn't focused any more.".to_string();
         let (pattern, _) = self.focused().ok_or_else(gone)?;
         let caret = Self::caret(&pattern).ok_or_else(gone)?;
         unsafe {
             let range = caret.Clone().map_err(|e| e.to_string())?;
             range
-                .MoveEndpointByUnit(TextPatternRangeEndpoint_Start, TextUnit_Character, -(count as i32))
+                .MoveEndpointByUnit(TextPatternRangeEndpoint_Start, TextUnit_Character, -(before as i32))
                 .map_err(|e| e.to_string())?;
+            if after > 0 {
+                range
+                    .MoveEndpointByUnit(TextPatternRangeEndpoint_End, TextUnit_Character, after as i32)
+                    .map_err(|e| e.to_string())?;
+            }
             let text = range.GetText(-1).map_err(|e| e.to_string())?.to_string();
             if text != expect {
                 return Err("The text changed. Try again.".into());

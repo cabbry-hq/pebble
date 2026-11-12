@@ -84,6 +84,9 @@ fn tap() -> Result<(), ()> {
         CGEventType::LeftMouseDown,
         CGEventType::RightMouseDown,
         CGEventType::OtherMouseDown,
+        CGEventType::LeftMouseUp,
+        CGEventType::LeftMouseDragged,
+        CGEventType::ScrollWheel,
     ];
     let tap = CGEventTap::new(
         CGEventTapLocation::Session,
@@ -124,6 +127,21 @@ fn on_event(kind: CGEventType, event: &CGEvent) -> CallbackResult {
                 keys::spoil_charge();
             }
             typed();
+            CallbackResult::Keep
+        }
+        // The end of a drag (a window moved or resized, text selected) and
+        // scrolling move the text on screen: the Marks follow it.
+        CGEventType::LeftMouseUp => {
+            typed();
+            CallbackResult::Keep
+        }
+        CGEventType::ScrollWheel => {
+            keys::moving();
+            typed();
+            CallbackResult::Keep
+        }
+        CGEventType::LeftMouseDragged => {
+            keys::moving();
             CallbackResult::Keep
         }
         _ => CallbackResult::Keep,

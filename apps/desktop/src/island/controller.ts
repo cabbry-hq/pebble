@@ -4,7 +4,7 @@ import type { DesktopIslandState } from "./store";
 
 const nothing = () => {};
 
-/** The shared Island's controller over the desktop session. Learn and Marks aren't on desktop. */
+/** The shared Island's controller over the desktop session. Learn isn't on desktop. */
 export function desktopController(session: DesktopSession, now: DesktopIslandState): IslandController {
   const { rewrites } = session;
   return {

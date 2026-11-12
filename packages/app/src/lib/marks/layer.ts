@@ -100,7 +100,9 @@ export class MarksLayer {
         el = document.createElement("div");
         // The entrance plays once: re-inserting the layer (the host moving
         // beside the Field and back) or showing it again would replay it.
-        el.className = `${mark.kind} enter`;
+        // A hidden page plays none: WebKit holds an animation begun there at
+        // its first frame (the desktop overlay, the moment before it shows).
+        el.className = document.hidden ? mark.kind : `${mark.kind} enter`;
         const entered = () => el!.classList.remove("enter");
         el.addEventListener("animationend", entered, { once: true });
         el.addEventListener("animationcancel", entered, { once: true });
@@ -146,6 +148,11 @@ export class MarksLayer {
   /** How the Marks are drawn: a solid line, a wavy line, dots, or a tinted word. */
   setStyle(style: MarkStyle): void {
     this.root.dataset.style = style;
+  }
+
+  /** Keep the Marks but hide them, while what they're on moves (on desktop: a scroll or a drag). */
+  setHidden(hidden: boolean): void {
+    this.root.style.visibility = hidden ? "hidden" : "";
   }
 
   /** Light up one Mark (hovered, or the one the Island is open for). */

@@ -49,11 +49,18 @@ const ALONE: u8 = 1;
 const SPOILED: u8 = 2;
 static HOLD: AtomicU8 = AtomicU8::new(IDLE);
 
-/// What the Island hears from the keyboard: a key kept for it, or the Charge key.
+/// What the Island hears from the keyboard and the pointer: a key kept for
+/// it, the Charge key, or the text on screen starting to move.
 pub enum Heard {
     Key(IslandKey),
     Charge(ChargeEvent),
+    Moving,
 }
+
+/// When the Island last heard `Moving`, in ms since the epoch: a scroll or a
+/// drag sends many events, and the Island needs to hear only that it started.
+static MOVED_AT: AtomicU64 = AtomicU64::new(0);
+const MOVING_EVERY_MS: u64 = 150;
 
 static HEARD: OnceLock<Sender<Heard>> = OnceLock::new();
 
@@ -65,6 +72,14 @@ pub fn start(heard: Sender<Heard>) {
 fn heard(event: Heard) {
     if let Some(heard) = HEARD.get() {
         let _ = heard.send(event);
+    }
+}
+
+/// A scroll or a drag: the Marks hide until the box is read again.
+pub fn moving() {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
+    if now.saturating_sub(MOVED_AT.swap(now, Ordering::SeqCst)) >= MOVING_EVERY_MS {
+        heard(Heard::Moving);
     }
 }
 

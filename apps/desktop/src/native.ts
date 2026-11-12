@@ -23,6 +23,38 @@ export interface NativeField {
   anchor: CaretRect | null;
   /** The caret, or near it, for a Charge to point at. */
   caret: CaretRect | null;
+  /** Where the caret is in the box and how long its text is, in UTF-16 units, where the app says. */
+  offset: number | null;
+  length: number | null;
+}
+
+/** A rectangle in the overlay window's CSS pixels. */
+export interface NativeRect {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+/** The focused box's text, for Marks: all of it, or around the caret when it's long. */
+export interface BoxText {
+  app: string;
+  text: string;
+  /** Where `text` starts in the box, in UTF-16 units. */
+  offset: number;
+}
+
+/** A Mark's span in the box (UTF-16 units from its start), and the text it held. */
+export interface MarkSpan {
+  start: number;
+  end: number;
+  text: string;
+}
+
+/** Where Marks sit: the part of the box on screen, and per span a box per line (null: not to draw). */
+export interface MarkBoxes {
+  frame: NativeRect;
+  boxes: (NativeRect[] | null)[];
 }
 
 /** What a Rewrite would replace: the selection, or else the whole box. */
@@ -75,6 +107,9 @@ export const onField = (cb: (event: FieldEvent) => void): Promise<UnlistenFn> =>
 export const onCharge = (cb: (event: ChargeEvent) => void): Promise<UnlistenFn> =>
   listen<ChargeEvent>("charge", (e) => cb(e.payload));
 
+/** A scroll or a drag moved the text on screen; Rust sends this at most every 150 ms while it goes on. */
+export const onMoving = (cb: () => void): Promise<UnlistenFn> => listen("moving", () => cb());
+
 export const onIslandKey = (cb: (key: IslandKey) => void): Promise<UnlistenFn> =>
   listen<IslandKey>("island-key", (e) => cb(e.payload));
 
@@ -90,10 +125,11 @@ export const setIsland = (island: { level: KeyLevel; count: number; seq: number;
 export const passKey = (key: IslandKey): Promise<void> => invoke("pass_key", { key });
 
 /**
- * Replace the `deleteBefore` characters before the caret, which must read
- * `expect`, with `text`, in field `seq` (the one the Candidate was offered
- * for). `paste` goes through the clipboard (a Snippet, which may span lines);
- * otherwise it's typed. Rejects with a message when the text or the focus moved on.
+ * Replace the `deleteBefore` characters before the caret and the `deleteAfter`
+ * after it, which together must read `expect`, with `text`, in field `seq`
+ * (the one the Candidate was offered for). `paste` goes through the clipboard
+ * (a Snippet, which may span lines); otherwise it's typed. Rejects with a
+ * message when the text or the focus moved on.
  */
 export const replaceBeforeCaret = (
   seq: number,
@@ -101,7 +137,14 @@ export const replaceBeforeCaret = (
   expect: string,
   text: string,
   paste = false,
-): Promise<void> => invoke("replace_before_caret", { seq, deleteBefore, expect, text, paste });
+  deleteAfter = 0,
+): Promise<void> => invoke("replace_before_caret", { seq, deleteBefore, deleteAfter, expect, text, paste });
+
+/** The focused box's text, up to `limit` UTF-16 units around the caret; null when there's no box. */
+export const boxText = (limit: number): Promise<BoxText | null> => invoke("box_text", { limit });
+
+/** Where `spans` sit in the focused box; null when there's no box. */
+export const markBoxes = (spans: MarkSpan[]): Promise<MarkBoxes | null> => invoke("mark_boxes", { spans });
 
 /** Which key Charges, except in the `off` apps; null turns Charging off. */
 export const setChargeKey = (key: ChargeKey | null, off: string[]): Promise<void> =>

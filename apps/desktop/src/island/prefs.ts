@@ -20,7 +20,7 @@ export function watchPrefs(store: IslandStore, stopped: () => void): () => void 
     const mine = ++latest;
     const [
       [chargeKey, chargeMs, offIn, history, candidates, rewrites, highlightChanges, writingMode],
-      [allStyles, defaultStyleId, appStyles, license, allSnippets, on, paused],
+      [allStyles, defaultStyleId, appStyles, license, allSnippets, on, paused, marks, markStyle],
     ] = await Promise.all([
       Promise.all([
         settings.chargeKey.getValue(),
@@ -40,6 +40,8 @@ export function watchPrefs(store: IslandStore, stopped: () => void): () => void 
         settings.snippets.getValue(),
         desktopOn.getValue(),
         pausedUntil.getValue(),
+        settings.marksEnabled.getValue(),
+        settings.markStyle.getValue(),
       ]),
     ]);
     if (mine !== latest) return;
@@ -48,7 +50,8 @@ export function watchPrefs(store: IslandStore, stopped: () => void): () => void 
     if (paused > now) resume = setTimeout(() => void sync(), paused - now + 50);
     const active = on && paused <= now;
     // Turned off or paused: whatever the Island shows goes too.
-    if (!active && (store.get().prefs.candidates || store.get().prefs.rewrites)) stopped();
+    const was = store.get().prefs;
+    if (!active && (was.candidates || was.rewrites || was.marks)) stopped();
     // Free: the first Styles and Snippets work, and one Style for every app; the rest wait for Pro.
     const paid = license.paid;
     const prefs: DesktopPrefs = {
@@ -59,6 +62,8 @@ export function watchPrefs(store: IslandStore, stopped: () => void): () => void 
       chargeMs,
       candidates: active && candidates,
       rewrites: active && rewrites,
+      marks: active && marks,
+      markStyle,
       highlightChanges,
       writingMode,
       offIn,
@@ -90,6 +95,8 @@ export function watchPrefs(store: IslandStore, stopped: () => void): () => void 
     settings.snippets,
     desktopOn,
     pausedUntil,
+    settings.marksEnabled,
+    settings.markStyle,
   ] as const;
   const unwatch = items.map((item) => (item as { watch(cb: () => void): () => void }).watch(() => void sync()));
   return () => {

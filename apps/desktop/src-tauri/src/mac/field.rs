@@ -72,6 +72,9 @@ pub struct Snapshot {
     pub word: Option<ScreenRect>,
     /// The caret, or near it.
     pub at: Option<ScreenRect>,
+    /// Where the caret is in the box, and how long its text is, in UTF-16 units.
+    pub offset: usize,
+    pub length: usize,
 }
 
 pub struct Reader {
@@ -145,18 +148,19 @@ impl Reader {
             .or_else(|| rect(&el, Range::new(caret, 0)));
         let word = word.or(at.filter(|_| word_units > 0));
         let title = el.element("AXWindow").and_then(|w| w.string("AXTitle")).unwrap_or_default();
-        Some(Snapshot { app: app.id, app_name: app.name, title, before, after, word, at })
+        let (offset, length) = (caret as usize, length.max(caret) as usize);
+        Some(Snapshot { app: app.id, app_name: app.name, title, before, after, word, at, offset, length })
     }
 
-    /// Select the `count` UTF-16 units before the caret if they read `expect`,
-    /// to write `pick` over them. `false`: the box already reads `pick`, so
-    /// there's nothing to write.
-    pub fn select_before_caret(&self, count: usize, expect: &str, pick: &str) -> Result<bool, String> {
+    /// Select the `before` UTF-16 units before the caret and the `after` after
+    /// it if they read `expect`, to write `pick` over them. `false`: the box
+    /// already reads `pick`, so there's nothing to write.
+    pub fn select_around_caret(&self, before: usize, after: usize, expect: &str, pick: &str) -> Result<bool, String> {
         let gone = || "The text box isn't focused any more.".to_string();
         let changed = || "The text changed. Try again.".to_string();
         let (el, _) = self.focus().map_err(|_| gone())?;
         let caret = caret(&el).ok_or_else(gone)?;
-        let range = Range::new(caret - count as isize, count as isize);
+        let range = Range::new(caret - before as isize, (before + after) as isize);
         if range.location < 0 || text(&el, range).as_deref() != Some(expect) {
             return Err(changed());
         }
@@ -166,7 +170,7 @@ impl Reader {
         // Moving the selection makes macOS take its own pending autocorrection
         // of the word first, and put the caret back after it. The word it
         // wrote, starting where the old one did, is the one to replace now.
-        if !expect.chars().all(is_word_char) {
+        if after > 0 || !expect.chars().all(is_word_char) {
             return Err("This app didn't let Pebble select the word.".into());
         }
         std::thread::sleep(AUTOCORRECTED);

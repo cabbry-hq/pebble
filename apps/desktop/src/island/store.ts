@@ -1,7 +1,7 @@
 import type { StyleChoice } from "@/components/island/session/store";
 import type { IslandState } from "@/components/island/state";
 import type { CaretRect } from "@/lib/field/caret";
-import type { ChargeKey, Snippet, WritingMode } from "@/lib/storage";
+import type { ChargeKey, MarkStyle, Snippet, WritingMode } from "@/lib/storage";
 
 /** The settings the desktop Island acts on (see `prefs.ts`). */
 export interface DesktopPrefs {
@@ -16,6 +16,9 @@ export interface DesktopPrefs {
   /** Candidates and Rewrites as Settings has them, both off while Pebble is off or paused. */
   candidates: boolean;
   rewrites: boolean;
+  /** Marks in the box, off while Pebble is off or paused too, and how they're drawn. */
+  marks: boolean;
+  markStyle: MarkStyle;
   highlightChanges: boolean;
   writingMode: WritingMode;
   /** Apps Pebble is off in, by executable ("notepad.exe"): the extension's site list, shared. */
@@ -52,6 +55,8 @@ export const DEFAULT_PREFS: DesktopPrefs = {
   chargeMs: 1000,
   candidates: true,
   rewrites: true,
+  marks: true,
+  markStyle: "line",
   highlightChanges: true,
   writingMode: "replace",
   offIn: [],

@@ -11,7 +11,7 @@ use core_foundation::dictionary::{CFDictionary, CFDictionaryRef};
 use core_foundation::number::CFNumber;
 use core_foundation::string::{CFString, CFStringRef};
 use core_foundation::{declare_TCFType, impl_TCFType};
-use core_graphics::geometry::CGRect;
+use core_graphics::geometry::{CGPoint, CGRect, CGSize};
 
 pub enum Opaque {}
 type ElementRef = *const Opaque;
@@ -22,6 +22,8 @@ impl_TCFType!(Element, ElementRef, AXUIElementGetTypeID);
 declare_TCFType!(Value, ValueRef);
 impl_TCFType!(Value, ValueRef, AXValueGetTypeID);
 
+const VALUE_CG_POINT: u32 = 1;
+const VALUE_CG_SIZE: u32 = 2;
 const VALUE_CG_RECT: u32 = 3;
 const VALUE_CF_RANGE: u32 = 4;
 
@@ -188,13 +190,30 @@ impl Element {
     }
 }
 
+impl Element {
+    /// Where the element is on screen and how big, in points from the top left of the main display.
+    pub fn frame(&self) -> Option<CGRect> {
+        let at = self.attr("AXPosition")?.downcast_into::<Value>()?.get::<Point>(VALUE_CG_POINT)?;
+        let size = self.attr("AXSize")?.downcast_into::<Value>()?.get::<Size>(VALUE_CG_SIZE)?;
+        Some(CGRect::new(&at.0, &size.0))
+    }
+}
+
+/// `CGPoint` and `CGSize` with defaults, for `Value::get`.
+#[repr(transparent)]
+#[derive(Default)]
+struct Point(CGPoint);
+
+#[repr(transparent)]
+#[derive(Default)]
+struct Size(CGSize);
+
 /// `CGRect` with a default, for `Value::get`.
 #[repr(transparent)]
 struct Rect(CGRect);
 
 impl Default for Rect {
     fn default() -> Self {
-        use core_graphics::geometry::{CGPoint, CGSize};
         Self(CGRect::new(&CGPoint::new(0.0, 0.0), &CGSize::new(0.0, 0.0)))
     }
 }

@@ -25,10 +25,11 @@ use crate::native::{ChargeKey, Field, FieldEvent, TargetInfo};
 pub enum Msg {
     /// A key or click went to the app: the text or the caret may have changed.
     Typed,
-    /// Replace the characters before the caret, unless `deadline` has passed; answer on `reply`.
+    /// Replace the characters around the caret, unless `deadline` has passed; answer on `reply`.
     Replace {
         seq: u64,
         delete_before: usize,
+        delete_after: usize,
         expect: String,
         text: String,
         paste: bool,
@@ -68,6 +69,7 @@ pub fn start(app: AppHandle, island: WebviewWindow) -> tauri::Result<()> {
             let _ = match heard {
                 Heard::Key(key) => keys_app.emit_to("island", "island-key", key),
                 Heard::Charge(event) => keys_app.emit_to("island", "charge", event),
+                Heard::Moving => keys_app.emit_to("island", "moving", ()),
             };
         }
     })?;
@@ -88,12 +90,22 @@ fn ask<T>(msg: impl FnOnce(Sender<T>) -> Msg) -> Result<T, String> {
 pub fn replace_before_caret(
     seq: u64,
     delete_before: usize,
+    delete_after: usize,
     expect: String,
     text: String,
     paste: bool,
 ) -> Result<(), String> {
     let deadline = Instant::now() + REPLACE_WAIT;
-    ask(|reply| Msg::Replace { seq, delete_before, expect, text, paste, deadline, reply })?
+    ask(|reply| Msg::Replace { seq, delete_before, delete_after, expect, text, paste, deadline, reply })?
+}
+
+/// Marks aren't read on Windows yet: no box, so none show.
+pub fn box_text(_limit: usize) -> Result<Option<crate::marks::BoxText>, String> {
+    Ok(None)
+}
+
+pub fn mark_boxes(_spans: Vec<crate::marks::Span>) -> Result<Option<crate::marks::Placed>, String> {
+    Ok(None)
 }
 
 pub fn capture_target(limit: i32) -> Result<TargetInfo, String> {
@@ -162,6 +174,8 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
             after: snap.after,
             anchor,
             caret,
+            offset: None,
+            length: None,
         })
     };
     // When to read the box next, and whether to read it once more after that.
@@ -174,8 +188,9 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
         match rx.recv_timeout(wait) {
             // Each key pushes the read back, so a burst of keys is read once.
             Ok(Msg::Typed) => due = Some((Instant::now() + SETTLE, true)),
-            Ok(Msg::Replace { seq, delete_before, expect, text, paste, deadline, reply }) => {
-                let _ = reply.send(replace(&uia, seq, delete_before, &expect, &text, paste, deadline));
+            Ok(Msg::Replace { seq, delete_before, delete_after, expect, text, paste, deadline, reply }) => {
+                let around = (delete_before, delete_after);
+                let _ = reply.send(replace(&uia, seq, around, &expect, &text, paste, deadline));
                 // Pebble's own typing passes the hook unseen, so a write-back reads the box itself.
                 due = Some((Instant::now() + SETTLE, true));
             }
@@ -223,12 +238,13 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
     }
 }
 
-/// Write `text` over the word before the caret, only in the field the
-/// Candidate was offered for (`seq`) and only while nothing has moved on.
+/// Write `text` over the word around the caret (`around`: the characters
+/// before it and after it), only in the field the Candidate was offered for
+/// (`seq`) and only while nothing has moved on.
 fn replace(
     uia: &uia::Uia,
     seq: u64,
-    count: usize,
+    (before, after): (usize, usize),
     expect: &str,
     text: &str,
     paste: bool,
@@ -239,7 +255,7 @@ fn replace(
         return moved_on();
     }
     let window = unsafe { GetForegroundWindow() };
-    uia.select_before_caret(count, expect)?;
+    uia.select_around_caret(before, after, expect)?;
     std::thread::sleep(Duration::from_millis(10));
     // Checked again right before typing (and before Ctrl+V, after getting the
     // clipboard): focus may have moved while the app selected.

@@ -6,7 +6,7 @@ import ReactDOM from "react-dom/client";
 import { Island } from "@/components/island/Island";
 import { loadIslandFont } from "@/components/island/IslandApp";
 import { useResolvedTheme } from "@/lib/theme";
-import { onCharge, onField, onIslandKey } from "~/native";
+import { onCharge, onField, onIslandKey, onMoving } from "~/native";
 import { desktopController } from "./controller";
 import { watchPrefs } from "./prefs";
 import { createDesktopSession } from "./session";
@@ -28,7 +28,9 @@ function DesktopIsland() {
       onField((f) => void session.onField(f)),
       onIslandKey(session.onKey),
       onCharge(session.rewrites.onCharge),
+      onMoving(session.marks.moving),
     ];
+    const stopMarks = session.marks.watch();
     const stopPrefs = watchPrefs(session.store, session.hide);
     const stopTray = startTray(session.store);
     // While the Composer has the keyboard, the overlay takes the pointer too:
@@ -51,6 +53,7 @@ function DesktopIsland() {
       for (const stop of stops) void stop.then((unlisten) => unlisten());
       stopPrefs();
       stopTray();
+      stopMarks();
       window.removeEventListener("pointerdown", away);
       window.removeEventListener("blur", blurred);
     };

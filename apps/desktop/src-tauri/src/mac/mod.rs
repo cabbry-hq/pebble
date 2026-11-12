@@ -9,6 +9,7 @@ mod clipboard;
 mod field;
 pub mod focus;
 mod input;
+mod marks;
 pub mod overlay;
 pub mod startup;
 mod tap;
@@ -21,16 +22,18 @@ use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, WebviewWindow};
 
 use crate::keys::{self, Heard};
+use crate::marks::{BoxText, Placed, Span};
 use crate::native::{ChargeKey, Field, FieldEvent, TargetInfo};
 use field::Reader;
 
 pub enum Msg {
     /// A key or click went to the app: the text or the caret may have changed.
     Typed,
-    /// Replace the characters before the caret, unless `deadline` has passed; answer on `reply`.
+    /// Replace the characters around the caret, unless `deadline` has passed; answer on `reply`.
     Replace {
         seq: u64,
         delete_before: usize,
+        delete_after: usize,
         expect: String,
         text: String,
         paste: bool,
@@ -41,6 +44,10 @@ pub enum Msg {
     Capture { limit: i32, reply: Sender<Result<TargetInfo, String>> },
     /// Write a Rewrite over target `id`, if it's the one captured last, or at the caret.
     Apply { id: u64, text: String, insert: bool, deadline: Instant, reply: Sender<Result<(), String>> },
+    /// The box's text, for Marks.
+    Text { limit: usize, reply: Sender<Option<BoxText>> },
+    /// Where Marks sit.
+    Boxes { spans: Vec<Span>, reply: Sender<Option<Placed>> },
 }
 
 static EVENTS: OnceLock<Sender<Msg>> = OnceLock::new();
@@ -71,6 +78,7 @@ pub fn start(app: AppHandle, island: WebviewWindow) -> tauri::Result<()> {
             let _ = match heard {
                 Heard::Key(key) => keys_app.emit_to("island", "island-key", key),
                 Heard::Charge(event) => keys_app.emit_to("island", "charge", event),
+                Heard::Moving => keys_app.emit_to("island", "moving", ()),
             };
         }
     })?;
@@ -91,12 +99,21 @@ fn ask<T>(msg: impl FnOnce(Sender<T>) -> Msg) -> Result<T, String> {
 pub fn replace_before_caret(
     seq: u64,
     delete_before: usize,
+    delete_after: usize,
     expect: String,
     text: String,
     paste: bool,
 ) -> Result<(), String> {
     let deadline = Instant::now() + REPLACE_WAIT;
-    ask(|reply| Msg::Replace { seq, delete_before, expect, text, paste, deadline, reply })?
+    ask(|reply| Msg::Replace { seq, delete_before, delete_after, expect, text, paste, deadline, reply })?
+}
+
+pub fn box_text(limit: usize) -> Result<Option<BoxText>, String> {
+    ask(|reply| Msg::Text { limit, reply })
+}
+
+pub fn mark_boxes(spans: Vec<Span>) -> Result<Option<Placed>, String> {
+    ask(|reply| Msg::Boxes { spans, reply })
 }
 
 pub fn capture_target(limit: i32) -> Result<TargetInfo, String> {
@@ -152,6 +169,8 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
             after: snap.after,
             anchor,
             caret,
+            offset: Some(snap.offset),
+            length: Some(snap.length),
         })
     };
     // When to read the box next, and whether to read it once more after that.
@@ -164,8 +183,9 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
         match rx.recv_timeout(wait) {
             // Each key pushes the read back, so a burst of keys is read once.
             Ok(Msg::Typed) => due = Some((Instant::now() + SETTLE, true)),
-            Ok(Msg::Replace { seq, delete_before, expect, text, paste, deadline, reply }) => {
-                let _ = reply.send(replace(&reader, seq, delete_before, &expect, &text, paste, deadline));
+            Ok(Msg::Replace { seq, delete_before, delete_after, expect, text, paste, deadline, reply }) => {
+                let around = (delete_before, delete_after);
+                let _ = reply.send(replace(&reader, seq, around, &expect, &text, paste, deadline));
                 // Pebble's own typing passes the tap unseen, so a write-back reads the box itself.
                 due = Some((Instant::now() + SETTLE, true));
             }
@@ -191,6 +211,18 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
                 let _ = reply.send(done);
                 due = Some((Instant::now() + SETTLE, true));
             }
+            Ok(Msg::Text { limit, reply }) => {
+                let text = reader.box_text(limit).map(|t| BoxText { app: t.app, text: t.text, offset: t.offset });
+                let _ = reply.send(text);
+            }
+            Ok(Msg::Boxes { spans, reply }) => {
+                let placed = reader.mark_rects(&spans).and_then(|found| {
+                    let frame = overlay.css(found.frame)?;
+                    let css = |rects: Vec<_>| rects.into_iter().filter_map(|r| overlay.css(r)).collect();
+                    Some(Placed { frame, boxes: found.boxes.into_iter().map(|b| b.map(css)).collect() })
+                });
+                let _ = reply.send(placed);
+            }
             Err(RecvTimeoutError::Timeout) => match due.take() {
                 Some((_, again)) => {
                     emit(read(&mut overlay), &mut last);
@@ -213,12 +245,13 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
     }
 }
 
-/// Write `text` over the word before the caret, only in the field the
-/// Candidate was offered for (`seq`) and only while nothing has moved on.
+/// Write `text` over the word around the caret (`around`: the UTF-16 units
+/// before it and after it), only in the field the Candidate was offered for
+/// (`seq`) and only while nothing has moved on.
 fn replace(
     reader: &Reader,
     seq: u64,
-    count: usize,
+    (before, after): (usize, usize),
     expect: &str,
     text: &str,
     paste: bool,
@@ -229,7 +262,7 @@ fn replace(
         return moved_on();
     }
     let app = reader.focused_pid();
-    if !reader.select_before_caret(count, expect, text)? {
+    if !reader.select_around_caret(before, after, expect, text)? {
         return Ok(());
     }
     std::thread::sleep(Duration::from_millis(10));

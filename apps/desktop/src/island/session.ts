@@ -13,6 +13,7 @@ import {
   type KeyLevel,
   type NativeField,
 } from "~/native";
+import { createMarks, type MarkAtCaret } from "./marks";
 import { createRewrites } from "./rewrites";
 import { createStore, DEFAULT_PREFS, type IslandStore } from "./store";
 
@@ -20,6 +21,9 @@ import { createStore, DEFAULT_PREFS, type IslandStore } from "./store";
 const HIDE_AFTER = 400;
 /** How long a note stays up. */
 const MESSAGE_MS = 3500;
+
+/** Code points, as most UI Automation providers count characters; the Rust side checks the selection reads what's expected, so a miscount fails safely. */
+const units = (text: string) => Array.from(text).length;
 
 const near = (a: CaretRect, b: CaretRect) => Math.abs(a.left - b.left) < 1 && Math.abs(a.top - b.top) < 1;
 
@@ -69,6 +73,10 @@ export function createDesktopSession() {
   let shown = false;
   let hideTimer: ReturnType<typeof setTimeout> | undefined;
   let messageTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Marks in the box; the overlay stays up while any show. */
+  const marks = createMarks(store, () => sync());
+  /** The Mark the Candidates on show are for, and its text either side of the caret then. */
+  let shownMark: MarkAtCaret | null = null;
 
   const hide = () => {
     clearTimeout(messageTimer);
@@ -119,7 +127,7 @@ export function createDesktopSession() {
       level = "escape";
       seq = latest.seq;
     }
-    const visible = st.kind !== "hidden";
+    const visible = st.kind !== "hidden" || marks.visible();
     const now = level === "none" ? `none ${visible}` : `${level} ${count} ${seq}`;
     if (now === sent) return;
     sent = now;
@@ -138,6 +146,11 @@ export function createDesktopSession() {
     }
   }
   store.subscribe(sync);
+  // The Mark the Island was open for goes back to looking like the others.
+  store.subscribe(() => {
+    const st = store.get().state;
+    if (st.kind !== "candidates" || !st.mark) marks.setActive(null);
+  });
   // A reloaded webview starts here: whatever an earlier one asked Rust to keep is let go.
   tell("none", 0, 0, false);
 
@@ -159,7 +172,30 @@ export function createDesktopSession() {
     });
   }
 
+  /** The caret went into a Mark: its Candidates, at its first line. */
+  function showMark(seq: number, hit: MarkAtCaret) {
+    const prev = store.get();
+    const same = prev.state.kind === "candidates" && prev.state.mark === hit.mark;
+    shownSeq = seq;
+    shownMark = hit;
+    store.set({
+      state: {
+        kind: "candidates",
+        word: { word: hit.mark.text, start: 0, end: hit.mark.text.length },
+        candidates: hit.mark.candidates,
+        highlight: -1,
+        picking: same && prev.state.kind === "candidates" ? prev.state.picking : false,
+        mark: hit.mark,
+        via: "caret",
+      },
+      anchor: hit.anchor,
+      anchorTick: same ? prev.anchorTick : prev.anchorTick + 1,
+    });
+    marks.setActive(hit.mark);
+  }
+
   async function onField(event: FieldEvent) {
+    marks.onField(event);
     const before = latest.field;
     latest = event;
     const mine = ++lookup;
@@ -175,6 +211,8 @@ export function createDesktopSession() {
       return hide();
     }
     const field = event.field;
+    const mark = field && marks.at(field);
+    if (mark) return showMark(event.seq, mark);
     const { prefs } = store.get();
     if (!field || !prefs.candidates || prefs.offIn.includes(field.app)) return hideCandidates();
     const snippet = snippetBefore(field);
@@ -225,17 +263,18 @@ export function createDesktopSession() {
     if (!c) return;
     lookup++;
     hide();
-    // Code points, as most UI Automation providers count characters; the Rust
-    // side checks the selection reads the word, so a miscount fails safely.
     // A Snippet goes through the clipboard: it may span lines.
     const snippet = c.kind === "snippet";
-    void replaceBeforeCaret(shownSeq, Array.from(st.word.word).length, st.word.word, c.word + suffix, snippet).catch(
-      (error: unknown) => {
-        store.set({
-          state: { kind: "message", text: error instanceof Error ? error.message : String(error), tone: "error" },
-        });
-      },
-    );
+    const shown = st.mark && shownMark?.mark === st.mark ? shownMark : null;
+    const done = shown
+      ? // A Mark's fix replaces its span, which the caret is somewhere in.
+        replaceBeforeCaret(shownSeq, units(shown.before), shown.mark.text, c.word, false, units(shown.after))
+      : replaceBeforeCaret(shownSeq, units(st.word.word), st.word.word, c.word + suffix, snippet);
+    void done.catch((error: unknown) => {
+      store.set({
+        state: { kind: "message", text: error instanceof Error ? error.message : String(error), tone: "error" },
+      });
+    });
   }
 
   function step(delta: 1 | -1) {
@@ -253,7 +292,8 @@ export function createDesktopSession() {
 
   function dismiss() {
     const { state, anchor } = store.get();
-    if (state.kind === "candidates" && anchor) dismissed = { at: anchor, word: state.word.word };
+    if (state.kind === "candidates" && state.mark) marks.ignore(state.mark);
+    else if (state.kind === "candidates" && anchor) dismissed = { at: anchor, word: state.word.word };
     if (state.kind === "composer") return rewrites.cancelComposer();
     hide();
   }
@@ -294,7 +334,7 @@ export function createDesktopSession() {
     if (!use(key)) void passKey(key).catch(() => {});
   }
 
-  return { store, rewrites, onField, onKey, pick, step, leavePick, dismiss, hide };
+  return { store, rewrites, marks, onField, onKey, pick, step, leavePick, dismiss, hide };
 }
 
 export type DesktopSession = ReturnType<typeof createDesktopSession>;

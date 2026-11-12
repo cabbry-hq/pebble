@@ -68,6 +68,10 @@ pub struct Field {
     pub anchor: Option<Anchor>,
     /// The caret, or near it, which a Charge points at.
     pub caret: Option<Anchor>,
+    /// Where the caret is in the box, in UTF-16 units, and how long the box's
+    /// text is, where the app says: Marks follow the text with them.
+    pub offset: Option<usize>,
+    pub length: Option<usize>,
 }
 
 /// A field and its number, which the webview quotes back when it raises the key level.
@@ -134,24 +138,26 @@ pub fn pass_key(key: IslandKey) {
     let _ = key;
 }
 
-/// Replace the `delete_before` characters before the caret, which must read `expect`, with `text`,
-/// in field `seq`: the one the Candidate was offered for. `paste` goes through the clipboard
-/// (a Snippet, which may span lines); otherwise it's typed.
+/// Replace the `delete_before` characters before the caret and the `delete_after` after it,
+/// which together must read `expect`, with `text`, in field `seq`: the one the Candidate was
+/// offered for. `paste` goes through the clipboard (a Snippet, which may span lines); otherwise
+/// it's typed.
 #[tauri::command]
 pub async fn replace_before_caret(
     seq: u64,
     delete_before: usize,
+    delete_after: usize,
     expect: String,
     text: String,
     paste: bool,
 ) -> Result<(), String> {
     #[cfg(any(windows, target_os = "macos"))]
     {
-        blocking(move || os::replace_before_caret(seq, delete_before, expect, text, paste)).await
+        blocking(move || os::replace_before_caret(seq, delete_before, delete_after, expect, text, paste)).await
     }
     #[cfg(not(any(windows, target_os = "macos")))]
     {
-        let _ = (seq, delete_before, expect, text, paste);
+        let _ = (seq, delete_before, delete_after, expect, text, paste);
         Err(ELSEWHERE.into())
     }
 }
@@ -260,6 +266,8 @@ pub fn set_start_at_login(on: bool) -> Result<(), String> {
 const ELSEWHERE: &str = "Writing back works on Windows and macOS only, so far.";
 
 #[cfg(any(windows, target_os = "macos"))]
-async fn blocking<T: Send + 'static>(work: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, String> {
+pub(crate) async fn blocking<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
     tauri::async_runtime::spawn_blocking(work).await.map_err(|e| e.to_string())?
 }

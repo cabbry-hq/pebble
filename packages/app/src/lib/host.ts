@@ -28,7 +28,8 @@ export interface PebbleHost {
   request<K extends keyof Requests>(type: K, args: Requests[K]["args"]): Promise<Requests[K]["result"]>;
   /**
    * Stream Rewrites for `req` into `onEvent`, which hears partials, then one
-   * done or error. Returns a stop. Throws when the stream can't start.
+   * done or error, possibly before it returns. Returns a stop, which ends the
+   * stream quietly (no further events). Throws when the stream can't start.
    */
   rewrite(req: RewriteRequest, onEvent: (event: RewriteEvent) => void): () => void;
   /** False once this code is orphaned (the extension reloaded under an open tab). */

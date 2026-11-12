@@ -1,0 +1,23 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    // Most of what the extension builds and checks is the shared package, which
+    // has no build of its own to depend on: its files are inputs here.
+    "build": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        ".env",
+        ".env.*",
+        "$TURBO_ROOT$/packages/app/**",
+        "!$TURBO_ROOT$/packages/app/node_modules/**"
+      ]
+    },
+    "check": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/app/**", "!$TURBO_ROOT$/packages/app/node_modules/**"]
+    },
+    "test": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/app/**", "!$TURBO_ROOT$/packages/app/node_modules/**"]
+    }
+  }
+}

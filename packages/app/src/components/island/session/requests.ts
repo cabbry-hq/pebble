@@ -36,8 +36,16 @@ export async function startRequest(s: IslandSession, req: RewriteRequest): Promi
     return;
   }
   // This stream, while it's the current one: a later request or a hide stops it.
-  let stop: (() => void) | null = null;
-  const current = () => stop !== null && s.stopRewrites === stop;
+  // Current before the host is even asked, so an event the host reports at
+  // once (an error before it returns) still lands, and a stop meanwhile holds.
+  let hostStop: (() => void) | null = null;
+  let stopped = false;
+  const stop = () => {
+    stopped = true;
+    hostStop?.();
+  };
+  s.stopRewrites = stop;
+  const current = () => s.stopRewrites === stop;
   const finish = () => {
     if (current()) s.stopRewrites = null;
   };
@@ -57,12 +65,13 @@ export async function startRequest(s: IslandSession, req: RewriteRequest): Promi
     }
   };
   try {
-    stop = host().rewrite(req, (event) => onEvent(event));
+    hostStop = host().rewrite(req, (event) => onEvent(event));
   } catch (error) {
+    finish();
     showMessage(s, error instanceof Error ? error.message : String(error), "error");
     return;
   }
-  s.stopRewrites = stop;
+  if (stopped) hostStop();
 }
 
 /** Open the Composer: over Rewrites (`from`) it refines them; `draft` starts its Instruction. */

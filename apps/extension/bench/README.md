@@ -51,7 +51,7 @@ Add one line to `bench/registry.ts` and run `pnpm bench`:
 - Each mark is a `Mark` from `packages/app/src/lib/marks/types.ts`: offsets in UTF-16 units, as
   JavaScript strings index them, and suggestions in `candidates`, best first.
 - Its checksum covers the module's own code (the file and whatever it imports from
-  outside the extension's `src/`) and every file in the folder. Code it imports from
+  outside the shared `packages/app/src/`) and every file in the folder. Code it imports from
   `src/` counts as shipping code instead (see "History and versions").
 - A module's version date is its own file's, so give `date` (UTC, as in
   `bench/models.json`) when the checker is older than its adapter.

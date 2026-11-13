@@ -162,6 +162,17 @@ function pinBody(
   return null;
 }
 
+/**
+ * The part of the document `offset` is in: the body, or one header, footer or
+ * footnote. Each starts with U+0003; the span is what comes after that mark,
+ * up to the next part's.
+ */
+export function sectionAt(raw: string, offset: number): { start: number; end: number } {
+  const mark = raw.lastIndexOf("\u0003", Math.max(offset - 1, 0));
+  const next = raw.indexOf("\u0003", mark + 1);
+  return { start: mark + 1, end: next < 0 ? raw.length : next };
+}
+
 /** The pieces as lines: pieces of one paragraph that overlap by half the shorter one's height (a line may mix font sizes). */
 export function linesOf(runs: readonly PlacedRun[]): Line[] {
   const lines: Line[] = [];

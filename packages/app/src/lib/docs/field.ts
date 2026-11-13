@@ -3,7 +3,17 @@ import { drawnChanged, type DrawnField } from "@/lib/field/drawn";
 import { gapAfter, wordBefore } from "@/lib/field/edit";
 import type { TargetText, WordAtCaret } from "@/lib/field/field";
 import { askDocs, type DocsReading } from "./bridge";
-import { indexAt, linesOf, nearestRun, place, spanBoxes, type CaretHint, type Line, type Run } from "./drawing";
+import {
+  indexAt,
+  linesOf,
+  nearestRun,
+  place,
+  sectionAt,
+  spanBoxes,
+  type CaretHint,
+  type Line,
+  type Run,
+} from "./drawing";
 import { pasteText, pressKeys } from "./input";
 import { caretOf, EDITOR, fieldOrigin, PAGE_TEXT, readMutations, readRuns, textMeasure, TYPING_FRAME } from "./page";
 import type { DocsSpan } from "./wire";
@@ -13,6 +23,13 @@ const TYPED_MS = 400;
 /** A paste is looked for this often, this many times, before it's given up on. */
 const LAND_MS = 20;
 const LAND_TRIES = 50;
+
+/**
+ * The part of the document the caret is in (the body, with no caret). Docs
+ * selects only inside it (tested 2026-11-14: from the body, selecting a
+ * header's words does nothing), so that is all Pebble can write to.
+ */
+const here = (doc: DocsReading) => sectionAt(doc.raw, doc.selection?.start ?? 1);
 
 /** Docs makes a paragraph of each "\n" pasted. */
 const pasted = (text: string) => text.replace(/\r\n?/g, "\n");
@@ -91,6 +108,8 @@ class DocsField implements DrawnField {
     const [a, b] = [before.selection, now.selection];
     if (a?.start === b?.start && a?.end === b?.end) return false;
     drawnChanged(this, "caret");
+    // Into the header or back out of it: other text can be written to now, so other Marks show.
+    if (here(now).start !== here({ ...now, selection: a }).start) drawnChanged(this, "text");
     return true;
   }
 
@@ -129,8 +148,13 @@ class DocsField implements DrawnField {
     return { offset: at.start, run, index: indexAt(runs[run], x - runs[run].left, this.measure) };
   }
 
+  /** Where each span sits. None for a span outside the part the caret is in, which can't be written to: no Mark shows there. */
   boxes(spans: readonly { start: number; end: number }[]): FieldBox[][] {
-    return spanBoxes(this.drawing().lines, spans, this.measure);
+    const doc = askDocs();
+    if (!doc) return spans.map(() => []);
+    const part = here(doc);
+    const boxes = spanBoxes(this.drawing().lines, spans, this.measure);
+    return boxes.map((box, i) => (spans[i].start >= part.start && spans[i].end <= part.end ? box : []));
   }
 
   wordAtCaret(): WordAtCaret | null {

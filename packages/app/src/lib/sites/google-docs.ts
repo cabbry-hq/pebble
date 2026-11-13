@@ -9,7 +9,7 @@ import type { SiteRule } from "./types";
  * before it boots (src/lib/docs/): the document is a Field of its own kind,
  * made by `field`.
  *
- * Tested 2026-11-13 in Chrome, in a document the writer can edit:
+ * Tested 2026-11-13 and 14 in Chrome, in a document the writer can edit:
  * - Reading: the text, the caret and the selection come from Docs; where a
  *   word sits comes from its drawing, which it renews 0.6 to 1 s after the
  *   last key. Candidates, Marks and Snippets work from these. A Mark on the
@@ -17,10 +17,17 @@ import type { SiteRule } from "./types";
  * - Writing is a paste into the typing box, as plain text: a picked
  *   Candidate, a Mark's fix, a Rewrite. With nothing selected a Rewrite takes
  *   the caret's paragraph, since "the whole Field" would be the whole document.
+ *   One undo takes a written change back.
+ * - Docs selects only inside the part of the document the caret is in (the
+ *   body, or a header), so that is all Pebble can write to: Marks
+ *   show in that part alone, and move with the caret into a header and back.
  * - Keys are pressed in the typing frame, so the Island listens there. One it
  *   takes (Tab, Enter, a digit, Esc) never reaches Docs.
+ * - Docs keeps its own spelling help: its red underlines sit under Pebble's
+ *   Marks, and its autocorrect can change a word on the space after it.
  *
- * Not tested: Firefox; a document open only to view or to suggest; tables.
+ * Not tested: Firefox; a document open only to view or to suggest; tables;
+ * footers and footnotes.
  * The title and the comment boxes are ordinary fields. Slides and Sheets
  * have rules of their own.
  */

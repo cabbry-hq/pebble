@@ -16,6 +16,9 @@
         in the text at once; a paste a moment later, wherever the caret is by
         then, without the spaces at its ends.
       - The caret is an element that moves at once.
+      - A header comes after the body in the text, behind its own U+0003,
+        though the page draws it first. Selecting by offsets works only in
+        the part the caret is in (measured 2026-11-14).
     -->
     <style>
       body {
@@ -110,19 +113,32 @@
           return ctx.measureText(s).width;
         };
 
-        // The document: the body after U+0003, each paragraph ending in "\n".
+        // The document: the body after U+0003, each paragraph ending in "\n"; then a header, the same way.
         let text = "\u0003\n";
         // The selection runs from `anchor` to `focus`; the caret is at `focus`.
         let anchor = 1;
         let focus = 1;
         const span = () => ({ start: Math.min(anchor, focus), end: Math.max(anchor, focus) });
+        /** The part the caret is in: from after its U+0003 to its last line's end. */
+        const part = () => {
+          const mark = text.lastIndexOf("\u0003", focus - 1);
+          const next = text.indexOf("\u0003", mark + 1);
+          return { start: mark + 1, end: (next < 0 ? text.length : next) - 1 };
+        };
 
         /** The lines as drawn: a paragraph wraps at its spaces. */
         function layout() {
           const lines = [];
           let at = 1;
           let y = PAD;
+          let section = "body";
           while (at < text.length) {
+            if (text[at] === "\u0003") {
+              // The header: above the body on the page.
+              section = "header";
+              y = 8;
+              at++;
+            }
             const end = text.indexOf("\n", at);
             let from = at;
             do {
@@ -135,7 +151,7 @@
                 }
                 if (to === from) to = end;
               }
-              lines.push({ start: from, end: to, last: to === end, y });
+              lines.push({ start: from, end: to, first: from === at, last: to === end, y, section });
               y += LINE;
               from = to;
             } while (from < end);
@@ -184,10 +200,10 @@
           svg.setAttribute("height", "900");
           let group = null;
           for (const line of layout()) {
-            if (!group || text[line.start - 1] === "\n" || line.start === 1) {
+            if (line.first) {
               group = document.createElementNS(ns, "g");
               group.setAttribute("role", "paragraph");
-              group.setAttribute("data-section-type", "body");
+              group.setAttribute("data-section-type", line.section);
               svg.append(group);
             }
             // The spaces a line wraps at aren't drawn.
@@ -220,7 +236,8 @@
           changed();
         }
         function move(to, extend) {
-          focus = Math.max(1, Math.min(text.length - 1, to));
+          const { start, end } = part();
+          focus = Math.max(start, Math.min(end, to));
           if (!extend) anchor = focus;
           paint();
         }
@@ -232,17 +249,17 @@
           const lines = layout();
           const line = lineOf(lines, focus);
           const mod = e.ctrlKey || e.metaKey;
+          const here = part();
           const act = {
-            Backspace: () =>
-              (start === end && start > 1 && (anchor = start - 1), start !== end || start > 1) && put(""),
-            Delete: () => (start === end && end < text.length - 1 && (focus = end + 1), anchor !== focus) && put(""),
+            Backspace: () => (start === end && start > here.start && (anchor = start - 1), anchor !== focus) && put(""),
+            Delete: () => (start === end && end < here.end && (focus = end + 1), anchor !== focus) && put(""),
             Enter: () => put("\n"),
             Tab: () => put("\t"),
             ArrowLeft: () => move(e.shiftKey || start === end ? focus - 1 : start, e.shiftKey),
             ArrowRight: () => move(e.shiftKey || start === end ? focus + 1 : end, e.shiftKey),
-            Home: () => move(mod ? 1 : line.start, e.shiftKey),
-            End: () => move(mod ? text.length - 1 : line.last ? line.end : line.end - 1, e.shiftKey),
-            a: () => mod && ((anchor = 1), move(text.length - 1, true)),
+            Home: () => move(mod ? here.start : line.start, e.shiftKey),
+            End: () => move(mod ? here.end : line.last ? line.end : line.end - 1, e.shiftKey),
+            a: () => mod && ((anchor = here.start), move(here.end, true)),
           }[e.key];
           if (!act || (e.key === "a" && !mod)) return;
           e.preventDefault();
@@ -273,6 +290,8 @@
           const x = e.clientX - r.left;
           const stop = line.last ? line.end : line.end - 1;
           while (to < stop && (xOf(line, to) + xOf(line, to + 1)) / 2 < x) to++;
+          // A press is the one way from the body into the header and back.
+          if (!e.shiftKey) anchor = focus = to;
           move(to, e.shiftKey);
           box.focus();
         });
@@ -281,6 +300,8 @@
           getText: () => text,
           getSelection: () => [span()],
           setSelection: (start, end) => {
+            const here = part();
+            if (start < here.start || end > here.end) return;
             anchor = start;
             focus = end;
             paint();
@@ -302,8 +323,8 @@
         window.standIn = {
           text: () => text,
           selection: span,
-          load: (body) => {
-            text = `\u0003${body}\n`;
+          load: (body, header) => {
+            text = `\u0003${body}\n${header === undefined ? "" : `\u0003${header}\n`}`;
             anchor = focus = 1;
             changed();
           },

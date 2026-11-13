@@ -38,10 +38,13 @@ if (want("docs")) {
     page.evaluate(() => {
       const layer = document.querySelector("pebble-island")?.shadowRoot?.querySelector(".pebble-marks");
       if (!layer || layer.querySelector(".clip").style.display === "none") return [];
-      return [...layer.querySelectorAll(".content > div")].map((el) => {
-        const b = el.firstElementChild?.getBoundingClientRect();
-        return { kind: el.classList[0], x: b?.x ?? 0, y: b?.y ?? 0, w: b?.width ?? 0, h: b?.height ?? 0 };
-      });
+      // A Mark with no box (text not drawn, or text Pebble can't write to) isn't shown.
+      return [...layer.querySelectorAll(".content > div")]
+        .map((el) => {
+          const b = el.firstElementChild?.getBoundingClientRect();
+          return { kind: el.classList[0], x: b?.x ?? 0, y: b?.y ?? 0, w: b?.width ?? 0, h: b?.height ?? 0 };
+        })
+        .filter((m) => m.w > 0);
     });
   const shows = (word) => until(async () => !!(await island(page))?.text.includes(word), 4000);
 
@@ -175,6 +178,41 @@ if (want("docs")) {
   );
   log("text now:", JSON.stringify((await text()).slice(-68)));
 
+  log("== docs: a header");
+  // Docs selects only in the part of the document the caret is in, so that is where Marks show.
+  await page.mouse.move(sheet.x + 300, sheet.y + 300);
+  await page.mouse.wheel(0, -90);
+  await page.evaluate(() => window.standIn.load("The body has a mispeling in it.", "Hedder wrod"));
+  const shown = async (words) => {
+    const want = await Promise.all(words.map(boxOf));
+    return until(async () => {
+      const got = await marks();
+      return got.length === want.length && got.every((m, i) => Math.abs(m.x - want[i].x) < 2 && m.y >= want[i].y);
+    });
+  };
+  expect(await shown(["mispeling"]), "from the body, only the body's Mark should show");
+  await shot("04-header-from-body");
+  const inHeader = await boxOf("wrod");
+  await page.mouse.click(inHeader.x + inHeader.w + 2, inHeader.y + 12);
+  expect(await shown(["Hedder", "wrod"]), "from the header, only the header's Marks should show");
+  await page.mouse.move(inHeader.x + inHeader.w / 2, inHeader.y + 12);
+  expect(await shows("word"), "hovering the header's Mark should open its help");
+  const headerFix = await page.evaluate(() => {
+    const sr = document.querySelector("pebble-island").shadowRoot;
+    const r = [...sr.querySelectorAll("[role=option]")]
+      .find((o) => o.textContent.replace(/^\d+/, "").trim() === "word")
+      ?.getBoundingClientRect();
+    return r && { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  });
+  await page.mouse.click(headerFix.x, headerFix.y);
+  expect(
+    await until(() => page.evaluate(() => window.standIn.text().endsWith("Hedder word\n")), 3000),
+    "the fix should go into the header",
+  );
+  log("header now:", JSON.stringify(await page.evaluate(() => window.standIn.text().split("\u0003")[2])));
+  await page.mouse.move(5, 5);
+  await shot("05-header");
+
   if (fs.existsSync(`${os.homedir()}/.codex/auth.json`) && (!process.argv.slice(2).length || want("ai"))) {
     log("== docs: Charge → Rewrites");
     const auth = JSON.parse(fs.readFileSync(`${os.homedir()}/.codex/auth.json`, "utf8")).tokens;
@@ -203,7 +241,7 @@ if (want("docs")) {
     await page.keyboard.up("Alt");
     expect(await until(async () => !!(await island(page))?.text.includes("to refine"), 20000), "expected Rewrites");
     log("rewrites:", (await island(page)).text);
-    await shot("04-rewrites");
+    await shot("06-rewrites");
     await page.keyboard.press("1");
     expect(await until(async () => !(await text()).includes("relly"), 3000), "a number should put the Rewrite in");
     const now = await text();
@@ -215,7 +253,7 @@ if (want("docs")) {
     );
     await page.keyboard.press("Escape");
   }
-  await shot("05-end");
+  await shot("07-end");
   await page.close();
   await ctx.unroute("https://docs.google.com/**");
 }

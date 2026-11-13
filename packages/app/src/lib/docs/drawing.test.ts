@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { indexAt, linesOf, place, spanBoxes, type Measure, type Run } from "./drawing";
+import { indexAt, linesOf, place, sectionAt, spanBoxes, type Measure, type Run } from "./drawing";
 
 /** Every letter 10 wide: positions are easy to read. */
 const measure: Measure = (_font, text) => text.length * 10;
@@ -145,5 +145,23 @@ describe("indexAt", () => {
     expect(indexAt(r, 24, measure)).toBe(2);
     expect(indexAt(r, 26, measure)).toBe(3);
     expect(indexAt(r, 500, measure)).toBe(6);
+  });
+});
+
+describe("sectionAt", () => {
+  const text = "\u0003Body text\n\u0003Page header\n";
+
+  it("is the body for a caret anywhere in it, its end included", () => {
+    expect(sectionAt(text, 1)).toEqual({ start: 1, end: 11 });
+    expect(sectionAt(text, 10)).toEqual({ start: 1, end: 11 });
+  });
+
+  it("is the header for a caret in the header", () => {
+    expect(sectionAt(text, 12)).toEqual({ start: 12, end: 24 });
+    expect(sectionAt(text, 23)).toEqual({ start: 12, end: 24 });
+  });
+
+  it("is the whole text of a document with only a body", () => {
+    expect(sectionAt("\u0003Body\n", 3)).toEqual({ start: 1, end: 6 });
   });
 });

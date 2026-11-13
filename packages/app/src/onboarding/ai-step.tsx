@@ -82,13 +82,13 @@ function ChatgptPanel() {
   };
   return (
     <Panel>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <span className="max-w-[34ch] text-muted-foreground">
+      <div className="flex items-center justify-between gap-3">
+        <span className="max-w-[34ch] min-w-0 flex-1 text-muted-foreground">
           {signingIn
             ? "Finish signing in on the tab that opened. It closes by itself."
             : "Sign in with your ChatGPT account."}
         </span>
-        <Button data-finish-setup disabled={signingIn} onClick={() => void signIn()}>
+        <Button data-finish-setup className="shrink-0" disabled={signingIn} onClick={() => void signIn()}>
           {signingIn ? "Waiting for sign-in…" : "Sign in with ChatGPT"}
         </Button>
       </div>

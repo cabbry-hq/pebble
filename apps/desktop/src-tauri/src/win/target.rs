@@ -60,7 +60,7 @@ impl Uia {
                 let caret = Self::caret(&pattern).ok_or("This app didn't say where the caret is.")?;
                 caret.Select().map_err(|e| e.to_string())?;
                 // Pasting over a selection the app kept would replace, not insert.
-                if Self::selected(&pattern).is_some_and(|s| !s.is_empty()) {
+                if !Self::selection_settles(&pattern, |now| now.is_none_or(str::is_empty)) {
                     return Err("This app didn't let Pebble put the caret back.".into());
                 }
             } else {
@@ -71,7 +71,7 @@ impl Uia {
                 }
                 target.range.Select().map_err(|e| e.to_string())?;
                 // Some apps accept the selection and don't make it: pasting then would add, not replace.
-                if Self::selected(&pattern).as_deref() != Some(target.text.as_str()) {
+                if !Self::selection_settles(&pattern, |now| now == Some(target.text.as_str())) {
                     return Err("This app didn't let Pebble select the text.".into());
                 }
             }

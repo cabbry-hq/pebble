@@ -84,6 +84,15 @@ export function createDesktopSession() {
     store.set({ state: { kind: "hidden" } });
   };
 
+  /** A note that goes by itself. */
+  const message = (text: string, tone: "error" | "info") => {
+    clearTimeout(messageTimer);
+    store.set({ state: { kind: "message", text, tone } });
+    messageTimer = setTimeout(() => {
+      if (store.get().state.kind === "message") store.set({ state: { kind: "hidden" } });
+    }, MESSAGE_MS);
+  };
+
   const rewrites = createRewrites({
     store,
     field: () => latest.field,
@@ -94,13 +103,7 @@ export function createDesktopSession() {
       store.set({ anchor: f?.caret ?? f?.anchor ?? now.anchor, anchorTick: now.anchorTick + 1 });
     },
     hide,
-    message(text, tone) {
-      clearTimeout(messageTimer);
-      store.set({ state: { kind: "message", text, tone } });
-      messageTimer = setTimeout(() => {
-        if (store.get().state.kind === "message") store.set({ state: { kind: "hidden" } });
-      }, MESSAGE_MS);
-    },
+    message,
   });
 
   const tell = (level: KeyLevel, count: number, seq: number, visible: boolean) =>
@@ -270,11 +273,7 @@ export function createDesktopSession() {
       ? // A Mark's fix replaces its span, which the caret is somewhere in.
         replaceBeforeCaret(shownSeq, units(shown.before), shown.mark.text, c.word, false, units(shown.after))
       : replaceBeforeCaret(shownSeq, units(st.word.word), st.word.word, c.word + suffix, snippet);
-    void done.catch((error: unknown) => {
-      store.set({
-        state: { kind: "message", text: error instanceof Error ? error.message : String(error), tone: "error" },
-      });
-    });
+    void done.catch((error: unknown) => message(error instanceof Error ? error.message : String(error), "error"));
   }
 
   function step(delta: 1 | -1) {

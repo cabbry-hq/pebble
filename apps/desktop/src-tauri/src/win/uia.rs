@@ -1,6 +1,8 @@
 //! The focused text box through UI Automation: the text around the caret,
 //! where the word before it is on screen, and selecting a range to replace.
 
+use std::time::{Duration, Instant};
+
 use windows::Win32::Foundation::{CloseHandle, HWND, POINT, RECT};
 use windows::Win32::Graphics::Gdi::{ClientToScreen, MONITOR_DEFAULTTONEAREST, MonitorFromWindow};
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx};
@@ -26,6 +28,11 @@ const BEFORE: i32 = 64;
 const AFTER: i32 = 16;
 /// How long a call into an app may take before it's given up on, so a hung app can't stall Pebble.
 const TIMEOUT_MS: u32 = 1000;
+/// How long an app may take to make a selection it accepted: Chromium apps
+/// (Slack, Discord) make it a moment after `Select` returns.
+const SELECT_WAIT: Duration = Duration::from_millis(400);
+/// How often the selection is read meanwhile.
+const SELECT_POLL: Duration = Duration::from_millis(15);
 
 /// Browsers get the extension, which knows the page; the desktop app stays out of them.
 const BROWSERS: &[&str] = &[
@@ -148,6 +155,20 @@ impl Uia {
         }
     }
 
+    /// Whether the selection comes to pass `ok` within `SELECT_WAIT` of a `Select`.
+    pub(super) fn selection_settles(pattern: &IUIAutomationTextPattern, ok: impl Fn(Option<&str>) -> bool) -> bool {
+        let until = Instant::now() + SELECT_WAIT;
+        loop {
+            if ok(Self::selected(pattern).as_deref()) {
+                return true;
+            }
+            if Instant::now() >= until {
+                return false;
+            }
+            std::thread::sleep(SELECT_POLL);
+        }
+    }
+
     pub fn read(&self) -> Option<Snapshot> {
         let (pattern, app) = self.focused()?;
         let caret = Self::caret(&pattern)?;
@@ -189,7 +210,7 @@ impl Uia {
             range.Select().map_err(|e| e.to_string())?;
         }
         // Some apps accept the selection and don't make it: typing then would add, not replace.
-        if Self::selected(&pattern).as_deref() == Some(expect) {
+        if Self::selection_settles(&pattern, |now| now == Some(expect)) {
             Ok(())
         } else {
             Err("This app didn't let Pebble select the word.".into())

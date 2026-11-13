@@ -13,6 +13,8 @@ use core_foundation::string::{CFString, CFStringRef};
 use core_foundation::{declare_TCFType, impl_TCFType};
 use core_graphics::geometry::{CGPoint, CGRect, CGSize};
 
+use super::markers;
+
 pub enum Opaque {}
 type ElementRef = *const Opaque;
 type ValueRef = *const Opaque;
@@ -43,6 +45,7 @@ unsafe extern "C" {
     fn AXUIElementSetAttributeValue(element: ElementRef, attribute: CFStringRef, value: CFTypeRef) -> i32;
     fn AXUIElementIsAttributeSettable(element: ElementRef, attribute: CFStringRef, settable: *mut u8) -> i32;
     fn AXUIElementGetPid(element: ElementRef, pid: *mut i32) -> i32;
+    fn AXUIElementCopyElementAtPosition(application: ElementRef, x: f32, y: f32, element: *mut ElementRef) -> i32;
     fn AXUIElementSetMessagingTimeout(element: ElementRef, seconds: f32) -> i32;
     fn AXValueCreate(kind: u32, value: *const c_void) -> ValueRef;
     fn AXValueGetValue(value: ValueRef, kind: u32, out: *mut c_void) -> u8;
@@ -118,7 +121,7 @@ impl Element {
         (error == 0 && !value.is_null()).then(|| unsafe { CFType::wrap_under_create_rule(value) })
     }
 
-    fn param(&self, name: &str, parameter: &CFType) -> Option<CFType> {
+    pub(super) fn param(&self, name: &str, parameter: &CFType) -> Option<CFType> {
         let name = CFString::new(name);
         let mut value: CFTypeRef = ptr::null();
         let error = unsafe {
@@ -156,6 +159,16 @@ impl Element {
         (error == 0 && pid > 0).then_some(pid)
     }
 
+    /// What a click at `point` would reach (on the system-wide element: in any
+    /// app). Windows that let clicks through are passed over, as clicks pass them.
+    pub fn at(&self, point: CGPoint) -> Option<Element> {
+        let mut found: ElementRef = ptr::null();
+        let error = unsafe {
+            AXUIElementCopyElementAtPosition(self.as_concrete_TypeRef(), point.x as f32, point.y as f32, &mut found)
+        };
+        (error == 0 && !found.is_null()).then(|| unsafe { Element::wrap_under_create_rule(found) })
+    }
+
     pub fn element(&self, name: &str) -> Option<Element> {
         self.attr(name)?.downcast_into::<Element>()
     }
@@ -183,10 +196,14 @@ impl Element {
     }
 
     /// Where `range` is on screen, in points from the top left of the main display.
+    /// Chromium's editors (Slack, Discord) answer `AXBoundsForRange` with an
+    /// empty rectangle in the screen's corner; their text markers know.
     pub fn bounds_for(&self, range: Range) -> Option<CGRect> {
-        let bounds = self.param("AXBoundsForRange", &Value::range(range).as_CFType())?;
-        let rect = bounds.downcast_into::<Value>()?.get::<Rect>(VALUE_CG_RECT)?;
-        Some(rect.0)
+        let plain = self.param("AXBoundsForRange", &Value::range(range).as_CFType()).and_then(rect_of);
+        if plain.is_some_and(|r| r.size.width > 0.0 || r.size.height > 0.0) {
+            return plain;
+        }
+        markers::bounds(self, range).or(plain)
     }
 }
 
@@ -216,4 +233,9 @@ impl Default for Rect {
     fn default() -> Self {
         Self(CGRect::new(&CGPoint::new(0.0, 0.0), &CGSize::new(0.0, 0.0)))
     }
+}
+
+/// The rectangle an `AXValue` holds.
+pub(super) fn rect_of(value: CFType) -> Option<CGRect> {
+    Some(value.downcast_into::<Value>()?.get::<Rect>(VALUE_CG_RECT)?.0)
 }

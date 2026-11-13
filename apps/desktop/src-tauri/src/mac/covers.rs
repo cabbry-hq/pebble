@@ -67,14 +67,22 @@ fn overlap(a: &CGRect, b: &CGRect) -> Option<CGRect> {
         .then(|| CGRect::new(&CGPoint::new(left, top), &CGSize::new(right - left, bottom - top)))
 }
 
-/// The window of app `pid` that holds `frame`: its frontmost one that overlaps it.
+/// The window of app `pid` that holds `frame`: its frontmost one around it,
+/// not a panel of the app's in front that only overlaps it (TextEdit's
+/// Fonts); failing that, its frontmost one that overlaps it.
 pub fn window_of(pid: i32, frame: &CGRect) -> Option<i64> {
-    on_screen().into_iter().find(|w| w.pid == pid as i64 && overlap(&w.bounds, frame).is_some()).map(|w| w.id)
+    let mine: Vec<Shown> = on_screen().into_iter().filter(|w| w.pid == pid as i64).collect();
+    let around = |w: &&Shown| {
+        overlap(&w.bounds, frame)
+            .is_some_and(|o| o.size.width >= frame.size.width - 1.0 && o.size.height >= frame.size.height - 1.0)
+    };
+    mine.iter().find(around).or_else(|| mine.iter().find(|w| overlap(&w.bounds, frame).is_some())).map(|w| w.id)
 }
 
-/// The parts of `frame` that windows in front of window `id` cover; none when
-/// that window is no longer on screen (closed, minimized, on another Space).
-pub fn covers(id: i64, frame: &CGRect) -> Option<Vec<CGRect>> {
+/// The parts of `frame` that windows in front of window `id` (app `pid`'s)
+/// cover; none when that window is no longer on screen (closed, minimized, on
+/// another Space). `reaches` says which process a click at a point would reach.
+pub fn covers(id: i64, pid: i32, frame: &CGRect, reaches: impl Fn(CGPoint) -> Option<i32>) -> Option<Vec<CGRect>> {
     let me = std::process::id() as i64;
     let mut out = Vec::new();
     for w in on_screen() {
@@ -85,7 +93,17 @@ pub fn covers(id: i64, frame: &CGRect) -> Option<Vec<CGRect>> {
         if w.pid == me || w.alpha <= 0.0 || !(0..DOCK_LEVEL).contains(&w.layer) {
             continue;
         }
-        out.extend(overlap(&w.bounds, frame));
+        let Some(part) = overlap(&w.bounds, frame) else { continue };
+        // Another app's window that clicks pass through to the box hides
+        // nothing: its underlines over the same box (Grammarly's), a cursor
+        // drawn over the whole screen. The window server's list can't tell
+        // those from a window; a click can, so ask where one in the middle
+        // would land. (The box's own app's windows all answer as the app.)
+        let middle = CGPoint::new(part.origin.x + part.size.width / 2.0, part.origin.y + part.size.height / 2.0);
+        if w.pid != pid as i64 && reaches(middle) == Some(pid) {
+            continue;
+        }
+        out.push(part);
     }
     None
 }

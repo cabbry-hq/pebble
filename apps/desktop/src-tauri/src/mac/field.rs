@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 
 use core_foundation::base::TCFType;
 use core_foundation::boolean::CFBoolean;
+use core_graphics::geometry::CGPoint;
 
 use super::app::{self, App};
 use super::ax::{Element, Range};
@@ -94,6 +95,11 @@ impl Reader {
     /// for it only once their tree is built, so the app in front stands in.
     pub fn focused_pid(&self) -> Option<i32> {
         self.system.element("AXFocusedApplication").and_then(|app| app.pid()).or_else(app::frontmost)
+    }
+
+    /// The process a click at `point` would reach.
+    pub fn pid_at(&self, point: CGPoint) -> Option<i32> {
+        self.system.at(point)?.pid()
     }
 
     /// The focused text box and its app, unless Pebble stays out of it (a

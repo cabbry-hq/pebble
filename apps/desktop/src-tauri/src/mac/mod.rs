@@ -10,6 +10,7 @@ mod covers;
 mod field;
 pub mod focus;
 mod input;
+mod markers;
 mod marks;
 pub mod overlay;
 pub mod startup;
@@ -187,7 +188,7 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
     let mut target: Option<(u64, target::Target)> = None;
     let mut captures = 0;
     // The window the Marks were last placed in, and where its box is, in screen points.
-    let mut boxed: Option<(i64, CGRect)> = None;
+    let mut boxed: Option<(i64, i32, CGRect)> = None;
     loop {
         let wait = due.map_or(IDLE, |(at, _)| at.saturating_duration_since(Instant::now()));
         match rx.recv_timeout(wait) {
@@ -236,9 +237,12 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
                     })?;
                     let frame = overlay.css(found.frame)?;
                     let css = |rects: Vec<_>| rects.into_iter().filter_map(|r| overlay.css(r)).collect::<Vec<_>>();
-                    let window = reader.focused_pid().and_then(|pid| covers::window_of(pid, &found.frame));
-                    boxed = window.map(|id| (id, found.frame));
-                    let covers = window.and_then(|id| covers::covers(id, &found.frame)).map(css).unwrap_or_default();
+                    let pid = reader.focused_pid();
+                    boxed = pid.and_then(|pid| Some((covers::window_of(pid, &found.frame)?, pid, found.frame)));
+                    let covers = boxed
+                        .and_then(|(id, pid, frame)| covers::covers(id, pid, &frame, |p| reader.pid_at(p)))
+                        .map(css)
+                        .unwrap_or_default();
                     Some(Placed { frame, boxes: found.boxes.into_iter().map(|b| b.map(css)).collect(), covers })
                 });
                 let _ = reply.send(placed);
@@ -246,7 +250,7 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
             Ok(Msg::Covers { reply }) => {
                 // A window that couldn't be found among those on screen hides nothing.
                 let found = match boxed {
-                    Some((id, frame)) => covers::covers(id, &frame),
+                    Some((id, pid, frame)) => covers::covers(id, pid, &frame, |p| reader.pid_at(p)),
                     None => Some(Vec::new()),
                 };
                 let _ = reply.send(found.map(|rects| rects.into_iter().filter_map(|r| overlay.css(r)).collect()));

@@ -1,3 +1,5 @@
+import type { DrawnField } from "@/lib/field/drawn";
+
 /**
  * What a site needs that the general behaviour gets wrong. One file per site
  * (or per family of sites), registered in ./index.ts. Keep rules to facts
@@ -18,4 +20,9 @@ export interface SiteRule {
   noKeys?: boolean;
   /** Fields on this site that must be left alone (e.g. a canvas app's hidden typing box). */
   ignore?: (field: HTMLElement) => boolean;
+  /**
+   * The site draws its text itself (a canvas), so no element is the Field:
+   * this returns the Field while the writer is in it.
+   */
+  field?: () => DrawnField | null;
 }

@@ -1,3 +1,4 @@
+import { drawnField } from "@/lib/field/drawn";
 import type { Field, WordAtCaret } from "@/lib/field/field";
 import { MAX_TARGET_CHARS } from "@/lib/messages";
 import { SNIPPET_MARK } from "@/lib/snippets";
@@ -32,7 +33,12 @@ export function snippetAtCaret(f: Field): WordAtCaret | null {
   let text: string;
   let caret: number;
   let node: Text | undefined;
-  if (f.el instanceof HTMLInputElement || f.el instanceof HTMLTextAreaElement) {
+  const drawn = drawnField(f.el);
+  if (drawn) {
+    const at = drawn.caret();
+    if (at === null) return null;
+    [text, caret] = [drawn.text(), at];
+  } else if (f.el instanceof HTMLInputElement || f.el instanceof HTMLTextAreaElement) {
     const { selectionStart: s, selectionEnd: e } = f.el;
     if (s === null || s !== e) return null;
     [text, caret] = [f.el.value, s];

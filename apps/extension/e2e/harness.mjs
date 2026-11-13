@@ -40,8 +40,8 @@ await page.goto(BENCH);
 
 // A view that has faded out can stay in the DOM a while (see Slot's
 // data-leaving), so the text is read from the live view only.
-export const island = () =>
-  page.evaluate(() => {
+export const island = (on = page) =>
+  on.evaluate(() => {
     const sr = document.querySelector("pebble-island")?.shadowRoot;
     const el = sr?.querySelector(".island");
     if (!el) return null;

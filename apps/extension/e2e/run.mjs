@@ -2,7 +2,7 @@ import fs from "node:fs";
 import { ctx, profile, server } from "./harness.mjs";
 
 // End-to-end check of the built extension in Playwright's Chromium.
-//   pnpm build && pnpm e2e [words] [ai] [pages]
+//   pnpm build && pnpm e2e [words] [ai] [pages] [docs]
 // "ai" signs in with your local Codex login (~/.codex/auth.json) inside a
 // throwaway profile, and makes real requests on your ChatGPT plan.
 // Screenshots land in .output/e2e/.
@@ -29,6 +29,7 @@ for (const group of [
   "wrap",
   "onboarding",
   "editors",
+  "docs",
 ]) {
   await import(`./steps/${group}.mjs`);
 }

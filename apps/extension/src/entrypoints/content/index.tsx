@@ -3,6 +3,7 @@ import ReactDOM from "react-dom/client";
 import { browser } from "#imports";
 import { IslandApp, loadIslandFont } from "@/components/island/IslandApp";
 import { setMirrorHost } from "@/lib/field/caret";
+import { onDrawnChange, setSiteField } from "@/lib/field/drawn";
 import { focusedEditable, setSiteIgnore } from "@/lib/field/field";
 import { siteRule } from "@/lib/sites";
 import { HERE, type HereReply } from "~/lib/here";
@@ -33,18 +34,25 @@ export default defineContentScript({
     }
     if (site?.off) return;
     setSiteIgnore(site?.ignore);
+    setSiteField(site?.field);
 
     // Mount lazily: most pages and frames never get a text field focused.
     const firstField = () =>
       new Promise<void>((resolve) => {
         if (focusedEditable()) return resolve();
+        const stop = () => {
+          document.removeEventListener("focusin", onFocus, true);
+          stopDrawn();
+        };
         const onFocus = () => {
           if (!focusedEditable()) return;
-          document.removeEventListener("focusin", onFocus, true);
+          stop();
           resolve();
         };
         document.addEventListener("focusin", onFocus, true);
-        ctx.onInvalidated(() => document.removeEventListener("focusin", onFocus, true));
+        // A Field the site draws itself (Google Docs) tells its own focus: the page's focusin doesn't.
+        const stopDrawn = onDrawnChange(onFocus);
+        ctx.onInvalidated(stop);
       });
     await firstField();
     if (ctx.isInvalid) return;

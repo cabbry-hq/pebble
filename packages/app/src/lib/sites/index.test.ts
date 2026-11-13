@@ -2,9 +2,22 @@ import { describe, expect, it } from "vitest";
 import { siteRule } from "./index";
 
 describe("siteRule", () => {
-  it("turns off in Google Docs and Slides", () => {
-    expect(siteRule("https://docs.google.com/document/d/abc/edit")?.off).toBe(true);
+  it("turns off in Google Slides", () => {
     expect(siteRule("https://docs.google.com/presentation/d/abc/edit")?.off).toBe(true);
+  });
+  it("reads a Google Docs document as a Field of its own, and leaves its typing box alone", () => {
+    const rule = siteRule("https://docs.google.com/document/d/abc/edit");
+    expect(rule?.off).toBeFalsy();
+    expect(rule?.field).toBeTypeOf("function");
+    const inFrame = (name: string) =>
+      ({
+        ownerDocument: { defaultView: { frameElement: { classList: { contains: (c: string) => c === name } } } },
+      }) as unknown as HTMLElement;
+    expect(rule?.ignore?.(inFrame("docs-texteventtarget-iframe"))).toBe(true);
+    expect(rule?.ignore?.(inFrame("other"))).toBe(false);
+    expect(rule?.ignore?.({ ownerDocument: { defaultView: { frameElement: null } } } as unknown as HTMLElement)).toBe(
+      false,
+    );
   });
   it("leaves Tab and Esc to Google Sheets", () => {
     const rule = siteRule("https://docs.google.com/spreadsheets/d/abc/edit");

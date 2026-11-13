@@ -1,3 +1,4 @@
+import { drawnField } from "@/lib/field/drawn";
 import type { WordAtCaret } from "@/lib/field/field";
 
 /**
@@ -90,6 +91,9 @@ function breaks(el: Element): boolean {
  */
 export function readFieldText(el: HTMLElement): FieldText {
   if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) return { text: el.value };
+  // A Field that draws its own text says what it is; its offsets are the Field's own, as a text box's are.
+  const drawn = drawnField(el);
+  if (drawn) return { text: drawn.text() };
   const pieces: { node: Text; at: number }[] = [];
   let text = "";
   const newline = () => {
@@ -172,6 +176,8 @@ export function caretOffset(el: HTMLElement, ft: FieldText): number | null {
     const { selectionStart: s, selectionEnd: e } = el;
     return s !== null && s === e ? s : null;
   }
+  const drawn = drawnField(el);
+  if (drawn) return drawn.caret();
   const sel = window.getSelection();
   if (!sel || !sel.isCollapsed || !sel.anchorNode || !ft.pieces) return null;
   const node = sel.anchorNode;

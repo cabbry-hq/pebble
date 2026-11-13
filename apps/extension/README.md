@@ -37,6 +37,7 @@ pnpm dev          # Chrome with the extension loaded, hot reload
 pnpm test         # bench unit tests (the word engine's and the rest live in packages/app)
 pnpm build && pnpm e2e words pages   # real-browser checks, screenshots in .output/e2e/
 pnpm e2e ai       # also hits ChatGPT using your ~/.codex/auth.json (throwaway profile)
+pnpm e2e docs     # Google Docs, against a stand-in page (e2e/docs-stand-in.html): the real one needs a login
 pnpm build:firefox && pnpm e2e:firefox   # the same build in a real Firefox (needs geckodriver), screenshots in .output/e2e-firefox/
 pnpm words        # rebuild packages/app/public/words/ from the frequency list
 ```
@@ -48,6 +49,7 @@ This app's own code imports as `~/…`; `@/…` is the code it shares with the d
 ```
 src/entrypoints/background.ts   the shared services (word engine, Marks, sign-in) behind messages; streaming Rewrites (port)
 src/entrypoints/content/        mounts the Island in a shadow root, lazily on first focus
+src/entrypoints/docs-page.content.ts  Google Docs only: a script in the page's own world, there before Docs starts
 src/entrypoints/options|onboarding/  the shared Settings and onboarding, mounted
 src/entrypoints/popup/          the toolbar popup (this site on/off, Style here)
 src/lib/chrome-host.ts          the shared code's host: chrome.storage, messages, tabs
@@ -58,13 +60,15 @@ packages/app/src/components/island/  use-island.ts (state machine), Island.tsx (
 packages/app/src/lib/words/engine.ts Corrections/Completions: weighted edit distance + Double Metaphone over a frequency-ranked list
 packages/app/src/lib/field/          inputs, textareas, contenteditable: word at caret, caret geometry, undoable replace
 packages/app/src/lib/ai/             providers, model lists, Rewrites stream
+packages/app/src/lib/sites/          what one site needs that the general behaviour gets wrong, a file per site
+packages/app/src/lib/docs/           Google Docs: the document as a Field (its text from Docs, its place from Docs' drawing)
 ```
 
 ### Notes for the shadow root
 
 - The Island is itself a `popover="manual"` element, so it sits in the top layer above every z-index. Being the popover, rather than sitting inside one, is also what lets its `backdrop-filter` see the page.
 - `rem` is rewritten to `px` at build time (`wxt.config.ts`), so host pages with `html { font-size: 62.5% }` can't shrink the UI.
-- `@font-face` doesn't work inside shadow roots, so the Island's Geist is added to the page through the FontFace API under a private family name. The font bytes and the Island's CSS are inlined into `content.js`, so a page never loads a `chrome-extension://` URL and nothing is web-accessible (sites can't probe for the extension).
+- `@font-face` doesn't work inside shadow roots, so the Island's Geist is added to the page through the FontFace API under a private family name. The font bytes and the Island's CSS are inlined into `content.js`, so a page never loads a `chrome-extension://` URL and nothing is web-accessible (sites can't probe for the extension). The one page told that Pebble is there is a Google Docs document: Docs gives its text only to an extension that names itself (`docs-page.content.ts`).
 - Build targets are Chrome 123+ and Firefox 140+ (`TARGETS` in `wxt.config.ts`). Older Chrome targets made the CSS minifier drop the unprefixed `backdrop-filter`.
 
 ### Firefox

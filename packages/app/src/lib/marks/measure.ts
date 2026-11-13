@@ -1,4 +1,5 @@
 import { textControlSpanBoxes, type FieldBox } from "@/lib/field/caret";
+import { drawnField } from "@/lib/field/drawn";
 import type { PlacedMark } from "./layer";
 import { rangeOf, type FieldText } from "./text";
 import type { Mark } from "./types";
@@ -8,6 +9,11 @@ export function measure(el: HTMLElement, ft: FieldText, marks: Mark[]): PlacedMa
   if (!marks.length) return [];
   if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
     const boxes = textControlSpanBoxes(el, marks);
+    return marks.map((mark, i) => ({ mark, boxes: boxes[i] ?? [] }));
+  }
+  const drawn = drawnField(el);
+  if (drawn) {
+    const boxes = drawn.boxes(marks);
     return marks.map((mark, i) => ({ mark, boxes: boxes[i] ?? [] }));
   }
   const r = el.getBoundingClientRect();

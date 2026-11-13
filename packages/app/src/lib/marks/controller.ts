@@ -1,4 +1,5 @@
 import type { CaretRect } from "@/lib/field/caret";
+import { drawnField, onDrawnChange, type DrawnChange } from "@/lib/field/drawn";
 import { focusedEditable, type WordAtCaret } from "@/lib/field/field";
 import type { MarkStyle } from "@/lib/storage";
 import { MarksLayer, type PlacedMark } from "./layer";
@@ -97,6 +98,16 @@ export class MarksController {
     listen(window, "pointermove", (e) => this.onPointer(e), { capture: true, passive: true });
     listen(window, "scroll", () => this.schedulePlace(), { capture: true, passive: true });
     listen(window, "resize", () => this.remeasure(), { passive: true });
+    this.stops.push(onDrawnChange((field, change) => this.onDrawn(field.el, change)));
+  }
+
+  /** A Field that draws its own text (Google Docs) fires none of the page's events: it tells its changes itself. */
+  private onDrawn(el: HTMLElement, change: DrawnChange) {
+    if (change === "focus") return this.follow();
+    if (el !== this.el) return;
+    if (change === "caret") return this.onCaret();
+    if (change === "typed") this.typedAt = performance.now();
+    this.reread();
   }
 
   /** Turn Marks on or off (the setting, or the site being off). */
@@ -146,7 +157,8 @@ export class MarksController {
     this.el = el;
     this.ft = readFieldText(el);
     this.resize.observe(el);
-    if (!isTextControl(el)) this.mutations.observe(el, { childList: true, characterData: true, subtree: true });
+    if (!isTextControl(el) && !drawnField(el))
+      this.mutations.observe(el, { childList: true, characterData: true, subtree: true });
     if (this.ft.text.trim()) this.scheduleCheck(0);
   }
 

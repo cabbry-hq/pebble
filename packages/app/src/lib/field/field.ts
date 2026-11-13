@@ -1,4 +1,5 @@
 import { textControlCaretRect, type CaretRect } from "./caret";
+import { drawnField, siteField } from "./drawn";
 import { gapAfter, insertText, wordBefore } from "./edit";
 import { RichTextField } from "./rich-text";
 
@@ -84,6 +85,9 @@ export function isEligible(el: Element | null): el is HTMLElement {
 
 /** The editable element focus is really in, looking through open shadow roots. */
 export function focusedEditable(): HTMLElement | null {
+  // A site that draws its own text (Google Docs) has a Field no element stands for.
+  const own = siteField();
+  if (own) return own.el;
   let active: Element | null = document.activeElement;
   while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
   if (!active) return null;
@@ -176,6 +180,8 @@ class TextControlField implements Field {
 }
 
 export function fieldFor(el: HTMLElement): Field {
+  const drawn = drawnField(el);
+  if (drawn) return drawn;
   if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) return new TextControlField(el);
   return new RichTextField(el);
 }

@@ -1,4 +1,5 @@
 import type { CaretRect } from "@/lib/field/caret";
+import { drawnField } from "@/lib/field/drawn";
 import type { ChargeKey, WritingMode } from "@/lib/storage";
 import type { IslandState } from "../state";
 import { islandActions, type IslandActions } from "./actions";
@@ -27,6 +28,11 @@ export interface IslandController {
   learnable: boolean;
   /** The site keeps Tab and Esc for its fields (site rule): pick by clicking. */
   noKeys: boolean;
+  /**
+   * Where the Field's keys are pressed, when that isn't this page: a Field
+   * that draws its own text (Google Docs) may type through a frame of its own.
+   */
+  keys?: Window;
   /**
    * The Field shows its own suggestion list below it (a combobox: search boxes
    * on Google, YouTube, Reddit…), so the Island opens above instead of covering it.
@@ -102,6 +108,7 @@ export function controllerFor(s: IslandSession, parts: ControllerParts, st: Isla
     chargeKey: st.prefs.chargeKey,
     learnable: st.learnable,
     noKeys: s.noKeys,
+    keys: s.field ? drawnField(s.field.el)?.keys : undefined,
     preferAbove: st.preferAbove,
     history: st.history,
     styles: st.styles,

@@ -14,21 +14,24 @@ export function IslandKeys({ controller }: { controller: IslandController }) {
   // A site rule can leave Tab and Esc to the site's own fields (Sheets cells).
   // Help opened by the pointer resting on a Mark leaves Tab and Enter to the page: the writer's hands are elsewhere.
   const candidates = enabled && state.kind === "candidates" && !controller.noKeys && state.via !== "hover";
+  // A Field that types through a frame of its own (Google Docs) has its keys there, not in this page.
+  const target = controller.keys;
 
   useHotkey(
     hotkeys["candidates.next"],
     real(() => controller.next()),
-    { enabled: candidates },
+    { enabled: candidates, target },
   );
   useHotkey(
     hotkeys["candidates.previous"],
     real(() => controller.previous()),
-    { enabled: candidates },
+    { enabled: candidates, target },
   );
   useHotkey(
     hotkeys["island.dismiss"],
     real(() => controller.dismiss()),
     {
+      target,
       enabled:
         enabled &&
         !(controller.noKeys && (state.kind === "candidates" || state.kind === "hidden" || state.kind === "learn")) &&
@@ -42,6 +45,7 @@ export function IslandKeys({ controller }: { controller: IslandController }) {
     real(() => controller.acceptHighlighted()),
     {
       ...fieldKeys,
+      target,
       enabled: candidates && !state.picking && state.highlight >= 0,
     },
   );
@@ -84,73 +88,75 @@ const DIGITS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"] as const;
 const fieldKeys = { ignoreInputs: false, capture: true } as const;
 
 function PickKeys({ controller, count }: { controller: IslandController; count: number }) {
+  const keys = { ...fieldKeys, target: controller.keys };
   useHotkeys(
     DIGITS.map((digit, i) => ({
       hotkey: digit,
       callback: real(() => controller.pick(i)),
       options: { enabled: i < count },
     })),
-    fieldKeys,
+    keys,
   );
   useHotkey(
     "Enter",
     real(() => controller.acceptHighlighted()),
-    fieldKeys,
+    keys,
   );
   // Space accepts and types the space with the word, in one edit: an editor
   // that applies the word a moment later can't end up with the space first.
   useHotkey(
     "Space",
     real(() => controller.acceptHighlighted(" ")),
-    fieldKeys,
+    keys,
   );
   useHotkey(
     "ArrowRight",
     real(() => controller.next()),
-    fieldKeys,
+    keys,
   );
   useHotkey(
     "ArrowLeft",
     real(() => controller.previous()),
-    fieldKeys,
+    keys,
   );
   useHotkey(
     "Escape",
     real(() => controller.leavePickMode()),
-    fieldKeys,
+    keys,
   );
   return null;
 }
 
 function RewriteKeys({ controller, count }: { controller: IslandController; count: number }) {
+  const keys = { ...fieldKeys, target: controller.keys };
   useHotkeys(
     DIGITS.map((digit, i) => ({
       hotkey: digit,
       callback: real(() => controller.applyRewrite(i)),
       options: { enabled: i < count },
     })),
-    fieldKeys,
+    keys,
   );
   useHotkey(
     "ArrowDown",
     real(() => controller.moveRewrite(1)),
-    fieldKeys,
+    keys,
   );
   useHotkey(
     "ArrowUp",
     real(() => controller.moveRewrite(-1)),
-    fieldKeys,
+    keys,
   );
   // Tab cycles too, round from the last back to the first, as in the Candidates.
   useHotkey(
     "Tab",
     real(() => controller.moveRewrite(1)),
-    fieldKeys,
+    keys,
   );
   useHotkey(
     "Shift+Tab",
     real(() => controller.moveRewrite(-1)),
-    fieldKeys,
+    keys,
   );
   useHotkey(
     "Enter",
@@ -158,26 +164,27 @@ function RewriteKeys({ controller, count }: { controller: IslandController; coun
       const s = controller.state;
       if (s.kind === "rewrites") void controller.applyRewrite(s.highlight);
     }),
-    fieldKeys,
+    keys,
   );
   useHotkey(
     "Escape",
     real(() => controller.dismiss()),
-    fieldKeys,
+    keys,
   );
   return null;
 }
 
 function LearnKeys({ controller }: { controller: IslandController }) {
+  const keys = { ...fieldKeys, target: controller.keys };
   useHotkey(
     "Enter",
     real(() => controller.learn()),
-    fieldKeys,
+    keys,
   );
   useHotkey(
     "Escape",
     real(() => controller.dismiss()),
-    fieldKeys,
+    keys,
   );
   return null;
 }

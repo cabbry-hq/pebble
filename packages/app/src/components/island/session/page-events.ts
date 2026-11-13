@@ -1,5 +1,6 @@
 import { contextAlive } from "@/lib/extension-context";
-import { fieldFor, focusedEditable } from "@/lib/field/field";
+import { drawnField, onDrawnChange } from "@/lib/field/drawn";
+import { fieldFor, focusedEditable, type Field } from "@/lib/field/field";
 import { analyze } from "./analyze";
 import { ALT_SETTLE_MS, cancelCharge, releaseCharge, startCharge } from "./charge";
 import { placeHost } from "./host";
@@ -18,12 +19,31 @@ const SETTLE_MS = 280;
 export function listenToPage(s: IslandSession): () => void {
   const ours = (node: EventTarget | null) => node === s.shadowHost;
 
-  const onFocusIn = (e: FocusEvent) => {
-    if (ours(e.target)) return;
+  /**
+   * A Field that draws its own text (Google Docs) may type through a frame of
+   * its own, where the page's key events never come: its keys are listened
+   * for in that frame's window while the Field is the one written in.
+   */
+  let keys: Window | null = null;
+  const setField = (field: Field | null) => {
+    s.field = field;
+    const next = (field && drawnField(field.el)?.keys) || null;
+    if (next === keys) return;
+    keys?.removeEventListener("keydown", onKeyDown, true);
+    keys?.removeEventListener("keyup", onKeyUp, true);
+    keys?.removeEventListener("blur", onBlur);
+    keys = next;
+    keys?.addEventListener("keydown", onKeyDown, true);
+    keys?.addEventListener("keyup", onKeyUp, true);
+    keys?.addEventListener("blur", onBlur);
+  };
+  const onFocusIn = (e?: FocusEvent) => {
+    if (e && ours(e.target)) return;
     const el = focusedEditable();
-    if (el && s.field?.el === el) return;
+    // The same Field (help for a Mark may have set it while focus was elsewhere): its keys are listened for from now.
+    if (el && s.field?.el === el) return setField(s.field);
     if (s.field && islandState(s).kind !== "hidden") hide(s);
-    s.field = el ? fieldFor(el) : null;
+    setField(el ? fieldFor(el) : null);
     s.dismissed = null;
     placeHost(s);
   };
@@ -34,16 +54,20 @@ export function listenToPage(s: IslandSession): () => void {
       const el = focusedEditable();
       if (el && s.field?.el === el) return;
       if (islandState(s).kind !== "hidden") hide(s);
-      s.field = el ? fieldFor(el) : null;
+      setField(el ? fieldFor(el) : null);
       placeHost(s);
     }, 0);
   };
   let settleTimer: number | undefined;
   const onInput = (e: Event) => {
-    if (!contextAlive()) return;
     if (!s.field || (e as InputEvent).isComposing) return;
     if (!e.composedPath().includes(s.field.el)) return;
-    s.lastInput = { trusted: e.isTrusted, data: (e as InputEvent).data ?? null };
+    typed({ trusted: e.isTrusted, data: (e as InputEvent).data ?? null });
+  };
+  /** The Field's text changed under the writer's hands. */
+  const typed = (input: IslandSession["lastInput"]) => {
+    if (!contextAlive()) return;
+    s.lastInput = input;
     window.clearTimeout(settleTimer);
     // Typing ends help for a Mark: the word at the caret takes over, after the usual pause.
     const before = islandState(s);
@@ -69,6 +93,14 @@ export function listenToPage(s: IslandSession): () => void {
     if (word && word.word === showing && (st.kind !== "candidates" || word.start === st.word.start)) return;
     hide(s);
   };
+  const stopDrawn = onDrawnChange((field, change) => {
+    // Into the Field, or out of it: whichever it was, where focus is now says.
+    if (change === "focus") return focusedEditable() === field.el ? onFocusIn() : onFocusOut();
+    if (field !== s.field) return;
+    // What the writer typed isn't known, only that they did.
+    if (change === "typed") typed({ trusted: true, data: null });
+    else if (change === "caret") onSelectionChange();
+  });
   // Light dismiss, like any popover: a press anywhere outside the Island
   // closes it, the writer's own field included (focus never leaves it there,
   // and some editors keep focus wherever you click). Candidates in their own
@@ -193,9 +225,11 @@ export function listenToPage(s: IslandSession): () => void {
   window.addEventListener("blur", onBlur);
   // The page may already have focus in a field when we mount lazily.
   const el = focusedEditable();
-  if (el) s.field = fieldFor(el);
+  if (el) setField(fieldFor(el));
   placeHost(s);
   return () => {
+    setField(null);
+    stopDrawn();
     document.removeEventListener("focusin", onFocusIn, true);
     document.removeEventListener("focusout", onFocusOut, true);
     document.removeEventListener("input", onInput, true);

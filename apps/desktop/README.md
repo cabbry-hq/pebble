@@ -20,7 +20,7 @@ A Tauri v2 app. The plan and its milestones are in [`docs/desktop.md`](../../doc
 - `src-tauri/src/auth.rs` catches the ChatGPT sign-in's redirect on `localhost:1455`.
 - `src-tauri/src/pages.rs` opens Settings and setup in their own windows, once each, and opens setup on the first start (no settings file yet). Pebble runs once: a second start opens Settings in the running one. Every window gets the same browser arguments: WebView2 won't open one whose arguments differ.
 - `src-tauri/src/mac/` is the same for macOS, through the Accessibility API and an event tap (`tap.rs`). Its `covers.rs` takes the windows in front of the box's from the window server's list, counting only apps' levels (below the Dock's, which has an invisible window the size of the screen). `src-tauri/src/marks.rs` holds the three Marks commands both share; `mark_covers` is asked again every 250 ms while Marks show.
-- `src/` is the webview. `host.ts` is the shared code's host (see `packages/app/src/lib/host.ts`): settings in `settings.json` through the store plugin (`host/storage.ts`), and every `https` request through the HTTP plugin (`host/fetch.ts`). `native.ts` holds the commands and events of the Rust side. `island/` is the session: `session.ts` turns a `field` into Candidates or Snippets, `rewrites.ts` runs Charges, the Composer and Rewrites, `marks.ts` checks the box and draws its Marks, `prefs.ts` reads the settings they use, `tray.ts` is the icon by the clock and its menu, `switch.ts` the tray's on and pause settings. `settings/` and `onboarding/` mount the shared pages in their windows.
+- `src/` is the webview. `host.ts` is the shared code's host (see `packages/app/src/lib/host.ts`): settings in `settings.json` through the store plugin (`host/storage.ts`), and every `https` request through the HTTP plugin (`host/fetch.ts`). `native.ts` holds the commands and events of the Rust side. `island/` is the session: `session.ts` turns a `field` into Candidates or Snippets, `rewrites.ts` runs Charges, the Composer and Rewrites, `kept.ts` holds a Rewrite while the writer is in another app (it goes on there, and shows again when they're back), `marks.ts` checks the box and draws its Marks, `prefs.ts` reads the settings they use, `tray.ts` is the icon by the clock and its menu, `switch.ts` the tray's on and pause settings. `settings/` and `onboarding/` mount the shared pages in their windows.
 
 ## Building
 
@@ -48,7 +48,7 @@ vm ssh win "cd C:\cache\src\pebble\apps\desktop; pnpm app"
 
 Two switches help a script drive the app:
 
-- `VITE_PEBBLE_FAKE_AI=1` at build time (`$env:VITE_PEBBLE_FAKE_AI="1"; pnpm app`) answers Rewrites with a stand-in model (`Rewritten: …`, `Also: …`) and puts the session on `window.pebble`.
+- `VITE_PEBBLE_FAKE_AI=1` at build time (`$env:VITE_PEBBLE_FAKE_AI="1"; pnpm app`) answers Rewrites with a stand-in model (`Rewritten: …`, `Also: …`) and puts the session on `window.pebble`. With `VITE_PEBBLE_FAKE_AI_MS=4000` too, each answer takes that long.
 - `PEBBLE_DEVTOOLS_PORT=9222` at run time opens the webviews' debugging port (the Island, Settings and setup are each a page there), for a CDP client to read their state and console.
 
 To see setup again, delete `%APPDATA%\com.cabbry.pebble\settings.json`. The tray icon may sit under the taskbar's "Show Hidden Icons" arrow; a script finds it with UI Automation (a button named `Pebble`) and works its menu with the arrow keys.

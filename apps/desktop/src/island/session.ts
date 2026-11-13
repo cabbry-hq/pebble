@@ -77,6 +77,8 @@ export function createDesktopSession() {
   const marks = createMarks(store, () => sync());
   /** The Mark the Candidates on show are for, and its text either side of the caret then. */
   let shownMark: MarkAtCaret | null = null;
+  /** The newest field in the app the Rewrites came from: what a kept one comes back to. */
+  let home: NativeField | null = null;
 
   const hide = () => {
     clearTimeout(messageTimer);
@@ -199,21 +201,33 @@ export function createDesktopSession() {
 
   async function onField(event: FieldEvent) {
     marks.onField(event);
-    const before = latest.field;
+    let before = latest.field;
     latest = event;
     const mine = ++lookup;
-    const kind = store.get().state.kind;
-    if (rewrites.busy()) {
-      // A Rewrite on its way is for the app it came from: going to another one calls it off.
-      if (kind === "generating" && event.field && !sameApp(event.field, rewrites.source())) return hide();
-      return sync();
+    const field = event.field;
+    const there = sameApp(field, rewrites.source());
+    if (there) {
+      if (rewrites.left()) {
+        // Back in the app a Rewrite was left in: it shows again, as it stands now.
+        hide();
+        rewrites.back();
+        before = home;
+      }
+      home = field;
     }
-    if (kind === "rewrites" || kind === "connect") {
+    const kind = store.get().state.kind;
+    const listed = kind === "rewrites" || kind === "connect";
+    if (!there && (listed || (kind === "generating" && field))) {
+      // Rewrites are for the app they came from. Elsewhere they go on off the Island until the
+      // writer is back, and this box gets its own Candidates; with no box at all, one on its way stays up.
+      rewrites.leave();
+    } else if (rewrites.busy()) {
+      return sync();
+    } else if (listed) {
       // Unchanged, the list stays (and its keys, for this field's new number); typing or a click closes it.
-      if (sameText(event.field, rewrites.source()) || sameText(event.field, before)) return sync();
+      if (sameText(field, rewrites.source()) || sameText(field, before)) return sync();
       return hide();
     }
-    const field = event.field;
     const mark = field && marks.at(field);
     if (mark) return showMark(event.seq, mark);
     const { prefs } = store.get();

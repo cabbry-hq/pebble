@@ -13,6 +13,7 @@ import {
   type NativeField,
   type NativeTarget,
 } from "~/native";
+import { createKept } from "./kept";
 import { homeStyle } from "./prefs";
 import { rewriteKey } from "./rewrite-keys";
 import type { IslandStore } from "./store";
@@ -31,6 +32,8 @@ export interface RewritesHost {
 
 interface Charge {
   before: IslandState;
+  /** The box the key went down in. */
+  field: NativeField;
   target: Promise<NativeTarget | null>;
   show: ReturnType<typeof setTimeout>;
   timer: ReturnType<typeof setTimeout>;
@@ -65,12 +68,22 @@ export function createRewrites(h: RewritesHost) {
   let composerRun = 0;
   /** The Charge key went down over Rewrites: the Composer opens to refine them, unless another key follows. */
   let refineTimer: ReturnType<typeof setTimeout> | undefined;
+  /** A Rewrite the writer left for another app. */
+  const kept = createKept(store, h.message);
 
   const stop = () => {
     const s = stopStream;
     stopStream = null;
     s?.();
   };
+
+  /** A Charge came to something: `t` in `f` is what's rewritten now, and a kept Rewrite is let go. */
+  function take(t: NativeTarget, f: NativeField) {
+    stop();
+    kept.drop();
+    target = t;
+    source = f;
+  }
 
   /** Hand the keyboard back to the app (`back`), or leave it where the writer took it. */
   function leaveComposer(back: boolean) {
@@ -92,6 +105,8 @@ export function createRewrites(h: RewritesHost) {
 
   async function start(req: RewriteRequest) {
     stop();
+    kept.drop();
+    const fail = (text: string) => kept.show({ kind: "message", text, tone: "error" });
     if (req.targetText.length > MAX_TARGET_CHARS) {
       h.anchorAtCaret();
       return h.message(TOO_LONG(req.targetText.length), "error");
@@ -103,25 +118,25 @@ export function createRewrites(h: RewritesHost) {
     try {
       status = await request("ai:status", null);
     } catch (error) {
-      return h.message(say(error), "error");
+      return fail(say(error));
     }
-    if (lastRequest !== req || state().kind !== "generating") return;
-    if (!status.ready) return set({ kind: "connect", reason: status.reason });
+    if (lastRequest !== req || kept.state().kind !== "generating") return;
+    if (!status.ready) return kept.show({ kind: "connect", reason: status.reason });
     let ended = false;
     const mine = () => !ended && lastRequest === req;
     const onEvent = (event: RewriteEvent) => {
       if (!mine()) return;
       if (event.type === "partial")
-        return set({ kind: "generating", rewrites: event.rewrites, original: req.targetText });
+        return kept.show({ kind: "generating", rewrites: event.rewrites, original: req.targetText });
       ended = true;
       stopStream = null;
       if (event.type === "done") {
-        if (!event.rewrites.length) h.message("The model returned nothing. Charge again.", "error");
-        else set({ kind: "rewrites", rewrites: event.rewrites, original: req.targetText, highlight: 0 });
+        if (!event.rewrites.length) fail("The model returned nothing. Charge again.");
+        else kept.show({ kind: "rewrites", rewrites: event.rewrites, original: req.targetText, highlight: 0 });
       } else if (event.code === "not-configured" || event.code === "auth") {
-        set({ kind: "connect", reason: event.message });
+        kept.show({ kind: "connect", reason: event.message });
       } else if (event.code !== "stopped") {
-        h.message(event.message, "error");
+        fail(event.message);
       }
     };
     try {
@@ -132,7 +147,7 @@ export function createRewrites(h: RewritesHost) {
       };
       if (ended) stopStream = null;
     } catch (error) {
-      h.message(say(error), "error");
+      fail(say(error));
     }
   }
 
@@ -178,9 +193,9 @@ export function createRewrites(h: RewritesHost) {
       }, ALT_SETTLE_MS);
       return;
     }
-    source = f;
     const c: Charge = {
       before,
+      field: f,
       target: captureTarget(MAX_TARGET_CHARS).catch((error: unknown) => {
         console.warn("Pebble: nothing to Charge:", error);
         return null;
@@ -196,7 +211,7 @@ export function createRewrites(h: RewritesHost) {
             // Nothing to rewrite: straight to the Composer, to ask for new text.
             clearTimeout(c.timer);
             charge = null;
-            target = t;
+            take(t, f);
             return openComposer(before, t);
           }
           c.shown = true;
@@ -210,7 +225,7 @@ export function createRewrites(h: RewritesHost) {
           if (charge !== c) return;
           charge = null;
           if (!t) return h.hide();
-          target = t;
+          take(t, f);
           void start(requestFor(t, { styleId: homeStyle(store, source?.app) }));
         });
       }, prefs.chargeMs),
@@ -228,7 +243,7 @@ export function createRewrites(h: RewritesHost) {
       if (charge !== c) return;
       charge = null;
       if (!t) return c.shown ? h.hide() : undefined;
-      target = t;
+      take(t, c.field);
       openComposer(c.before, t);
     });
   }
@@ -353,9 +368,18 @@ export function createRewrites(h: RewritesHost) {
       leaveComposer(false);
       if (state().kind === "composer") h.hide();
     },
-    /** The Island hid: no stream keeps writing into it, no Charge brings it back, and the app has the keyboard. */
+    /** The writer went elsewhere: what the Island shows goes on off it. */
+    leave: kept.keep,
+    /** Whether a Rewrite waits for the writer to come back. */
+    left: kept.any,
+    /** They're back in its app, and the Island is hidden: it shows again, as it stands now. */
+    back() {
+      h.anchorAtCaret();
+      kept.restore();
+    },
+    /** The Island hid: no stream keeps writing into it (a kept Rewrite's goes on), no Charge brings it back, and the app has the keyboard. */
     reset() {
-      stop();
+      if (!kept.any()) stop();
       clearTimeout(refineTimer);
       refineTimer = undefined;
       if (charge) {

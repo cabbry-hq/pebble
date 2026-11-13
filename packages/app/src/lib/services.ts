@@ -170,7 +170,7 @@ export function createServices(platform: ServicePlatform): Handlers {
       return loaded.filter(([, e]) => !e).map(([c]) => c);
     },
     "sync:now": () => {
-      if (!platform.syncNow) throw new Error("Sync is part of Pebble for Chrome.");
+      if (!platform.syncNow) throw new Error("Sync is part of Pebble’s browser extension.");
       return platform.syncNow();
     },
   };

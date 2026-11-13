@@ -40,8 +40,18 @@ const shadowRootDefaults = (): PostCssPlugin => ({
   },
 });
 
+/** The workspace: what the Firefox sources zip is made from. */
+const workspace = resolve(import.meta.dirname, "../..");
 /** What the extension shares with the desktop app: the Island, Settings, onboarding, the engines. */
-const shared = resolve(import.meta.dirname, "../../packages/app");
+const shared = join(workspace, "packages/app");
+
+/**
+ * The oldest browsers the build is for. Chrome: older targets make the CSS
+ * minifier rewrite backdrop-filter to the -webkit- form Chrome ignores and
+ * flatten color-mix(). Firefox: 140 is the first to show the add-on's data
+ * declaration when it's installed (see the manifest).
+ */
+const TARGETS = { chrome: "chrome123", firefox: "firefox140" };
 
 /**
  * `@/` is the shared package's src/; this app's own files use `~/`. WXT points
@@ -56,8 +66,34 @@ const sharedAlias = (): VitePlugin => ({
 
 // See https://wxt.dev/api/reference/wxt/interfaces/inlineconfig.html
 export default defineConfig({
-  // The store zip keeps its name, pebble-<version>-chrome.zip, under the scoped package name.
-  zip: { name: "pebble" },
+  // Firefox takes Manifest V3 as Chrome does, so both read one manifest (WXT would give Firefox V2).
+  manifestVersion: 3,
+  zip: {
+    // The store zips keep their names, pebble-<version>-chrome.zip and -firefox.zip, under the scoped package name.
+    name: "pebble",
+    // Mozilla's reviewers build the Firefox zip themselves, from pebble-<version>-sources.zip:
+    // the extension, the package it shares with the desktop app, and what pnpm needs to install them.
+    // Tailwind reads every file here that git would keep (tests and docs too) for class names, so
+    // all of them go in, with the list of what git ignores: the reviewer's build is then the same.
+    sourcesRoot: workspace,
+    includeSources: [
+      ".gitignore",
+      "package.json",
+      "pnpm-lock.yaml",
+      "pnpm-workspace.yaml",
+      "turbo.json",
+      "apps/extension/**",
+      // The build settings (Polar's public ids, which the built add-on carries anyway).
+      "apps/extension/.env",
+      "apps/extension/.{env.example,oxlintrc.json,oxfmtrc.json}",
+      "packages/app/**",
+      "packages/app/.{oxlintrc.json,oxfmtrc.json}",
+      // The lockfile lists the desktop app, so pnpm wants its package.json; its code stays out.
+      "apps/desktop/package.json",
+    ],
+    // What git ignores under the benchmark.
+    excludeSources: ["apps/extension/bench/py/.venv/**", "apps/extension/bench/spell/.old/**", "**/__pycache__/**"],
+  },
   modules: ["@wxt-dev/module-react"],
   react: {
     // React Compiler, through plugin-react's native (oxc) port: memoises every
@@ -77,15 +113,16 @@ export default defineConfig({
   webExt: {
     disabled: true,
   },
-  vite: () => ({
-    plugins: [sharedAlias(), tailwindcss()],
-    // One React, though the shared package and this app each depend on it.
-    resolve: { dedupe: ["react", "react-dom"] },
-    css: { postcss: { plugins: [remToPx(), shadowRootDefaults()] } },
-    // Chromium only (see manifest). Older targets make the CSS minifier rewrite
-    // backdrop-filter to the -webkit- form Chrome ignores and flatten color-mix().
-    build: { target: "chrome123", cssTarget: "chrome123" },
-  }),
+  vite: ({ browser }) => {
+    const target = browser === "firefox" ? TARGETS.firefox : TARGETS.chrome;
+    return {
+      plugins: [sharedAlias(), tailwindcss()],
+      // One React, though the shared package and this app each depend on it.
+      resolve: { dedupe: ["react", "react-dom"] },
+      css: { postcss: { plugins: [remToPx(), shadowRootDefaults()] } },
+      build: { target, cssTarget: target },
+    };
+  },
   // Entrypoints and `~/` imports live under src/; the words and icons are shared.
   srcDir: "src",
   publicDir: join(shared, "public"),
@@ -105,7 +142,7 @@ export default defineConfig({
     },
   },
   // `pnpm dev` builds are named "Dev: Pebble", to tell them apart from a release in chrome://extensions.
-  manifest: ({ mode }) => ({
+  manifest: ({ mode, browser }) => ({
     name: mode === "development" ? "Dev: Pebble" : "Pebble",
     description: "Spelling and grammar help while you type on any site, plus AI rewrites on a held key.",
     permissions: ["storage", "tabs"],
@@ -120,5 +157,17 @@ export default defineConfig({
     content_security_policy: {
       extension_pages: "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';",
     },
+    ...(browser === "firefox" && {
+      browser_specific_settings: {
+        gecko: {
+          // Firefox needs an id of the add-on's own for Manifest V3 and for storage.sync.
+          id: "pebble@cabbry.com",
+          strict_min_version: `${TARGETS.firefox.replace("firefox", "")}.0`,
+          // What leaves the browser, shown when the add-on is installed: the text a Rewrite is
+          // asked for goes to the AI the writer connected.
+          data_collection_permissions: { required: ["websiteContent"] },
+        },
+      },
+    }),
   }),
 });

@@ -3,10 +3,11 @@ import { clean, PORTABLE_KEYS, type PortableKey } from "@/lib/backup";
 import * as settings from "@/lib/storage";
 import { split, storedBytes } from "@/lib/sync-chunks";
 import { syncState, type SyncState } from "@/lib/sync-state";
+import { BROWSER } from "./chrome-host";
 
 /**
  * Background only. Pro: the portable settings ride chrome.storage.sync, which
- * Chrome carries to every browser signed in to the same Google account. No
+ * the browser carries to every copy of it signed in to the same account. No
  * account of ours, no server.
  *
  * Each setting carries the time it last changed here, and the newest wins per
@@ -112,7 +113,7 @@ async function push(): Promise<void> {
   parts.forEach((part, i) => (chunks[`${PREFIX}${i}`] = part));
   const total = Object.entries(chunks).reduce((n, [k, v]) => n + storedBytes(k, v), 0);
   if (total > MAX_BYTES)
-    throw new Error("Too much to sync: Chrome sync holds about 100 KB. Remove some words or Snippets.");
+    throw new Error(`Too much to sync: ${BROWSER} sync holds about 100 KB. Remove some words or Snippets.`);
   const before = (await browser.storage.sync.get(META))[META] as Meta | undefined;
   await browser.storage.sync.set({ ...chunks, [META]: { chunks: count, at: Date.now(), device: me } satisfies Meta });
   const stale = Array.from({ length: Math.max(0, (before?.chunks ?? 0) - count) }, (_, i) => `${PREFIX}${count + i}`);

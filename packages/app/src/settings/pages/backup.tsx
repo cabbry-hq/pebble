@@ -4,7 +4,7 @@ import { LockedNote } from "@/components/pro";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { describeBackup, makeBackup, parseBackup, PORTABLE_KEYS, type BackupFile } from "@/lib/backup";
-import { host } from "@/lib/host";
+import { browserName, host } from "@/lib/host";
 import { request } from "@/lib/messages";
 import { usePro } from "@/lib/pro";
 import * as settings from "@/lib/storage";
@@ -40,6 +40,7 @@ function SyncGroup() {
   const [state] = useStored(syncState);
   const [syncing, setSyncing] = useState(false);
   const switchId = useId();
+  const name = browserName();
   const on = !!pro && !!enabled;
 
   const status = !on
@@ -53,16 +54,16 @@ function SyncGroup() {
   return (
     <Group
       title="Sync"
-      description="Through your Chrome sign-in. No Pebble account, and nothing passes through a Pebble server."
+      description={`Through your ${name} sign-in. No Pebble account, and nothing passes through a Pebble server.`}
     >
       {pro === false ? (
-        <LockedNote feature="sync">Words, Styles and Snippets on every Chrome you use.</LockedNote>
+        <LockedNote feature="sync">Words, Styles and Snippets on every {name} you use.</LockedNote>
       ) : (
         <>
           <Row
             htmlFor={switchId}
-            label="Sync across Chrome"
-            hint="Words, Styles and Snippets, the same on every Chrome you sign in to. Needs Chrome sync on for extensions."
+            label={`Sync across ${name}`}
+            hint={`Words, Styles and Snippets, the same on every ${name} you sign in to. Needs ${name} sync on for ${name === "Firefox" ? "add-ons" : "extensions"}.`}
           >
             <Switch id={switchId} checked={on} onCheckedChange={setEnabled} />
           </Row>

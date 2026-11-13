@@ -4,6 +4,7 @@ import type { RewriteRequest } from "@/lib/messages";
 import { startLicense } from "@/lib/pro/license";
 import { createServices, runRewrite } from "@/lib/services";
 import * as settings from "@/lib/storage";
+import { stayAwake } from "~/lib/awake";
 import { catchRedirectInTab } from "~/lib/chatgpt-tab";
 import { REWRITE_PORT } from "~/lib/chrome-host";
 import { handleRequests } from "~/lib/messaging";
@@ -47,6 +48,8 @@ export default defineBackground(() => {
       controller?.abort();
       const mine = new AbortController();
       controller = mine;
+      // A model can think longer before its first word than the background is left running.
+      const rest = stayAwake();
       void runRewrite(
         req,
         (event) => {
@@ -57,7 +60,7 @@ export default defineBackground(() => {
           }
         },
         mine.signal,
-      );
+      ).finally(rest);
     });
   });
 });

@@ -23,6 +23,8 @@ export interface HostStorage {
  */
 export interface PebbleHost {
   readonly kind: "extension" | "desktop";
+  /** The extension: the browser it's in, as the writer knows it ("Chrome", "Firefox"). */
+  readonly browserName?: string;
   readonly storage: HostStorage;
   /** A one-shot request to wherever the engines run (the background worker, or this webview). */
   request<K extends keyof Requests>(type: K, args: Requests[K]["args"]): Promise<Requests[K]["result"]>;
@@ -57,6 +59,9 @@ let current: PebbleHost | null = null;
 export function setHost(host: PebbleHost): void {
   current = host;
 }
+
+/** The browser whose sync and sign-in the extension's settings speak of. Desktop speaks of the Chrome extension. */
+export const browserName = (): string => current?.browserName ?? "Chrome";
 
 export function host(): PebbleHost {
   if (!current) throw new Error("Pebble: setHost() must run before the shared code is used.");

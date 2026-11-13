@@ -20,7 +20,7 @@ const COPY: Record<Away["kind"], { title: string; body: string; typed: string; w
   store: {
     typed: "protectd",
     words: ["protected", "projected", "protects", "restricted"],
-    title: "Pebble can’t help on the Web Store",
+    title: import.meta.env.FIREFOX ? "Pebble can’t help on Firefox Add-ons" : "Pebble can’t help on the Web Store",
     body: "The browser keeps its extension store closed to extensions. Pebble works on every other site.",
   },
   "file-blocked": {
@@ -28,6 +28,12 @@ const COPY: Record<Away["kind"], { title: string; body: string; typed: string; w
     words: ["permission", "permissions", "permit", "permitted"],
     title: "Pebble needs your OK for files",
     body: "To help in files opened from your computer, turn on “Allow access to file URLs” in Pebble’s details.",
+  },
+  "file-closed": {
+    typed: "closd",
+    words: ["closed", "close", "closes", "closer"],
+    title: "Pebble can’t help in files",
+    body: "Firefox keeps files opened from your computer closed to extensions. On any website, Pebble is there when you type.",
   },
   "sits-out": {
     typed: "postpond",

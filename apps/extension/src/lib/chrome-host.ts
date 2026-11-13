@@ -6,6 +6,9 @@ import type { Requests, RewriteEvent } from "@/lib/messages";
 /** Streaming Rewrites go over a long-lived port (see the background). */
 export const REWRITE_PORT = "rewrite";
 
+/** The browser this build is for, as the writer knows it. Chrome's build also runs in Edge and the like. */
+export const BROWSER = import.meta.env.FIREFOX ? "Firefox" : "Chrome";
+
 type Envelope = { [K in keyof Requests]: { type: K; args: Requests[K]["args"] } }[keyof Requests];
 export type Reply = { ok: true; result: unknown } | { ok: false; error: string };
 
@@ -17,6 +20,7 @@ export type Reply = { ok: true; result: unknown } | { ok: false; error: string }
  */
 export const chromeHost: PebbleHost = {
   kind: "extension",
+  browserName: BROWSER,
   storage: {
     get: (keys) => browser.storage.local.get(keys ? [...keys] : null),
     set: (items) => browser.storage.local.set(items),
@@ -93,6 +97,6 @@ export const chromeHost: PebbleHost = {
   async deviceLabel() {
     const names: Record<string, string> = { mac: "Mac", win: "Windows", linux: "Linux", cros: "ChromeOS" };
     const { os } = await browser.runtime.getPlatformInfo();
-    return `Pebble in Chrome on ${names[os] ?? os}`;
+    return `Pebble in ${BROWSER} on ${names[os] ?? os}`;
   },
 };

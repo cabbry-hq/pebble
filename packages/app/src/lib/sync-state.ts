@@ -1,6 +1,6 @@
 import * as settings from "@/lib/storage";
 
-/** Chrome sync's last exchange, shown on the Backup page (the extension only: desktop has no sync). */
+/** The browser sync's last exchange, shown on the Backup page (the extension only: desktop has no sync). */
 export interface SyncState {
   /** Epoch ms of the last successful exchange. */
   at?: number;

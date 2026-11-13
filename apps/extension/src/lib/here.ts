@@ -15,16 +15,22 @@ export type Place =
   | { kind: "file" }
   /** The browser's own pages (settings, new tab, other extensions): closed to extensions. */
   | { kind: "browser" }
-  /** The Chrome Web Store, which Chrome closes to extensions. */
+  /** The browser's extension store, which it closes to extensions. */
   | { kind: "store" }
-  /** A local file, but Pebble hasn't been allowed into files. */
+  /** A local file, but Pebble hasn't been allowed into files (Chrome asks the person). */
   | { kind: "file-blocked" }
+  /** A local file in Firefox, which lets no extension into files. */
+  | { kind: "file-closed" }
   /** A site rule keeps Pebble off (Google Docs and friends). */
   | { kind: "sits-out"; host: string }
   /** A web page opened before Pebble was installed or reloaded: Pebble isn't in it yet. */
   | { kind: "reload"; tabId: number };
 
-const STORE_HOSTS = ["chromewebstore.google.com", "chrome.google.com", "microsoftedge.microsoft.com"];
+const STORE_HOSTS = import.meta.env.FIREFOX
+  ? ["addons.mozilla.org"]
+  : ["chromewebstore.google.com", "chrome.google.com", "microsoftedge.microsoft.com"];
+/** Mozilla's other sites that Firefox closes to extensions, as it does its own pages. */
+const CLOSED_HOSTS = import.meta.env.FIREFOX ? ["accounts.firefox.com", "support.mozilla.org"] : [];
 
 /** True for the extension stores, which browsers close to extensions whatever their permissions. */
 export function isStore(url: URL): boolean {
@@ -52,8 +58,9 @@ export async function placeOf(tab: { id?: number; url?: string; status?: string 
   }
   const web = url.protocol === "http:" || url.protocol === "https:";
   if (url.protocol === "file:") {
+    if (import.meta.env.FIREFOX) return { kind: "file-closed" };
     if (!(await browser.extension.isAllowedFileSchemeAccess())) return { kind: "file-blocked" };
-  } else if (!web) {
+  } else if (!web || CLOSED_HOSTS.includes(url.hostname)) {
     return { kind: "browser" };
   }
   if (web && isStore(url)) return { kind: "store" };

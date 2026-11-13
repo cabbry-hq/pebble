@@ -64,7 +64,7 @@ const WAIT_MS = 30_000;
 
 // Tips only on real pages, in the top frame: never on Pebble's own pages,
 // never in a small iframe where the card would be cut off.
-const here = () => window === window.top && location.protocol !== "chrome-extension:";
+const here = () => window === window.top && !location.protocol.endsWith("-extension:");
 
 // ---- The pending Tip --------------------------------------------------------------
 

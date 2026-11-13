@@ -1,5 +1,6 @@
 import { browser } from "#imports";
 import { CALLBACK, type CatchRedirect } from "@/lib/ai/chatgpt";
+import { stayAwake } from "./awake";
 
 const SIGN_IN_TIMEOUT_MS = 10 * 60_000;
 
@@ -10,6 +11,8 @@ const SIGN_IN_TIMEOUT_MS = 10 * 60_000;
 export const catchRedirectInTab: CatchRedirect = async (authorizationUrl) => {
   const opener = await browser.tabs.query({ active: true, currentWindow: true });
   const tab = await browser.tabs.create({ url: authorizationUrl });
+  // Signing in takes longer than the background is left running with nothing to do.
+  const rest = stayAwake();
 
   const redirect = await new Promise<string>((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -27,6 +30,7 @@ export const catchRedirectInTab: CatchRedirect = async (authorizationUrl) => {
       reject(new Error("The sign-in tab was closed before signing in finished."));
     };
     const cleanup = () => {
+      rest();
       clearTimeout(timer);
       browser.tabs.onUpdated.removeListener(onUpdated);
       browser.tabs.onRemoved.removeListener(onRemoved);

@@ -63,13 +63,15 @@ static OFF: Mutex<Vec<String>> = Mutex::new(Vec::new());
 const SETTLE: Duration = Duration::from_millis(35);
 /// How long after that the box is read once more.
 const CONFIRM: Duration = Duration::from_millis(120);
-/// How often focus is checked when nothing is typed (an app switch from the Dock or Command+Tab),
-/// and the box read again while there is one: its window may move, resize, scroll or leave full
-/// screen with no key or click Pebble hears, and the Island and the Marks follow it.
-const IDLE: Duration = Duration::from_millis(250);
+/// How often, when nothing is typed, focus is checked (an app switch from the Dock or
+/// Command+Tab) and the box with Marks is looked at: its window may move, resize, scroll or
+/// leave full screen with no key or click Pebble hears, and the Marks hide at once.
+const IDLE: Duration = Duration::from_millis(100);
+/// While there is a box, how many idle checks pass between reads of it, for the Island to follow.
+const BOX_EVERY: u32 = 2;
 /// With no box, how many idle checks pass between reads: a sheet closing or a field gaining
 /// focus with nothing Pebble hears (a click from another tool) brings a box back.
-const NO_BOX_EVERY: u32 = 4;
+const NO_BOX_EVERY: u32 = 10;
 /// How long a write-back may wait for the watcher before it's called off.
 const REPLACE_WAIT: Duration = Duration::from_secs(2);
 
@@ -286,7 +288,7 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
                     next_idle = Instant::now() + IDLE;
                     idle = idle.wrapping_add(1);
                     let now = reader.focused_pid();
-                    if now != focused || last.is_some() || idle % NO_BOX_EVERY == 0 {
+                    if now != focused || (last.is_some() && idle % BOX_EVERY == 0) || idle % NO_BOX_EVERY == 0 {
                         focused = now;
                         emit(read(&mut overlay), &mut last);
                     }

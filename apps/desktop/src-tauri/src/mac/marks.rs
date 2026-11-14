@@ -39,6 +39,11 @@ impl Reader {
     }
 
     /// Where each span is, if it still holds its text and is in sight.
+    /// Where the focused box is on screen now: the part of it not scrolled away.
+    pub fn box_frame(&self) -> Option<CGRect> {
+        visible_frame(&self.focus().ok()?.0)
+    }
+
     pub fn mark_rects(&self, spans: &[Span]) -> Option<Boxes> {
         let (el, _) = self.focus().ok()?;
         let frame = visible_frame(&el)?;

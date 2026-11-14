@@ -315,10 +315,11 @@ export function createMarks(store: IslandStore, changed: () => void) {
     if (moved.size) schedulePlace(PLACE_AFTER_MS);
   }
 
-  /** A scroll or a drag began: hide the Marks until a read places them again. */
+  /** A scroll or a drag began, or the box moved or resized unheard: hide the Marks until a read places them again. */
   function moving() {
-    if (!placed.length) return;
-    layer.setHidden(true);
+    if (!marks.length) return;
+    lostTries = 0;
+    if (placed.length) layer.setHidden(true);
     schedulePlace(SETTLE_MS);
   }
 

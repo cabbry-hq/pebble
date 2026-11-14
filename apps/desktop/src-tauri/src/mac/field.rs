@@ -121,8 +121,13 @@ impl Reader {
         self.ask_for_tree(pid, &owner);
         let el = owner.element("AXFocusedUIElement").ok_or_else(|| format!("nothing has focus in {}", app.name))?;
         let role = el.string("AXRole").unwrap_or_default();
-        if role == "AXSecureTextField" || el.string("AXSubrole").as_deref() == Some("AXSecureTextField") {
+        let subrole = el.string("AXSubrole").unwrap_or_default();
+        if role == "AXSecureTextField" || subrole == "AXSecureTextField" {
             return Err("a password box has focus".into());
+        }
+        // A Find bar or a search box holds a query, not writing.
+        if subrole == "AXSearchField" {
+            return Err(format!("a search field in {}", app.name));
         }
         if !TEXT_ROLES.contains(&role.as_str()) && !el.settable("AXValue") {
             return Err(format!("no text box in {} ({role})", app.name));

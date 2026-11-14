@@ -67,6 +67,9 @@ const CONFIRM: Duration = Duration::from_millis(120);
 /// and the box read again while there is one: its window may move, resize, scroll or leave full
 /// screen with no key or click Pebble hears, and the Island and the Marks follow it.
 const IDLE: Duration = Duration::from_millis(250);
+/// With no box, how many idle checks pass between reads: a sheet closing or a field gaining
+/// focus with nothing Pebble hears (a click from another tool) brings a box back.
+const NO_BOX_EVERY: u32 = 4;
 /// How long a write-back may wait for the watcher before it's called off.
 const REPLACE_WAIT: Duration = Duration::from_secs(2);
 
@@ -191,6 +194,9 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
     let mut captures = 0;
     // The window the Marks were last placed in, and where its box is, in screen points.
     let mut boxed: Option<(i64, i32, CGRect)> = None;
+    // Where the box was when the Marks were last placed, in screen points.
+    let mut shown: Option<CGRect> = None;
+    let mut idle: u32 = 0;
     loop {
         let wait = due.map_or(IDLE, |(at, _)| at.saturating_duration_since(Instant::now()));
         match rx.recv_timeout(wait) {
@@ -240,6 +246,7 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
                     let frame = overlay.css(found.frame)?;
                     let css = |rects: Vec<_>| rects.into_iter().filter_map(|r| overlay.css(r)).collect::<Vec<_>>();
                     let pid = reader.focused_pid();
+                    shown = Some(found.frame);
                     boxed = pid.and_then(|pid| Some((covers::window_of(pid, &found.frame)?, pid, found.frame)));
                     let covers = boxed
                         .and_then(|(id, pid, frame)| covers::covers(id, pid, &frame, |p| reader.pid_at(p)))
@@ -252,7 +259,12 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
             Ok(Msg::Covers { reply }) => {
                 // A window that couldn't be found among those on screen hides nothing.
                 let found = match boxed {
-                    Some((id, pid, frame)) => covers::covers(id, pid, &frame, |p| reader.pid_at(p)),
+                    Some((id, pid, frame)) => covers::covers(id, pid, &frame, |p| reader.pid_at(p)).or_else(|| {
+                        // Full screen can give the box a new window: find it again before calling it gone.
+                        let again = covers::window_of(pid, &frame).filter(|&other| other != id)?;
+                        boxed = Some((again, pid, frame));
+                        covers::covers(again, pid, &frame, |p| reader.pid_at(p))
+                    }),
                     None => Some(Vec::new()),
                 };
                 let _ = reply.send(found.map(|rects| rects.into_iter().filter_map(|r| overlay.css(r)).collect()));
@@ -267,16 +279,35 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
                     }
                 }
                 None => {
+                    idle = idle.wrapping_add(1);
                     let now = reader.focused_pid();
-                    if now != focused || last.is_some() {
+                    if now != focused || last.is_some() || idle % NO_BOX_EVERY == 0 {
                         focused = now;
                         emit(read(&mut overlay), &mut last);
+                    }
+                    // The box moved, resized or went full screen with nothing heard: the webview
+                    // hides the Marks and places them again, as after a scroll.
+                    if let (Some(was), true) = (shown, last.is_some())
+                        && let Some(frame) = reader.box_frame()
+                        && moved(&was, &frame)
+                    {
+                        shown = Some(frame);
+                        let _ = app.emit_to("island", "moving", ());
                     }
                 }
             },
             Err(RecvTimeoutError::Disconnected) => return,
         }
     }
+}
+
+/// Whether a box's frame changed by more than rounding.
+fn moved(a: &CGRect, b: &CGRect) -> bool {
+    let far = |x: f64, y: f64| (x - y).abs() > 0.5;
+    far(a.origin.x, b.origin.x)
+        || far(a.origin.y, b.origin.y)
+        || far(a.size.width, b.size.width)
+        || far(a.size.height, b.size.height)
 }
 
 /// Write `text` over the word around the caret (`around`: the UTF-16 units

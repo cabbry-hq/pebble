@@ -197,8 +197,12 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
     // Where the box was when the Marks were last placed, in screen points.
     let mut shown: Option<marks::View> = None;
     let mut idle: u32 = 0;
+    // The idle check keeps its own clock: the webview asks for covers every 250 ms
+    // while Marks show, and a wait restarted by each message would rarely run out.
+    let mut next_idle = Instant::now() + IDLE;
     loop {
-        let wait = due.map_or(IDLE, |(at, _)| at.saturating_duration_since(Instant::now()));
+        let at = due.map_or(next_idle, |(at, _)| at);
+        let wait = at.saturating_duration_since(Instant::now());
         match rx.recv_timeout(wait) {
             // Each key pushes the read back, so a burst of keys is read once.
             Ok(Msg::Typed) => due = Some((Instant::now() + SETTLE, true)),
@@ -279,6 +283,7 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
                     }
                 }
                 None => {
+                    next_idle = Instant::now() + IDLE;
                     idle = idle.wrapping_add(1);
                     let now = reader.focused_pid();
                     if now != focused || last.is_some() || idle % NO_BOX_EVERY == 0 {

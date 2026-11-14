@@ -105,7 +105,7 @@ fn visible_frame(el: &Element) -> Option<CGRect> {
     for _ in 0..SCROLL_AREA_DEPTH {
         let Some(parent) = up else { break };
         if parent.string("AXRole").as_deref() == Some("AXScrollArea") {
-            frame = past_rulers(meet(frame, parent.frame()?), &parent);
+            frame = past_bars(meet(frame, parent.frame()?), &parent);
             break;
         }
         up = parent.element("AXParent");
@@ -113,23 +113,30 @@ fn visible_frame(el: &Element) -> Option<CGRect> {
     (frame.size.width > 0.0 && frame.size.height > 0.0).then_some(frame)
 }
 
-/// `frame` without the rulers its scroll area shows along its top or left
-/// edge (TextEdit's): text scrolled under them is out of sight.
-fn past_rulers(mut frame: CGRect, scroll_area: &Element) -> CGRect {
-    for ruler in scroll_area.elements("AXChildren") {
-        if ruler.string("AXRole").as_deref() != Some("AXRuler") {
+/// `frame` without the rulers and scroll bars its scroll area shows along its
+/// edges (TextEdit's ruler on top, its scroll bars at the bottom and right):
+/// text scrolled under them is out of sight.
+fn past_bars(mut frame: CGRect, scroll_area: &Element) -> CGRect {
+    for bar in scroll_area.elements("AXChildren") {
+        if !matches!(bar.string("AXRole").as_deref(), Some("AXRuler" | "AXScrollBar")) {
             continue;
         }
-        let Some(r) = ruler.frame() else { continue };
-        let (bottom, right) = (r.origin.y + r.size.height, r.origin.x + r.size.width);
-        if r.size.width >= r.size.height && r.origin.y <= frame.origin.y + 1.0 && bottom > frame.origin.y {
-            let cut = bottom - frame.origin.y;
-            frame.origin.y = bottom;
-            frame.size.height = (frame.size.height - cut).max(0.0);
-        } else if r.size.height > r.size.width && r.origin.x <= frame.origin.x + 1.0 && right > frame.origin.x {
-            let cut = right - frame.origin.x;
-            frame.origin.x = right;
-            frame.size.width = (frame.size.width - cut).max(0.0);
+        let Some(r) = bar.frame() else { continue };
+        let (top, left) = (frame.origin.y, frame.origin.x);
+        let (bottom, right) = (top + frame.size.height, left + frame.size.width);
+        let (r_bottom, r_right) = (r.origin.y + r.size.height, r.origin.x + r.size.width);
+        if r.size.width >= r.size.height {
+            if r.origin.y <= top + 1.0 && r_bottom > top {
+                frame.origin.y = r_bottom;
+                frame.size.height = (bottom - r_bottom).max(0.0);
+            } else if r_bottom >= bottom - 1.0 && r.origin.y < bottom {
+                frame.size.height = (r.origin.y - top).max(0.0);
+            }
+        } else if r.origin.x <= left + 1.0 && r_right > left {
+            frame.origin.x = r_right;
+            frame.size.width = (right - r_right).max(0.0);
+        } else if r_right >= right - 1.0 && r.origin.x < right {
+            frame.size.width = (r.origin.x - left).max(0.0);
         }
     }
     frame

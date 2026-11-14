@@ -82,13 +82,15 @@ pub struct Reader {
     system: Element,
     /// The processes already asked to build their accessibility tree.
     asked: RefCell<HashSet<i32>>,
+    /// What the last read found, logged when it changes.
+    found: RefCell<String>,
 }
 
 impl Reader {
     pub fn new() -> Self {
         let system = Element::system_wide();
         system.set_timeout(TIMEOUT_SECONDS);
-        Self { system, asked: RefCell::new(HashSet::new()) }
+        Self { system, asked: RefCell::new(HashSet::new()), found: RefCell::new(String::new()) }
     }
 
     /// The process of the app with focus. Electron and Chromium apps answer
@@ -137,11 +139,30 @@ impl Reader {
         }
     }
 
+    /// Log what a read found, once each time it changes: why Pebble reads no
+    /// box, or which app's box it reads.
+    fn log(&self, found: String) {
+        if *self.found.borrow() != found {
+            eprintln!("Pebble: {found}");
+            self.found.replace(found);
+        }
+    }
+
     pub fn read(&self) -> Option<Snapshot> {
-        let (el, app) = self.focus().ok()?;
-        let caret = caret(&el)?;
+        let snap = self.snapshot();
+        self.log(match &snap {
+            Ok(snap) => format!("reading a box in {}", snap.app_name),
+            Err(why) => format!("no box: {why}"),
+        });
+        snap.ok()
+    }
+
+    fn snapshot(&self) -> Result<Snapshot, String> {
+        let (el, app) = self.focus()?;
+        let caret = caret(&el).ok_or_else(|| format!("no caret in {}", app.name))?;
         let start = (caret - BEFORE).max(0);
-        let before = text(&el, Range::new(start, caret - start))?;
+        let before = text(&el, Range::new(start, caret - start))
+            .ok_or_else(|| format!("no text before the caret in {}", app.name))?;
         let length = count(&el).unwrap_or(caret + AFTER);
         let after = text(&el, Range::new(caret, AFTER.min(length - caret).max(0))).unwrap_or_default();
         let word_units: usize = before.chars().rev().take_while(|c| is_word_char(*c)).map(char::len_utf16).sum();
@@ -155,7 +176,7 @@ impl Reader {
         let word = word.or(at.filter(|_| word_units > 0));
         let title = el.element("AXWindow").and_then(|w| w.string("AXTitle")).unwrap_or_default();
         let (offset, length) = (caret as usize, length.max(caret) as usize);
-        Some(Snapshot { app: app.id, app_name: app.name, title, before, after, word, at, offset, length })
+        Ok(Snapshot { app: app.id, app_name: app.name, title, before, after, word, at, offset, length })
     }
 
     /// Select the `before` UTF-16 units before the caret and the `after` after

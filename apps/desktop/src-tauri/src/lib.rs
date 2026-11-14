@@ -17,7 +17,8 @@ mod words;
 use tauri::{WebviewUrl, WebviewWindowBuilder};
 
 pub fn run() {
-    tauri::Builder::default()
+    #[cfg_attr(not(target_os = "macos"), allow(unused_mut))]
+    let mut app = tauri::Builder::default()
         // First: a second start (from the Start menu, while Pebble already runs
         // from sign-in) opens Settings in the running one and exits. Off the main
         // thread, which building the window waits on.
@@ -43,9 +44,6 @@ pub fn run() {
             #[cfg(target_os = "macos")]
             let island = island.visible_on_all_workspaces(true);
             let island = pages::browser_args(island).build()?;
-            // A menu bar app: no Dock icon, and the app the writer is in keeps the menu bar.
-            #[cfg(target_os = "macos")]
-            app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             native::start(app.handle().clone(), island)?;
             if pages::first_run(app.handle()) {
                 pages::open(app.handle(), "onboarding", None)?;
@@ -71,6 +69,13 @@ pub fn run() {
             pages::open_page,
             pages::quit,
         ])
-        .run(tauri::generate_context!())
+        .build(tauri::generate_context!())
         .expect("Pebble couldn't start");
+    // A menu bar app: no Dock icon, and the app the writer is in keeps the menu
+    // bar. Set before the app starts, so it never runs as a regular app: macOS
+    // keeps a window made by a regular app (the Island) out of other apps'
+    // full-screen Spaces, even after the app becomes an accessory.
+    #[cfg(target_os = "macos")]
+    app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+    app.run(|_, _| {});
 }

@@ -10,6 +10,9 @@ mod mac;
 mod marks;
 mod native;
 mod pages;
+// The Windows reader asks here too once it learns its apps' identifiers.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+mod stay_out;
 #[cfg(windows)]
 mod win;
 mod words;

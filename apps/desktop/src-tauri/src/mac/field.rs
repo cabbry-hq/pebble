@@ -118,6 +118,9 @@ impl Reader {
         if BROWSERS.contains(&app.id.as_str()) {
             return Err(format!("{} is a browser", app.name));
         }
+        if let Some(what) = crate::stay_out::app(&app.id) {
+            return Err(format!("{} is {what}", app.name));
+        }
         self.ask_for_tree(pid, &owner);
         let el = owner.element("AXFocusedUIElement").ok_or_else(|| format!("nothing has focus in {}", app.name))?;
         let role = el.string("AXRole").unwrap_or_default();
@@ -134,6 +137,11 @@ impl Reader {
         }
         if role == "AXTextField" && in_dialog(&el) {
             return Err(format!("a field in a dialog in {} (a file name)", app.name));
+        }
+        if role != "AXTextArea"
+            && let Some(word) = stay_out_of_field(&el)
+        {
+            return Err(format!("a field for {word:?} in {}, not writing", app.name));
         }
         if el.range("AXSelectedTextRange").is_none() {
             return Err(format!("no caret in {}", app.name));
@@ -244,6 +252,15 @@ impl Reader {
 /// Whether a one-line box is in a sheet or a dialog (Save As, Open, Print):
 /// what's typed there is a file name or a setting, not writing, and a Mark or
 /// a pick there could rename a file.
+/// Why a one-line box holds no writing (an address, a search, a code), read
+/// from what it says about itself.
+fn stay_out_of_field(el: &Element) -> Option<String> {
+    const LABELS: &[&str] =
+        &["AXTitle", "AXDescription", "AXPlaceholderValue", "AXIdentifier", "AXDOMIdentifier", "AXHelp"];
+    let labels: Vec<String> = LABELS.iter().filter_map(|name| el.string(name)).collect();
+    crate::stay_out::field(labels.iter().map(String::as_str))
+}
+
 fn in_dialog(el: &Element) -> bool {
     let mut up = el.element("AXParent");
     for _ in 0..DIALOG_DEPTH {

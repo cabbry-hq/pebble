@@ -51,8 +51,8 @@ const BROWSERS: &[&str] = &[
 
 /// The roles of boxes the writer types in.
 const TEXT_ROLES: &[&str] = &["AXTextField", "AXTextArea", "AXComboBox"];
-/// How far up a one-line box's parents are looked through for a sheet or a dialog.
-const DIALOG_DEPTH: usize = 12;
+/// How far up a box's parents are looked through for a toolbar, a sheet or a dialog.
+const HOME_DEPTH: usize = 12;
 
 /// A spot on screen, in points from the top left of the main display.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -135,8 +135,12 @@ impl Reader {
         if !TEXT_ROLES.contains(&role.as_str()) && !el.settable("AXValue") {
             return Err(format!("no text box in {} ({role})", app.name));
         }
-        if role == "AXTextField" && in_dialog(&el) {
-            return Err(format!("a field in a dialog in {} (a file name)", app.name));
+        match home(&el) {
+            Home::Toolbar => return Err(format!("a box in a toolbar in {} (a setting)", app.name)),
+            Home::Dialog if role == "AXTextField" => {
+                return Err(format!("a field in a dialog in {} (a file name)", app.name));
+            }
+            _ => {}
         }
         if role != "AXTextArea"
             && let Some(word) = stay_out_of_field(&el)
@@ -249,9 +253,6 @@ impl Reader {
     }
 }
 
-/// Whether a one-line box is in a sheet or a dialog (Save As, Open, Print):
-/// what's typed there is a file name or a setting, not writing, and a Mark or
-/// a pick there could rename a file.
 /// Why a one-line box holds no writing (an address, a search, a code), read
 /// from what it says about itself.
 fn stay_out_of_field(el: &Element) -> Option<String> {
@@ -261,21 +262,34 @@ fn stay_out_of_field(el: &Element) -> Option<String> {
     crate::stay_out::field(labels.iter().map(String::as_str))
 }
 
-fn in_dialog(el: &Element) -> bool {
+/// Where a box sits, from its parents.
+enum Home {
+    /// A toolbar: its boxes hold a setting (LibreOffice's font name and size are
+    /// text areas in combo boxes there), never writing.
+    Toolbar,
+    /// A sheet or a dialog (Save As, Open, Print): a one-line box there holds a
+    /// file name or a setting, and a Mark or a pick could rename a file.
+    Dialog,
+    Window,
+}
+
+fn home(el: &Element) -> Home {
     let mut up = el.element("AXParent");
-    for _ in 0..DIALOG_DEPTH {
-        let Some(parent) = up else { return false };
+    for _ in 0..HOME_DEPTH {
+        let Some(parent) = up else { break };
         match parent.string("AXRole").as_deref() {
-            Some("AXSheet") => return true,
+            Some("AXToolbar") => return Home::Toolbar,
+            Some("AXSheet") => return Home::Dialog,
             Some("AXWindow") => {
                 let subrole = parent.string("AXSubrole").unwrap_or_default();
-                return subrole == "AXDialog" || subrole == "AXSystemDialog";
+                let dialog = subrole == "AXDialog" || subrole == "AXSystemDialog";
+                return if dialog { Home::Dialog } else { Home::Window };
             }
             _ => {}
         }
         up = parent.element("AXParent");
     }
-    false
+    Home::Window
 }
 
 /// The word right before the caret, and where it is.

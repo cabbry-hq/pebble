@@ -1,12 +1,15 @@
 //! Which windows sit in front of the box, so its Marks aren't drawn over
 //! them. The Island's window is topmost, so it keeps no z-order of its own:
-//! the windows above the box's in the desktop's order stand in.
+//! the windows above the box's in the desktop's order stand in. One counts
+//! only where a click would land on it rather than reach the box's window:
+//! overlays drawn with per-pixel alpha (Grammarly's assistant, a screen
+//! recorder's frame) are see-through there, and clicks pass.
 
-use windows::Win32::Foundation::{HWND, RECT};
+use windows::Win32::Foundation::{HWND, POINT, RECT};
 use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DWMWA_EXTENDED_FRAME_BOUNDS, DwmGetWindowAttribute};
 use windows::Win32::UI::WindowsAndMessaging::{
-    GW_HWNDPREV, GWL_EXSTYLE, GetWindow, GetWindowLongW, GetWindowRect, IsIconic, IsWindow, IsWindowVisible,
-    WS_EX_TRANSPARENT,
+    GA_ROOT, GW_HWNDPREV, GWL_EXSTYLE, GetAncestor, GetWindow, GetWindowLongW, GetWindowRect, IsIconic, IsWindow,
+    IsWindowVisible, WS_EX_TRANSPARENT, WindowFromPoint,
 };
 
 use super::marks::PixelRect;
@@ -53,6 +56,13 @@ fn overlap(a: &PixelRect, b: &PixelRect) -> Option<PixelRect> {
     (right > left && bottom > top).then_some(PixelRect { left, top, width: right - left, height: bottom - top })
 }
 
+/// Whether a click in the middle of `part` would reach `window` (through
+/// whatever is drawn there see-through).
+fn reaches(window: HWND, part: &PixelRect) -> bool {
+    let middle = POINT { x: (part.left + part.width / 2.0) as i32, y: (part.top + part.height / 2.0) as i32 };
+    unsafe { GetAncestor(WindowFromPoint(middle), GA_ROOT) == window }
+}
+
 /// The parts of `frame` that windows in front of `window` cover; none when
 /// that window is gone or minimized.
 pub fn covers(window: HWND, frame: &PixelRect) -> Option<Vec<PixelRect>> {
@@ -67,7 +77,7 @@ pub fn covers(window: HWND, frame: &PixelRect) -> Option<Vec<PixelRect>> {
             if above.is_invalid() {
                 break;
             }
-            out.extend(shown(above).and_then(|r| overlap(&r, frame)));
+            out.extend(shown(above).and_then(|r| overlap(&r, frame)).filter(|part| !reaches(window, part)));
             next = GetWindow(above, GW_HWNDPREV);
         }
         Some(out)

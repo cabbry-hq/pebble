@@ -195,7 +195,7 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
     // The window the Marks were last placed in, and where its box is, in screen points.
     let mut boxed: Option<(i64, i32, CGRect)> = None;
     // Where the box was when the Marks were last placed, in screen points.
-    let mut shown: Option<CGRect> = None;
+    let mut shown: Option<marks::View> = None;
     let mut idle: u32 = 0;
     loop {
         let wait = due.map_or(IDLE, |(at, _)| at.saturating_duration_since(Instant::now()));
@@ -246,7 +246,7 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
                     let frame = overlay.css(found.frame)?;
                     let css = |rects: Vec<_>| rects.into_iter().filter_map(|r| overlay.css(r)).collect::<Vec<_>>();
                     let pid = reader.focused_pid();
-                    shown = Some(found.frame);
+                    shown = reader.box_view();
                     boxed = pid.and_then(|pid| Some((covers::window_of(pid, &found.frame)?, pid, found.frame)));
                     let covers = boxed
                         .and_then(|(id, pid, frame)| covers::covers(id, pid, &frame, |p| reader.pid_at(p)))
@@ -285,13 +285,14 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
                         focused = now;
                         emit(read(&mut overlay), &mut last);
                     }
-                    // The box moved, resized or went full screen with nothing heard: the webview
-                    // hides the Marks and places them again, as after a scroll.
+                    // The box moved, resized, scrolled or went full screen with nothing heard
+                    // (a scrollbar drag, paging by keys): the webview hides the Marks and
+                    // places them again, as after a heard scroll.
                     if let (Some(was), true) = (shown, last.is_some())
-                        && let Some(frame) = reader.box_frame()
-                        && moved(&was, &frame)
+                        && let Some(view) = reader.box_view()
+                        && view.moved_from(&was)
                     {
-                        shown = Some(frame);
+                        shown = Some(view);
                         let _ = app.emit_to("island", "moving", ());
                     }
                 }
@@ -299,15 +300,6 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
             Err(RecvTimeoutError::Disconnected) => return,
         }
     }
-}
-
-/// Whether a box's frame changed by more than rounding.
-fn moved(a: &CGRect, b: &CGRect) -> bool {
-    let far = |x: f64, y: f64| (x - y).abs() > 0.5;
-    far(a.origin.x, b.origin.x)
-        || far(a.origin.y, b.origin.y)
-        || far(a.size.width, b.size.width)
-        || far(a.size.height, b.size.height)
 }
 
 /// Write `text` over the word around the caret (`around`: the UTF-16 units

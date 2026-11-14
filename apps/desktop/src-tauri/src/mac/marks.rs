@@ -38,11 +38,18 @@ impl Reader {
         Some(Text { app: app.id, text, offset: start as usize })
     }
 
-    /// Where each span is, if it still holds its text and is in sight.
-    /// Where the focused box is on screen now: the part of it not scrolled away.
-    pub fn box_frame(&self) -> Option<CGRect> {
-        visible_frame(&self.focus().ok()?.0)
+    /// How the focused box sits on screen now: the part of it not scrolled away,
+    /// where its whole text view starts, and the first character in sight. A
+    /// scroll moves the second or the third even when the first stays put.
+    pub fn box_view(&self) -> Option<View> {
+        let (el, _) = self.focus().ok()?;
+        let frame = visible_frame(&el)?;
+        let whole = el.frame().map(|f| f.origin);
+        let first = el.range("AXVisibleCharacterRange").map(|r| r.location);
+        Some(View { frame, whole, first })
     }
+
+    /// Where each span is, if it still holds its text and is in sight.
 
     pub fn mark_rects(&self, spans: &[Span]) -> Option<Boxes> {
         let (el, _) = self.focus().ok()?;
@@ -62,6 +69,31 @@ impl Reader {
             })
             .collect();
         Some(Boxes { frame, boxes })
+    }
+}
+
+/// How the box sits on screen, from `Reader::box_view`.
+#[derive(Clone, Copy)]
+pub struct View {
+    pub frame: CGRect,
+    whole: Option<CGPoint>,
+    first: Option<isize>,
+}
+
+impl View {
+    /// Whether the box moved, resized or scrolled since `was`, by more than rounding.
+    pub fn moved_from(&self, was: &View) -> bool {
+        let far = |x: f64, y: f64| (x - y).abs() > 0.5;
+        let (a, b) = (&was.frame, &self.frame);
+        let framed = far(a.origin.x, b.origin.x)
+            || far(a.origin.y, b.origin.y)
+            || far(a.size.width, b.size.width)
+            || far(a.size.height, b.size.height);
+        let scrolled = match (was.whole, self.whole) {
+            (Some(a), Some(b)) => far(a.x, b.x) || far(a.y, b.y),
+            _ => false,
+        };
+        framed || scrolled || was.first != self.first
     }
 }
 

@@ -61,8 +61,9 @@ static OFF: Mutex<Vec<String>> = Mutex::new(Vec::new());
 const SETTLE: Duration = Duration::from_millis(35);
 /// How long after that the box is read once more.
 const CONFIRM: Duration = Duration::from_millis(120);
-/// How often focus is checked when nothing is typed (an app switch from the taskbar).
-const IDLE: Duration = Duration::from_millis(250);
+/// How often focus is checked when nothing is typed (an app switch from the
+/// taskbar), and the box looked at for a move, a resize or a scroll no key or click caused.
+const IDLE: Duration = Duration::from_millis(100);
 /// How long a write-back may wait for the watcher before it's called off.
 const REPLACE_WAIT: Duration = Duration::from_secs(2);
 
@@ -200,8 +201,13 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
     let mut captures = 0;
     // The window the Marks were last placed in, and where its box is, in physical pixels.
     let mut boxed: Option<(HWND, PixelRect)> = None;
+    // Where the box's text sat when the Marks were placed, or after the last key.
+    let mut shown: Option<marks::View> = None;
+    // The idle check keeps its own time: the webview's asks for covers mustn't put it off.
+    let mut next_idle = Instant::now() + IDLE;
     loop {
-        let wait = due.map_or(IDLE, |(at, _)| at.saturating_duration_since(Instant::now()));
+        let at = due.map_or(next_idle, |(at, _)| at);
+        let wait = at.saturating_duration_since(Instant::now());
         match rx.recv_timeout(wait) {
             // Each key pushes the read back, so a burst of keys is read once.
             Ok(Msg::Typed) => due = Some((Instant::now() + SETTLE, true)),
@@ -247,6 +253,7 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
                     // The box has focus, so its window is the one in front.
                     let window = unsafe { GetForegroundWindow() };
                     boxed = Some((window, found.frame));
+                    shown = uia.box_view();
                     let covers = covers::covers(window, &found.frame).map(css).unwrap_or_default();
                     Some(Placed { frame, boxes: found.boxes.into_iter().map(|b| b.map(css)).collect(), covers })
                 });
@@ -262,6 +269,10 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
             Err(RecvTimeoutError::Timeout) => match due.take() {
                 Some((_, again)) => {
                     emit(read(&mut overlay), &mut last);
+                    // What a key moved is the check's to place again, not a move unheard.
+                    if shown.is_some() {
+                        shown = uia.box_view();
+                    }
                     // The hook hears a key before the app handles it, so the first
                     // read can miss the last key; a second one catches it.
                     if again {
@@ -269,10 +280,18 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
                     }
                 }
                 None => {
+                    next_idle = Instant::now() + IDLE;
                     let now = unsafe { GetForegroundWindow() };
                     if now != foreground {
                         foreground = now;
                         emit(read(&mut overlay), &mut last);
+                    }
+                    if let (Some(was), true) = (&shown, last.is_some())
+                        && let Some(view) = uia.box_view()
+                        && view != *was
+                    {
+                        shown = Some(view);
+                        let _ = app.emit_to("island", "moving", ());
                     }
                 }
             },

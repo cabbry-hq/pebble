@@ -1,6 +1,7 @@
 //! The focused text box through UI Automation: the text around the caret,
 //! where the word before it is on screen, and selecting a range to replace.
 
+use std::cell::RefCell;
 use std::time::{Duration, Instant};
 
 use windows::Win32::Foundation::{CloseHandle, HWND, POINT, RECT};
@@ -10,9 +11,11 @@ use windows::Win32::System::Threading::{
     OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
 };
 use windows::Win32::UI::Accessibility::{
-    CUIAutomation8, IUIAutomation, IUIAutomation2, IUIAutomationTextPattern, IUIAutomationTextPattern2,
-    IUIAutomationTextRange, TextPatternRangeEndpoint_End, TextPatternRangeEndpoint_Start, TextUnit_Character,
-    UIA_TextPattern2Id, UIA_TextPatternId,
+    CUIAutomation8, IUIAutomation, IUIAutomation2, IUIAutomationElement, IUIAutomationElement9,
+    IUIAutomationTextPattern, IUIAutomationTextPattern2, IUIAutomationTextRange, IUIAutomationValuePattern,
+    TextPatternRangeEndpoint_End, TextPatternRangeEndpoint_Start, TextUnit_Character, UIA_ComboBoxControlTypeId,
+    UIA_EditControlTypeId, UIA_TextPattern2Id, UIA_TextPatternId, UIA_ToolBarControlTypeId, UIA_ValuePatternId,
+    UIA_WindowControlTypeId,
 };
 use windows::Win32::UI::HiDpi::{GetDpiForMonitor, GetDpiForWindow, MDT_EFFECTIVE_DPI};
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -23,6 +26,8 @@ use windows::core::{BOOL, Interface, PWSTR, Result};
 use super::safearray::doubles;
 use crate::words::is_word_char;
 
+/// How far up a box's parents are looked through for where it sits.
+const HOME_DEPTH: usize = 12;
 /// How much text either side of the caret the Island hears.
 const BEFORE: i32 = 64;
 const AFTER: i32 = 16;
@@ -77,6 +82,8 @@ pub struct Snapshot {
 
 pub struct Uia {
     pub(super) automation: IUIAutomation,
+    /// What the last read found, so the log says it once each time it changes.
+    found: RefCell<String>,
 }
 
 impl Uia {
@@ -89,7 +96,7 @@ impl Uia {
                 let _ = timeouts.SetConnectionTimeout(TIMEOUT_MS);
                 let _ = timeouts.SetTransactionTimeout(TIMEOUT_MS);
             }
-            Ok(Self { automation })
+            Ok(Self { automation, found: RefCell::new(String::new()) })
         }
     }
 
@@ -117,12 +124,30 @@ impl Uia {
             if BROWSERS.contains(&app.exe.as_str()) {
                 return Err(format!("{} is a browser", app.exe));
             }
-            let pattern = el
-                .GetCurrentPatternAs::<IUIAutomationTextPattern2>(UIA_TextPattern2Id)
-                .ok()
-                .and_then(|p| p.cast::<IUIAutomationTextPattern>().ok())
-                .or_else(|| el.GetCurrentPatternAs::<IUIAutomationTextPattern>(UIA_TextPatternId).ok())
-                .ok_or_else(|| format!("no text pattern in {}", app.exe))?;
+            if let Some(what) = crate::stay_out::exe(&app.exe) {
+                return Err(format!("{} is {what}", app.name));
+            }
+            if el
+                .GetCurrentPatternAs::<IUIAutomationValuePattern>(UIA_ValuePatternId)
+                .is_ok_and(|value| value.CurrentIsReadOnly().is_ok_and(|b| b.as_bool()))
+            {
+                return Err(format!("a read-only box in {}", app.name));
+            }
+            let edit = el.CurrentControlType().is_ok_and(|t| t == UIA_EditControlTypeId);
+            match home(&self.automation, &el) {
+                Home::Choices => return Err(format!("a box in a list of choices in {} (a setting)", app.name)),
+                Home::Toolbar => return Err(format!("a box in a toolbar in {} (a setting)", app.name)),
+                Home::Dialog if edit => {
+                    return Err(format!("a field in a dialog in {} (a command or a file name)", app.name));
+                }
+                _ => {}
+            }
+            // A one-line box says what it holds in its name; a document's name can be
+            // anything (Outlook names the body after the subject), so only edit boxes are asked.
+            if edit && let Some(word) = stay_out_of_field(&el) {
+                return Err(format!("a field for {word:?} in {}, not writing", app.name));
+            }
+            let pattern = text_pattern(&el).ok_or_else(|| format!("no text pattern in {}", app.exe))?;
             Ok((pattern, app))
         }
     }
@@ -169,8 +194,18 @@ impl Uia {
         }
     }
 
+    /// Log what a read found, once each time it changes: why Pebble reads no
+    /// box, or which app's box it reads.
+    fn log(&self, found: String) {
+        if *self.found.borrow() != found {
+            eprintln!("Pebble: {found}");
+            self.found.replace(found);
+        }
+    }
+
     pub fn read(&self) -> Option<Snapshot> {
-        let (pattern, app) = self.focused()?;
+        let (pattern, app) = self.focus().map_err(|why| self.log(format!("no box: {why}"))).ok()?;
+        self.log(format!("reading a box in {}", app.name));
         let caret = Self::caret(&pattern)?;
         unsafe {
             let before_range = caret.Clone().ok()?;
@@ -254,6 +289,62 @@ fn gui_caret() -> Option<ScreenRect> {
             height: (bottom - top) as f64 * scale,
         })
     }
+}
+
+/// An element's text pattern, through TextPattern2 where it has one.
+pub(super) fn text_pattern(el: &IUIAutomationElement) -> Option<IUIAutomationTextPattern> {
+    unsafe {
+        el.GetCurrentPatternAs::<IUIAutomationTextPattern2>(UIA_TextPattern2Id)
+            .ok()
+            .and_then(|p| p.cast::<IUIAutomationTextPattern>().ok())
+            .or_else(|| el.GetCurrentPatternAs::<IUIAutomationTextPattern>(UIA_TextPatternId).ok())
+    }
+}
+
+/// Why an edit box holds no writing (an address, a search, a code), from its
+/// name, automation id and help text.
+/// Where a box sits, as far as staying out goes: a box that is part of a list
+/// of choices (a font size, the Run box's history) or a toolbar holds a setting,
+/// and a one-line box in a dialog a command or a file name.
+enum Home {
+    Choices,
+    Toolbar,
+    Dialog,
+    Window,
+}
+
+unsafe fn home(automation: &IUIAutomation, el: &IUIAutomationElement) -> Home {
+    unsafe {
+        let Ok(walker) = automation.ControlViewWalker() else { return Home::Window };
+        let mut up = walker.GetParentElement(el);
+        for _ in 0..HOME_DEPTH {
+            let Ok(parent) = up else { break };
+            let kind = parent.CurrentControlType().unwrap_or_default();
+            if kind == UIA_ComboBoxControlTypeId {
+                return Home::Choices;
+            }
+            if kind == UIA_ToolBarControlTypeId {
+                return Home::Toolbar;
+            }
+            if kind == UIA_WindowControlTypeId {
+                let dialog = parent
+                    .cast::<IUIAutomationElement9>()
+                    .is_ok_and(|p| p.CurrentIsDialog().is_ok_and(|b| b.as_bool()))
+                    || parent.CurrentClassName().is_ok_and(|c| c == "#32770");
+                return if dialog { Home::Dialog } else { Home::Window };
+            }
+            up = walker.GetParentElement(&parent);
+        }
+        Home::Window
+    }
+}
+
+unsafe fn stay_out_of_field(el: &IUIAutomationElement) -> Option<String> {
+    let labels: Vec<String> = unsafe { [el.CurrentName(), el.CurrentAutomationId(), el.CurrentHelpText()] }
+        .into_iter()
+        .filter_map(|label| label.ok().map(|l| l.to_string()))
+        .collect();
+    crate::stay_out::field(labels.iter().map(String::as_str))
 }
 
 /// An app: its program file ("slack.exe"), which settings keep, and the name people know it by.

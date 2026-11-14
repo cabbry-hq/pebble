@@ -4,14 +4,21 @@
 //! is found by moving a range by characters and checked against its text, so
 //! an app that counts otherwise loses the Mark rather than misplacing it.
 
+use windows::Win32::Foundation::RECT;
 use windows::Win32::UI::Accessibility::{
-    IUIAutomationTextPattern, IUIAutomationTextRange, TextPatternRangeEndpoint_End, TextPatternRangeEndpoint_Start,
-    TextUnit_Character,
+    IUIAutomation, IUIAutomationElement, IUIAutomationTextPattern, IUIAutomationTextRange,
+    TextPatternRangeEndpoint_End, TextPatternRangeEndpoint_Start, TextUnit_Character, UIA_TabItemControlTypeId,
+    UIA_WindowControlTypeId,
 };
 
 use super::safearray::doubles;
-use super::uia::Uia;
+use super::uia::{Uia, text_pattern};
 use crate::marks::Span;
+
+/// How far up the box's parents are looked through for the part of it in sight.
+const PARENT_DEPTH: usize = 16;
+/// How many characters in sight say where the text sits.
+const FIRST: i32 = 16;
 
 /// A box longer than this has no offsets, so no Marks: reading it whole after each key would be slow.
 const MAX_TEXT: i32 = 200_000;
@@ -36,6 +43,63 @@ pub struct PixelRect {
 pub struct Boxes {
     pub frame: PixelRect,
     pub boxes: Vec<Option<Vec<PixelRect>>>,
+}
+
+/// Where the box's text sits on screen: the box's rectangle, and the first
+/// characters in sight with their rectangles. When it changes with no key or
+/// click (a window snapped, a chat box grown, the text scrolled by the app), the
+/// Marks hide and are placed again.
+#[derive(Clone, PartialEq)]
+pub struct View {
+    rect: (i32, i32, i32, i32),
+    first: Option<(String, Vec<f64>)>,
+}
+
+impl PixelRect {
+    fn of(r: RECT) -> Self {
+        Self {
+            left: r.left as f64,
+            top: r.top as f64,
+            width: (r.right - r.left) as f64,
+            height: (r.bottom - r.top) as f64,
+        }
+    }
+
+    /// Where `self` and `other` overlap, if they do.
+    fn meet(&self, other: &PixelRect) -> Option<PixelRect> {
+        let left = self.left.max(other.left);
+        let top = self.top.max(other.top);
+        let right = (self.left + self.width).min(other.left + other.width);
+        let bottom = (self.top + self.height).min(other.top + other.height);
+        (right > left && bottom > top).then_some(PixelRect { left, top, width: right - left, height: bottom - top })
+    }
+}
+
+/// The part of `el` its parents leave in sight: a document taller than its
+/// scroll view (Word, Outlook, a web editor) is cut to the view, and the window
+/// cuts everything. A parent with no size, or one that would leave nothing (some
+/// frameworks place parents off screen), and tab items, which sit beside their
+/// pages, don't cut.
+unsafe fn visible_frame(automation: &IUIAutomation, el: &IUIAutomationElement, mut frame: PixelRect) -> PixelRect {
+    unsafe {
+        let Ok(walker) = automation.ControlViewWalker() else { return frame };
+        let mut up = walker.GetParentElement(el);
+        for _ in 0..PARENT_DEPTH {
+            let Ok(parent) = up else { break };
+            let kind = parent.CurrentControlType().unwrap_or_default();
+            if kind != UIA_TabItemControlTypeId
+                && let Ok(r) = parent.CurrentBoundingRectangle()
+                && let Some(cut) = frame.meet(&PixelRect::of(r))
+            {
+                frame = cut;
+            }
+            if kind == UIA_WindowControlTypeId {
+                break;
+            }
+            up = walker.GetParentElement(&parent);
+        }
+        frame
+    }
 }
 
 /// How long `range`'s text is, in UTF-16 units; none past `MAX_TEXT`.
@@ -104,21 +168,32 @@ impl Uia {
         }
     }
 
+    /// Where the focused box's text sits now, to tell when it moves unheard.
+    pub fn box_view(&self) -> Option<View> {
+        unsafe {
+            let el = self.automation.GetFocusedElement().ok()?;
+            let r = el.CurrentBoundingRectangle().ok()?;
+            let first = text_pattern(&el).and_then(|pattern| {
+                let range = pattern.GetVisibleRanges().ok()?.GetElement(0).ok()?.Clone().ok()?;
+                range.MoveEndpointByRange(TextPatternRangeEndpoint_End, &range, TextPatternRangeEndpoint_Start).ok()?;
+                range.MoveEndpointByUnit(TextPatternRangeEndpoint_End, TextUnit_Character, FIRST).ok()?;
+                let text = range.GetText(FIRST + 1).ok()?.to_string();
+                Some((text, doubles(range.GetBoundingRectangles().ok()?)))
+            });
+            Some(View { rect: (r.left, r.top, r.right, r.bottom), first })
+        }
+    }
+
     /// Where each span is, if it still holds its text and is in sight.
     pub fn mark_rects(&self, spans: &[Span]) -> Option<Boxes> {
         let (pattern, _) = self.focused()?;
         unsafe {
             let el = self.automation.GetFocusedElement().ok()?;
-            let r = el.CurrentBoundingRectangle().ok()?;
-            let frame = PixelRect {
-                left: r.left as f64,
-                top: r.top as f64,
-                width: (r.right - r.left) as f64,
-                height: (r.bottom - r.top) as f64,
-            };
-            if frame.width <= 0.0 || frame.height <= 0.0 {
+            let whole = PixelRect::of(el.CurrentBoundingRectangle().ok()?);
+            if whole.width <= 0.0 || whole.height <= 0.0 {
                 return None;
             }
+            let frame = visible_frame(&self.automation, &el, whole);
             // The part on screen, so a span is reached by a short move from where it starts.
             let seen = pattern.GetVisibleRanges().ok().and_then(|ranges| {
                 let n = ranges.Length().ok()?;

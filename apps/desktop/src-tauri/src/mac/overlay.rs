@@ -17,6 +17,14 @@ use crate::native::Anchor;
 /// Above other apps' floating panels, below menus and the screen saver (`NSStatusWindowLevel`).
 const LEVEL: isize = 25;
 
+/// Over full-screen apps and on every Space, and never in the window cycle.
+const ON_EVERY_SPACE: NSWindowCollectionBehavior = NSWindowCollectionBehavior(
+    NSWindowCollectionBehavior::CanJoinAllSpaces.0
+        | NSWindowCollectionBehavior::FullScreenAuxiliary.0
+        | NSWindowCollectionBehavior::Stationary.0
+        | NSWindowCollectionBehavior::IgnoresCycle.0,
+);
+
 pub struct Overlay {
     window: WebviewWindow,
     display: Option<(f64, f64, f64, f64)>,
@@ -36,15 +44,9 @@ fn with_window(window: &WebviewWindow, work: impl FnOnce(&NSWindow) + Send + 'st
 impl Overlay {
     pub fn new(window: WebviewWindow) -> tauri::Result<Self> {
         window.set_ignore_cursor_events(true)?;
-        // Over full-screen apps and on every Space, and never in the window cycle.
         with_window(&window, |ns| {
             ns.setLevel(LEVEL);
-            ns.setCollectionBehavior(
-                NSWindowCollectionBehavior::CanJoinAllSpaces
-                    | NSWindowCollectionBehavior::FullScreenAuxiliary
-                    | NSWindowCollectionBehavior::Stationary
-                    | NSWindowCollectionBehavior::IgnoresCycle,
-            );
+            ns.setCollectionBehavior(ON_EVERY_SPACE);
             ns.setHasShadow(false);
         });
         Ok(Self { window, display: None })
@@ -77,7 +79,21 @@ impl Overlay {
 /// written in keeps the keyboard), or hide it.
 pub fn show(window: &WebviewWindow, visible: bool) {
     if visible {
-        with_window(window, |ns| ns.orderFrontRegardless());
+        with_window(window, |ns| {
+            // macOS once dropped the Island back to the desktop's Space alone
+            // (why is unknown), and then it missed the full-screen apps already
+            // open. Bring it to the Space in front and put it on every Space
+            // again from there.
+            if !ns.isOnActiveSpace() {
+                ns.orderOut(None);
+                ns.setCollectionBehavior(
+                    NSWindowCollectionBehavior::MoveToActiveSpace | NSWindowCollectionBehavior::FullScreenAuxiliary,
+                );
+                ns.orderFrontRegardless();
+                ns.setCollectionBehavior(ON_EVERY_SPACE);
+            }
+            ns.orderFrontRegardless();
+        });
     } else {
         let _ = window.hide();
     }

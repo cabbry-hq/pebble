@@ -74,7 +74,7 @@ impl PixelRect {
     }
 
     /// Where `self` and `other` overlap, if they do.
-    fn meet(&self, other: &PixelRect) -> Option<PixelRect> {
+    pub(super) fn meet(&self, other: &PixelRect) -> Option<PixelRect> {
         let left = self.left.max(other.left);
         let top = self.top.max(other.top);
         let right = (self.left + self.width).min(other.left + other.width);
@@ -142,11 +142,31 @@ fn span_range(base: &IUIAutomationTextRange, from: usize, to: usize, text: &str)
 fn lines(range: &IUIAutomationTextRange) -> Option<Vec<PixelRect>> {
     let values = unsafe { doubles(range.GetBoundingRectangles().ok()?) };
     let out: Vec<PixelRect> = values
-        .chunks_exact(4)
-        .map(|r| PixelRect { left: r[0], top: r[1], width: r[2], height: r[3] })
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|&[left, top, width, height]| PixelRect { left, top, width, height })
         .filter(|r| r.width > 0.0 && r.height > 0.0)
         .collect();
     (!out.is_empty()).then_some(out)
+}
+
+/// How tall a line in sight is: the middle of the visible lines' heights.
+fn line_height(pattern: &IUIAutomationTextPattern) -> Option<f64> {
+    let range = unsafe { pattern.GetVisibleRanges().ok()?.GetElement(0).ok()? };
+    let values = unsafe { doubles(range.GetBoundingRectangles().ok()?) };
+    let mut heights: Vec<f64> = values.as_chunks::<4>().0.iter().map(|r| r[3]).filter(|h| *h > 0.0).collect();
+    heights.sort_by(f64::total_cmp);
+    heights.get(heights.len() / 2).copied()
+}
+
+/// Windows 11 Notepad counts the padding above its first line as part of that
+/// line: a box at the top of the text much taller than a line keeps only its bottom.
+fn trim_top_line(rect: &mut PixelRect, frame: &PixelRect, line: f64) {
+    if (rect.top - frame.top).abs() <= 2.0 && rect.height > line * 1.4 {
+        rect.top += rect.height - line;
+        rect.height = line;
+    }
 }
 
 impl Uia {
@@ -227,6 +247,7 @@ impl Uia {
                 Some(seen) => seen,
                 None => (pattern.DocumentRange().ok()?, 0, usize::MAX),
             };
+            let line = line_height(&pattern);
             let boxes = spans
                 .iter()
                 .map(|span| {
@@ -236,7 +257,11 @@ impl Uia {
                     // A span starting above the part on screen is measured from the box's start.
                     let (base, origin) =
                         if span.start >= from { (base.clone(), from) } else { (pattern.DocumentRange().ok()?, 0) };
-                    lines(&span_range(&base, span.start - origin, span.end - origin, &span.text)?)
+                    let mut rects = lines(&span_range(&base, span.start - origin, span.end - origin, &span.text)?)?;
+                    if let Some(line) = line {
+                        rects.iter_mut().for_each(|r| trim_top_line(r, &frame, line));
+                    }
+                    Some(rects)
                 })
                 .collect();
             Some(Boxes { frame, boxes })

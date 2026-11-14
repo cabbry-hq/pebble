@@ -120,7 +120,9 @@ export function createMarks(store: IslandStore, changed: () => void) {
   function cut() {
     if (!frame || !covers) return layer.setRegion(covers ? null : []);
     const { left, top, width, height } = frame;
-    const room = { left: left - SPILL, top: top - SPILL, width: width + 2 * SPILL, height: height + 2 * SPILL };
+    // A tint stays inside its line, so it stops at the box: a line cut off at the bottom doesn't spill onto a status bar.
+    const spill = store.get().prefs.markStyle === "tint" ? 0 : SPILL;
+    const room = { left: left - spill, top: top - spill, width: width + 2 * spill, height: height + 2 * spill };
     layer.setRegion(covers.length ? subtract(room, covers) : null);
   }
 

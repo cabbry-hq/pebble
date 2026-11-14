@@ -27,7 +27,7 @@ function skippedRanges(text: string): [number, number][] {
 function startsSentence(text: string, start: number): boolean {
   let i = start - 1;
   while (i >= 0 && /[\s"'“‘([]/u.test(text[i])) {
-    if (text[i] === "\n") return true;
+    if (text[i] === "\n" || text[i] === "\r") return true;
     i--;
   }
   return i < 0 || /[.!?…:]/u.test(text[i]);

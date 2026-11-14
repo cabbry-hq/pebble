@@ -10,7 +10,7 @@ export interface PlacedMark {
   boxes: FieldBox[];
 }
 
-/** Room below the Field's text box for an underline on its last line. */
+/** Room below the Field's text box for an underline on its last line; a tint stays inside its line and gets none. */
 const UNDERLINE_ROOM = 4;
 
 const WAVE = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='4'%3E%3Cpath d='M0 3 Q1.5 0 3 3 T6 3' fill='none' stroke='black' stroke-width='1.3'/%3E%3C/svg%3E")`;
@@ -127,7 +127,7 @@ export class MarksLayer {
     let left = r.left + field.clientLeft;
     let top = r.top + field.clientTop;
     let right = left + field.clientWidth;
-    let bottom = top + field.clientHeight + UNDERLINE_ROOM;
+    let bottom = top + field.clientHeight + (this.root.dataset.style === "tint" ? 0 : UNDERLINE_ROOM);
     for (const c of this.clippers) {
       const b = c.getBoundingClientRect();
       left = Math.max(left, b.left + c.clientLeft);
@@ -148,7 +148,9 @@ export class MarksLayer {
 
   /** How the Marks are drawn: a solid line, a wavy line, dots, or a tinted word. */
   setStyle(style: MarkStyle): void {
+    if (this.root.dataset.style === style) return;
     this.root.dataset.style = style;
+    if (this.field) this.place();
   }
 
   /** Keep the Marks but hide them, while what they're on moves (on desktop: a scroll or a drag). */

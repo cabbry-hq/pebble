@@ -43,6 +43,11 @@ describe("spelling Marks", () => {
     expect(await marked("Becuase it rained. Thier plan failed.")).toEqual(["Becuase", "Thier"]);
   });
 
+  it("checks a capitalised word at the start of a line, whatever ends the line before", async () => {
+    // Windows Notepad's text pattern ends each line with a bare carriage return.
+    expect(await marked("It rained\rThsi time\r\nBecuase so\nThier plan")).toEqual(["Thsi", "Becuase", "Thier"]);
+  });
+
   it("doesn't mark real words that look like a missing apostrophe", async () => {
     expect(await marked("She lets me in, but I cant stand it and he wont go. You dont know.")).toEqual(["dont"]);
   });

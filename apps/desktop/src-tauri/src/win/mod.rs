@@ -271,10 +271,18 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
             }
             Err(RecvTimeoutError::Timeout) => match due.take() {
                 Some((_, again)) => {
+                    let length = last.as_ref().and_then(|f| f.length);
                     emit(read(&mut overlay), &mut last);
-                    // What a key moved is the check's to place again, not a move unheard.
-                    if shown.is_some() {
-                        shown = uia.box_view();
+                    // An edit is the check's to place again. A key that only scrolled the
+                    // text (Page Down, an arrow off the last line) moves it like a scroll:
+                    // the app may still be scrolling, so the Marks hide until it settles.
+                    if let Some(was) = &shown {
+                        let view = uia.box_view();
+                        let edited = last.as_ref().and_then(|f| f.length) != length;
+                        if !edited && view.as_ref().is_some_and(|v| v != was) {
+                            let _ = app.emit_to("island", "moving", ());
+                        }
+                        shown = view;
                     }
                     // The hook hears a key before the app handles it, so the first
                     // read can miss the last key; a second one catches it.

@@ -51,6 +51,8 @@ const BROWSERS: &[&str] = &[
 
 /// The roles of boxes the writer types in.
 const TEXT_ROLES: &[&str] = &["AXTextField", "AXTextArea", "AXComboBox"];
+/// How far up a one-line box's parents are looked through for a sheet or a dialog.
+const DIALOG_DEPTH: usize = 12;
 
 /// A spot on screen, in points from the top left of the main display.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -124,6 +126,9 @@ impl Reader {
         }
         if !TEXT_ROLES.contains(&role.as_str()) && !el.settable("AXValue") {
             return Err(format!("no text box in {} ({role})", app.name));
+        }
+        if role == "AXTextField" && in_dialog(&el) {
+            return Err(format!("a field in a dialog in {} (a file name)", app.name));
         }
         if el.range("AXSelectedTextRange").is_none() {
             return Err(format!("no caret in {}", app.name));
@@ -229,6 +234,26 @@ impl Reader {
         let back = (tail.encode_utf16().count() as isize * 2 + 16).min(caret);
         text(&el, Range::new(caret - back, back)).is_some_and(|got| plain(&got).ends_with(&tail))
     }
+}
+
+/// Whether a one-line box is in a sheet or a dialog (Save As, Open, Print):
+/// what's typed there is a file name or a setting, not writing, and a Mark or
+/// a pick there could rename a file.
+fn in_dialog(el: &Element) -> bool {
+    let mut up = el.element("AXParent");
+    for _ in 0..DIALOG_DEPTH {
+        let Some(parent) = up else { return false };
+        match parent.string("AXRole").as_deref() {
+            Some("AXSheet") => return true,
+            Some("AXWindow") => {
+                let subrole = parent.string("AXSubrole").unwrap_or_default();
+                return subrole == "AXDialog" || subrole == "AXSystemDialog";
+            }
+            _ => {}
+        }
+        up = parent.element("AXParent");
+    }
+    false
 }
 
 /// The word right before the caret, and where it is.

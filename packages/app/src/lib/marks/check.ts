@@ -26,9 +26,11 @@ export async function checkText(text: string, hint: string | undefined, deps: Ch
   const choice = chooseLanguage(await deps.detect(text), hint, available);
   const used = choice.code ? deps.engines.filter((e) => e.code === choice.code) : choice.all ? deps.engines : [];
   if (!used.length) return { lang: null, marks: [] };
-  const english = used.some((e) => e.code === "en");
+  const english = used.find((e) => e.code === "en");
   const misspelled = (word: string) =>
-    !(english && REAL_WITHOUT_APOSTROPHE.has(word.toLowerCase())) && used.every((e) => !e.engine.isKnown(word));
+    !(english && REAL_WITHOUT_APOSTROPHE.has(word.toLowerCase())) &&
+    used.every((e) => !e.engine.isKnown(word)) &&
+    !(english && knownWithoutAccents(word, english.engine));
   const spelling = spellingMarks(text, misspelled);
   const fixes = new Map<string, Mark["candidates"]>();
   for (const m of spelling) {
@@ -47,4 +49,13 @@ export async function checkText(text: string, hint: string | undefined, deps: Ch
   const marks = [...spelling, ...grammar.filter((g) => !spelling.some((s) => g.start < s.end && g.end > s.start))];
   marks.sort((a, b) => a.start - b.start || a.end - b.end);
   return { lang: choice.code ?? (english ? "en" : null), marks };
+}
+
+/**
+ * English writes some borrowed words with their accents or without (café,
+ * naïve, résumé): the accented spelling of a word the list knows is right too.
+ */
+function knownWithoutAccents(word: string, engine: LanguageEngine["engine"]): boolean {
+  const plain = word.normalize("NFD").replace(/\p{M}/gu, "");
+  return plain !== word && engine.isKnown(plain);
 }

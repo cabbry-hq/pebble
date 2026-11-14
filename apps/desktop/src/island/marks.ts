@@ -21,6 +21,11 @@ const MAX_CHECK = 20_000;
 const COVERS_EVERY_MS = 250;
 /** How far past the box a Mark may draw (an underline below the last line). */
 const SPILL = 8;
+/** When the box can't be measured (its window mid-animation, a Space switching), how soon to try again, and how often. */
+const LOST_RETRY_MS = 250;
+const LOST_TRIES = 20;
+/** How many boxes' dismissed Marks are remembered. */
+const REMEMBERED_BOXES = 50;
 
 /** The Mark the caret is in, its text either side of the caret, and where its first line is. */
 export interface MarkAtCaret {
@@ -37,6 +42,7 @@ interface Box {
 }
 
 const sameBox = (box: Box | null, f: NativeField) => !!box && box.app === f.app && box.title === f.title;
+const boxKey = (f: NativeField) => `${f.app}\n${f.title}`;
 
 /** A Mark the writer dismissed is known by its words and where they are. */
 const keyOf = (m: Mark) => `${m.start}:${m.text}`;
@@ -72,7 +78,11 @@ export function createMarks(store: IslandStore, changed: () => void) {
   let typedAt = 0;
   /** The rules changed: the next check's Marks replace the ones on show, even where they match. */
   let fresh = false;
-  const ignored = new Set<string>();
+  /** The Marks the writer dismissed, per box: they stay away when the writer comes back to it from another app. */
+  const ignoredIn = new Map<string, Set<string>>();
+  let ignored = new Set<string>();
+  /** Tries left at placing Marks the box couldn't be measured for. */
+  let lostTries = 0;
   // Each check and each placing has a number: an answer for an older one is dropped.
   let checks = 0;
   let placings = 0;
@@ -203,7 +213,8 @@ export function createMarks(store: IslandStore, changed: () => void) {
     const spans = list.map(({ start, end, text }) => ({ start, end, text }));
     const got = await markBoxes(spans).catch(() => null);
     if (mine !== placings || list !== marks) return;
-    if (!got) return clear();
+    if (!got) return lost();
+    lostTries = 0;
     frame = got.frame;
     covers = got.covers;
     const { left, top } = got.frame;
@@ -220,6 +231,29 @@ export function createMarks(store: IslandStore, changed: () => void) {
     show();
   }
 
+  /**
+   * The box couldn't be measured: its window is moving between Spaces, leaving full screen or
+   * coming forward. The Marks hide but are kept, and placed again once it can be; dropping them
+   * would leave the box bare until the next edit.
+   */
+  function lost() {
+    placed = [];
+    show();
+    if (lostTries >= LOST_TRIES) return;
+    lostTries++;
+    schedulePlace(LOST_RETRY_MS);
+  }
+
+  /** The dismissed Marks of the box `f` is in, the box remembered last. */
+  function ignoredFor(f: NativeField): Set<string> {
+    const key = boxKey(f);
+    const set = ignoredIn.get(key) ?? new Set<string>();
+    ignoredIn.delete(key);
+    ignoredIn.set(key, set);
+    if (ignoredIn.size > REMEMBERED_BOXES) ignoredIn.delete(ignoredIn.keys().next().value ?? "");
+    return set;
+  }
+
   /** The field Rust read after a key, a click or a scroll. */
   function onField(event: FieldEvent) {
     const before = last;
@@ -227,12 +261,12 @@ export function createMarks(store: IslandStore, changed: () => void) {
     last = f;
     if (!on(f)) {
       box = null;
-      ignored.clear();
       return clear();
     }
     if (!sameBox(box, f)) {
       clear();
-      ignored.clear();
+      lostTries = 0;
+      ignored = ignoredFor(f);
       box = { app: f.app, title: f.title };
       return scheduleCheck(CHECK_AFTER_MS);
     }
@@ -242,18 +276,43 @@ export function createMarks(store: IslandStore, changed: () => void) {
       (f.offset === before.offset && (f.before !== before.before || f.after !== before.after));
     if (edited) {
       typedAt = Date.now();
-      // Marks before the edit stay where they are; the ones after it moved, until the check.
-      const at = Math.min(before?.offset ?? 0, f.offset ?? 0);
-      const kept = marks.filter((m) => m.end < at);
-      if (kept.length !== marks.length) {
-        marks = kept;
-        placed = placed.filter((p) => kept.includes(p.mark));
-        show();
-      }
+      shiftForEdit(before, f);
       return scheduleCheck(CHECK_AFTER_MS);
     }
     // The caret moved, or the box did: the Marks follow the text on screen.
     if (marks.length) schedulePlace(PLACE_AFTER_MS);
+  }
+
+  /**
+   * An edit between two reads: Marks before it stay where they are, Marks after it move by its
+   * length and are placed again at once (Rust checks each still holds its words), and Marks it
+   * touched go until the check finds them again. Mutates in place, so a shown Mark keeps its element.
+   */
+  function shiftForEdit(before: NativeField | null, f: NativeField) {
+    const was = before?.offset ?? 0;
+    const now = f.offset ?? 0;
+    // A box that doesn't say its length can't say how far the text after the edit moved.
+    const known = before && f.length !== null && before.length !== null;
+    const delta = known ? f.length! - before.length! : 0;
+    const at = Math.min(was, now);
+    // Where the edit ends in the text before it: past what it deleted.
+    const cut = at + Math.max(0, -delta);
+    const kept: Mark[] = [];
+    const moved = new Set<Mark>();
+    for (const m of marks) {
+      if (m.end < at) kept.push(m);
+      else if (known && m.start > cut) {
+        m.start += delta;
+        m.end += delta;
+        kept.push(m);
+        moved.add(m);
+      }
+    }
+    if (kept.length === marks.length && !moved.size) return;
+    marks = kept;
+    placed = placed.filter((p) => kept.includes(p.mark) && !moved.has(p.mark));
+    show();
+    if (moved.size) schedulePlace(PLACE_AFTER_MS);
   }
 
   /** A scroll or a drag began: hide the Marks until a read places them again. */

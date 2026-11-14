@@ -85,6 +85,8 @@ pub fn show(window: &WebviewWindow, visible: bool) {
             // open. Bring it to the Space in front and put it on every Space
             // again from there.
             if !ns.isOnActiveSpace() {
+                // A line in the log says the guard acted, so a test can tell.
+                eprintln!("Pebble: the Island was off the Space in front; brought it back");
                 ns.orderOut(None);
                 ns.setCollectionBehavior(
                     NSWindowCollectionBehavior::MoveToActiveSpace | NSWindowCollectionBehavior::FullScreenAuxiliary,

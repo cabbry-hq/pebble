@@ -66,8 +66,12 @@ export function createDesktopSession() {
   let shownSeq = 0;
   /** Bumped by each field and each pick, so an older lookup's answer is dropped. */
   let lookup = 0;
-  /** A word the writer dismissed with Esc, by where it starts on screen: not offered again until it changes. */
-  let dismissed: { at: CaretRect; word: string } | null = null;
+  /**
+   * A word the writer dismissed with Esc: not offered again until it changes. It's known by its box,
+   * where it starts in the box's text, and where on screen (the window moves, the text may scroll),
+   * so another app in between, a full-screen exit or a scroll doesn't bring it back.
+   */
+  let dismissed: { app: string; title: string; start: number | null; at: CaretRect; word: string } | null = null;
   /** What Rust last heard, and whether the overlay is up. */
   let sent = "none false";
   let shown = false;
@@ -244,12 +248,16 @@ export function createDesktopSession() {
     if (!field.anchor) return hideCandidates();
     const hit = wordBefore(field.before + field.after, field.before.length);
     if (!hit || hit.word.length < 2) {
-      dismissed = null;
+      if (dismissed?.app === field.app && dismissed.title === field.title) dismissed = null;
       return hideCandidates();
     }
-    // `before` is a window that slides as the text grows, so a word is known by where it starts on screen.
-    if (dismissed && !(near(dismissed.at, field.anchor) && hit.word.startsWith(dismissed.word))) dismissed = null;
-    if (dismissed) return hideCandidates();
+    // `before` is a window that slides as the text grows, so a word is known by where it starts.
+    const start = field.offset === null ? null : field.offset - (field.before.length - hit.start);
+    if (dismissed && dismissed.app === field.app && dismissed.title === field.title) {
+      const there = near(dismissed.at, field.anchor) || (start !== null && start === dismissed.start);
+      if (!there || !hit.word.startsWith(dismissed.word)) dismissed = null;
+      else return hideCandidates();
+    }
     let result;
     try {
       result = await request("words:analyze", { word: hit.word, lang: undefined, layout: await keyboardRows() });
@@ -303,10 +311,18 @@ export function createDesktopSession() {
     if (st.kind === "candidates") store.set({ state: { ...st, picking: false, highlight: -1 } });
   }
 
+  /** The word on show, as `dismissed` keeps it. */
+  function dismissal(at: CaretRect, word: string): NonNullable<typeof dismissed> {
+    const f = latest.field;
+    const hit = f && wordBefore(f.before + f.after, f.before.length);
+    const start = f && f.offset !== null && hit ? f.offset - (f.before.length - hit.start) : null;
+    return { app: f?.app ?? "", title: f?.title ?? "", start, at, word };
+  }
+
   function dismiss() {
     const { state, anchor } = store.get();
     if (state.kind === "candidates" && state.mark) marks.ignore(state.mark);
-    else if (state.kind === "candidates" && anchor) dismissed = { at: anchor, word: state.word.word };
+    else if (state.kind === "candidates" && anchor) dismissed = dismissal(anchor, state.word.word);
     if (state.kind === "composer") return rewrites.cancelComposer();
     hide();
   }

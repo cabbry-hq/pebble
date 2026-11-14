@@ -5,6 +5,7 @@
 use std::ffi::c_void;
 use std::ptr;
 
+use core_foundation::array::CFArray;
 use core_foundation::base::{CFType, CFTypeID, CFTypeRef, TCFType};
 use core_foundation::boolean::CFBoolean;
 use core_foundation::dictionary::{CFDictionary, CFDictionaryRef};
@@ -171,6 +172,16 @@ impl Element {
 
     pub fn element(&self, name: &str) -> Option<Element> {
         self.attr(name)?.downcast_into::<Element>()
+    }
+
+    /// The elements an attribute lists ("AXChildren").
+    pub fn elements(&self, name: &str) -> Vec<Element> {
+        let Some(list) = self.attr(name).and_then(|v| v.downcast_into::<CFArray>()) else { return Vec::new() };
+        list.iter()
+            .filter(|item| !item.is_null())
+            // Each item is an element the list holds; it's retained for the copy kept here.
+            .filter_map(|item| unsafe { CFType::wrap_under_get_rule(*item as CFTypeRef) }.downcast_into::<Element>())
+            .collect()
     }
 
     pub fn string(&self, name: &str) -> Option<String> {

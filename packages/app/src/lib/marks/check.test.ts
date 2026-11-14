@@ -52,6 +52,14 @@ describe("spelling Marks", () => {
     expect(await marked("Hola amigo, ¿cómo estás hoy?", spanish)).toEqual([]);
   });
 
+  it("leaves text in a script no word list reads alone", async () => {
+    expect(await marked("I said 日本語 and Привет to teh class.")).toEqual(["teh"]);
+  });
+
+  it("accepts the accented spelling of a word English knows", async () => {
+    expect(await marked("A naïve résumé at the café, recieved.")).toEqual(["recieved"]);
+  });
+
   it("checks against every language when the detector isn't sure", async () => {
     expect(await marked("teh cat", unsure)).toEqual(["teh"]);
   });

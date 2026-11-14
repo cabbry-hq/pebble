@@ -63,7 +63,9 @@ static OFF: Mutex<Vec<String>> = Mutex::new(Vec::new());
 const SETTLE: Duration = Duration::from_millis(35);
 /// How long after that the box is read once more.
 const CONFIRM: Duration = Duration::from_millis(120);
-/// How often focus is checked when nothing is typed (an app switch from the Dock or Command+Tab).
+/// How often focus is checked when nothing is typed (an app switch from the Dock or Command+Tab),
+/// and the box read again while there is one: its window may move, resize, scroll or leave full
+/// screen with no key or click Pebble hears, and the Island and the Marks follow it.
 const IDLE: Duration = Duration::from_millis(250);
 /// How long a write-back may wait for the watcher before it's called off.
 const REPLACE_WAIT: Duration = Duration::from_secs(2);
@@ -266,7 +268,7 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
                 }
                 None => {
                     let now = reader.focused_pid();
-                    if now != focused {
+                    if now != focused || last.is_some() {
                         focused = now;
                         emit(read(&mut overlay), &mut last);
                     }

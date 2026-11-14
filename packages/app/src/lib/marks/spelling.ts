@@ -42,6 +42,8 @@ function startsSentence(text: string, start: number): boolean {
  */
 function checkable(text: string, word: string, start: number, end: number): boolean {
   if (word.length < 2 || word.length > 30) return false;
+  // Only scripts some word list reads (Latin, and Greek for its pack): 日本語 or Русский can't be judged.
+  if (!/^[\p{Script=Latin}\p{Script=Greek}\p{M}'’]+$/u.test(word)) return false;
   if (/\p{Lu}/u.test(word.slice(1))) return false;
   if (/^\p{Lu}/u.test(word) && !startsSentence(text, start)) return false;
   const before = text[start - 1] ?? "";

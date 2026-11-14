@@ -68,12 +68,34 @@ fn visible_frame(el: &Element) -> Option<CGRect> {
     for _ in 0..SCROLL_AREA_DEPTH {
         let Some(parent) = up else { break };
         if parent.string("AXRole").as_deref() == Some("AXScrollArea") {
-            frame = meet(frame, parent.frame()?);
+            frame = past_rulers(meet(frame, parent.frame()?), &parent);
             break;
         }
         up = parent.element("AXParent");
     }
     (frame.size.width > 0.0 && frame.size.height > 0.0).then_some(frame)
+}
+
+/// `frame` without the rulers its scroll area shows along its top or left
+/// edge (TextEdit's): text scrolled under them is out of sight.
+fn past_rulers(mut frame: CGRect, scroll_area: &Element) -> CGRect {
+    for ruler in scroll_area.elements("AXChildren") {
+        if ruler.string("AXRole").as_deref() != Some("AXRuler") {
+            continue;
+        }
+        let Some(r) = ruler.frame() else { continue };
+        let (bottom, right) = (r.origin.y + r.size.height, r.origin.x + r.size.width);
+        if r.size.width >= r.size.height && r.origin.y <= frame.origin.y + 1.0 && bottom > frame.origin.y {
+            let cut = bottom - frame.origin.y;
+            frame.origin.y = bottom;
+            frame.size.height = (frame.size.height - cut).max(0.0);
+        } else if r.size.height > r.size.width && r.origin.x <= frame.origin.x + 1.0 && right > frame.origin.x {
+            let cut = right - frame.origin.x;
+            frame.origin.x = right;
+            frame.size.width = (frame.size.width - cut).max(0.0);
+        }
+    }
+    frame
 }
 
 /// One box per line `range` covers. Apps answer for a range across lines with

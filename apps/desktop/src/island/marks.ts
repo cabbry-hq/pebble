@@ -1,4 +1,5 @@
 import type { CaretRect } from "@/lib/field/caret";
+import { dismissedKey as keyOf, shiftDismissed } from "@/lib/marks/dismissed";
 import { MarksLayer, type PlacedMark } from "@/lib/marks/layer";
 import { subtract } from "@/lib/marks/region";
 import type { Mark } from "@/lib/marks/types";
@@ -44,8 +45,6 @@ interface Box {
 const sameBox = (box: Box | null, f: NativeField) => !!box && box.app === f.app && box.title === f.title;
 const boxKey = (f: NativeField) => `${f.app}\n${f.title}`;
 
-/** A Mark the writer dismissed is known by its words and where they are. */
-const keyOf = (m: Mark) => `${m.start}:${m.text}`;
 /** A Mark found again by the next check: kept as it was, so it doesn't play its entrance again. */
 const sameMark = (m: Mark) => `${m.kind}:${m.start}:${m.end}:${m.text}`;
 
@@ -297,6 +296,8 @@ export function createMarks(store: IslandStore, changed: () => void) {
     const at = Math.min(was, now);
     // Where the edit ends in the text before it: past what it deleted.
     const cut = at + Math.max(0, -delta);
+    // A dismissed Mark moves with its words too, so it stays away wherever the edit was.
+    if (known) shiftDismissed(ignored, at, cut, delta);
     const kept: Mark[] = [];
     const moved = new Set<Mark>();
     for (const m of marks) {

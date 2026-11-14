@@ -12,7 +12,7 @@ use windows::Win32::UI::Accessibility::{
 };
 
 use super::safearray::doubles;
-use super::uia::{Uia, text_pattern};
+use super::uia::{Source, Uia, text_pattern};
 use crate::marks::Span;
 
 /// How far up the box's parents are looked through for the part of it in sight.
@@ -53,6 +53,14 @@ pub struct Boxes {
 pub struct View {
     rect: (i32, i32, i32, i32),
     first: Option<(String, Vec<f64>)>,
+}
+
+impl View {
+    /// A view from a rectangle and the first characters in sight, for a box read otherwise.
+    pub(super) fn new(frame: PixelRect, first: Option<(String, Vec<f64>)>) -> Self {
+        let (right, bottom) = (frame.left + frame.width, frame.top + frame.height);
+        Self { rect: (frame.left as i32, frame.top as i32, right as i32, bottom as i32), first }
+    }
 }
 
 impl PixelRect {
@@ -152,7 +160,10 @@ impl Uia {
     }
 
     pub fn box_text(&self, limit: usize) -> Option<Text> {
-        let (pattern, app) = self.focused()?;
+        let (pattern, app) = match self.source().ok()? {
+            (Source::Pattern(pattern), app) => (pattern, app),
+            (Source::Doc(doc), app) => return Some(doc.box_text(app, limit)),
+        };
         unsafe {
             let all = pattern.DocumentRange().ok()?.GetText(limit as i32 + 1).ok()?.to_string();
             if all.encode_utf16().count() <= limit {
@@ -172,6 +183,11 @@ impl Uia {
     pub fn box_view(&self) -> Option<View> {
         unsafe {
             let el = self.automation.GetFocusedElement().ok()?;
+            if text_pattern(&el).is_none()
+                && let Ok((Source::Doc(doc), _)) = self.source()
+            {
+                return doc.view();
+            }
             let r = el.CurrentBoundingRectangle().ok()?;
             let first = text_pattern(&el).and_then(|pattern| {
                 let range = pattern.GetVisibleRanges().ok()?.GetElement(0).ok()?.Clone().ok()?;
@@ -186,7 +202,10 @@ impl Uia {
 
     /// Where each span is, if it still holds its text and is in sight.
     pub fn mark_rects(&self, spans: &[Span]) -> Option<Boxes> {
-        let (pattern, _) = self.focused()?;
+        let pattern = match self.source().ok()?.0 {
+            Source::Pattern(pattern) => pattern,
+            Source::Doc(doc) => return doc.mark_rects(spans),
+        };
         unsafe {
             let el = self.automation.GetFocusedElement().ok()?;
             let whole = PixelRect::of(el.CurrentBoundingRectangle().ok()?);

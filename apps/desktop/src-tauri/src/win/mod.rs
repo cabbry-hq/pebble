@@ -4,8 +4,11 @@
 mod app_name;
 mod clipboard;
 mod covers;
+mod doc;
 pub mod focus;
+mod home;
 pub mod hook;
+mod ia2;
 mod input;
 mod marks;
 mod overlay;

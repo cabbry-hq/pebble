@@ -11,11 +11,10 @@ use windows::Win32::System::Threading::{
     OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
 };
 use windows::Win32::UI::Accessibility::{
-    CUIAutomation8, IUIAutomation, IUIAutomation2, IUIAutomationElement, IUIAutomationElement9,
-    IUIAutomationTextPattern, IUIAutomationTextPattern2, IUIAutomationTextRange, IUIAutomationValuePattern,
-    TextPatternRangeEndpoint_End, TextPatternRangeEndpoint_Start, TextUnit_Character, UIA_ComboBoxControlTypeId,
-    UIA_EditControlTypeId, UIA_TextPattern2Id, UIA_TextPatternId, UIA_ToolBarControlTypeId, UIA_ValuePatternId,
-    UIA_WindowControlTypeId,
+    CUIAutomation8, IUIAutomation, IUIAutomation2, IUIAutomationElement, IUIAutomationTextPattern,
+    IUIAutomationTextPattern2, IUIAutomationTextRange, IUIAutomationValuePattern, TextPatternRangeEndpoint_End,
+    TextPatternRangeEndpoint_Start, TextUnit_Character, UIA_EditControlTypeId, UIA_TextPattern2Id, UIA_TextPatternId,
+    UIA_ValuePatternId,
 };
 use windows::Win32::UI::HiDpi::{GetDpiForMonitor, GetDpiForWindow, MDT_EFFECTIVE_DPI};
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -23,21 +22,21 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{BOOL, Interface, PWSTR, Result};
 
+use super::home::{Home, home, stay_out_of_field};
+use super::ia2::Doc;
 use super::safearray::doubles;
 use crate::words::is_word_char;
 
-/// How far up a box's parents are looked through for where it sits.
-const HOME_DEPTH: usize = 12;
 /// How much text either side of the caret the Island hears.
-const BEFORE: i32 = 64;
-const AFTER: i32 = 16;
+pub(super) const BEFORE: i32 = 64;
+pub(super) const AFTER: i32 = 16;
 /// How long a call into an app may take before it's given up on, so a hung app can't stall Pebble.
 const TIMEOUT_MS: u32 = 1000;
 /// How long an app may take to make a selection it accepted: Chromium apps
 /// (Slack, Discord) make it a moment after `Select` returns.
-const SELECT_WAIT: Duration = Duration::from_millis(400);
+pub(super) const SELECT_WAIT: Duration = Duration::from_millis(400);
 /// How often the selection is read meanwhile.
-const SELECT_POLL: Duration = Duration::from_millis(15);
+pub(super) const SELECT_POLL: Duration = Duration::from_millis(15);
 
 /// Browsers get the extension, which knows the page; the desktop app stays out of them.
 const BROWSERS: &[&str] = &[
@@ -86,6 +85,13 @@ pub struct Uia {
     found: RefCell<String>,
 }
 
+/// Where the focused box's text comes from: UI Automation's text pattern, or,
+/// where an app gives none (LibreOffice), IAccessible2's paragraphs.
+pub(super) enum Source {
+    Pattern(IUIAutomationTextPattern),
+    Doc(Doc),
+}
+
 impl Uia {
     /// On the thread that will use it: UI Automation calls stay on one COM apartment.
     pub fn new() -> Result<Self> {
@@ -108,6 +114,23 @@ impl Uia {
 
     /// `focused`, saying why not.
     pub(super) fn focus(&self) -> std::result::Result<(IUIAutomationTextPattern, App), String> {
+        let (el, app) = self.vet()?;
+        let pattern = text_pattern(&el).ok_or_else(|| format!("no text pattern in {}", app.exe))?;
+        Ok((pattern, app))
+    }
+
+    /// The focused box's text, through its text pattern or IAccessible2, and its app.
+    pub(super) fn source(&self) -> std::result::Result<(Source, App), String> {
+        let (el, app) = self.vet()?;
+        if let Some(pattern) = text_pattern(&el) {
+            return Ok((Source::Pattern(pattern), app));
+        }
+        let doc = Doc::of(&el).ok_or_else(|| format!("no text pattern in {}", app.exe))?;
+        Ok((Source::Doc(doc), app))
+    }
+
+    /// The focused element and its app, unless Pebble stays out of it.
+    fn vet(&self) -> std::result::Result<(IUIAutomationElement, App), String> {
         unsafe {
             // Pebble's own windows: their web content belongs to msedgewebview2.exe, not this process.
             let mut owner = 0;
@@ -147,8 +170,7 @@ impl Uia {
             if edit && let Some(word) = stay_out_of_field(&el) {
                 return Err(format!("a field for {word:?} in {}, not writing", app.name));
             }
-            let pattern = text_pattern(&el).ok_or_else(|| format!("no text pattern in {}", app.exe))?;
-            Ok((pattern, app))
+            Ok((el, app))
         }
     }
 
@@ -204,7 +226,14 @@ impl Uia {
     }
 
     pub fn read(&self) -> Option<Snapshot> {
-        let (pattern, app) = self.focus().map_err(|why| self.log(format!("no box: {why}"))).ok()?;
+        let (source, app) = self.source().map_err(|why| self.log(format!("no box: {why}"))).ok()?;
+        let pattern = match source {
+            Source::Pattern(pattern) => pattern,
+            Source::Doc(doc) => {
+                self.log(format!("reading a document in {} through IAccessible2", app.name));
+                return Some(doc.snapshot(app));
+            }
+        };
         self.log(format!("reading a box in {}", app.name));
         let caret = Self::caret(&pattern)?;
         unsafe {
@@ -226,7 +255,10 @@ impl Uia {
     /// Select the `before` characters before the caret and the `after` after it if they read `expect`.
     pub fn select_around_caret(&self, before: usize, after: usize, expect: &str) -> std::result::Result<(), String> {
         let gone = || "The text box isn't focused any more.".to_string();
-        let (pattern, _) = self.focused().ok_or_else(gone)?;
+        let pattern = match self.source().map_err(|_| gone())?.0 {
+            Source::Pattern(pattern) => pattern,
+            Source::Doc(doc) => return doc.select_around_caret(before, after, expect),
+        };
         let caret = Self::caret(&pattern).ok_or_else(gone)?;
         unsafe {
             let range = caret.Clone().map_err(|e| e.to_string())?;
@@ -265,7 +297,7 @@ unsafe fn word_rect(caret: &IUIAutomationTextRange, chars: i32) -> Option<Screen
 }
 
 /// The system caret of the foreground window, for apps whose text ranges have no boxes.
-fn gui_caret() -> Option<ScreenRect> {
+pub(super) fn gui_caret() -> Option<ScreenRect> {
     unsafe {
         let thread = GetWindowThreadProcessId(GetForegroundWindow(), None);
         let mut info = GUITHREADINFO { cbSize: size_of::<GUITHREADINFO>() as u32, ..Default::default() };
@@ -299,52 +331,6 @@ pub(super) fn text_pattern(el: &IUIAutomationElement) -> Option<IUIAutomationTex
             .and_then(|p| p.cast::<IUIAutomationTextPattern>().ok())
             .or_else(|| el.GetCurrentPatternAs::<IUIAutomationTextPattern>(UIA_TextPatternId).ok())
     }
-}
-
-/// Why an edit box holds no writing (an address, a search, a code), from its
-/// name, automation id and help text.
-/// Where a box sits, as far as staying out goes: a box that is part of a list
-/// of choices (a font size, the Run box's history) or a toolbar holds a setting,
-/// and a one-line box in a dialog a command or a file name.
-enum Home {
-    Choices,
-    Toolbar,
-    Dialog,
-    Window,
-}
-
-unsafe fn home(automation: &IUIAutomation, el: &IUIAutomationElement) -> Home {
-    unsafe {
-        let Ok(walker) = automation.ControlViewWalker() else { return Home::Window };
-        let mut up = walker.GetParentElement(el);
-        for _ in 0..HOME_DEPTH {
-            let Ok(parent) = up else { break };
-            let kind = parent.CurrentControlType().unwrap_or_default();
-            if kind == UIA_ComboBoxControlTypeId {
-                return Home::Choices;
-            }
-            if kind == UIA_ToolBarControlTypeId {
-                return Home::Toolbar;
-            }
-            if kind == UIA_WindowControlTypeId {
-                let dialog = parent
-                    .cast::<IUIAutomationElement9>()
-                    .is_ok_and(|p| p.CurrentIsDialog().is_ok_and(|b| b.as_bool()))
-                    || parent.CurrentClassName().is_ok_and(|c| c == "#32770");
-                return if dialog { Home::Dialog } else { Home::Window };
-            }
-            up = walker.GetParentElement(&parent);
-        }
-        Home::Window
-    }
-}
-
-unsafe fn stay_out_of_field(el: &IUIAutomationElement) -> Option<String> {
-    let labels: Vec<String> = unsafe { [el.CurrentName(), el.CurrentAutomationId(), el.CurrentHelpText()] }
-        .into_iter()
-        .filter_map(|label| label.ok().map(|l| l.to_string()))
-        .collect();
-    crate::stay_out::field(labels.iter().map(String::as_str))
 }
 
 /// An app: its program file ("slack.exe"), which settings keep, and the name people know it by.

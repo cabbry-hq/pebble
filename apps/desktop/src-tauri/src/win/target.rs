@@ -6,7 +6,7 @@ use windows::Win32::UI::Accessibility::{
 };
 
 use super::clipboard;
-use super::uia::Uia;
+use super::uia::{Source, Uia};
 use crate::native::TargetInfo;
 
 /// The target as the watcher keeps it, until the next Charge.
@@ -106,7 +106,13 @@ impl Uia {
         if tail.is_empty() {
             return true;
         }
-        let Some((pattern, _)) = self.focused() else { return false };
+        let pattern = match self.source() {
+            Ok((Source::Pattern(pattern), _)) => pattern,
+            Ok((Source::Doc(doc), _)) => {
+                return plain(&doc.before_caret(tail.encode_utf16().count() * 2 + 16)).ends_with(&tail);
+            }
+            Err(_) => return false,
+        };
         let Some(caret) = Self::caret(&pattern) else { return false };
         unsafe {
             let Ok(before) = caret.Clone() else { return false };

@@ -11,6 +11,7 @@ import {
 } from "@floating-ui/react-dom";
 import { AnimatePresence, MotionConfig } from "motion/react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { shellTarget, type Edge } from "./move";
 import { Shell } from "./Shell";
 import type { IslandState } from "./state";
 import type { IslandController } from "./use-island";
@@ -31,6 +32,16 @@ const anchorBox: Middleware = {
   fn: ({ rects }) => ({
     data: { top: rects.reference.y, height: rects.reference.height, viewport: window.innerHeight } satisfies AnchorBox,
   }),
+};
+
+/**
+ * The Island is a fixed, top-layer element: always measured against the
+ * viewport, and at the size it is springing toward (see shellTarget).
+ */
+const islandPlatform = {
+  ...platform,
+  getOffsetParent: () => window,
+  getDimensions: (element: Element) => shellTarget.get(element) ?? platform.getDimensions(element),
 };
 
 export function Island({ controller }: { controller: IslandController }) {
@@ -75,12 +86,14 @@ export function Island({ controller }: { controller: IslandController }) {
       hide({ strategy: "referenceHidden" }),
       anchorBox,
     ],
-    // The Island is a fixed, top-layer element: always measure against the viewport.
-    platform: { ...platform, getOffsetParent: () => window },
+    platform: islandPlatform,
+    // The shell places itself again whenever it measures a new size; its
+    // springing in between doesn't move it.
     whileElementsMounted: (ref, floating, upd) =>
       autoUpdate(ref, floating, upd, {
         ancestorScroll: false,
         ancestorResize: false,
+        elementResize: false,
         layoutShift: false,
       }),
   });
@@ -101,7 +114,7 @@ export function Island({ controller }: { controller: IslandController }) {
   // Pin the edge nearest the text, so growing never moves it: top edge below the
   // line, bottom edge above it.
   const box = middlewareData.anchorBox as AnchorBox | undefined;
-  const edge = box
+  const edge: Edge = box
     ? above
       ? { bottom: Math.round(box.viewport - box.top + 8) }
       : { top: Math.round(box.top + box.height + 8) }
@@ -130,6 +143,7 @@ export function Island({ controller }: { controller: IslandController }) {
             above={above}
             left={Math.round(x ?? 0)}
             edge={edge}
+            place={update}
           />
         )}
       </AnimatePresence>

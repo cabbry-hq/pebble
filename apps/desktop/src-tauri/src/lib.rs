@@ -10,6 +10,9 @@ mod mac;
 mod marks;
 mod native;
 mod pages;
+// Asked only by the Windows writer.
+#[allow(dead_code)]
+mod hunks;
 // Each reader asks its own half: bundle identifiers on the Mac, program files on Windows.
 #[allow(dead_code)]
 mod stay_out;

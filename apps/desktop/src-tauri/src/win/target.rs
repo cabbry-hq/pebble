@@ -2,11 +2,13 @@
 //! when the Charge key goes down and written over when a Rewrite is applied.
 
 use windows::Win32::UI::Accessibility::{
-    IUIAutomationElement, IUIAutomationTextRange, TextPatternRangeEndpoint_Start, TextUnit_Character,
+    IUIAutomationElement, IUIAutomationTextPattern, IUIAutomationTextRange, TextPatternRangeEndpoint_End,
+    TextPatternRangeEndpoint_Start, TextUnit_Character,
 };
 
 use super::clipboard;
 use super::uia::{Source, Uia};
+use crate::hunks::{Hunk, MAX_HUNKS, hunks};
 use crate::native::TargetInfo;
 
 /// The target as the watcher keeps it, until the next Charge.
@@ -69,6 +71,10 @@ impl Uia {
                 if current != target.text {
                     return Err(CHANGED.into());
                 }
+                // Only the words the Rewrite changed, so the ones it kept keep their formatting.
+                if let Some(done) = self.apply_pieces(&pattern, target, text) {
+                    return done;
+                }
                 target.range.Select().map_err(|e| e.to_string())?;
                 // Some apps accept the selection and don't make it: pasting then would add, not replace.
                 if !Self::selection_settles(&pattern, |now| now == Some(target.text.as_str())) {
@@ -80,6 +86,43 @@ impl Uia {
         let selection = if insert { String::new() } else { target.text.clone() };
         let ready = || self.still_in(target) && Self::selected(&pattern).unwrap_or_default() == selection;
         clipboard::paste(text, ready, || self.landed(text))
+    }
+
+    /// The Rewrite written a piece at a time, last first, so each piece's place
+    /// is still where it was captured. None, before anything is pasted, when it's
+    /// one piece anyway or a piece isn't where the diff says: the whole is pasted then.
+    unsafe fn apply_pieces(
+        &self,
+        pattern: &IUIAutomationTextPattern,
+        target: &Target,
+        text: &str,
+    ) -> Option<Result<(), String>> {
+        let pieces = hunks(&target.text, text, MAX_HUNKS);
+        let whole = target.text.encode_utf16().count();
+        if pieces.is_empty() || (pieces.len() == 1 && pieces[0].start == 0 && pieces[0].end == whole) {
+            return None;
+        }
+        let origin = unsafe { target.range.Clone().ok()? };
+        unsafe {
+            origin.MoveEndpointByRange(TextPatternRangeEndpoint_End, &origin, TextPatternRangeEndpoint_Start).ok()?
+        };
+        // Every piece found before the first is pasted.
+        if !pieces.iter().all(|piece| piece_range(&origin, piece).is_some()) {
+            return None;
+        }
+        for piece in pieces.iter().rev() {
+            let Some(range) = piece_range(&origin, piece) else { return Some(Err(CHANGED.into())) };
+            let picked = unsafe { range.Select() }.is_ok()
+                && Self::selection_settles(pattern, |now| now == Some(piece.old.as_str()));
+            if !picked {
+                return Some(Err("This app didn't let Pebble select the text.".into()));
+            }
+            let ready = || self.still_in(target) && Self::selected(pattern).unwrap_or_default() == piece.old;
+            if let Err(e) = clipboard::paste(&piece.text, ready, || self.landed(&piece.text)) {
+                return Some(Err(e));
+            }
+        }
+        Some(Ok(()))
     }
 
     /// The box the target came from still has focus.
@@ -128,3 +171,15 @@ impl Uia {
 
 /// The webview knows this one: it puts the Rewrite at the caret instead, and says so.
 pub const CHANGED: &str = "changed";
+
+/// Where `piece` is, counted from `origin` (the target's start), if it still holds the old words.
+fn piece_range(origin: &IUIAutomationTextRange, piece: &Hunk) -> Option<IUIAutomationTextRange> {
+    let to = |n: usize| i32::try_from(n).ok();
+    unsafe {
+        let range = origin.Clone().ok()?;
+        range.MoveEndpointByUnit(TextPatternRangeEndpoint_End, TextUnit_Character, to(piece.end)?).ok()?;
+        range.MoveEndpointByUnit(TextPatternRangeEndpoint_Start, TextUnit_Character, to(piece.start)?).ok()?;
+        let got = range.GetText(to(piece.old.encode_utf16().count() + 1)?).ok()?.to_string();
+        (got == piece.old).then_some(range)
+    }
+}

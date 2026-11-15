@@ -2,12 +2,13 @@ import { noWritingIn } from "./labels";
 
 // Which elements Pebble offers help in: plain text inputs, textareas and
 // rich-text regions that hold writing. Never passwords, card numbers, one-time
-// codes, code editors, searches, or boxes a site turned writing help off for.
+// codes, code editors or searches.
+//
+// A site's Grammarly opt-out (`data-gramm="false"`) isn't one for Pebble:
+// Slack's own message box carries it, to keep Grammarly's writes out of its editor.
 
 const TEXT_INPUT_TYPES = new Set(["", "text"]);
 const CODE_EDITOR = ".monaco-editor, .cm-editor, .CodeMirror, .ace_editor, [data-pebble-ignore]";
-/** A site that turned Grammarly off for a box did it for a reason, usually a code or template box. */
-const OPTED_OUT = '[data-gramm="false"], [data-gramm_editor="false"], [data-enable-grammarly="false"]';
 /** A search, by its own role or its landmark's. */
 const SEARCH = '[role="search"], [role="searchbox"]';
 
@@ -36,7 +37,7 @@ function inputLabels(el: HTMLInputElement): string[] {
 export function isEligible(el: Element | null): el is HTMLElement {
   if (!el || !(el instanceof HTMLElement)) return false;
   if (siteIgnores?.(el)) return false;
-  if (el.closest(CODE_EDITOR) || el.closest(OPTED_OUT) || el.closest(SEARCH)) return false;
+  if (el.closest(CODE_EDITOR) || el.closest(SEARCH)) return false;
   // A search with suggestions (Google's own box is a combobox textarea).
   if (el.getAttribute("role") === "combobox" && el.hasAttribute("aria-autocomplete")) return false;
   const autocomplete = (el.getAttribute("autocomplete") ?? "").toLowerCase();

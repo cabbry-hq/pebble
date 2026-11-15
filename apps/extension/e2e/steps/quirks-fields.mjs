@@ -4,8 +4,9 @@ import { expect, sitePage } from "../site.mjs";
 // Steps: skip-boxes.
 //
 // Which boxes Pebble stays out of (to-dos 5 and 14 in docs/grammarly-site-quirks.md):
-// searches, boxes a site opted out of writing help, right-to-left text, and
-// one-line boxes for names, addresses and codes. Writing boxes of any size keep it.
+// searches, right-to-left text, and one-line boxes for names, addresses and
+// codes. Writing boxes of any size keep it, and so do boxes opted out of
+// Grammarly (Slack's message box is one).
 
 if (want("skip-boxes")) {
   const site = await sitePage(
@@ -39,8 +40,7 @@ if (want("skip-boxes")) {
     await site.page.keyboard.press("Delete");
     await wait(200);
   };
-  for (const id of ["plain", "title", "chat"]) await check(id, true);
-  for (const id of ["search", "searchbox", "combo", "inform", "gramm", "optout", "rtl", "first", "email", "promo"])
-    await check(id, false);
+  for (const id of ["plain", "title", "chat", "gramm", "optout"]) await check(id, true);
+  for (const id of ["search", "searchbox", "combo", "inform", "rtl", "first", "email", "promo"]) await check(id, false);
   await site.close();
 }

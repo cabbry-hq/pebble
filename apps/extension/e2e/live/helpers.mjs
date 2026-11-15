@@ -108,3 +108,39 @@ export async function spellCheck(page, { word = "becuase", expect = "because", p
   out.picked = text.includes(expect);
   return out;
 }
+
+/** The Marks drawn now, in whichever frame holds Pebble's layer: each one's kind and box. */
+export async function marks(page) {
+  const all = [];
+  for (const frame of page.frames()) {
+    const found = await frame
+      .evaluate(() =>
+        [
+          ...(document.querySelector("pebble-island")?.shadowRoot?.querySelectorAll(".pebble-marks .content > div") ??
+            []),
+        ].map((el) => {
+          const b = el.firstElementChild?.getBoundingClientRect();
+          return {
+            kind: el.className.split(" ")[0],
+            x: Math.round(b?.x ?? 0),
+            y: Math.round(b?.y ?? 0),
+            w: Math.round(b?.width ?? 0),
+          };
+        }),
+      )
+      .catch(() => []);
+    all.push(...found);
+  }
+  return all;
+}
+
+/** Wait for `ok()` to hold, up to `ms`; its last answer either way. */
+export async function until(ok, ms = 5000) {
+  let last;
+  for (let t = 0; t < ms; t += 150) {
+    last = await ok();
+    if (last) return last;
+    await wait(150);
+  }
+  return last;
+}

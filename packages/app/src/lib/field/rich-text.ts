@@ -1,6 +1,7 @@
 import { readFieldText } from "@/lib/marks/text";
 import { rangeCaretRect, rangeWordRect } from "./caret";
 import { writeWhenComposed } from "./composition";
+import { guardEdgeSpaces, isCkEditor5 } from "./edge-spaces";
 import { gapAfter, insertText, squash, WORD_CHAR, wordBefore } from "./edit";
 import type { Field, TargetText, WordAtCaret } from "./field";
 import { trailingSkip } from "./skip";
@@ -173,7 +174,11 @@ export class RichTextField implements Field {
     setTimeout(() => {
       if (!this.stillHas(word) || node.textContent !== before) return;
       selectWord();
-      setTimeout(() => this.write(text), 0);
+      const range = this.selection()?.getRangeAt(0);
+      // The paste would lose a space at either end of the text: take in the text beside it.
+      const pasted = range && isCkEditor5(this.el) ? guardEdgeSpaces(this.el, range, text) : text;
+      if (range && pasted !== text) this.select(range);
+      setTimeout(() => this.write(pasted), 0);
     }, 40);
   }
 
@@ -233,10 +238,13 @@ export class RichTextField implements Field {
    * Select `range` and write `text` over it, once the editor (ProseMirror,
    * Lexical, Slate, Draft.js) has had time to learn the selection.
    */
-  private writeAt(range: Range, text: string, then?: (current: () => boolean) => void) {
+  private writeAt(at: Range, given: string, then?: (current: () => boolean) => void) {
     const id = (latestWrite.get(this.el) ?? 0) + 1;
     latestWrite.set(this.el, id);
     const current = () => latestWrite.get(this.el) === id;
+    // CKEditor 5 would lose a space at either end of the paste: take in the text beside it.
+    const range = at.cloneRange();
+    const text = isCkEditor5(this.el) ? guardEdgeSpaces(this.el, range, given) : given;
     this.el.focus({ preventScroll: true });
     this.select(range);
     if (slateInput(this.el, text)) {

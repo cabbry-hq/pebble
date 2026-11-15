@@ -1,0 +1,46 @@
+<!-- A stand-in for CKEditor 5's editing root, as the doc describes it: it keeps
+     its own model, renders it back over anything the browser wrote without a
+     beforeinput (execCommand), and trims the spaces at both ends of a paste. -->
+<div id="ck" class="ck-editor__editable ck-content" contenteditable="true"></div>
+<script>
+  const el = document.getElementById("ck");
+  let model = "";
+  const offset = (node, at) => (node === el ? (at ? model.length : 0) : at);
+  const caret = () => {
+    const sel = getSelection();
+    if (!sel.rangeCount) return [model.length, model.length];
+    const r = sel.getRangeAt(0);
+    return [offset(r.startContainer, r.startOffset), offset(r.endContainer, r.endOffset)];
+  };
+  // Updates the one text node in place, as CKEditor's renderer keeps nodes it can.
+  const render = (at) => {
+    if (el.firstChild?.nodeType === Node.TEXT_NODE && el.childNodes.length === 1) el.firstChild.data = model;
+    else el.textContent = model;
+    const text = el.firstChild;
+    const r = document.createRange();
+    if (text) r.setStart(text, Math.min(at, model.length));
+    else r.setStart(el, 0);
+    r.collapse(true);
+    getSelection().removeAllRanges();
+    getSelection().addRange(r);
+  };
+  const put = (text) => {
+    const [a, b] = caret();
+    model = model.slice(0, a) + text + model.slice(b);
+    render(a + text.length);
+  };
+  el.addEventListener("beforeinput", (e) => {
+    e.preventDefault();
+    const [a, b] = caret();
+    if (e.inputType === "insertText") put(e.data);
+    else if (e.inputType === "deleteContentBackward" && a === b && a > 0) {
+      model = model.slice(0, a - 1) + model.slice(a);
+      render(a - 1);
+    } else if (e.inputType.startsWith("delete")) put("");
+  });
+  el.addEventListener("input", () => el.textContent !== model && render(caret()[0]));
+  el.addEventListener("paste", (e) => {
+    e.preventDefault();
+    put(e.clipboardData.getData("text/plain").trim());
+  });
+</script>

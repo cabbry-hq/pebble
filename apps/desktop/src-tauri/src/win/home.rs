@@ -9,6 +9,8 @@ use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
 use windows::core::Interface;
 
+use super::uia::App;
+
 /// A box narrower than this, in DIPs, holds a number or a code, not writing
 /// (Grammarly draws the same line).
 const MIN_WIDTH_DIPS: f64 = 150.0;
@@ -16,6 +18,10 @@ const MIN_WIDTH_DIPS: f64 = 150.0;
 /// The program file of Windows' emoji panel, touch keyboard and voice typing:
 /// focus passes through them while the box under them is written in.
 pub(super) const TEXT_INPUT: &str = "textinputhost.exe";
+
+/// WebView2's program file: an app drawn as a web page (the new Outlook, Teams)
+/// has its boxes in a process of this, not in its own.
+const WEBVIEW: &str = "msedgewebview2.exe";
 
 /// How far up a box's parents are looked through for where it sits.
 const HOME_DEPTH: usize = 12;
@@ -72,4 +78,14 @@ pub(super) unsafe fn too_narrow(el: &IUIAutomationElement) -> bool {
     let width = f64::from(r.right - r.left);
     let dpi = f64::from(unsafe { GetDpiForWindow(GetForegroundWindow()) }.max(96));
     width > 0.0 && width * 96.0 / dpi < MIN_WIDTH_DIPS
+}
+
+/// The app a box belongs to: one in WebView2's process belongs to the app whose
+/// window is in front (`foreground` is its process), so its rules and its name are
+/// that app's: the new Outlook's message box is Outlook's, not WebView2's.
+pub(super) fn host(app: App, foreground: u32) -> App {
+    if app.exe != WEBVIEW {
+        return app;
+    }
+    super::uia::app_of(foreground).filter(|host| host.exe != WEBVIEW).unwrap_or(app)
 }

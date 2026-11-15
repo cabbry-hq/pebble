@@ -22,7 +22,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{BOOL, Interface, PWSTR, Result};
 
-use super::home::{Home, TEXT_INPUT, home, stay_out_of_field, too_narrow};
+use super::home::{Home, TEXT_INPUT, home, host, stay_out_of_field, too_narrow};
 use super::ia2::Doc;
 use super::safearray::doubles;
 use crate::words::is_word_char;
@@ -186,7 +186,7 @@ impl Uia {
                 return Err("a password box has focus".into());
             }
             let pid = el.CurrentProcessId().map_err(|e| format!("no process: {e}"))?;
-            let app = app_of(pid as u32).ok_or("no app name")?;
+            let app = host(app_of(pid as u32).ok_or("no app name")?, owner);
             if is_browser(&app.exe) {
                 return Err(format!("{} is a browser", app.exe));
             }

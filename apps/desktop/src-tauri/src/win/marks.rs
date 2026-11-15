@@ -25,6 +25,10 @@ const FIRST: i32 = 16;
 const SAMPLE_LINES: i32 = 6;
 /// A line's height against its font's size, as text boxes usually space lines.
 const LINE_SPACING: f64 = 1.25;
+/// A measured line shorter than this share of its font's line isn't text.
+const MIN_SHARE: f64 = 0.75;
+/// Nor is one shorter than this many pixels, whatever the font.
+const MIN_LINE: f64 = 6.0;
 
 /// A box longer than this has no offsets, so no Marks: reading it whole after each key would be slow.
 const MAX_TEXT: i32 = 200_000;
@@ -159,19 +163,34 @@ fn lines(range: &IUIAutomationTextRange) -> Option<Vec<PixelRect>> {
 
 /// How tall a line in sight is: the middle of the heights of the first few
 /// lines in sight, leaving out the first (it may hold the box's padding, see
-/// below, or be cut by the top); failing that, the font's size and a usual
-/// spacing. All the lines in sight at once is more than Notepad will measure.
+/// below, or be cut by the top) and any much shorter than the font's line (a
+/// web page's box, the new Outlook's, measures its empty lines and buttons
+/// that short); failing that, the font's line. All the lines in sight at once
+/// is more than Notepad will measure.
 fn line_height(pattern: &IUIAutomationTextPattern) -> Option<f64> {
     let range = unsafe { pattern.GetVisibleRanges().ok()?.GetElement(0).ok()?.Clone().ok()? };
-    let measured = unsafe {
+    let font = unsafe {
         range.MoveEndpointByRange(TextPatternRangeEndpoint_End, &range, TextPatternRangeEndpoint_Start).ok()?;
+        let first = range.Clone().ok()?;
+        first.MoveEndpointByUnit(TextPatternRangeEndpoint_End, TextUnit_Character, 1).ok()?;
+        font_line(&first)
+    };
+    let measured = unsafe {
         range.MoveEndpointByUnit(TextPatternRangeEndpoint_End, TextUnit_Line, SAMPLE_LINES).ok()?;
         range.GetBoundingRectangles().ok().map(|values| doubles(values))
     };
-    let mut heights: Vec<f64> =
-        measured.unwrap_or_default().as_chunks::<4>().0.iter().skip(1).map(|r| r[3]).filter(|h| *h > 0.0).collect();
+    let shortest = font.map_or(MIN_LINE, |f| (f * MIN_SHARE).max(MIN_LINE));
+    let mut heights: Vec<f64> = measured
+        .unwrap_or_default()
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .skip(1)
+        .map(|r| r[3])
+        .filter(|h| *h >= shortest)
+        .collect();
     heights.sort_by(f64::total_cmp);
-    heights.get(heights.len() / 2).copied().or_else(|| font_line(&range))
+    heights.get(heights.len() / 2).copied().or(font)
 }
 
 /// A line's height from `range`'s font size, in the front window's pixels.

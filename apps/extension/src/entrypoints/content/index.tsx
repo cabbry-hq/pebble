@@ -2,6 +2,7 @@ import "~/lib/use-chrome";
 import ReactDOM from "react-dom/client";
 import { browser } from "#imports";
 import { IslandApp, loadIslandFont } from "@/components/island/IslandApp";
+import { guardKeys } from "@/lib/early-keys";
 import { setMirrorHost } from "@/lib/field/caret";
 import { onDrawnChange, setSiteField } from "@/lib/field/drawn";
 import { focusedEditable, setSiteIgnore } from "@/lib/field/field";
@@ -23,6 +24,8 @@ export default defineContentScript({
   matchAboutBlank: true,
   matchOriginAsFallback: true,
   cssInjectionMode: "manual",
+  // Before the page's scripts, so the key guard below listens ahead of the page.
+  runAt: "document_start",
 
   async main(ctx) {
     // Per-site behaviour lives in src/lib/sites/ (e.g. off in Google Docs).
@@ -36,6 +39,10 @@ export default defineContentScript({
       });
     }
     if (site?.off) return;
+    // First, before any listener of the page's: a lone Charge key held in a
+    // Field is Pebble's, and the page must not hear it (Outlook's key tips).
+    // A site that keeps its keys (Sheets) hears them as before.
+    if (!site?.noKeys) guardKeys();
     setSiteIgnore(site?.ignore);
     setSiteSkip(site?.skip);
     setSiteQuiet(site?.quiet);

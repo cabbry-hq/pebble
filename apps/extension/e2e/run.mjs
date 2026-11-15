@@ -34,6 +34,7 @@ for (const group of [
   "quirks-marks",
   "quirks-writes",
   "quirks-frames",
+  "quirks-keys",
 ]) {
   await import(`./steps/${group}.mjs`);
 }

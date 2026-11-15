@@ -1,3 +1,4 @@
+import { listenKeys } from "@/lib/early-keys";
 import { contextAlive } from "@/lib/extension-context";
 import { drawnField, onDrawnChange } from "@/lib/field/drawn";
 import { fieldFor, focusedEditable, type Field } from "@/lib/field/field";
@@ -26,16 +27,15 @@ export function listenToPage(s: IslandSession): () => void {
    * for in that frame's window while the Field is the one written in.
    */
   let keys: Window | null = null;
+  let stopFrameKeys = () => {};
   const setField = (field: Field | null) => {
     s.field = field;
     const next = (field && drawnField(field.el)?.keys) || null;
     if (next === keys) return;
-    keys?.removeEventListener("keydown", onKeyDown, true);
-    keys?.removeEventListener("keyup", onKeyUp, true);
+    stopFrameKeys();
     keys?.removeEventListener("blur", onBlur);
     keys = next;
-    keys?.addEventListener("keydown", onKeyDown, true);
-    keys?.addEventListener("keyup", onKeyUp, true);
+    stopFrameKeys = keys ? listenKeys(keys, onKeyDown, onKeyUp) : () => {};
     keys?.addEventListener("blur", onBlur);
   };
   const onFocusIn = (e?: FocusEvent) => {
@@ -134,15 +134,31 @@ export function listenToPage(s: IslandSession): () => void {
     });
   };
 
+  /**
+   * The Charge key alone, pressed where Pebble Charges: its down, repeats and
+   * up are Pebble's, and the page's own listeners never hear them (Outlook
+   * opens its key tips on a lone Alt). A site whose keys are its own (Sheets)
+   * still hears them. A second key ends the hold, and the page hears the rest.
+   */
+  let held = false;
+  const claim = (e: KeyboardEvent) => {
+    e.preventDefault();
+    if (!s.noKeys) e.stopImmediatePropagation();
+  };
+
   const onKeyDown = (e: KeyboardEvent) => {
     // Only real key presses: a page must not be able to Charge (and send its
     // field to the writer's AI account) or open the Composer by faking keys.
     if (!e.isTrusted || !contextAlive()) return;
     const { enabled, prefs } = s.store.getState();
+    const { chargeKey } = prefs;
+    if (held) {
+      if (matchesChargeKey(e, chargeKey)) claim(e);
+      else held = false;
+    }
     if (!enabled || ours(e.target)) return;
     if (e.isComposing) return;
     const st = islandState(s);
-    const { chargeKey } = prefs;
 
     if (s.altOverRewrites !== undefined && !matchesChargeKey(e, chargeKey)) {
       window.clearTimeout(s.altOverRewrites);
@@ -151,7 +167,6 @@ export function listenToPage(s: IslandSession): () => void {
 
     if (s.charge && !s.charge.fired) {
       if (!matchesChargeKey(e, chargeKey)) cancelCharge(s);
-      else if (e.repeat) e.preventDefault();
       return;
     }
 
@@ -160,7 +175,8 @@ export function listenToPage(s: IslandSession): () => void {
       if (st.kind === "rewrites") {
         // Over Rewrites the key opens the Composer to refine them (no new Charge),
         // after 100ms: a combination like Alt+Tab presses its second key first.
-        e.preventDefault();
+        held = true;
+        claim(e);
         window.clearTimeout(s.altOverRewrites);
         s.altOverRewrites = window.setTimeout(() => {
           s.altOverRewrites = undefined;
@@ -169,7 +185,10 @@ export function listenToPage(s: IslandSession): () => void {
         return;
       }
       if (!s.field || focusedEditable() !== s.field.el) return;
-      if (startCharge(s)) e.preventDefault();
+      if (startCharge(s)) {
+        held = true;
+        claim(e);
+      }
       return;
     }
 
@@ -197,6 +216,10 @@ export function listenToPage(s: IslandSession): () => void {
     if (!e.isTrusted) return;
     const { chargeKey } = s.store.getState().prefs;
     if (!matchesChargeKey(e, chargeKey)) return;
+    if (held) {
+      held = false;
+      claim(e);
+    }
     if (s.altOverRewrites !== undefined) {
       // A clean tap: no other key came, open it now.
       window.clearTimeout(s.altOverRewrites);
@@ -206,9 +229,10 @@ export function listenToPage(s: IslandSession): () => void {
       return;
     }
     // Released early: open the Composer instead of sending.
-    if (releaseCharge(s)) e.preventDefault();
+    releaseCharge(s);
   };
   const onBlur = () => {
+    held = false;
     cancelCharge(s);
     window.clearTimeout(s.altOverRewrites);
     s.altOverRewrites = undefined;
@@ -221,8 +245,7 @@ export function listenToPage(s: IslandSession): () => void {
   window.addEventListener("pointerdown", onPointerDown, true);
   window.addEventListener("scroll", onViewportChange, { capture: true, passive: true });
   window.addEventListener("resize", onViewportChange, { passive: true });
-  window.addEventListener("keydown", onKeyDown, true);
-  window.addEventListener("keyup", onKeyUp, true);
+  const stopKeys = listenKeys(window, onKeyDown, onKeyUp);
   window.addEventListener("blur", onBlur);
   // The page may already have focus in a field when we mount lazily.
   const el = focusedEditable();
@@ -243,8 +266,7 @@ export function listenToPage(s: IslandSession): () => void {
     window.removeEventListener("pointerdown", onPointerDown, true);
     window.removeEventListener("scroll", onViewportChange, true);
     window.removeEventListener("resize", onViewportChange);
-    window.removeEventListener("keydown", onKeyDown, true);
-    window.removeEventListener("keyup", onKeyUp, true);
+    stopKeys();
     window.removeEventListener("blur", onBlur);
     cancelAnimationFrame(frame);
     window.clearTimeout(settleTimer);

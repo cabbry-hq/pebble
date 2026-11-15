@@ -91,8 +91,18 @@ export const chatgptEffort = defineItem<ReasoningEffort>("local:chatgptEffort", 
   fallback: "medium",
 });
 
+export const DEFAULT_OPENROUTER_MODEL = "openai/gpt-6-luna";
+
 export const openrouterModel = defineItem<string | null>("local:openrouterModel", {
-  fallback: null,
+  fallback: DEFAULT_OPENROUTER_MODEL,
+});
+
+/**
+ * The reasoning effort sent to OpenRouter, one of the model's own (see
+ * ModelOption.efforts): "none" turns reasoning off, "minimal" through "max" go up.
+ */
+export const openrouterEffort = defineItem<string>("local:openrouterEffort", {
+  fallback: "low",
 });
 
 export const openrouterKey = defineItem<string | null>("local:openrouterKey", {

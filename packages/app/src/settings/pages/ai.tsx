@@ -11,12 +11,15 @@ import {
 } from "@tabler/icons-react";
 import { Link } from "@tanstack/react-router";
 import { useId, useState } from "react";
+import { EffortSelect } from "@/components/effort-select";
 import { ModelPicker } from "@/components/model-picker";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { useModels } from "@/components/use-models";
+import { EFFORT_LABELS, effortFor } from "@/lib/ai/effort";
 import { useAiStatus } from "@/lib/ai/use-ai-status";
 import { request } from "@/lib/messages";
 import * as settings from "@/lib/storage";
@@ -180,8 +183,12 @@ function ChatgptRows() {
 function OpenRouterRows() {
   const [key, setKey] = useStored(settings.openrouterKey);
   const [model, setModel] = useStored(settings.openrouterModel);
+  const [effort, setEffort] = useStored(settings.openrouterEffort);
   const [draft, setDraft] = useState<string | null>(null);
   const id = useId();
+  const { models } = useModels("openrouter");
+  const current = models?.find((m) => m.id === model);
+  const efforts = current?.efforts ?? [];
   return (
     <>
       <Row
@@ -218,8 +225,23 @@ function OpenRouterRows() {
         />
       </Row>
       <Row label="Model" hint="Only models that can return structured output are listed.">
-        <ModelPicker provider="openrouter" value={model ?? null} onChange={setModel} />
+        <ModelPicker
+          provider="openrouter"
+          value={model ?? null}
+          onChange={(next, option) => {
+            setModel(next);
+            if (effort !== undefined) setEffort(effortFor(option, effort));
+          }}
+        />
       </Row>
+      {current && efforts.length > 0 && effort !== undefined && (
+        <Row
+          label="Reasoning"
+          hint={`Higher thinks longer before it answers.${current.defaultEffort ? ` ${EFFORT_LABELS[current.defaultEffort] ?? current.defaultEffort} is this model's default.` : ""}`}
+        >
+          <EffortSelect efforts={efforts} value={effortFor(current, effort)} onChange={setEffort} />
+        </Row>
+      )}
     </>
   );
 }

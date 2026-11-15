@@ -41,8 +41,10 @@ export interface ModelOption {
   id: string;
   name: string;
   detail?: string;
-  /** Reasoning efforts the model accepts (ChatGPT only). */
+  /** Reasoning efforts the model accepts, least first. Empty or missing: none to choose. */
   efforts?: string[];
+  /** The effort the model uses when none is sent (OpenRouter only). */
+  defaultEffort?: string;
 }
 
 /** Ask wherever the engines run (the background worker, or this webview on desktop). */

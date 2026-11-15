@@ -1,27 +1,11 @@
-import fs from "node:fs";
-import os from "node:os";
 import { sw, log, page, island, shot, wait, want } from "../harness.mjs";
+import { useLiveModel } from "../model.mjs";
 
 // Steps: swap, empty, srcdoc, reselect, pill.
 
 if (want("swap")) {
   // Left open after a Rewrite, the list swaps the next one in for it.
-  const auth = JSON.parse(fs.readFileSync(`${os.homedir()}/.codex/auth.json`, "utf8")).tokens;
-  await sw.evaluate(
-    (t) =>
-      chrome.storage.local.set({
-        provider: "chatgpt",
-        writingMode: "replace",
-        closeRewritesAfter: [],
-        chatgptCredentials: {
-          accessToken: t.access_token,
-          refreshToken: t.refresh_token,
-          idToken: t.id_token,
-          accountId: t.account_id,
-        },
-      }),
-    auth,
-  );
+  await useLiveModel({ writingMode: "replace", closeRewritesAfter: [] });
   const seen = () =>
     page.evaluate(() =>
       [...(document.querySelector("pebble-island")?.shadowRoot?.querySelectorAll(".island") ?? [])].some(
@@ -146,21 +130,7 @@ if (want("swap")) {
 
 if (want("empty")) {
   // An empty box: the Charge key opens the Composer to ask the AI to write.
-  const auth = JSON.parse(fs.readFileSync(`${os.homedir()}/.codex/auth.json`, "utf8")).tokens;
-  await sw.evaluate(
-    (t) =>
-      chrome.storage.local.set({
-        provider: "chatgpt",
-        writingMode: "replace",
-        chatgptCredentials: {
-          accessToken: t.access_token,
-          refreshToken: t.refresh_token,
-          idToken: t.id_token,
-          accountId: t.account_id,
-        },
-      }),
-    auth,
-  );
+  await useLiveModel({ writingMode: "replace" });
   await page.click("#ta");
   await page.fill("#ta", "");
   await wait(800);

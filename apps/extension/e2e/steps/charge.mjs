@@ -1,27 +1,13 @@
-import fs from "node:fs";
-import os from "node:os";
 import { sw, log, page, island, rewritesSettled, tabCycle, shot, wait, want } from "../harness.mjs";
+import { liveModel, useLiveModel } from "../model.mjs";
 
 // Steps: morph, reset, anchor.
 
 if (want("morph")) {
   // Frames right after Alt goes down over the Candidate bar: the shell must keep its
   // shape (no stretched first frame), then spring to the Charge pill.
-  if (fs.existsSync(`${os.homedir()}/.codex/auth.json`)) {
-    const auth = JSON.parse(fs.readFileSync(`${os.homedir()}/.codex/auth.json`, "utf8")).tokens;
-    await sw.evaluate(
-      (t) =>
-        chrome.storage.local.set({
-          provider: "chatgpt",
-          chatgptCredentials: {
-            accessToken: t.access_token,
-            refreshToken: t.refresh_token,
-            idToken: t.id_token,
-            accountId: t.account_id,
-          },
-        }),
-      auth,
-    );
+  if (liveModel) {
+    await useLiveModel();
   }
   await page.click("#ta");
   await page.fill("#ta", "");
@@ -100,21 +86,8 @@ if (want("reset")) {
 if (want("anchor")) {
   // Rewrites, then the Composer over them, in a rich-text box: the Composer takes
   // focus, the box loses its caret, and the Island must stay where it opened.
-  if (fs.existsSync(`${os.homedir()}/.codex/auth.json`)) {
-    const auth = JSON.parse(fs.readFileSync(`${os.homedir()}/.codex/auth.json`, "utf8")).tokens;
-    await sw.evaluate(
-      (t) =>
-        chrome.storage.local.set({
-          provider: "chatgpt",
-          chatgptCredentials: {
-            accessToken: t.access_token,
-            refreshToken: t.refresh_token,
-            idToken: t.id_token,
-            accountId: t.account_id,
-          },
-        }),
-      auth,
-    );
+  if (liveModel) {
+    await useLiveModel();
   }
   await page.click("#ce");
   await page.keyboard.press("Control+A");

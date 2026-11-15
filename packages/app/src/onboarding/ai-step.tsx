@@ -3,6 +3,7 @@ import { useId, useState, type ReactNode } from "react";
 import { ModelPicker } from "@/components/model-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { effortFor } from "@/lib/ai/effort";
 import { request } from "@/lib/messages";
 import * as settings from "@/lib/storage";
 import { useStored } from "@/lib/use-stored";
@@ -105,6 +106,7 @@ function ChatgptPanel() {
 function OpenRouterPanel() {
   const [key, setKey] = useStored(settings.openrouterKey);
   const [model, setModel] = useStored(settings.openrouterModel);
+  const [effort, setEffort] = useStored(settings.openrouterEffort);
   const [draft, setDraft] = useState<string | null>(null);
   const id = useId();
   if (key === undefined) return null;
@@ -144,7 +146,15 @@ function OpenRouterPanel() {
       {key && (
         <div className="flex flex-col gap-1.5">
           <span className="font-medium">Model</span>
-          <ModelPicker provider="openrouter" value={model ?? null} onChange={setModel} className="w-full" />
+          <ModelPicker
+            provider="openrouter"
+            value={model ?? null}
+            onChange={(next, option) => {
+              setModel(next);
+              if (effort !== undefined) setEffort(effortFor(option, effort));
+            }}
+            className="w-full"
+          />
         </div>
       )}
     </Panel>

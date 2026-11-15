@@ -1,10 +1,12 @@
 import type { ModelOption } from "@/lib/messages";
 import type { Provider } from "@/lib/storage";
 import { chatgptTransport } from "./chatgpt";
+import { sortEfforts } from "./effort";
 
 const CODEX_FALLBACK_VERSION = "0.144.1";
 const CACHE_MS = 10 * 60_000;
-const cache = new Map<Provider, { at: number; models: ModelOption[] }>();
+/** In flight or settled; Settings asks twice at once (the model and its efforts). */
+const cache = new Map<Provider, { at: number; models: Promise<ModelOption[]> }>();
 
 /** The Codex model catalog only lists models a client this new may use. */
 async function codexClientVersion(): Promise<string> {
@@ -50,12 +52,16 @@ interface OpenRouterModel {
   architecture?: { output_modalities?: string[] };
   pricing?: { prompt?: string; completion?: string };
   context_length?: number;
+  reasoning?: { supported_efforts?: string[]; default_effort?: string } | null;
 }
 
 const perMillion = (perToken?: string) =>
   perToken === undefined ? "?" : `$${(Number(perToken) * 1e6).toFixed(2).replace(/\.00$/, "")}`;
 
-/** Public list; only models that can return structured output (Rewrites are a JSON list). */
+/**
+ * Public list; only models that can return structured output (Rewrites are a
+ * JSON list). Each model's `reasoning` says which efforts it takes.
+ */
 async function openrouterModels(): Promise<ModelOption[]> {
   const res = await fetch("https://openrouter.ai/api/v1/models");
   if (!res.ok) throw new Error(`OpenRouter would not list models (HTTP ${res.status}).`);
@@ -70,13 +76,19 @@ async function openrouterModels(): Promise<ModelOption[]> {
       id: m.id,
       name: m.name ?? m.id,
       detail: `${perMillion(m.pricing?.prompt)} in · ${perMillion(m.pricing?.completion)} out per 1M tokens`,
+      efforts: sortEfforts(m.reasoning?.supported_efforts ?? []),
+      defaultEffort: m.reasoning?.default_effort,
     }));
 }
 
 export async function listModels(provider: Provider): Promise<ModelOption[]> {
   const hit = cache.get(provider);
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.models;
-  const models = provider === "chatgpt" ? await chatgptModels() : await openrouterModels();
+  const models = provider === "chatgpt" ? chatgptModels() : openrouterModels();
   cache.set(provider, { at: Date.now(), models });
+  // A failed list is asked again next time, not kept for ten minutes.
+  void models.catch(() => {
+    if (cache.get(provider)?.models === models) cache.delete(provider);
+  });
   return models;
 }

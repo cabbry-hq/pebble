@@ -1,6 +1,5 @@
-import fs from "node:fs";
-import os from "node:os";
 import { sw, log, page, island, shot, wait, want } from "../harness.mjs";
+import { liveModel, useLiveModel } from "../model.mjs";
 
 // Steps: dark, replace, sheen, composer-loader.
 
@@ -20,21 +19,8 @@ if (want("dark")) {
   await shot("30-dark-pick");
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
-  if (fs.existsSync(`${os.homedir()}/.codex/auth.json`)) {
-    const auth = JSON.parse(fs.readFileSync(`${os.homedir()}/.codex/auth.json`, "utf8")).tokens;
-    await sw.evaluate(
-      (t) =>
-        chrome.storage.local.set({
-          provider: "chatgpt",
-          chatgptCredentials: {
-            accessToken: t.access_token,
-            refreshToken: t.refresh_token,
-            idToken: t.id_token,
-            accountId: t.account_id,
-          },
-        }),
-      auth,
-    );
+  if (liveModel) {
+    await useLiveModel();
     await page.keyboard.down("Alt");
     await wait(450);
     await shot("31-dark-charging");
@@ -55,21 +41,7 @@ if (want("dark")) {
 if (want("replace")) {
   // Replace with nothing selected must swap the whole box, even in an editor that
   // only learns the selection from selectionchange (ChatGPT's ProseMirror box).
-  const auth = JSON.parse(fs.readFileSync(`${os.homedir()}/.codex/auth.json`, "utf8")).tokens;
-  await sw.evaluate(
-    (t) =>
-      chrome.storage.local.set({
-        provider: "chatgpt",
-        writingMode: "replace",
-        chatgptCredentials: {
-          accessToken: t.access_token,
-          refreshToken: t.refresh_token,
-          idToken: t.id_token,
-          accountId: t.account_id,
-        },
-      }),
-    auth,
-  );
+  await useLiveModel({ writingMode: "replace" });
   await page.click("#pm");
   await page.keyboard.type("are you sure abuot that", { delay: 10 });
   await page.keyboard.press("Escape");
@@ -124,20 +96,7 @@ if (want("sheen")) {
 
 if (want("composer-loader")) {
   // Sent from the Composer: the waiting pill opens already working; its loader must still morph.
-  const auth = JSON.parse(fs.readFileSync(`${os.homedir()}/.codex/auth.json`, "utf8")).tokens;
-  await sw.evaluate(
-    (t) =>
-      chrome.storage.local.set({
-        provider: "chatgpt",
-        chatgptCredentials: {
-          accessToken: t.access_token,
-          refreshToken: t.refresh_token,
-          idToken: t.id_token,
-          accountId: t.account_id,
-        },
-      }),
-    auth,
-  );
+  await useLiveModel();
   await page.click("#ta");
   await page.fill("#ta", "are yous sure");
   await page.keyboard.press("End");

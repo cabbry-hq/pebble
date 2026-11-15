@@ -1,25 +1,11 @@
-import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { SHOTS, ctx, sw, extId, log, page, island, tabCycle, shot, wait, want } from "../harness.mjs";
+import { useLiveModel } from "../model.mjs";
 
 // Steps: ai, pages.
 
 if (want("ai")) {
-  const auth = JSON.parse(fs.readFileSync(`${os.homedir()}/.codex/auth.json`, "utf8")).tokens;
-  await sw.evaluate(
-    (t) =>
-      chrome.storage.local.set({
-        provider: "chatgpt",
-        chatgptCredentials: {
-          accessToken: t.access_token,
-          refreshToken: t.refresh_token,
-          idToken: t.id_token,
-          accountId: t.account_id,
-        },
-      }),
-    auth,
-  );
+  await useLiveModel();
   await page.reload();
   log("== Charge → Rewrites");
   await page.click("#ta");

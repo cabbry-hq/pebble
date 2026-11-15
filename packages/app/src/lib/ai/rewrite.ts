@@ -1,6 +1,6 @@
 import { createOpenAIOAuth } from "@openai-oauth/ai-sdk";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
-import { APICallError, Output, streamText, type LanguageModel } from "ai";
+import { APICallError, Output, streamText, type JSONValue, type LanguageModel } from "ai";
 import { z } from "zod";
 import { MAX_TARGET_CHARS, type RewriteRequest } from "@/lib/messages";
 import { FREE_LIMITS } from "@/lib/pro/plan";
@@ -23,7 +23,7 @@ export class NotConfiguredError extends Error {}
 
 async function resolveModel(): Promise<{
   model: LanguageModel;
-  providerOptions: Record<string, Record<string, string | boolean>>;
+  providerOptions: Record<string, Record<string, JSONValue>>;
 }> {
   const status = await aiStatus();
   if (!status.ready) throw new NotConfiguredError(status.reason);
@@ -43,10 +43,11 @@ async function resolveModel(): Promise<{
       },
     };
   }
-  const apiKey = (await settings.openrouterKey.getValue())!;
+  const [apiKey, effort] = await Promise.all([settings.openrouterKey.getValue(), settings.openrouterEffort.getValue()]);
   return {
-    model: createOpenRouter({ apiKey, appName: "Pebble" }).chat(status.model),
-    providerOptions: {},
+    model: createOpenRouter({ apiKey: apiKey!, appName: "Pebble" }).chat(status.model),
+    // Sent as is in the request body. A model that takes no effort ignores it.
+    providerOptions: { openrouter: { reasoning: { effort } } },
   };
 }
 

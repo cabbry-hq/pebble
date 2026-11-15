@@ -14,6 +14,7 @@ export const Route = createFileRoute("/ai")({
       settings.chatgptEffort,
       settings.openrouterKey,
       settings.openrouterModel,
+      settings.openrouterEffort,
       settings.highlightChanges,
       settings.writingMode,
       settings.styles,

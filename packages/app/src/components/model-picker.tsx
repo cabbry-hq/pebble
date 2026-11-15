@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Combobox,
@@ -8,8 +8,9 @@ import {
   ComboboxItem,
   ComboboxList,
 } from "@/components/ui/combobox";
-import { request, type ModelOption } from "@/lib/messages";
+import type { ModelOption } from "@/lib/messages";
 import type * as settings from "@/lib/storage";
+import { useModels } from "./use-models";
 
 /** The provider's models, searchable. Used by AI settings and onboarding. */
 export function ModelPicker({
@@ -20,22 +21,10 @@ export function ModelPicker({
 }: {
   provider: settings.Provider;
   value: string | null;
-  onChange: (id: string) => void;
+  onChange: (id: string, model: ModelOption) => void;
   className?: string;
 }) {
-  const [models, setModels] = useState<ModelOption[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    let live = true;
-    setError(null);
-    request("models:list", { provider })
-      .then((m) => live && setModels(m))
-      .catch((e: unknown) => live && setError(e instanceof Error ? e.message : String(e)));
-    return () => {
-      live = false;
-    };
-  }, [provider, attempt]);
+  const { models, error, retry } = useModels(provider);
 
   const selected = useMemo(
     () => models?.find((m) => m.id === value) ?? (value ? { id: value, name: value } : null),
@@ -44,7 +33,7 @@ export function ModelPicker({
 
   if (error) {
     return (
-      <Button variant="outline" size="sm" onClick={() => setAttempt((a) => a + 1)} title={error}>
+      <Button variant="outline" size="sm" onClick={retry} title={error}>
         Couldn't load models. Retry
       </Button>
     );
@@ -53,7 +42,7 @@ export function ModelPicker({
     <Combobox
       items={models ?? []}
       value={selected}
-      onValueChange={(m: ModelOption | null) => m && onChange(m.id)}
+      onValueChange={(m: ModelOption | null) => m && onChange(m.id, m)}
       itemToStringLabel={(m: ModelOption) => m.name}
       isItemEqualToValue={(a: ModelOption, b: ModelOption) => a.id === b.id}
     >

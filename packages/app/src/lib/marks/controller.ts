@@ -1,9 +1,12 @@
 import type { CaretRect } from "@/lib/field/caret";
 import { drawnField, onDrawnChange, type DrawnChange } from "@/lib/field/drawn";
 import { focusedEditable, type WordAtCaret } from "@/lib/field/field";
+import { pollFocus } from "@/lib/field/focus-poll";
 import type { MarkStyle } from "@/lib/storage";
+import { fieldGone } from "./gone";
 import { MarksLayer, type PlacedMark } from "./layer";
 import { measure } from "./measure";
+import { Spellcheck } from "./quiet";
 import { shiftMarks } from "./shift";
 import { caretOffset, locate, readFieldText, sameTarget, type FieldText } from "./text";
 import type { Mark, MarksResult } from "./types";
@@ -20,7 +23,8 @@ const HOLD_MS = 2000;
 const MAX_CHECK = 20_000;
 /**
  * A page can set a text box's value from script with no event at all (a chat
- * clearing its box after Send): while Marks show, the value is compared this often.
+ * clearing its box after Send), or fade out the dialog a Field is in: while
+ * Marks show, the Field is looked at this often.
  */
 const WATCH_MS = 200;
 
@@ -35,6 +39,8 @@ export interface MarksHost {
   open(mark: Mark, word: WordAtCaret, anchor: () => CaretRect | null, via: "hover" | "caret", field: HTMLElement): void;
   /** The pointer or caret left the Mark that was opened. */
   leave(via: "hover" | "caret"): void;
+  /** The Field Marks held is gone: removed, locked, hidden or fading out. */
+  gone(field: HTMLElement): void;
   /** Whether a pointer event is over Pebble's own UI (the Island). */
   overOwnUi(e: PointerEvent): boolean;
 }
@@ -60,6 +66,8 @@ export class MarksController {
   private resize: ResizeObserver;
   /** Rich text: every change to the Field's nodes, input event or not (editors handle cut, paste and Enter themselves). */
   private mutations = new MutationObserver(() => this.reread());
+  /** The Field turning locked or hidden (a chat box disabled while it sends). */
+  private locks = new MutationObserver(() => this.remeasure());
   private watchTimer: number | undefined;
   private composing = false;
   private hoverTimer: number | undefined;
@@ -67,7 +75,7 @@ export class MarksController {
   private hovered: Mark | null = null;
   private overUi = false;
   private opened: { mark: Mark; via: "hover" | "caret"; word: WordAtCaret } | null = null;
-  private spellcheckBefore: string | null | undefined = undefined;
+  private readonly spellcheck = new Spellcheck();
   private readonly stops: (() => void)[] = [];
 
   constructor(
@@ -99,6 +107,12 @@ export class MarksController {
     listen(window, "scroll", () => this.schedulePlace(), { capture: true, passive: true });
     listen(window, "resize", () => this.remeasure(), { passive: true });
     this.stops.push(onDrawnChange((field, change) => this.onDrawn(field.el, change)));
+    this.stops.push(
+      pollFocus(
+        () => !this.on || !!this.el,
+        () => this.follow(),
+      ),
+    );
   }
 
   /** A Field that draws its own text (Google Docs) fires none of the page's events: it tells its changes itself. */
@@ -152,11 +166,13 @@ export class MarksController {
     if (!this.on) return;
     const el = focusedEditable();
     // Pebble's own Composer is no Field: the one written in keeps its Marks meanwhile.
-    if (!el || el === this.el || el.getRootNode() === this.shadow) return;
+    if (!el || el === this.el || el.getRootNode() === this.shadow || fieldGone(el)) return;
     this.detach();
     this.el = el;
     this.ft = readFieldText(el);
     this.resize.observe(el);
+    const lockedBy = ["contenteditable", "readonly", "disabled", "hidden", "inert", "style", "class"];
+    this.locks.observe(el, { attributes: true, attributeFilter: lockedBy });
     if (!isTextControl(el) && !drawnField(el))
       this.mutations.observe(el, { childList: true, characterData: true, subtree: true });
     if (this.ft.text.trim()) this.scheduleCheck(0);
@@ -169,11 +185,10 @@ export class MarksController {
     window.clearInterval(this.watchTimer);
     this.watchTimer = undefined;
     this.mutations.disconnect();
+    this.locks.disconnect();
     this.seq++;
-    if (this.el) {
-      this.resize.unobserve(this.el);
-      this.restoreSpellcheck();
-    }
+    if (this.el) this.resize.unobserve(this.el);
+    this.spellcheck.restore();
     this.el = null;
     this.marks = [];
     this.placed = [];
@@ -183,8 +198,10 @@ export class MarksController {
   }
 
   private onInput(e: Event) {
+    // A Field let go of while locked is typed in again, with focus never having left.
+    if (!this.el) return this.follow();
     const el = this.el;
-    if (!el || !e.composedPath().includes(el)) return;
+    if (!e.composedPath().includes(el)) return;
     this.typedAt = performance.now();
     this.reread();
     if ((e as InputEvent).isComposing) return;
@@ -213,14 +230,13 @@ export class MarksController {
    */
   private syncValue() {
     const el = this.el;
-    if (el && !el.isConnected) this.remeasure(); // Measuring a removed Field lets it go.
+    if (el && fieldGone(el)) this.remeasure(); // Measuring a Field that went lets it go.
     else if (el && isTextControl(el) && el.value !== this.ft.text) this.reread();
   }
 
-  /** Compare the text box's value while Marks show on it; nothing to go stale otherwise. */
+  /** Look at the Field while Marks show on it; nothing to go stale otherwise. */
   private watch() {
-    const el = this.el;
-    const need = !!el && isTextControl(el) && this.marks.length > 0;
+    const need = !!this.el && this.marks.length > 0;
     if (need && this.watchTimer === undefined) this.watchTimer = window.setInterval(() => this.syncValue(), WATCH_MS);
     else if (!need && this.watchTimer !== undefined) {
       window.clearInterval(this.watchTimer);
@@ -248,7 +264,7 @@ export class MarksController {
       return; // The extension reloaded; the next pause tries again.
     }
     if (seq !== this.seq || el !== this.el) return;
-    this.setSpellcheck(result.lang !== null);
+    this.spellcheck.set(el, result.lang !== null);
     const found = result.marks
       .map((m) => ({ ...m, start: m.start + from, end: m.end + from }))
       .filter((m) => !this.ignored.has(keyOf(m)));
@@ -272,7 +288,11 @@ export class MarksController {
     this.measureFrame = requestAnimationFrame(() => {
       this.measureFrame = 0;
       const el = this.el;
-      if (!el || !el.isConnected) return this.detach();
+      if (!el) return;
+      if (fieldGone(el)) {
+        this.detach();
+        return this.host.gone(el);
+      }
       this.placed = measure(el, this.ft, this.marks);
       this.layer.show(el, this.placed);
       this.watch();
@@ -371,27 +391,6 @@ export class MarksController {
         if (x >= ox + b.left && x <= ox + b.left + b.width && y >= oy + b.top && y <= oy + b.top + b.height + 3)
           return mark;
     return null;
-  }
-
-  /**
-   * Chrome's own red squiggles would double ours: off in a Field while Pebble
-   * is Marking it (a language it covers), back as the page had it after.
-   */
-  private setSpellcheck(marking: boolean) {
-    const el = this.el;
-    if (!el) return;
-    if (!marking) return this.restoreSpellcheck();
-    if (this.spellcheckBefore !== undefined) return;
-    this.spellcheckBefore = el.getAttribute("spellcheck");
-    el.setAttribute("spellcheck", "false");
-  }
-
-  private restoreSpellcheck() {
-    const el = this.el;
-    if (!el || this.spellcheckBefore === undefined) return;
-    if (this.spellcheckBefore === null) el.removeAttribute("spellcheck");
-    else el.setAttribute("spellcheck", this.spellcheckBefore);
-    this.spellcheckBefore = undefined;
   }
 }
 

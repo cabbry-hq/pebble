@@ -1,6 +1,7 @@
 import { contextAlive } from "@/lib/extension-context";
 import { drawnField, onDrawnChange } from "@/lib/field/drawn";
 import { fieldFor, focusedEditable, type Field } from "@/lib/field/field";
+import { pollFocus } from "@/lib/field/focus-poll";
 import { analyze } from "./analyze";
 import { ALT_SETTLE_MS, cancelCharge, releaseCharge, startCharge } from "./charge";
 import { placeHost } from "./host";
@@ -227,7 +228,12 @@ export function listenToPage(s: IslandSession): () => void {
   const el = focusedEditable();
   if (el) setField(fieldFor(el));
   placeHost(s);
+  const stopPoll = pollFocus(
+    () => !!s.field,
+    () => onFocusIn(),
+  );
   return () => {
+    stopPoll();
     setField(null);
     stopDrawn();
     document.removeEventListener("focusin", onFocusIn, true);

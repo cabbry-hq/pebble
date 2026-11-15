@@ -5,6 +5,7 @@ import { IslandApp, loadIslandFont } from "@/components/island/IslandApp";
 import { setMirrorHost } from "@/lib/field/caret";
 import { onDrawnChange, setSiteField } from "@/lib/field/drawn";
 import { focusedEditable, setSiteIgnore } from "@/lib/field/field";
+import { pollFocus } from "@/lib/field/focus-poll";
 import { setSiteSkip } from "@/lib/field/skip";
 import { siteRule } from "@/lib/sites";
 import { HERE, type HereReply } from "~/lib/here";
@@ -45,6 +46,7 @@ export default defineContentScript({
         const stop = () => {
           document.removeEventListener("focusin", onFocus, true);
           stopDrawn();
+          stopPoll();
         };
         const onFocus = () => {
           if (!focusedEditable()) return;
@@ -54,6 +56,8 @@ export default defineContentScript({
         document.addEventListener("focusin", onFocus, true);
         // A Field the site draws itself (Google Docs) tells its own focus: the page's focusin doesn't.
         const stopDrawn = onDrawnChange(onFocus);
+        // Focus no event told of (a box focused before this ran, then made editable).
+        const stopPoll = pollFocus(() => false, onFocus);
         ctx.onInvalidated(stop);
       });
     await firstField();

@@ -38,6 +38,11 @@ export function startMarks(s: IslandSession): () => void {
       const st = islandState(s);
       if (st.kind === "candidates" && st.mark && st.via === via) hide(s);
     },
+    gone(field) {
+      // Help for a Mark in a Field that's locked, hidden or fading out has nothing left to fix.
+      const st = islandState(s);
+      if (st.kind === "candidates" && st.mark && s.field?.el === field) hide(s);
+    },
     overOwnUi: (e) => e.composedPath().includes(s.shadowHost),
   });
   s.marks = marks;

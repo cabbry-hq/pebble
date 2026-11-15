@@ -1,7 +1,7 @@
 import { log, wait, want } from "../harness.mjs";
 import { expect, sitePage } from "../site.mjs";
 
-// Steps: skip-boxes, stay-off.
+// Steps: skip-boxes, stay-off, late-focus.
 //
 // Which boxes Pebble stays out of (to-dos 5 and 14 in docs/grammarly-site-quirks.md):
 // searches, right-to-left text, and one-line boxes for names, addresses and
@@ -58,6 +58,32 @@ if (want("stay-off")) {
     const mounted = await site.page.evaluate(() => !!document.querySelector("pebble-island"));
     log(`stay-off ${url}:`, mounted ? `mounted, ${got} Marks` : "nothing mounted");
     expect(helped ? got > 0 : !mounted, `stay-off ${url}`, helped ? "should get Marks" : "should mount nothing");
+    await site.close();
+  }
+}
+
+if (want("late-focus")) {
+  // To-do 10: focus no event tells of. An autofocus box has focus before Pebble listens,
+  // and a box focused first and made editable after never sends another focusin.
+  for (const [label, html] of [
+    ["autofocus", `<textarea id="box" autofocus></textarea>`],
+    [
+      "made editable",
+      `<div id="box" tabindex="0"></div>
+      <script>
+        const box = document.getElementById("box");
+        box.focus();
+        setTimeout(() => (box.contentEditable = "true"), 1500);
+      </script>`,
+    ],
+  ]) {
+    const site = await sitePage("https://late.pebble.test/", html, "late-focus");
+    await wait(2000);
+    const focused = await site.page.evaluate(() => document.activeElement?.id);
+    await site.page.keyboard.type("I recieve teh letter", { delay: 10 });
+    const got = await site.until(async () => (await site.marks()).length, 3000);
+    log(`late-focus ${label}:`, focused === "box" ? "focus in the box," : "focus elsewhere,", got, "Marks");
+    expect(focused === "box" && got > 0, `late-focus ${label}`, "typing without a click should get Marks");
     await site.close();
   }
 }

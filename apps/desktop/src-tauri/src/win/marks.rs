@@ -7,8 +7,8 @@
 use windows::Win32::Foundation::RECT;
 use windows::Win32::UI::Accessibility::{
     IUIAutomation, IUIAutomationElement, IUIAutomationTextPattern, IUIAutomationTextRange,
-    TextPatternRangeEndpoint_End, TextPatternRangeEndpoint_Start, TextUnit_Character, UIA_FontSizeAttributeId,
-    UIA_TabItemControlTypeId, UIA_WindowControlTypeId,
+    TextPatternRangeEndpoint_End, TextPatternRangeEndpoint_Start, TextUnit_Character, TextUnit_Line,
+    UIA_FontSizeAttributeId, UIA_TabItemControlTypeId, UIA_WindowControlTypeId,
 };
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
@@ -21,6 +21,8 @@ use crate::marks::Span;
 const PARENT_DEPTH: usize = 16;
 /// How many characters in sight say where the text sits.
 const FIRST: i32 = 16;
+/// How many lines from the top of the part in sight are measured for a line's height.
+const SAMPLE_LINES: i32 = 6;
 /// A line's height against its font's size, as text boxes usually space lines.
 const LINE_SPACING: f64 = 1.25;
 
@@ -155,13 +157,19 @@ fn lines(range: &IUIAutomationTextRange) -> Option<Vec<PixelRect>> {
     (!out.is_empty()).then_some(out)
 }
 
-/// How tall a line in sight is: the middle of the visible lines' heights,
-/// leaving out the first (it may hold the box's padding, see below); with no
-/// other line in sight, the font's size and a usual spacing.
+/// How tall a line in sight is: the middle of the heights of the first few
+/// lines in sight, leaving out the first (it may hold the box's padding, see
+/// below, or be cut by the top); failing that, the font's size and a usual
+/// spacing. All the lines in sight at once is more than Notepad will measure.
 fn line_height(pattern: &IUIAutomationTextPattern) -> Option<f64> {
-    let range = unsafe { pattern.GetVisibleRanges().ok()?.GetElement(0).ok()? };
-    let values = unsafe { doubles(range.GetBoundingRectangles().ok()?) };
-    let mut heights: Vec<f64> = values.as_chunks::<4>().0.iter().skip(1).map(|r| r[3]).filter(|h| *h > 0.0).collect();
+    let range = unsafe { pattern.GetVisibleRanges().ok()?.GetElement(0).ok()?.Clone().ok()? };
+    let measured = unsafe {
+        range.MoveEndpointByRange(TextPatternRangeEndpoint_End, &range, TextPatternRangeEndpoint_Start).ok()?;
+        range.MoveEndpointByUnit(TextPatternRangeEndpoint_End, TextUnit_Line, SAMPLE_LINES).ok()?;
+        range.GetBoundingRectangles().ok().map(|values| doubles(values))
+    };
+    let mut heights: Vec<f64> =
+        measured.unwrap_or_default().as_chunks::<4>().0.iter().skip(1).map(|r| r[3]).filter(|h| *h > 0.0).collect();
     heights.sort_by(f64::total_cmp);
     heights.get(heights.len() / 2).copied().or_else(|| font_line(&range))
 }

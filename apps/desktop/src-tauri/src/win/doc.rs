@@ -52,21 +52,45 @@ fn lines(para: &Para, start: usize, end: usize) -> Option<Vec<PixelRect>> {
 impl Doc {
     pub(super) fn snapshot(&self, app: App) -> Snapshot {
         let all = self.joined();
-        let caret = self.caret_offset();
+        let (Some(caret), Some((para, at))) = (self.caret_offset(), self.caret) else {
+            // The caret is out of sight: no word to offer for, but the length
+            // tells the Marks the paragraphs in sight changed.
+            let (before, after, word, at) = (String::new(), String::new(), None, None);
+            return Snapshot {
+                app: app.exe,
+                app_name: app.name,
+                before,
+                after,
+                word,
+                at,
+                offset: None,
+                length: Some(all.len()),
+            };
+        };
         let before = text(&all, caret.saturating_sub(BEFORE as usize), caret);
         let after = text(&all, caret, caret + AFTER as usize);
-        let (para, at) = (&self.paras[self.caret.0], self.caret.1);
+        let para = &self.paras[para];
         let word_units: usize = before.chars().rev().take_while(|c| is_word_char(*c)).map(char::len_utf16).sum();
         let word = if word_units > 0 { para.extents(at - word_units).map(screen).or_else(gui_caret) } else { None };
         // Where a Charge points when there's no word: the character before the caret, or the caret itself.
         let near = if at > 0 { para.extents(at - 1) } else { para.extents(at) };
         let at = word.or_else(|| near.map(screen)).or_else(gui_caret);
-        Snapshot { app: app.exe, app_name: app.name, before, after, word, at, offsets: Some((caret, all.len())) }
+        Snapshot {
+            app: app.exe,
+            app_name: app.name,
+            before,
+            after,
+            word,
+            at,
+            offset: Some(caret),
+            length: Some(all.len()),
+        }
     }
 
     /// Select the `before` units before the caret and the `after` after it if they read `expect`.
     pub(super) fn select_around_caret(&self, before: usize, after: usize, expect: &str) -> Result<(), String> {
-        let (para, at) = (&self.paras[self.caret.0], self.caret.1);
+        let Some((para, at)) = self.caret else { return Err("The text changed. Try again.".into()) };
+        let para = &self.paras[para];
         let (start, end) = (at.checked_sub(before), at + after);
         let Some(start) = start.filter(|_| end <= para.units.len()) else {
             return Err("The text changed. Try again.".into());
@@ -77,9 +101,9 @@ impl Doc {
         if para.select(start, end) { Ok(()) } else { Err("This app didn't let Pebble select the word.".into()) }
     }
 
-    /// The `units` UTF-16 units before the caret.
+    /// The `units` UTF-16 units before the caret; none with the caret out of sight.
     pub(super) fn before_caret(&self, units: usize) -> String {
-        let caret = self.caret_offset();
+        let Some(caret) = self.caret_offset() else { return String::new() };
         text(&self.joined(), caret.saturating_sub(units), caret)
     }
 
@@ -88,7 +112,7 @@ impl Doc {
         if all.len() <= limit {
             return Text { app: app.exe, text: String::from_utf16_lossy(&all), offset: 0 };
         }
-        let from = self.caret_offset().saturating_sub(limit / 2).min(all.len() - limit);
+        let from = self.caret_offset().unwrap_or(0).saturating_sub(limit / 2).min(all.len() - limit);
         Text { app: app.exe, text: text(&all, from, from + limit), offset: from }
     }
 

@@ -184,7 +184,6 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
         let snap = uia.read()?;
         let anchor = snap.word.and_then(|w| overlay.place(w));
         let caret = snap.at.and_then(|w| overlay.place(w));
-        let (offset, length) = snap.offsets.unzip();
         Some(Field {
             app: snap.app,
             app_name: snap.app_name,
@@ -193,8 +192,8 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
             after: snap.after,
             anchor,
             caret,
-            offset,
-            length,
+            offset: snap.offset,
+            length: snap.length,
         })
     };
     // When to read the box next, and whether to read it once more after that.

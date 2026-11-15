@@ -78,8 +78,9 @@ pub(super) struct Para {
 pub(super) struct Doc {
     container: IAccessible,
     pub(super) paras: Vec<Para>,
-    /// The caret's paragraph, and its offset there.
-    pub(super) caret: (usize, usize),
+    /// The caret's paragraph, and its offset there; none while a scroll has
+    /// taken the caret's paragraph out of sight.
+    pub(super) caret: Option<(usize, usize)>,
 }
 
 impl Para {
@@ -192,14 +193,21 @@ impl Doc {
         }
         let window = unsafe { GetForegroundWindow() }.0 as isize;
         let cached = FOUND.with_borrow(|found| found.as_ref().filter(|(w, _)| *w == window).map(|(_, c)| c.clone()));
-        if let Some(doc) = cached.and_then(Self::within) {
-            return Some(doc);
+        let known = cached.and_then(Self::within);
+        if known.as_ref().is_some_and(|doc| doc.caret.is_some()) {
+            return known;
         }
         // A paragraph has focus, or had it: UI Automation can keep the one the
         // caret left (after Enter, say), so its siblings are looked through. Or the
         // window has it (after a switch back), and the document is found below.
         let parent = || unsafe { acc.accParent() }.ok()?.cast::<IAccessible>().ok();
-        let doc = if paragraph { parent().and_then(Self::within) } else { Self::find(acc.clone(), DEPTH) }?;
+        let found = if paragraph { parent().and_then(Self::within) } else { Self::find(acc.clone(), DEPTH) };
+        // With no paragraph in sight holding the caret, the text scrolled away
+        // from it: the document is still the box, its Marks on the paragraphs in sight.
+        let doc = match found {
+            Some(doc) if doc.caret.is_some() => doc,
+            found => known.or(found)?,
+        };
         FOUND.set(Some((window, doc.container.clone())));
         Some(doc)
     }
@@ -215,7 +223,7 @@ impl Doc {
         children(&acc).into_iter().filter(|kid| ROUTE.contains(&role(kid))).find_map(|kid| Self::find(kid, depth - 1))
     }
 
-    /// `container`'s paragraphs, if one holds the caret.
+    /// `container`'s paragraphs, and the one holding the caret.
     fn within(container: IAccessible) -> Option<Self> {
         let mut paras = Vec::new();
         let mut caret = None;
@@ -230,9 +238,11 @@ impl Doc {
             }
             paras.push(Para::of(text)?);
         }
-        let (para, at) = caret?;
-        let at = at.min(paras[para].units.len());
-        Some(Self { container, paras, caret: (para, at) })
+        if paras.is_empty() {
+            return None;
+        }
+        let caret = caret.map(|(para, at): (usize, usize)| (para, at.min(paras[para].units.len())));
+        Some(Self { container, paras, caret })
     }
 
     /// Where each paragraph starts in the joined text.
@@ -260,9 +270,10 @@ impl Doc {
         out
     }
 
-    /// The caret in the joined text.
-    pub(super) fn caret_offset(&self) -> usize {
-        self.starts()[self.caret.0] + self.caret.1
+    /// The caret in the joined text, if it's in sight.
+    pub(super) fn caret_offset(&self) -> Option<usize> {
+        let (para, at) = self.caret?;
+        Some(self.starts()[para] + at)
     }
 
     /// The paragraph holding `start..end` of the joined text, and where that is in it.

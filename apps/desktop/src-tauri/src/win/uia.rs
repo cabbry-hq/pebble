@@ -87,8 +87,10 @@ pub struct Snapshot {
     pub word: Option<ScreenRect>,
     /// The caret, or near it.
     pub at: Option<ScreenRect>,
-    /// Where the caret is in the box, and how long its text is, in UTF-16 units; none for a very long box.
-    pub offsets: Option<(usize, usize)>,
+    /// Where the caret is in the box, and how long its text is, in UTF-16 units;
+    /// none for a very long box, and no caret while it's scrolled out of sight.
+    pub offset: Option<usize>,
+    pub length: Option<usize>,
 }
 
 pub struct Uia {
@@ -275,8 +277,8 @@ impl Uia {
             let word = if word_chars > 0 { word_rect(&caret, word_chars).or_else(gui_caret) } else { None };
             // Where a Charge points when there's no word: the character before the caret, or the caret itself.
             let at = word.or_else(|| if before.is_empty() { None } else { word_rect(&caret, 1) }).or_else(gui_caret);
-            let offsets = Self::offsets(&pattern, &caret);
-            Some(Snapshot { app: app.exe, app_name: app.name, before, after, word, at, offsets })
+            let (offset, length) = Self::offsets(&pattern, &caret).unzip();
+            Some(Snapshot { app: app.exe, app_name: app.name, before, after, word, at, offset, length })
         }
     }
 

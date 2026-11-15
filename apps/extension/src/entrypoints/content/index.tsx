@@ -5,6 +5,7 @@ import { IslandApp, loadIslandFont } from "@/components/island/IslandApp";
 import { setMirrorHost } from "@/lib/field/caret";
 import { onDrawnChange, setSiteField } from "@/lib/field/drawn";
 import { focusedEditable, setSiteIgnore } from "@/lib/field/field";
+import { setSiteSkip } from "@/lib/field/skip";
 import { siteRule } from "@/lib/sites";
 import { HERE, type HereReply } from "~/lib/here";
 // Both inlined into the bundle: a page never loads a chrome-extension:// URL
@@ -34,6 +35,7 @@ export default defineContentScript({
     }
     if (site?.off) return;
     setSiteIgnore(site?.ignore);
+    setSiteSkip(site?.skip);
     setSiteField(site?.field);
 
     // Mount lazily: most pages and frames never get a text field focused.

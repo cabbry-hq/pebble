@@ -18,6 +18,12 @@ export interface SiteRule {
    * but never takes those keys.
    */
   noKeys?: boolean;
+  /**
+   * Parts of a Field that aren't the writer's prose (a mail's quoted thread,
+   * its signature), as a selector. Marks skip them, and a Rewrite of the
+   * whole Field stops before them when they end it (see field/skip.ts).
+   */
+  skip?: string;
   /** Fields on this site that must be left alone (e.g. a canvas app's hidden typing box). */
   ignore?: (field: HTMLElement) => boolean;
   /**

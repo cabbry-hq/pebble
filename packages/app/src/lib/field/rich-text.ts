@@ -1,6 +1,8 @@
+import { readFieldText } from "@/lib/marks/text";
 import { rangeCaretRect, rangeWordRect } from "./caret";
 import { gapAfter, insertText, squash, WORD_CHAR, wordBefore } from "./edit";
 import type { Field, TargetText, WordAtCaret } from "./field";
+import { trailingSkip } from "./skip";
 
 /**
  * How long an editor gets to learn a new selection before a write. They learn
@@ -72,11 +74,19 @@ function slateInput(el: HTMLElement, text: string): boolean {
   return !el.dispatchEvent(input);
 }
 
-/** The whole box as a Range. */
+/** The whole box as a Range: all of it but a quote or signature at its end (see ./skip.ts). */
 function wholeRange(host: HTMLElement): Range {
   const range = document.createRange();
   range.selectNodeContents(host);
+  const tail = trailingSkip(host);
+  if (tail) range.setEndBefore(tail);
   return range;
+}
+
+/** The whole box's text, without a quote or signature at its end. */
+function wholeText(host: HTMLElement): string {
+  const tail = trailingSkip(host);
+  return tail ? readFieldText(host, tail).text.replaceAll("\uFFFC", "") : host.innerText;
 }
 
 export class RichTextField implements Field {
@@ -167,12 +177,12 @@ export class RichTextField implements Field {
       return { text: sel.toString(), whole: false, range: sel.getRangeAt(0).cloneRange(), caretRange };
     }
     // An empty box is still a target: the AI can write into it from an Instruction.
-    return { text: this.el.innerText, whole: true, caretRange };
+    return { text: wholeText(this.el), whole: true, caretRange };
   }
 
   targetIntact(target: TargetText) {
     // A selection's Range follows edits inside it, so its text shows any typing there.
-    const now = target.whole || !target.range ? this.el.innerText : target.range.toString();
+    const now = target.whole || !target.range ? wholeText(this.el) : target.range.toString();
     return squash(now) === squash(target.text);
   }
 
@@ -197,7 +207,7 @@ export class RichTextField implements Field {
   }
 
   replaceTarget(target: TargetText, text: string) {
-    const before = this.el.innerText;
+    const before = wholeText(this.el);
     const range = target.range ?? wholeRange(this.el);
     this.writeAt(range, text, (current) => target.whole && this.confirmWhole(before, text, current));
     // The whole box can be written over again; a part of it can't be followed.
@@ -246,7 +256,7 @@ export class RichTextField implements Field {
     let waited = 0;
     const check = () => {
       if (!current()) return;
-      const now = squash(this.el.innerText);
+      const now = squash(wholeText(this.el));
       if (now === want) return;
       steady = now === last ? steady + 1 : 0;
       last = now;

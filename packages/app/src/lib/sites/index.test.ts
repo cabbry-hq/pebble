@@ -48,10 +48,14 @@ describe("siteRule", () => {
   });
   it("leaves look-alike hosts and the sites around them on", () => {
     for (const href of ["https://notmonkeytype.com/", "https://www.duolingo.com/learn", "https://outlook.office.com/"])
-      expect([href, siteRule(href)]).toEqual([href, null]);
+      expect([href, siteRule(href)?.off ?? false]).toEqual([href, false]);
+  });
+  it("skips the quote and signature in Gmail and Outlook replies", () => {
+    expect(siteRule("https://mail.google.com/mail/u/0/")?.skip).toContain(".gmail_quote");
+    expect(siteRule("https://outlook.office.com/mail/")?.skip).toContain("#Signature");
+    expect(siteRule("https://outlook.live.com/mail/0/")?.skip).toContain("#appendonsend");
   });
   it("has no rule for ordinary sites", () => {
-    expect(siteRule("https://mail.google.com/mail/u/0/")).toBeNull();
     expect(siteRule("https://docs.google.com/")).toBeNull();
   });
 });

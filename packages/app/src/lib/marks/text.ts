@@ -1,5 +1,6 @@
 import { drawnField } from "@/lib/field/drawn";
 import type { WordAtCaret } from "@/lib/field/field";
+import { skipped } from "@/lib/field/skip";
 
 /**
  * A Field's text as one string, and for rich text where each piece of it
@@ -86,10 +87,12 @@ function breaks(el: Element): boolean {
 /**
  * Read a Field's text. Lines break where blocks do, so a word never joins
  * across paragraphs; pieces the writer can't edit (a mention chip, an
- * embedded card) stand in as one object character, so the words around them
- * don't join either and nothing inside them is checked.
+ * embedded card) and pieces that aren't their prose (code, hidden nodes, a
+ * quoted mail: see field/skip.ts) stand in as one object character, so the
+ * words around them don't join either and nothing inside them is checked.
+ * Reading stops at `until`, when given.
  */
-export function readFieldText(el: HTMLElement): FieldText {
+export function readFieldText(el: HTMLElement, until?: Node): FieldText {
   if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) return { text: el.value };
   // A Field that draws its own text says what it is; its offsets are the Field's own, as a text box's are.
   const drawn = drawnField(el);
@@ -99,8 +102,13 @@ export function readFieldText(el: HTMLElement): FieldText {
   const newline = () => {
     if (text && !text.endsWith("\n")) text += "\n";
   };
+  let done = false;
   const walk = (parent: Node) => {
-    for (let n = parent.firstChild; n; n = n.nextSibling) {
+    for (let n = parent.firstChild; n && !done; n = n.nextSibling) {
+      if (n === until) {
+        done = true;
+        return;
+      }
       if (n.nodeType === Node.TEXT_NODE) {
         const t = (n as Text).data;
         if (!t) continue;
@@ -111,7 +119,7 @@ export function readFieldText(el: HTMLElement): FieldText {
       if (n.nodeType !== Node.ELEMENT_NODE) continue;
       const child = n as HTMLElement;
       if (SKIP.has(child.tagName.toUpperCase())) continue;
-      if (!child.isContentEditable) {
+      if (!child.isContentEditable || skipped(child)) {
         text += "￼";
         continue;
       }

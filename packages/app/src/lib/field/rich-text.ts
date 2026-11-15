@@ -16,6 +16,8 @@ const SELECTION_SYNC_MS = 120;
 /** How often a whole-box write is checked while the editor renders it, and for how long. */
 const SETTLE_POLL_MS = 30;
 const SETTLE_MAX_MS = 900;
+/** Past a Correction's paste fallback (40 ms) and the editor's render of it. */
+const CARET_AFTER_MS = 150;
 
 /** Inline boxes join the text around them into one line; anything else breaks it. */
 function breaksLine(el: Element): boolean {
@@ -162,6 +164,8 @@ export class RichTextField implements Field {
     const node = word.node ?? this.el;
     const before = node.textContent;
     selectWord();
+    const startAt = this.offsetOf(this.selection()?.getRangeAt(0));
+    if (startAt !== null) this.caretAfter(startAt, text);
     if (slateInput(this.el, text)) return;
     // Typing over the selection works in ProseMirror, Lexical, Draft.js and
     // plain contenteditable.
@@ -180,6 +184,40 @@ export class RichTextField implements Field {
       if (range && pasted !== text) this.select(range);
       setTimeout(() => this.write(pasted), 0);
     }, 40);
+  }
+
+  /** Where the start of `range` is, counted in the box's text, or null outside it. */
+  private offsetOf(range: Range | undefined): number | null {
+    if (!range || !this.el.contains(range.startContainer)) return null;
+    const before = document.createRange();
+    before.setStart(this.el, 0);
+    before.setEnd(range.startContainer, range.startOffset);
+    return before.toString().length;
+  }
+
+  /**
+   * Once a Correction written at `at` has landed and the editor has rendered it,
+   * leave the caret just after it. Draft.js (X) renders its own old selection back:
+   * the caret where it was in the word before the word was selected.
+   */
+  private caretAfter(at: number, text: string) {
+    setTimeout(() => {
+      const range = this.selection()?.getRangeAt(0);
+      const end = at + text.length;
+      // Only a caret left inside the new word: one the writer has moved on since stays.
+      const now = range?.collapsed ? this.offsetOf(range) : null;
+      if (now === null || now < at || now >= end || this.el.textContent?.slice(at, end) !== text) return;
+      const walker = document.createTreeWalker(this.el, NodeFilter.SHOW_TEXT);
+      let seen = 0;
+      for (let n = walker.nextNode() as Text | null; n; n = walker.nextNode() as Text | null) {
+        if (seen + n.data.length >= end) {
+          const caret = document.createRange();
+          caret.setStart(n, end - seen);
+          return this.select(caret);
+        }
+        seen += n.data.length;
+      }
+    }, CARET_AFTER_MS);
   }
 
   captureTarget(): TargetText | null {

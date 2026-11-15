@@ -96,6 +96,15 @@ const CASES = [
   },
   // A spelling Candidate: Slate never sees a word typed over by execCommand.
   { name: "spelling Candidate", typed: "I think becuase", candidate: "because", expect: "I think because" },
+  // The caret left inside the word (Draft.js renders its old selection back): it ends after it.
+  {
+    name: "Candidate, caret in the word",
+    typed: "I think teh cat",
+    left: 6,
+    candidate: "the",
+    expect: "I think the cat",
+    caret: 11,
+  },
   // The page renders the pasted state late (X, busy): the box must not be written twice.
   { name: "whole, late render", lag: 80, typed: "hello there my good friend", rewrite: MULTI, expect: MULTI },
 ];
@@ -122,11 +131,22 @@ async function pickCandidate(label, word) {
     if (await offered()) break;
     await wait(100);
   }
-  if (!(await offered())) throw new Error(`${label}: no Candidate ${word}`);
+  if (!(await offered())) throw new Error(`${label}: no Candidate ${word} (${(await island())?.text})`);
   await page.keyboard.press("Tab");
   await page.keyboard.press("Enter");
   await wait(800);
 }
+
+/** Where the caret is, counted in the editor's text. */
+const caretAt = (field) =>
+  page.evaluate((field) => {
+    const sel = getSelection();
+    if (!sel?.rangeCount || !sel.isCollapsed) return null;
+    const before = document.createRange();
+    before.setStart(document.querySelector(field), 0);
+    before.setEnd(sel.anchorNode, sel.anchorOffset);
+    return before.toString().length;
+  }, field);
 
 async function editor(name, field) {
   await page.goto(BENCH);
@@ -150,9 +170,13 @@ async function editor(name, field) {
     await mount();
     await page.click(field, { timeout: 5000 });
     await page.keyboard.type(c.typed, { delay: c.candidate ? 40 : 10 });
+    // The caret moves into the word once its Mark shows, which opens the help for it.
+    if (c.left) await wait(1500);
+    for (let i = 0; i < (c.left ?? 0); i++) await page.keyboard.press("ArrowLeft");
     await wait(300);
     await (c.candidate ? pickCandidate(label, c.candidate) : pickRewrite(label, field, c));
     const written = await state();
+    const caret = c.caret === undefined ? undefined : await caretAt(field);
     if (written.dom === null) {
       failures.push(`${label}: the editor is gone after the write (${errors.splice(0).join("; ")})`);
       continue;
@@ -163,6 +187,7 @@ async function editor(name, field) {
     const typed = await state();
     log(`${label}:`, JSON.stringify(written.model), "→ typed:", JSON.stringify(typed.model));
     const wrong = [];
+    if (caret !== c.caret) wrong.push(`the caret is at ${caret}, not after the word (${c.caret})`);
     if (written.model !== c.expect) wrong.push(`model holds ${JSON.stringify(written.model)}`);
     if (squash(written.dom ?? "") !== squash(c.expect)) wrong.push(`box shows ${JSON.stringify(written.dom)}`);
     if (typed.model !== `${c.expect} XY`) wrong.push(`after typing, model holds ${JSON.stringify(typed.model)}`);

@@ -1,5 +1,5 @@
-import { raise } from "@/lib/top-layer";
-import { islandState, type IslandSession } from "./session";
+import { raise, reraise } from "@/lib/top-layer";
+import { hide, islandState, type IslandSession } from "./session";
 
 /** Long enough for the Island's exit to finish before its host moves back. */
 const RETURN_AFTER_MS = 800;
@@ -29,7 +29,16 @@ export function followField(s: IslandSession): () => void {
     if (now.state !== before.state) placeHost(s);
   });
   placeHost(s);
+  // Going full screen puts the page's element above what Pebble already shows: show it again
+  // on top, or hide the Island if the full-screen element doesn't hold its Field.
+  const onFullscreen = () => {
+    const full = document.fullscreenElement;
+    if (full && s.field && !full.contains(s.field.el) && islandState(s).kind !== "hidden") hide(s);
+    for (const el of s.shadowHost.shadowRoot?.querySelectorAll<HTMLElement>(":popover-open") ?? []) reraise(el);
+  };
+  document.addEventListener("fullscreenchange", onFullscreen);
   return () => {
+    document.removeEventListener("fullscreenchange", onFullscreen);
     unsubscribe();
     window.clearTimeout(returnTimers.get(s.shadowHost));
   };

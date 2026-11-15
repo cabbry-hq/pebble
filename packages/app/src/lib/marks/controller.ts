@@ -6,6 +6,7 @@ import type { MarkStyle } from "@/lib/storage";
 import { fieldGone } from "./gone";
 import { MarksLayer, type PlacedMark } from "./layer";
 import { measure } from "./measure";
+import { anchorOf, hitTest } from "./placed";
 import { Spellcheck } from "./quiet";
 import { shiftMarks } from "./shift";
 import { caretOffset, locate, readFieldText, sameTarget, type FieldText } from "./text";
@@ -106,6 +107,10 @@ export class MarksController {
     listen(window, "pointermove", (e) => this.onPointer(e), { capture: true, passive: true });
     listen(window, "scroll", () => this.schedulePlace(), { capture: true, passive: true });
     listen(window, "resize", () => this.remeasure(), { passive: true });
+    // Full screen moves the Field, or covers it (the session raises the layer again).
+    const onFullscreen = () => this.onFullscreen();
+    document.addEventListener("fullscreenchange", onFullscreen);
+    this.stops.push(() => document.removeEventListener("fullscreenchange", onFullscreen));
     this.stops.push(onDrawnChange((field, change) => this.onDrawn(field.el, change)));
     this.stops.push(
       pollFocus(
@@ -228,6 +233,12 @@ export class MarksController {
    * A text box's value changed with no input event (rich text is read by the
    * MutationObserver). Nothing to do, not even measuring, when it didn't.
    */
+  private onFullscreen() {
+    const full = document.fullscreenElement;
+    if (this.el && full && !full.contains(this.el)) this.detach();
+    else this.remeasure();
+  }
+
   private syncValue() {
     const el = this.el;
     if (el && fieldGone(el)) this.remeasure(); // Measuring a Field that went lets it go.
@@ -370,27 +381,12 @@ export class MarksController {
     this.host.open(mark, word, () => this.anchorOf(mark), via, this.el);
   }
 
-  /** Under the Mark's first line, in the viewport: where the Island points. */
   private anchorOf(mark: Mark): CaretRect | null {
-    const el = this.el;
-    const box = this.placed.find((p) => p.mark === mark)?.boxes[0];
-    if (!el || !box) return null;
-    const r = el.getBoundingClientRect();
-    return { left: r.left - el.scrollLeft + box.left, top: r.top - el.scrollTop + box.top, height: box.height };
+    return this.el ? anchorOf(this.el, this.placed, mark) : null;
   }
 
   private hitTest(x: number, y: number): Mark | null {
-    const el = this.el;
-    if (!el) return null;
-    const r = el.getBoundingClientRect();
-    if (x < r.left || x > r.right || y < r.top || y > r.bottom + 4) return null;
-    const ox = r.left - el.scrollLeft;
-    const oy = r.top - el.scrollTop;
-    for (const { mark, boxes } of this.placed)
-      for (const b of boxes)
-        if (x >= ox + b.left && x <= ox + b.left + b.width && y >= oy + b.top && y <= oy + b.top + b.height + 3)
-          return mark;
-    return null;
+    return this.el ? hitTest(this.el, this.placed, x, y) : null;
   }
 }
 

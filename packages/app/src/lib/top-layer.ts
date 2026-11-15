@@ -15,3 +15,21 @@ export function raise(el: HTMLElement | null | undefined): void {
     // No Popover API: fixed position and z-index still apply.
   }
 }
+
+/**
+ * Put an open `el` back on top of the top layer: an element that goes full screen
+ * after it was shown paints above it. Focus inside (a Composer being typed in) stays.
+ */
+export function reraise(el: HTMLElement): void {
+  if (!el.matches(":popover-open")) return;
+  const root = el.getRootNode() as Document | ShadowRoot;
+  const focused =
+    root.activeElement instanceof HTMLElement && el.contains(root.activeElement) ? root.activeElement : null;
+  try {
+    el.hidePopover();
+    el.showPopover();
+  } catch {
+    return;
+  }
+  focused?.focus({ preventScroll: true });
+}

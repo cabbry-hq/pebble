@@ -2,7 +2,7 @@ import { log, wait, want } from "../harness.mjs";
 import { expect, sitePage } from "../site.mjs";
 import { chargeAndPick, stubModel, unstubModel } from "../stub.mjs";
 
-// Steps: quoted, let-go.
+// Steps: quoted, let-go, fullscreen.
 //
 // To-do 1 in docs/grammarly-site-quirks.md: a reply's quoted thread and
 // signature, code, and hidden text aren't the writer's prose. Marks leave them
@@ -109,5 +109,81 @@ if (want("let-go")) {
   await set("dlg", "opacity", "0.05");
   expect(await cleared(), "let-go dialog fading", "the Marks should go");
   log("let-go not editable and dialog fading: Marks cleared");
+  await site.close();
+}
+
+if (want("fullscreen")) {
+  // To-do 12: an element going full screen after the Marks showed paints above them, unless
+  // they're raised again. F9 takes the editor's box full screen, F10 another element.
+  const site = await sitePage(
+    "https://full.pebble.test/",
+    `<div id="wrap" style="background:#fff;padding:40px"><div id="ed" contenteditable="true"></div></div>
+    <div id="other" style="background:#eee;height:100px"></div>
+    <script>
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "F9") document.getElementById("wrap").requestFullscreen();
+        if (e.key === "F10") document.getElementById("other").requestFullscreen();
+      });
+    </script>`,
+  );
+  /**
+   * Whether the first Mark is painted on screen: its area screenshot with Pebble's layer
+   * shown and hidden differs. (The page's hit test can't tell: during full screen it names
+   * the full-screen element even over a popover painted above it.)
+   */
+  const painted = async () => {
+    const box = await site.page.evaluate(() => {
+      const b = document
+        .querySelector("pebble-island")
+        ?.shadowRoot?.querySelector(".pebble-marks .content > div")
+        ?.firstElementChild?.getBoundingClientRect();
+      return b && { x: Math.round(b.x), y: Math.round(b.y), width: Math.ceil(b.width), height: Math.ceil(b.height) };
+    });
+    if (!box) return null;
+    const clip = { x: box.x, y: box.y, width: Math.max(box.width, 4), height: box.height + 6 };
+    const layer = (v) =>
+      site.page.evaluate((v) => {
+        document.querySelector("pebble-island").shadowRoot.querySelector(".pebble-marks").style.visibility = v;
+      }, v);
+    const shown = await site.page.screenshot({ clip });
+    await layer("hidden");
+    const hidden = await site.page.screenshot({ clip });
+    await layer("");
+    return { on: !shown.equals(hidden), x: box.x, y: box.y };
+  };
+  await site.page.click("#ed");
+  await site.page.keyboard.type("I recieve teh letter", { delay: 10 });
+  await site.until(async () => (await site.marks()).length, 4000);
+  await wait(500);
+  const before = await painted();
+  await site.page.keyboard.press("F9");
+  await wait(800);
+  const inFull = await site.page.evaluate(() => document.fullscreenElement?.id);
+  const full = await site.until(async () => {
+    const t = await painted();
+    return t?.on && t;
+  }, 2000);
+  log("fullscreen in:", inFull, JSON.stringify(before), "→", JSON.stringify(full));
+  expect(inFull === "wrap" && !!full, "fullscreen in", "the Marks should show above the full-screen editor");
+  await site.page.evaluate(() => document.exitFullscreen());
+  await wait(800);
+  const after = await painted();
+  log("fullscreen out:", JSON.stringify(before), "→", JSON.stringify(after));
+  expect(
+    !!after?.on && after.x === before?.x && after.y === before?.y,
+    "fullscreen out",
+    "the Marks should be back in place",
+  );
+
+  // Another element full screen covers the Field: its Marks go rather than float over it.
+  await site.page.keyboard.press("F10");
+  const gone = await site.until(async () => (await site.marks()).length === 0, 2000);
+  log(
+    "fullscreen other:",
+    await site.page.evaluate(() => document.fullscreenElement?.id),
+    gone ? "Marks cleared" : "Marks stayed",
+  );
+  expect(gone, "fullscreen other", "the Marks should go");
+  await site.page.evaluate(() => document.exitFullscreen());
   await site.close();
 }

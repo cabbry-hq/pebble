@@ -92,5 +92,7 @@ export function besideField(el: Element): ParentNode {
   while (top.parentElement?.isContentEditable) top = top.parentElement;
   let p: ParentNode | null = top.parentNode;
   while (p instanceof HTMLElement && (p.isContentEditable || p.matches("label, button, a, summary"))) p = p.parentNode;
-  return p ?? document.documentElement;
+  // In a designMode document (TinyMCE's frame) even <html> is editable: the root element it is.
+  if (!p || p instanceof Document) return el.ownerDocument.documentElement;
+  return p;
 }

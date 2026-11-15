@@ -1,4 +1,5 @@
 import { textControlCaretRect, type CaretRect } from "./caret";
+import { followCompositions, writeWhenComposed } from "./composition";
 import { drawnField, siteField } from "./drawn";
 import { gapAfter, insertText, wordBefore } from "./edit";
 import { isEligible } from "./eligible";
@@ -106,7 +107,11 @@ class TextControlField implements Field {
   }
 
   replaceWord(word: WordAtCaret, text: string) {
-    if (this.stillHas(word)) this.replace(word.start, word.end, text);
+    if (!this.stillHas(word)) return;
+    writeWhenComposed(
+      () => this.replace(word.start, word.end, text),
+      () => this.stillHas(word),
+    );
   }
 
   captureTarget(): TargetText | null {
@@ -122,8 +127,12 @@ class TextControlField implements Field {
     const at = Math.min(target.caret ?? this.el.value.length, this.el.value.length);
     // Keep a word gap from what's already there.
     const gap = gapAfter(this.el.value[at - 1], text);
-    this.replace(at, at, gap + text);
-    return this.placed(at + gap.length, text, false);
+    const before = this.el.value.slice(0, at);
+    const now = writeWhenComposed(
+      () => this.replace(at, at, gap + text),
+      () => this.el.value.slice(0, at) === before,
+    );
+    return now ? this.placed(at + gap.length, text, false) : null;
   }
 
   /** `text` as a target where it was just written, if the page kept it as written. */
@@ -141,8 +150,11 @@ class TextControlField implements Field {
   replaceTarget(target: TargetText, text: string) {
     const start = target.whole ? 0 : target.start!;
     const end = target.whole ? this.el.value.length : target.end!;
-    this.replace(start, end, text);
-    return this.placed(start, text, target.whole);
+    const now = writeWhenComposed(
+      () => this.replace(start, end, text),
+      () => this.targetIntact(target),
+    );
+    return now ? this.placed(start, text, target.whole) : null;
   }
 
   saveSelection() {
@@ -155,6 +167,7 @@ class TextControlField implements Field {
 }
 
 export function fieldFor(el: HTMLElement): Field {
+  followCompositions();
   const drawn = drawnField(el);
   if (drawn) return drawn;
   if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) return new TextControlField(el);

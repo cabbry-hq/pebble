@@ -1,5 +1,6 @@
 import { readFieldText } from "@/lib/marks/text";
 import { rangeCaretRect, rangeWordRect } from "./caret";
+import { writeWhenComposed } from "./composition";
 import { gapAfter, insertText, squash, WORD_CHAR, wordBefore } from "./edit";
 import type { Field, TargetText, WordAtCaret } from "./field";
 import { trailingSkip } from "./skip";
@@ -141,6 +142,13 @@ export class RichTextField implements Field {
 
   replaceWord(word: WordAtCaret, text: string) {
     if (!this.stillHas(word) || !(word.node || word.range)) return;
+    writeWhenComposed(
+      () => this.writeWord(word, text),
+      () => this.stillHas(word),
+    );
+  }
+
+  private writeWord(word: WordAtCaret, text: string) {
     const selectWord = () => {
       this.el.focus({ preventScroll: true });
       const range = word.range?.cloneRange() ?? document.createRange();
@@ -189,7 +197,11 @@ export class RichTextField implements Field {
   insertAtCaret(target: TargetText, text: string) {
     const range = target.caretRange?.cloneRange() ?? wholeRange(this.el);
     if (!target.caretRange) range.collapse(false);
-    this.writeAt(range, gapAfter(this.charBefore(range), text) + text);
+    // A Range follows edits around it, so it is still the place after a composition.
+    writeWhenComposed(
+      () => this.writeAt(range, gapAfter(this.charBefore(range), text) + text),
+      () => this.el.contains(range.startContainer),
+    );
     // Where it went inside the editor's own nodes can't be followed.
     return null;
   }
@@ -207,11 +219,14 @@ export class RichTextField implements Field {
   }
 
   replaceTarget(target: TargetText, text: string) {
-    const before = wholeText(this.el);
-    const range = target.range ?? wholeRange(this.el);
-    this.writeAt(range, text, (current) => target.whole && this.confirmWhole(before, text, current));
+    const write = () => {
+      const before = wholeText(this.el);
+      const range = target.range ?? wholeRange(this.el);
+      this.writeAt(range, text, (current) => target.whole && this.confirmWhole(before, text, current));
+    };
+    const now = writeWhenComposed(write, () => this.targetIntact(target));
     // The whole box can be written over again; a part of it can't be followed.
-    return target.whole ? { text, whole: true } : null;
+    return now && target.whole ? { text, whole: true } : null;
   }
 
   /**

@@ -32,6 +32,7 @@ for (const group of [
   "docs",
   "quirks-fields",
   "quirks-marks",
+  "quirks-writes",
 ]) {
   await import(`./steps/${group}.mjs`);
 }

@@ -13,6 +13,16 @@ const markHelp = (s: IslandSession) => {
   return st.kind === "candidates" && !!st.mark;
 };
 
+/**
+ * A word typed straight after "@" or "#" is a mention or a tag being typed: the
+ * page lists its own matches under it (Facebook, Slack, X), and Candidates there
+ * would cover that list. Marks leave such words alone too (marks/spelling.ts).
+ */
+function tagged(el: HTMLElement, w: WordAtCaret): boolean {
+  const before = w.node ? w.node.data[w.start - 1] : (el as HTMLInputElement).value?.[w.start - 1];
+  return before === "@" || before === "#";
+}
+
 /** Look up the word (or `;snippet`) at the caret and show its Candidates. */
 export async function analyze(s: IslandSession): Promise<void> {
   const f = s.field;
@@ -30,7 +40,7 @@ export async function analyze(s: IslandSession): Promise<void> {
   const found = typed.trusted ? snippetAtCaret(f) : null;
   const snippet = found && (!typed.data || found.word.endsWith(typed.data)) ? found : null;
   const word = snippet ?? f.wordAtCaret();
-  if (!word || (!snippet && word.word.length < 2)) {
+  if (!word || (!snippet && (word.word.length < 2 || tagged(f.el, word)))) {
     if (kind === "candidates") setState(s, { kind: "hidden" });
     return;
   }

@@ -1,5 +1,7 @@
 import { readFieldText } from "@/lib/marks/text";
+import { writeAround } from "./around";
 import { rangeCaretRect, rangeWordRect } from "./caret";
+import { shownText } from "./chips";
 import { writeWhenComposed } from "./composition";
 import { guardEdgeSpaces, isCkEditor5 } from "./edge-spaces";
 import { gapAfter, insertText, squash, WORD_CHAR, wordBefore } from "./edit";
@@ -90,7 +92,10 @@ function wholeRange(host: HTMLElement): Range {
 /** The whole box's text, without a quote or signature at its end. */
 function wholeText(host: HTMLElement): string {
   const tail = trailingSkip(host);
-  return tail ? readFieldText(host, tail).text.replaceAll("\uFFFC", "") : host.innerText;
+  if (!tail) return host.innerText;
+  const { text, objects = [] } = readFieldText(host, tail);
+  let i = 0;
+  return text.replace(/\uFFFC/g, () => shownText(objects[i++]));
 }
 
 export class RichTextField implements Field {
@@ -263,6 +268,9 @@ export class RichTextField implements Field {
 
   replaceTarget(target: TargetText, text: string) {
     const write = () => {
+      // A mention or chip in the box stays: only the words around it are written.
+      const select = (r: Range) => this.select(r);
+      if (target.whole && writeAround(this.el, text, (r, t, then) => this.writeAt(r, t, then), select)) return;
       const before = wholeText(this.el);
       const range = target.range ?? wholeRange(this.el);
       this.writeAt(range, text, (current) => target.whole && this.confirmWhole(before, text, current));

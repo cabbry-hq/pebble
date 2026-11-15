@@ -4,7 +4,7 @@ import { log, sw, wait, want } from "../harness.mjs";
 import { expect, sitePage } from "../site.mjs";
 import { chargeAndPick, stubModel, unstubModel } from "../stub.mjs";
 
-// Steps: ime, edge-spaces.
+// Steps: ime, edge-spaces, mentions.
 //
 // How Pebble writes into a Field when the page or the writer is mid-way
 // through something (to-dos in docs/grammarly-site-quirks.md).
@@ -80,5 +80,81 @@ if (want("edge-spaces")) {
   log("edge-spaces insert:", JSON.stringify(await text()));
   expect(inserted, "edge-spaces insert", "the space before the inserted text should stay");
   await unstubModel();
+  await site.close();
+}
+
+if (want("mentions")) {
+  // To-do 6: a mention made of editable text (Lexical's, on Facebook) gets no Mark, and a
+  // Rewrite of the whole box writes the words around it, so the chip itself stays. Slack's
+  // chip isn't editable at all.
+  const site = await sitePage(
+    "https://mentions.pebble.test/",
+    `<div id="lx" contenteditable="true"><p>I seen <span id="lm" data-lexical-text="true" spellcheck="false" style="color:#1877f2">Zorblax Quentino</span> yesterday, he were happy.</p></div>
+    <div id="sk" contenteditable="true"><p>I seen <span id="sm" contenteditable="false" class="ts-mention" style="display:inline;border:0;padding:0;margin:0;width:auto">@Zorblax</span> yesterday.</p></div>`,
+  );
+  const cases = [
+    { box: "lx", chip: "lm", rewrite: "I saw Zorblax Quentino yesterday, he was happy. The end." },
+    { box: "sk", chip: "sm", rewrite: "I saw @Zorblax yesterday. The end." },
+  ];
+  for (const c of cases) {
+    // The caret at the end of the box (a click there could land on the chip).
+    await site.page.evaluate((id) => {
+      const box = document.getElementById(id);
+      box.focus();
+      getSelection().collapse(box.querySelector("p").lastChild, box.querySelector("p").lastChild.data.length);
+    }, c.box);
+    // Marks start with typing.
+    await site.page.keyboard.type(" teh end", { delay: 10 });
+    const m = await site.settledMarks();
+    const chip = await site.page.evaluate((id) => {
+      const el = document.getElementById(id);
+      el.kept = true;
+      const b = el.getBoundingClientRect();
+      return { left: b.left, right: b.right, top: b.top, bottom: b.bottom };
+    }, c.chip);
+    const over = m.filter((x) => x.x >= chip.left - 1 && x.x < chip.right && x.y >= chip.top - 4 && x.y <= chip.bottom);
+    log(
+      `mentions ${c.box} marks:`,
+      m.map((x) => `${x.kind}@${Math.round(x.x)}`).join(" "),
+      "| chip",
+      chip.left,
+      chip.right,
+    );
+    expect(m.length > 0 && over.length === 0, `mentions ${c.box}`, "the words get Marks, the mention none");
+    await stubModel([c.rewrite]);
+    await chargeAndPick(site, `mentions ${c.box}`);
+    const after = await site.page.evaluate(
+      ([box, id]) => ({
+        // The page's CSS makes every [contenteditable] a block, the chip too.
+        text: document.getElementById(box).innerText.replace(/\s+/g, " ").trim(),
+        kept:
+          document.getElementById(id)?.kept === true &&
+          document.getElementById(box).contains(document.getElementById(id)),
+      }),
+      [c.box, c.chip],
+    );
+    log(`mentions ${c.box} rewrite:`, JSON.stringify(after));
+    expect(after.text === c.rewrite, `mentions ${c.box}`, `the box should read the Rewrite (got ${after.text})`);
+    expect(after.kept, `mentions ${c.box}`, "the mention should be the same chip");
+  }
+  await unstubModel();
+
+  // A mention or tag being typed gets no Candidates: they'd cover the page's own list of matches.
+  for (const id of ["lx", "ta"]) {
+    if (id === "ta")
+      await site.page.evaluate(() => document.body.insertAdjacentHTML("beforeend", '<textarea id="ta"></textarea>'));
+    await site.page.click(`#${id}`);
+    await site.page.keyboard.press("Control+End");
+    await site.page.keyboard.type(" @becuase", { delay: 30 });
+    const tagged = await site.until(() => site.island(), 1500);
+    await site.page.keyboard.type(" becuase", { delay: 30 });
+    const plain = await site.until(async () => (await site.island())?.includes("because"), 3000);
+    log(
+      `mentions typing ${id}:`,
+      tagged ? `after @: ${tagged}` : "none after @,",
+      plain ? "Candidates for the plain word" : "none for the plain word",
+    );
+    expect(!tagged && !!plain, `mentions typing ${id}`, "Candidates for the plain word only");
+  }
   await site.close();
 }

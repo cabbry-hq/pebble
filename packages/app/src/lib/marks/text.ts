@@ -1,3 +1,4 @@
+import { isChip } from "@/lib/field/chips";
 import { drawnField } from "@/lib/field/drawn";
 import type { WordAtCaret } from "@/lib/field/field";
 import { skipped } from "@/lib/field/skip";
@@ -11,6 +12,8 @@ export interface FieldText {
   text: string;
   /** Rich text only: each text node and where its text starts in `text`, in order. */
   pieces?: { node: Text; at: number }[];
+  /** Rich text only: the element behind each object character in `text`, in order. */
+  objects?: Element[];
 }
 
 const INLINE = new Set([
@@ -98,6 +101,7 @@ export function readFieldText(el: HTMLElement, until?: Node): FieldText {
   const drawn = drawnField(el);
   if (drawn) return { text: drawn.text() };
   const pieces: { node: Text; at: number }[] = [];
+  const objects: Element[] = [];
   let text = "";
   const newline = () => {
     if (text && !text.endsWith("\n")) text += "\n";
@@ -119,7 +123,8 @@ export function readFieldText(el: HTMLElement, until?: Node): FieldText {
       if (n.nodeType !== Node.ELEMENT_NODE) continue;
       const child = n as HTMLElement;
       if (SKIP.has(child.tagName.toUpperCase())) continue;
-      if (!child.isContentEditable || skipped(child)) {
+      if (!child.isContentEditable || skipped(child) || isChip(child)) {
+        objects.push(child);
         text += "￼";
         continue;
       }
@@ -130,7 +135,7 @@ export function readFieldText(el: HTMLElement, until?: Node): FieldText {
     }
   };
   walk(el);
-  return { text, pieces };
+  return { text, pieces, objects };
 }
 
 /** The piece holding text offset `at` (the one it falls inside, or ends). */

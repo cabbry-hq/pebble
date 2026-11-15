@@ -7,9 +7,11 @@
 use windows::Win32::Foundation::RECT;
 use windows::Win32::UI::Accessibility::{
     IUIAutomation, IUIAutomationElement, IUIAutomationTextPattern, IUIAutomationTextRange,
-    TextPatternRangeEndpoint_End, TextPatternRangeEndpoint_Start, TextUnit_Character, UIA_TabItemControlTypeId,
-    UIA_WindowControlTypeId,
+    TextPatternRangeEndpoint_End, TextPatternRangeEndpoint_Start, TextUnit_Character, UIA_FontSizeAttributeId,
+    UIA_TabItemControlTypeId, UIA_WindowControlTypeId,
 };
+use windows::Win32::UI::HiDpi::GetDpiForWindow;
+use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
 
 use super::safearray::doubles;
 use super::uia::{Source, Uia, text_pattern};
@@ -19,6 +21,8 @@ use crate::marks::Span;
 const PARENT_DEPTH: usize = 16;
 /// How many characters in sight say where the text sits.
 const FIRST: i32 = 16;
+/// A line's height against its font's size, as text boxes usually space lines.
+const LINE_SPACING: f64 = 1.25;
 
 /// A box longer than this has no offsets, so no Marks: reading it whole after each key would be slow.
 const MAX_TEXT: i32 = 200_000;
@@ -151,19 +155,29 @@ fn lines(range: &IUIAutomationTextRange) -> Option<Vec<PixelRect>> {
     (!out.is_empty()).then_some(out)
 }
 
-/// How tall a line in sight is: the middle of the visible lines' heights.
+/// How tall a line in sight is: the middle of the visible lines' heights,
+/// leaving out the first (it may hold the box's padding, see below); with no
+/// other line in sight, the font's size and a usual spacing.
 fn line_height(pattern: &IUIAutomationTextPattern) -> Option<f64> {
     let range = unsafe { pattern.GetVisibleRanges().ok()?.GetElement(0).ok()? };
     let values = unsafe { doubles(range.GetBoundingRectangles().ok()?) };
-    let mut heights: Vec<f64> = values.as_chunks::<4>().0.iter().map(|r| r[3]).filter(|h| *h > 0.0).collect();
+    let mut heights: Vec<f64> = values.as_chunks::<4>().0.iter().skip(1).map(|r| r[3]).filter(|h| *h > 0.0).collect();
     heights.sort_by(f64::total_cmp);
-    heights.get(heights.len() / 2).copied()
+    heights.get(heights.len() / 2).copied().or_else(|| font_line(&range))
+}
+
+/// A line's height from `range`'s font size, in the front window's pixels.
+fn font_line(range: &IUIAutomationTextRange) -> Option<f64> {
+    let size = f64::try_from(&unsafe { range.GetAttributeValue(UIA_FontSizeAttributeId) }.ok()?).ok()?;
+    let dpi = unsafe { GetDpiForWindow(GetForegroundWindow()) };
+    (size > 0.0 && dpi > 0).then(|| size * f64::from(dpi) / 72.0 * LINE_SPACING)
 }
 
 /// Windows 11 Notepad counts the padding above its first line as part of that
-/// line: a box at the top of the text much taller than a line keeps only its bottom.
+/// line: a box starting within a line of the top of the text and much taller
+/// than a line keeps only its bottom.
 fn trim_top_line(rect: &mut PixelRect, frame: &PixelRect, line: f64) {
-    if (rect.top - frame.top).abs() <= 2.0 && rect.height > line * 1.4 {
+    if rect.top < frame.top + line && rect.height > line * 1.4 {
         rect.top += rect.height - line;
         rect.height = line;
     }
@@ -202,7 +216,7 @@ impl Uia {
     /// Where the focused box's text sits now, to tell when it moves unheard.
     pub fn box_view(&self) -> Option<View> {
         unsafe {
-            let el = self.automation.GetFocusedElement().ok()?;
+            let el = self.focused_element().ok()?;
             if text_pattern(&el).is_none()
                 && let Ok((Source::Doc(doc), _)) = self.source()
             {
@@ -227,7 +241,7 @@ impl Uia {
             Source::Doc(doc) => return doc.mark_rects(spans),
         };
         unsafe {
-            let el = self.automation.GetFocusedElement().ok()?;
+            let el = self.focused_element().ok()?;
             let whole = PixelRect::of(el.CurrentBoundingRectangle().ok()?);
             if whole.width <= 0.0 || whole.height <= 0.0 {
                 return None;

@@ -18,7 +18,7 @@ use windows::Win32::UI::Accessibility::{
 };
 use windows::Win32::UI::HiDpi::{GetDpiForMonitor, GetDpiForWindow, MDT_EFFECTIVE_DPI};
 use windows::Win32::UI::WindowsAndMessaging::{
-    GUITHREADINFO, GetForegroundWindow, GetGUIThreadInfo, GetWindowThreadProcessId,
+    GUITHREADINFO, GetClassNameW, GetForegroundWindow, GetGUIThreadInfo, GetWindowThreadProcessId,
 };
 use windows::core::{BOOL, Interface, PWSTR, Result};
 
@@ -57,6 +57,18 @@ const BROWSERS: &[&str] = &[
     "yandex.exe",
 ];
 
+/// Whether `window` is one of the shell's windows that come and go over the
+/// others without taking their place: Snap Assist, the task switcher, Task View.
+pub(super) fn passing(window: HWND) -> bool {
+    let mut buf = [0u16; 64];
+    let n = unsafe { GetClassNameW(window, &mut buf) };
+    let class = String::from_utf16_lossy(&buf[..n.max(0) as usize]);
+    PASSING.contains(&class.as_str())
+}
+
+/// The passing windows' classes; the second stands in for a moment as one closes.
+const PASSING: &[&str] = &["XamlExplorerHostIslandWindow", "ForegroundStaging"];
+
 /// The word before the caret, in physical screen pixels.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ScreenRect {
@@ -83,6 +95,8 @@ pub struct Uia {
     pub(super) automation: IUIAutomation,
     /// What the last read found, so the log says it once each time it changes.
     found: RefCell<String>,
+    /// The element focused last outside the shell's passing windows.
+    kept: RefCell<Option<IUIAutomationElement>>,
 }
 
 /// Where the focused box's text comes from: UI Automation's text pattern, or,
@@ -102,7 +116,7 @@ impl Uia {
                 let _ = timeouts.SetConnectionTimeout(TIMEOUT_MS);
                 let _ = timeouts.SetTransactionTimeout(TIMEOUT_MS);
             }
-            Ok(Self { automation, found: RefCell::new(String::new()) })
+            Ok(Self { automation, found: RefCell::new(String::new()), kept: RefCell::new(None) })
         }
     }
 
@@ -129,6 +143,20 @@ impl Uia {
         Ok((Source::Doc(doc), app))
     }
 
+    /// The focused element, or, while one of the shell's passing windows is in
+    /// front (Snap Assist, the task switcher), the one focused before it: the
+    /// window under it keeps its Marks, cut where the shell's window covers them.
+    pub(super) fn focused_element(&self) -> Result<IUIAutomationElement> {
+        if passing(unsafe { GetForegroundWindow() })
+            && let Some(el) = self.kept.borrow().clone()
+        {
+            return Ok(el);
+        }
+        let el = unsafe { self.automation.GetFocusedElement()? };
+        self.kept.replace(Some(el.clone()));
+        Ok(el)
+    }
+
     /// The focused element and its app, unless Pebble stays out of it.
     fn vet(&self) -> std::result::Result<(IUIAutomationElement, App), String> {
         unsafe {
@@ -138,7 +166,7 @@ impl Uia {
             if owner == std::process::id() {
                 return Err("Pebble's own window has focus".into());
             }
-            let el = self.automation.GetFocusedElement().map_err(|e| format!("no focused element: {e}"))?;
+            let el = self.focused_element().map_err(|e| format!("no focused element: {e}"))?;
             if el.CurrentIsPassword().map(|b| b.as_bool()).unwrap_or(true) {
                 return Err("a password box has focus".into());
             }

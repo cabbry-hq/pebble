@@ -253,8 +253,13 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
                     overlay.place(uia::ScreenRect { left, top, height })?;
                     let frame = overlay.css(found.frame)?;
                     let css = |rects: Vec<_>| rects.into_iter().filter_map(|r| overlay.css(r)).collect::<Vec<_>>();
-                    // The box has focus, so its window is the one in front.
-                    let window = unsafe { GetForegroundWindow() };
+                    // The box has focus, so its window is the one in front, unless Snap
+                    // Assist or the task switcher passes over it: then it's the one before.
+                    let front = unsafe { GetForegroundWindow() };
+                    let window = match boxed {
+                        Some((before, _)) if uia::passing(front) => before,
+                        _ => front,
+                    };
                     boxed = Some((window, found.frame));
                     shown = uia.box_view();
                     let covers = covers::covers(window, &found.frame).map(css).unwrap_or_default();
@@ -328,6 +333,10 @@ fn replace(
         return moved_on();
     }
     let window = unsafe { GetForegroundWindow() };
+    // Snap Assist or the task switcher in front: the box keeps its Marks, but the typing would go to the shell.
+    if uia::passing(window) {
+        return moved_on();
+    }
     uia.select_around_caret(before, after, expect)?;
     std::thread::sleep(Duration::from_millis(10));
     // Checked again right before typing (and before Ctrl+V, after getting the

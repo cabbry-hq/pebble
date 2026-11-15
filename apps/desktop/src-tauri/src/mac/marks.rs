@@ -31,8 +31,15 @@ impl Reader {
         let start = if length <= limit {
             0
         } else {
+            // Around the caret, or around the part on screen when the caret is scrolled away from it.
             let caret = field::caret(&el).unwrap_or(0);
-            (caret - limit / 2).clamp(0, length - limit)
+            let centre = match el.range("AXVisibleCharacterRange") {
+                Some(seen) if caret < seen.location || caret > seen.location + seen.length => {
+                    seen.location + seen.length / 2
+                }
+                _ => caret,
+            };
+            (centre - limit / 2).clamp(0, length - limit)
         };
         let text = field::text(&el, Range::new(start, length.min(limit)))?;
         Some(Text { app: app.id, text, offset: start as usize })

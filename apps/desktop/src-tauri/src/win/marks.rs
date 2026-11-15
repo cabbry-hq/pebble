@@ -191,6 +191,22 @@ fn trim_top_line(rect: &mut PixelRect, frame: &PixelRect, line: f64) {
     }
 }
 
+/// The start of the part on screen, if `caret` is out of it.
+fn in_sight(pattern: &IUIAutomationTextPattern, caret: &IUIAutomationTextRange) -> Option<IUIAutomationTextRange> {
+    unsafe {
+        let ranges = pattern.GetVisibleRanges().ok()?;
+        let first = ranges.GetElement(0).ok()?;
+        let last = ranges.GetElement(ranges.Length().ok()? - 1).ok()?;
+        let before =
+            caret.CompareEndpoints(TextPatternRangeEndpoint_Start, &first, TextPatternRangeEndpoint_Start).ok()? < 0;
+        let after =
+            caret.CompareEndpoints(TextPatternRangeEndpoint_Start, &last, TextPatternRangeEndpoint_End).ok()? > 0;
+        let start = first.Clone().ok()?;
+        start.MoveEndpointByRange(TextPatternRangeEndpoint_End, &start, TextPatternRangeEndpoint_Start).ok()?;
+        (before || after).then_some(start)
+    }
+}
+
 impl Uia {
     /// Where the caret is in the box and how long its text is, in UTF-16 units.
     pub(super) fn offsets(
@@ -211,10 +227,17 @@ impl Uia {
             if all.encode_utf16().count() <= limit {
                 return Some(Text { app: app.exe, text: all, offset: 0 });
             }
-            let range = Self::caret(&pattern)?;
+            // Around the caret, or around the part on screen when the caret is scrolled away from it.
+            let caret = Self::caret(&pattern)?;
+            let range = in_sight(&pattern, &caret).unwrap_or(caret);
+            // A whole window's worth, even near either end, so the Island can tell it's a part.
             let half = (limit / 2) as i32;
-            range.MoveEndpointByUnit(TextPatternRangeEndpoint_Start, TextUnit_Character, -half).ok()?;
-            range.MoveEndpointByUnit(TextPatternRangeEndpoint_End, TextUnit_Character, half).ok()?;
+            let back = -range.MoveEndpointByUnit(TextPatternRangeEndpoint_Start, TextUnit_Character, -half).ok()?;
+            let ahead = limit as i32 - back;
+            let moved = range.MoveEndpointByUnit(TextPatternRangeEndpoint_End, TextUnit_Character, ahead).ok()?;
+            if moved < ahead {
+                range.MoveEndpointByUnit(TextPatternRangeEndpoint_Start, TextUnit_Character, moved - ahead).ok()?;
+            }
             let offset = offset_of(&pattern, &range)?;
             let text = range.GetText(limit as i32).ok()?.to_string();
             Some(Text { app: app.exe, text, offset })

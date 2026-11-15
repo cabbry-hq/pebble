@@ -2,13 +2,14 @@ import { figma } from "./figma";
 import { googleDocs } from "./google-docs";
 import { googleSheets } from "./google-sheets";
 import { googleSlides } from "./google-slides";
+import { stayOff } from "./stay-off";
 import type { SiteRule } from "./types";
 import { wordOnline } from "./word-online";
 
 export type { SiteRule } from "./types";
 
 /** Every site rule. Add a site by adding its file and listing it here. */
-const RULES: SiteRule[] = [googleDocs, googleSlides, googleSheets, figma, wordOnline];
+const RULES: SiteRule[] = [googleDocs, googleSlides, googleSheets, figma, wordOnline, stayOff];
 
 /**
  * The page's address. An about:blank or srcdoc frame (editors like TinyMCE type

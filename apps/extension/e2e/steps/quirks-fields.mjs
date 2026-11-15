@@ -1,7 +1,7 @@
 import { log, wait, want } from "../harness.mjs";
 import { expect, sitePage } from "../site.mjs";
 
-// Steps: skip-boxes.
+// Steps: skip-boxes, stay-off.
 //
 // Which boxes Pebble stays out of (to-dos 5 and 14 in docs/grammarly-site-quirks.md):
 // searches, right-to-left text, and one-line boxes for names, addresses and
@@ -43,4 +43,21 @@ if (want("skip-boxes")) {
   for (const id of ["plain", "title", "chat", "gramm", "optout"]) await check(id, true);
   for (const id of ["search", "searchbox", "combo", "inform", "rtl", "first", "email", "promo"]) await check(id, false);
   await site.close();
+}
+
+if (want("stay-off")) {
+  // To-do 3: a typing test gets nothing mounted; the same page elsewhere gets help.
+  for (const [url, helped] of [
+    ["https://monkeytype.com/", false],
+    ["https://typing.pebble.test/", true],
+  ]) {
+    const site = await sitePage(url, `<textarea id="words"></textarea>`);
+    await site.page.click("#words");
+    await site.page.keyboard.type("I recieve teh letter", { delay: 10 });
+    const got = helped ? await site.until(async () => (await site.marks()).length, 4000) : (await wait(1500), 0);
+    const mounted = await site.page.evaluate(() => !!document.querySelector("pebble-island"));
+    log(`stay-off ${url}:`, mounted ? `mounted, ${got} Marks` : "nothing mounted");
+    expect(helped ? got > 0 : !mounted, `stay-off ${url}`, helped ? "should get Marks" : "should mount nothing");
+    await site.close();
+  }
 }

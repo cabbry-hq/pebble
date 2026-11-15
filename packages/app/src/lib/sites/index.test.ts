@@ -34,6 +34,22 @@ describe("siteRule", () => {
   it("turns off in Word on the web's editing frame", () => {
     expect(siteRule("https://word-edit.officeapps.live.com/we/wordeditorframe.aspx?ui=en-US")?.off).toBe(true);
   });
+  it("stays off typing tests, exams, password managers, code playgrounds and office suites", () => {
+    for (const href of [
+      "https://monkeytype.com/",
+      "https://play.typeracer.com/",
+      "https://englishtest.duolingo.com/test",
+      "https://vault.bitwarden.com/#/vault",
+      "https://codepen.io/pen/",
+      "https://word.cloud.microsoft/",
+      "https://drive.google.com/drive/my-drive",
+    ])
+      expect([href, siteRule(href)?.off]).toEqual([href, true]);
+  });
+  it("leaves look-alike hosts and the sites around them on", () => {
+    for (const href of ["https://notmonkeytype.com/", "https://www.duolingo.com/learn", "https://outlook.office.com/"])
+      expect([href, siteRule(href)]).toEqual([href, null]);
+  });
   it("has no rule for ordinary sites", () => {
     expect(siteRule("https://mail.google.com/mail/u/0/")).toBeNull();
     expect(siteRule("https://docs.google.com/")).toBeNull();

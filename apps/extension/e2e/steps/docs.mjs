@@ -213,6 +213,12 @@ if (want("docs")) {
   await page.mouse.move(5, 5);
   await shot("05-header");
 
+  log("== docs: a code block");
+  // To-do 15: Docs hands a code block over between U+EC03 and U+EC02. Its words get no Mark.
+  await page.evaluate(() => window.standIn.load("A mispeling here.\n\uEC03fnuction mispeling()\n\uEC02"));
+  expect(await shown(["mispeling"]), "only the paragraph's word should get a Mark, not the code's");
+  await shot("05b-code-block");
+
   if (liveModel && (!process.argv.slice(2).length || want("ai"))) {
     log("== docs: Charge → Rewrites");
     await useLiveModel({ writingMode: "replace" });

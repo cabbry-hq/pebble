@@ -3,6 +3,7 @@ import { drawnChanged, type DrawnField } from "@/lib/field/drawn";
 import { gapAfter, wordBefore } from "@/lib/field/edit";
 import type { TargetText, WordAtCaret } from "@/lib/field/field";
 import { askDocs, type DocsReading } from "./bridge";
+import { blankCode, inCode } from "./code";
 import {
   indexAt,
   linesOf,
@@ -113,8 +114,9 @@ class DocsField implements DrawnField {
     return true;
   }
 
+  /** For Marks: code blocks blanked out (see ./code.ts). */
   text(): string {
-    return askDocs()?.text ?? "";
+    return blankCode(askDocs()?.text ?? "");
   }
 
   caret(): number | null {
@@ -160,7 +162,7 @@ class DocsField implements DrawnField {
   wordAtCaret(): WordAtCaret | null {
     const doc = askDocs();
     const at = doc?.selection;
-    if (!doc || !at || at.start !== at.end) return null;
+    if (!doc || !at || at.start !== at.end || inCode(doc.text, at.start)) return null;
     const hit = wordBefore(doc.text, at.start);
     return hit ? { word: hit.word, start: hit.start, end: at.start } : null;
   }

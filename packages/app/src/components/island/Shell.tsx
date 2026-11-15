@@ -1,17 +1,9 @@
 import { useFloating } from "@floating-ui/react-dom";
 import { animate, AnimatePresence, motion, useIsPresent, useMotionValue, useReducedMotion } from "motion/react";
-import {
-  memo,
-  useCallback,
-  useEffect,
-  useEffectEvent,
-  useLayoutEffect,
-  useRef,
-  type CSSProperties,
-  type ReactNode,
-} from "react";
+import { memo, useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { EASE_OUT, RADIUS, SHELL_SPRING, SWAP, stopFake } from "./look";
+import { shellTarget, useGlide, type Edge } from "./move";
 import type { IslandState } from "./state";
 import type { IslandController } from "./use-island";
 import { CandidatesView } from "./views/CandidatesView";
@@ -41,13 +33,16 @@ export function Shell({
   above,
   left,
   edge,
+  place,
 }: {
   controller: IslandController;
   floating: ReturnType<typeof useFloating>["refs"];
   shown: boolean;
   above: boolean;
   left: number;
-  edge: CSSProperties;
+  edge: Edge;
+  /** Places the Island again, for its new size. */
+  place: () => void;
 }) {
   const { state } = controller;
   const reduce = useReducedMotion();
@@ -97,6 +92,7 @@ export function Shell({
     const prev = shellSize.current;
     if (prev && prev.width === w && prev.height === h) return;
     shellSize.current = { width: w, height: h };
+    if (element.current) shellTarget.set(element.current, shellSize.current);
     // Candidates changing as you type are keyboard-driven and constant: the
     // shape snaps to fit. The spring is for shape changes the writer chose.
     // Reduced motion snaps the shape too.
@@ -105,9 +101,12 @@ export function Shell({
       width.jump(w);
       height.jump(h);
     } else {
-      animate(width, w, SHELL_SPRING);
+      const spring = animate(width, w, SHELL_SPRING);
       animate(height, h, SHELL_SPRING);
+      // If the new size no longer fits where the Island is, it glides to where it does.
+      arm(spring.startTime);
     }
+    place();
   });
   // Synchronous: measured before paint on every render, so the shell never shows
   // a frame at the old size around new content.
@@ -115,6 +114,8 @@ export function Shell({
     measure();
     measuredKind.current = state.kind;
   });
+  // After measure: a placement that answers a new size sees the glide armed.
+  const arm = useGlide({ element, left, edge, shown, height });
   useEffect(() => {
     const el = sizer.current;
     if (!el) return;

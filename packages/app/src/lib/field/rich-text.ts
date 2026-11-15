@@ -63,17 +63,22 @@ const latestWrite = new WeakMap<HTMLElement, number>();
  * browser fires none for execCommand, so typed text goes in behind its model
  * (the next keystroke puts the old text back), and it learns a new selection
  * only after a debounce and a 100ms throttle. A `beforeinput` of our own,
- * like the one the browser sends for its own spelling fixes, makes it read
- * the selection there and then and write the text itself, paragraphs and
- * all. False when the box isn't Slate or it left the event alone.
+ * like the one the browser sends for its own spelling fixes, makes Slate
+ * write the text itself, paragraphs and all, over the range the event names:
+ * Discord's build doesn't read the selection first, and without that range
+ * writes at the caret it knew, beside the word. False when the box isn't
+ * Slate or it left the event alone.
  */
 function slateInput(el: HTMLElement, text: string): boolean {
   if (!el.closest("[data-slate-editor]")) return false;
   const data = new DataTransfer();
   data.setData("text/plain", text);
+  const sel = el.ownerDocument.getSelection();
+  const range = sel?.rangeCount ? sel.getRangeAt(0) : null;
   const input = new InputEvent("beforeinput", {
     inputType: "insertReplacementText",
     dataTransfer: data,
+    targetRanges: range ? [new StaticRange(range)] : [],
     bubbles: true,
     cancelable: true,
   });

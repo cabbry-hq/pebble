@@ -1,6 +1,6 @@
 import { BENCH, bundleFixture, island, log, page, shot, sw, wait, want } from "../harness.mjs";
 
-// Steps: draft, slate.
+// Steps: draft, slate (and Slate as Discord runs it, learning the selection late).
 //
 // A Rewrite (or a spelling Candidate) picked in a real editor: Draft.js as X's
 // post composer runs it, Slate as Discord's message box does
@@ -148,9 +148,11 @@ const caretAt = (field) =>
     return before.toString().length;
   }, field);
 
-async function editor(name, field) {
+async function editor(name, field, { late = false } = {}) {
   await page.goto(BENCH);
   await page.addScriptTag({ path: bundleFixture("editors") });
+  // Slate as Discord runs it (see slateLate in e2e/fixtures/editors.jsx).
+  if (late) await page.evaluate(() => window.slateLate());
   // A fresh editor for each case, so one that breaks it doesn't fail the rest.
   const mount = async () => {
     await page.evaluate((name) => (window.unmountEditor(), window.mountEditor(name)), name);
@@ -165,7 +167,7 @@ async function editor(name, field) {
   const onError = (e) => errors.push(e.message);
   page.on("pageerror", onError);
   for (const c of CASES) {
-    const label = `${name}, ${c.name}`;
+    const label = `${name}${late ? " (late selection)" : ""}, ${c.name}`;
     if (c.lag && name !== "draft") continue;
     await mount();
     await page.click(field, { timeout: 5000 });
@@ -205,4 +207,7 @@ async function editor(name, field) {
 }
 
 if (want("draft")) await editor("draft", ".public-DraftEditor-content");
-if (want("slate")) await editor("slate", "#slate");
+if (want("slate")) {
+  await editor("slate", "#slate");
+  await editor("slate", "#slate", { late: true });
+}

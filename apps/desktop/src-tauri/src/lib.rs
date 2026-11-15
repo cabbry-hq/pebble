@@ -13,6 +13,9 @@ mod pages;
 // Asked only by the Windows writer.
 #[allow(dead_code)]
 mod hunks;
+// Asked only by the Windows and Mac readers.
+#[allow(dead_code)]
+mod mail;
 // Each reader asks its own half: bundle identifiers on the Mac, program files on Windows.
 #[allow(dead_code)]
 mod stay_out;

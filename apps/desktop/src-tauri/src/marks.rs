@@ -58,7 +58,8 @@ use crate::mac as os;
 pub async fn box_text(limit: usize) -> Result<Option<BoxText>, String> {
     #[cfg(any(windows, target_os = "macos"))]
     {
-        crate::native::blocking(move || os::box_text(limit)).await
+        let got = crate::native::blocking(move || os::box_text(limit)).await?;
+        Ok(got.map(|b| BoxText { text: crate::mail::reply_only(&b.app, b.text), ..b }))
     }
     #[cfg(not(any(windows, target_os = "macos")))]
     {

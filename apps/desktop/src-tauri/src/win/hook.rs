@@ -1,16 +1,15 @@
 //! The low-level keyboard and mouse hooks. They run on their own thread with
 //! a message loop and must answer within the system's timeout, so they only
 //! read the key and leave the rules to `keys`, and everything else to other threads.
-//! A focus hook on the same thread hears focus move inside a window too.
+//! The WinEvents (`events.rs`) are heard on the same thread.
 
 use std::cell::Cell;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender;
 
-use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, GetKeyState, GetKeyboardLayout, HKL, KEYBD_EVENT_FLAGS, KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP,
     MAPVK_VK_TO_CHAR, MapVirtualKeyExW, ToUnicodeEx, VIRTUAL_KEY, VK_CAPITAL, VK_CONTROL, VK_DOWN, VK_ESCAPE,
@@ -18,10 +17,10 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     VK_RIGHT, VK_RMENU, VK_RSHIFT, VK_RWIN, VK_SHIFT, VK_SPACE, VK_TAB, VK_UP,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    CallNextHookEx, DispatchMessageW, EVENT_OBJECT_FOCUS, GetForegroundWindow, GetMessageW, GetWindowThreadProcessId,
-    HC_ACTION, KBDLLHOOKSTRUCT, MSG, SetWindowsHookExW, TranslateMessage, WH_KEYBOARD_LL, WH_MOUSE_LL,
-    WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS, WM_KEYDOWN, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN,
-    WM_MOUSEHWHEEL, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONDOWN, WM_SYSKEYDOWN, WM_XBUTTONDOWN,
+    CallNextHookEx, DispatchMessageW, GetForegroundWindow, GetMessageW, GetWindowThreadProcessId, HC_ACTION,
+    KBDLLHOOKSTRUCT, MSG, SetWindowsHookExW, TranslateMessage, WH_KEYBOARD_LL, WH_MOUSE_LL, WM_KEYDOWN, WM_LBUTTONDOWN,
+    WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MOUSEHWHEEL, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONDOWN, WM_SYSKEYDOWN,
+    WM_XBUTTONDOWN,
 };
 
 use super::{Msg, input};
@@ -55,9 +54,8 @@ pub fn start(typed: Sender<Msg>, heard: Sender<Heard>) {
             if SetWindowsHookExW(WH_MOUSE_LL, Some(mouse), module, 0).is_err() {
                 eprintln!("Pebble: the mouse hook couldn't be installed");
             }
-            let flags = WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS;
-            if SetWinEventHook(EVENT_OBJECT_FOCUS, EVENT_OBJECT_FOCUS, None, Some(focused), 0, 0, flags).is_invalid() {
-                eprintln!("Pebble: the focus hook couldn't be installed");
+            if let Some(sink) = TYPED.get() {
+                super::events::install(sink.clone());
             }
             let mut msg = MSG::default();
             while GetMessageW(&mut msg, None, 0, 0).as_bool() {
@@ -266,11 +264,4 @@ unsafe extern "system" fn mouse(code: i32, wparam: WPARAM, lparam: LPARAM) -> LR
         }
     }
     unsafe { CallNextHookEx(None, code, wparam, lparam) }
-}
-
-/// Focus moved, in the window in front or to another: the box is read again.
-/// Closing a find box or a dialog hands focus back to the text with no key
-/// left to hear, and later than the reads after the key or click that closed it.
-unsafe extern "system" fn focused(_: HWINEVENTHOOK, _: u32, _: HWND, _: i32, _: i32, _: u32, _: u32) {
-    typed();
 }

@@ -22,7 +22,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{BOOL, Interface, PWSTR, Result};
 
-use super::home::{Home, home, stay_out_of_field};
+use super::home::{Home, TEXT_INPUT, home, stay_out_of_field, too_narrow};
 use super::ia2::Doc;
 use super::safearray::doubles;
 use crate::words::is_word_char;
@@ -56,6 +56,11 @@ const BROWSERS: &[&str] = &[
     "thorium.exe",
     "yandex.exe",
 ];
+
+/// Whether `exe` is a browser's program file.
+pub(super) fn is_browser(exe: &str) -> bool {
+    BROWSERS.contains(&exe)
+}
 
 /// Whether `window` is one of the shell's windows that come and go over the
 /// others without taking their place: Snap Assist, the task switcher, Task View.
@@ -148,13 +153,21 @@ impl Uia {
     /// The focused element, or, while one of the shell's passing windows is in
     /// front (Snap Assist, the task switcher), the one focused before it: the
     /// window under it keeps its Marks, cut where the shell's window covers them.
+    /// Focus in the emoji panel or the touch keyboard keeps the box they type into.
     pub(super) fn focused_element(&self) -> Result<IUIAutomationElement> {
+        let kept = || self.kept.borrow().clone();
         if passing(unsafe { GetForegroundWindow() })
-            && let Some(el) = self.kept.borrow().clone()
+            && let Some(el) = kept()
         {
             return Ok(el);
         }
         let el = unsafe { self.automation.GetFocusedElement()? };
+        let pid = unsafe { el.CurrentProcessId() }.unwrap_or_default();
+        if app_of(pid as u32).is_some_and(|app| app.exe == TEXT_INPUT)
+            && let Some(kept) = kept()
+        {
+            return Ok(kept);
+        }
         self.kept.replace(Some(el.clone()));
         Ok(el)
     }
@@ -174,7 +187,7 @@ impl Uia {
             }
             let pid = el.CurrentProcessId().map_err(|e| format!("no process: {e}"))?;
             let app = app_of(pid as u32).ok_or("no app name")?;
-            if BROWSERS.contains(&app.exe.as_str()) {
+            if is_browser(&app.exe) {
                 return Err(format!("{} is a browser", app.exe));
             }
             if let Some(what) = crate::stay_out::exe(&app.exe) {
@@ -194,6 +207,9 @@ impl Uia {
                     return Err(format!("a field in a dialog in {} (a command or a file name)", app.name));
                 }
                 _ => {}
+            }
+            if too_narrow(&el) {
+                return Err(format!("a box too narrow for writing in {}", app.name));
             }
             // A one-line box says what it holds in its name; a document's name can be
             // anything (Outlook names the body after the subject), so only edit boxes are asked.
@@ -369,7 +385,7 @@ pub struct App {
     pub name: String,
 }
 
-fn app_of(pid: u32) -> Option<App> {
+pub(super) fn app_of(pid: u32) -> Option<App> {
     unsafe {
         let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
         let mut buf = [0u16; 1024];

@@ -5,6 +5,7 @@ mod app_name;
 mod clipboard;
 mod covers;
 mod doc;
+mod events;
 pub mod focus;
 mod home;
 pub mod hook;
@@ -33,6 +34,8 @@ use crate::native::{ChargeKey, Field, FieldEvent, TargetInfo};
 pub enum Msg {
     /// A key or click went to the app: the text or the caret may have changed.
     Typed,
+    /// The window in front began to move or resize.
+    Moved,
     /// Replace the characters around the caret, unless `deadline` has passed; answer on `reply`.
     Replace {
         seq: u64,
@@ -213,6 +216,12 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
         match rx.recv_timeout(wait) {
             // Each key pushes the read back, so a burst of keys is read once.
             Ok(Msg::Typed) => due = Some((Instant::now() + SETTLE, true)),
+            // Hide the Marks now; the idle check or a read places them again once it stops.
+            Ok(Msg::Moved) => {
+                if shown.is_some() && last.is_some() {
+                    let _ = app.emit_to("island", "moving", ());
+                }
+            }
             Ok(Msg::Replace { seq, delete_before, delete_after, expect, text, paste, deadline, reply }) => {
                 let around = (delete_before, delete_after);
                 let _ = reply.send(replace(&uia, seq, around, &expect, &text, paste, deadline));

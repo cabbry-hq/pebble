@@ -30,6 +30,7 @@ for (const group of [
   "onboarding",
   "editors",
   "docs",
+  "quirks-fields",
 ]) {
   await import(`./steps/${group}.mjs`);
 }

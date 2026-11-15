@@ -1,0 +1,46 @@
+import { log, wait, want } from "../harness.mjs";
+import { expect, sitePage } from "../site.mjs";
+
+// Steps: skip-boxes.
+//
+// Which boxes Pebble stays out of (to-dos 5 and 14 in docs/grammarly-site-quirks.md):
+// searches, boxes a site opted out of writing help, right-to-left text, and
+// one-line boxes for names, addresses and codes. Writing boxes of any size keep it.
+
+if (want("skip-boxes")) {
+  const site = await sitePage(
+    "https://boxes.pebble.test/",
+    `
+    <textarea id="plain" placeholder="Write a reply"></textarea>
+    <input id="title" placeholder="Add a title" />
+    <div id="chat" contenteditable="true" role="textbox" aria-autocomplete="list" style="min-height:0;height:20px;padding:2px"></div>
+    <input id="search" type="search" />
+    <input id="searchbox" role="searchbox" />
+    <textarea id="combo" role="combobox" aria-autocomplete="both"></textarea>
+    <form role="search"><input id="inform" /></form>
+    <textarea id="gramm" data-gramm="false"></textarea>
+    <div data-gramm_editor="false"><div id="optout" contenteditable="true"></div></div>
+    <textarea id="rtl" dir="rtl"></textarea>
+    <label>First name <input id="first" /></label>
+    <input id="email" placeholder="Email" />
+    <input id="promo" name="promo_code" />
+    `,
+  );
+  const typo = "I recieve teh letter";
+  const check = async (id, helped) => {
+    await site.page.click(`#${id}`);
+    await site.page.keyboard.type(typo, { delay: 10 });
+    const m = helped ? await site.until(async () => (await site.marks()).length, 4000) : (await wait(1500), 0);
+    const count = helped ? m : (await site.marks()).length;
+    log(`skip-boxes ${id}:`, count, "Marks");
+    expect(helped ? count > 0 : count === 0, `skip-boxes ${id}`, helped ? "should get Marks" : "should get no Marks");
+    // Move on with the box emptied, so its Marks don't carry over.
+    await site.page.keyboard.press("Control+A");
+    await site.page.keyboard.press("Delete");
+    await wait(200);
+  };
+  for (const id of ["plain", "title", "chat"]) await check(id, true);
+  for (const id of ["search", "searchbox", "combo", "inform", "gramm", "optout", "rtl", "first", "email", "promo"])
+    await check(id, false);
+  await site.close();
+}

@@ -1,7 +1,10 @@
 import { textControlCaretRect, type CaretRect } from "./caret";
 import { drawnField, siteField } from "./drawn";
 import { gapAfter, insertText, wordBefore } from "./edit";
+import { isEligible } from "./eligible";
 import { RichTextField } from "./rich-text";
+
+export { isEligible, setSiteIgnore } from "./eligible";
 
 /** The word just before a collapsed caret, and where it sits in the Field. */
 export interface WordAtCaret {
@@ -53,34 +56,6 @@ export interface Field {
   insertAtCaret(target: TargetText, text: string): TargetText | null;
   /** Remember the caret and selection before focus leaves for the Composer. */
   saveSelection(): () => void;
-}
-
-const TEXT_INPUT_TYPES = new Set(["", "text", "search"]);
-const CODE_EDITOR = ".monaco-editor, .cm-editor, .CodeMirror, .ace_editor, [data-pebble-ignore]";
-
-/**
- * Whether we offer help in this element: plain text inputs, textareas and
- * rich-text regions. Never passwords, card numbers, one-time codes, or code editors.
- */
-/** A site rule's own "leave this field alone" test (see src/lib/sites). */
-let siteIgnores: ((el: HTMLElement) => boolean) | null = null;
-export function setSiteIgnore(fn: ((el: HTMLElement) => boolean) | undefined) {
-  siteIgnores = fn ?? null;
-}
-
-export function isEligible(el: Element | null): el is HTMLElement {
-  if (!el || !(el instanceof HTMLElement)) return false;
-  if (siteIgnores?.(el)) return false;
-  if (el.closest(CODE_EDITOR)) return false;
-  const autocomplete = (el.getAttribute("autocomplete") ?? "").toLowerCase();
-  if (/cc-|one-time-code|password/.test(autocomplete)) return false;
-  if (el instanceof HTMLInputElement) {
-    return TEXT_INPUT_TYPES.has(el.type.toLowerCase()) && !el.readOnly && !el.disabled;
-  }
-  if (el instanceof HTMLTextAreaElement) {
-    return !el.readOnly && !el.disabled && !el.classList.contains("ace_text-input");
-  }
-  return el.isContentEditable;
 }
 
 /** The editable element focus is really in, looking through open shadow roots. */

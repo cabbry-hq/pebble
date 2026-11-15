@@ -2,7 +2,7 @@ import { log, wait, want } from "../harness.mjs";
 import { expect, sitePage } from "../site.mjs";
 import { chargeAndPick, stubModel, unstubModel } from "../stub.mjs";
 
-// Steps: quoted, let-go, fullscreen.
+// Steps: quoted, let-go, fullscreen, quiet.
 //
 // To-do 1 in docs/grammarly-site-quirks.md: a reply's quoted thread and
 // signature, code, and hidden text aren't the writer's prose. Marks leave them
@@ -186,4 +186,49 @@ if (want("fullscreen")) {
   expect(gone, "fullscreen other", "the Marks should go");
   await site.page.evaluate(() => document.exitFullscreen());
   await site.close();
+}
+
+if (want("quiet")) {
+  // To-do 8: a site's own checker is hidden while Pebble Marks the box, and back once it lets
+  // go. Gmail draws on `.ng` spans; Outlook through named CSS highlights. Each page here
+  // carries the site's own rule, copied from it.
+  const sites = [
+    {
+      url: "https://mail.google.com/mail/u/0/",
+      html: `<style>.ng.G8OMXb { border-bottom: 2px dotted rgb(219, 55, 45); }</style>
+        <div id="ed" contenteditable="true">I <span id="w" class="ng G8OMXb">recieve</span> it</div>`,
+      drawn: () => getComputedStyle(document.getElementById("w")).borderBottomStyle !== "none",
+    },
+    {
+      url: "https://outlook.live.com/mail/0/",
+      html: `<style>::highlight(SpellingSquiggle-ms-editor) { text-decoration: #EB0000 wavy underline; }</style>
+        <div id="ed" contenteditable="true">I <span id="w">recieve</span> it</div>
+        <script>
+          const r = new Range();
+          r.selectNodeContents(document.getElementById("w"));
+          CSS.highlights.set("SpellingSquiggle-ms-editor", new Highlight(r));
+        </script>`,
+      drawn: () =>
+        getComputedStyle(document.getElementById("w"), "::highlight(SpellingSquiggle-ms-editor)").textDecorationLine !==
+        "none",
+    },
+  ];
+  for (const site of sites) {
+    const label = `quiet ${new URL(site.url).hostname}`;
+    const page = await sitePage(site.url, site.html, label);
+    const drawn = () => page.page.evaluate(site.drawn);
+    const before = await drawn();
+    await page.page.click("#ed");
+    await page.page.keyboard.press("End");
+    await page.page.keyboard.type(" teh", { delay: 20 });
+    await page.until(async () => (await page.marks()).length, 4000);
+    const marking = await page.until(async () => !(await drawn()), 2000);
+    // The box stops being editable: Pebble lets go, and the site's underline is back.
+    await page.page.evaluate(() => (document.getElementById("ed").contentEditable = "false"));
+    await page.until(async () => (await page.marks()).length === 0, 2000);
+    const after = await page.until(() => drawn(), 2000);
+    log(`${label}: site underline before ${before}, while Marking ${!marking}, after ${after}`);
+    expect(before && marking && after, label, "the site's underline hides only while Pebble Marks the box");
+    await page.close();
+  }
 }

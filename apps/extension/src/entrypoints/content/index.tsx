@@ -7,6 +7,7 @@ import { onDrawnChange, setSiteField } from "@/lib/field/drawn";
 import { focusedEditable, setSiteIgnore } from "@/lib/field/field";
 import { pollFocus } from "@/lib/field/focus-poll";
 import { setSiteSkip } from "@/lib/field/skip";
+import { setSiteQuiet } from "@/lib/marks/quiet";
 import { siteRule } from "@/lib/sites";
 import { HERE, type HereReply } from "~/lib/here";
 // Both inlined into the bundle: a page never loads a chrome-extension:// URL
@@ -37,6 +38,7 @@ export default defineContentScript({
     if (site?.off) return;
     setSiteIgnore(site?.ignore);
     setSiteSkip(site?.skip);
+    setSiteQuiet(site?.quiet);
     setSiteField(site?.field);
 
     // Mount lazily: most pages and frames never get a text field focused.

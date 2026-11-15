@@ -24,6 +24,12 @@ export interface SiteRule {
    * whole Field stops before them when they end it (see field/skip.ts).
    */
   skip?: string;
+  /**
+   * CSS that hides the site's own spelling and grammar underlines, so they
+   * don't double Pebble's Marks. Added only while Pebble Marks a Field on the
+   * site, and taken away after (see marks/quiet.ts).
+   */
+  quiet?: string;
   /** Fields on this site that must be left alone (e.g. a canvas app's hidden typing box). */
   ignore?: (field: HTMLElement) => boolean;
   /**

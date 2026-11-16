@@ -16,7 +16,17 @@ import {
   type Run,
 } from "./drawing";
 import { pasteText, pressKeys } from "./input";
-import { caretOf, EDITOR, fieldOrigin, PAGE_TEXT, readMutations, readRuns, textMeasure, TYPING_FRAME } from "./page";
+import {
+  caretOf,
+  EDITOR,
+  fieldOrigin,
+  PAGE_TEXT,
+  PAGES,
+  readMutations,
+  readRuns,
+  textMeasure,
+  TYPING_FRAME,
+} from "./page";
 import type { DocsSpan } from "./wire";
 
 /** A change in the text this soon after a key is the writer typing. */
@@ -157,6 +167,11 @@ class DocsField implements DrawnField {
     const part = here(doc);
     const boxes = spanBoxes(this.drawing().lines, spans, this.measure);
     return boxes.map((box, i) => (spans[i].start >= part.start && spans[i].end <= part.end ? box : []));
+  }
+
+  /** The pages the text is drawn on; the pill by a selection and the rest of Docs' UI aren't. */
+  drawsAt(hit: Element): boolean {
+    return !!hit.closest(PAGES);
   }
 
   wordAtCaret(): WordAtCaret | null {

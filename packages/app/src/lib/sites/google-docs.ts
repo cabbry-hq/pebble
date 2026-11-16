@@ -25,6 +25,9 @@ import type { SiteRule } from "./types";
  *   takes (Tab, Enter, a digit, Esc) never reaches Docs.
  * - Docs keeps its own spelling help: its red underlines sit under Pebble's
  *   Marks, and its autocorrect can change a word on the space after it.
+ * - Docs' own UI over the text hides the Marks under it (seen 2026-11-16:
+ *   the comment and emoji pill by a selection, which sits on the next line):
+ *   the Field says its pages are the drawing (`drawsAt`), see marks/covers.ts.
  *
  * Not tested: Firefox; a document open only to view or to suggest; tables;
  * footers and footnotes.

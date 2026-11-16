@@ -32,6 +32,7 @@ for (const group of [
   "docs",
   "quirks-fields",
   "quirks-marks",
+  "quirks-covers",
   "quirks-writes",
   "quirks-frames",
   "quirks-keys",

@@ -1,7 +1,8 @@
 import type { FieldBox } from "@/lib/field/caret";
 import type { MarkStyle } from "@/lib/storage";
 import { raise } from "@/lib/top-layer";
-import { type Box, clipPath } from "./region";
+import { findCovers } from "./covers";
+import { type Box, clipPath, subtract } from "./region";
 import type { Mark } from "./types";
 
 /** A Mark and where it sits, in the Field's own coordinates (border-box corner, unscrolled). */
@@ -12,6 +13,8 @@ export interface PlacedMark {
 
 /** Room below the Field's text box for an underline on its last line; a tint stays inside its line and gets none. */
 const UNDERLINE_ROOM = 4;
+/** The page's own UI can open over the Marks with no event Pebble hears (Docs' pill by a selection): looked for this often. */
+const COVERS_MS = 150;
 
 const WAVE = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='4'%3E%3Cpath d='M0 3 Q1.5 0 3 3 T6 3' fill='none' stroke='black' stroke-width='1.3'/%3E%3C/svg%3E")`;
 
@@ -52,7 +55,10 @@ const CSS = `
  *
  * Mark boxes are measured once per text or size change; scrolling only moves
  * two transforms. The layer is clipped to the Field and to every scrolling
- * box around it, so a scrolled-away line's Mark doesn't draw over the page.
+ * box around it, so a scrolled-away line's Mark doesn't draw over the page,
+ * and around the page's own UI over the text (see covers.ts), which it
+ * would otherwise paint over from the top layer. Those are looked for while
+ * Marks show; scrolling only reads where the ones found are now.
  */
 export class MarksLayer {
   private readonly root: HTMLDivElement;
@@ -62,6 +68,11 @@ export class MarksLayer {
   private field: HTMLElement | null = null;
   private clippers: Element[] = [];
   private active: Mark | null = null;
+  private placed: PlacedMark[] = [];
+  /** The clip's box in the viewport, as last placed. */
+  private room: Box | null = null;
+  private covers: Element[] = [];
+  private coversTimer: number | undefined;
 
   constructor(shadow: ShadowRoot) {
     const style = document.createElement("style");
@@ -113,9 +124,21 @@ export class MarksLayer {
       el.classList.toggle("active", mark === this.active);
       drawBoxes(el, boxes);
     }
+    this.placed = placed;
     // Closed if the page took the host out with its dialog; placeHost brought it back.
     raise(this.root);
     this.place();
+    this.findCovers();
+    if (!this.shown.size) this.stopCovers();
+    else this.coversTimer ??= window.setInterval(() => this.findCovers(), COVERS_MS);
+  }
+
+  /** Whether the viewport point (x, y) is under the page's own UI, where no Mark shows. */
+  covered(x: number, y: number): boolean {
+    return this.covers.some((c) => {
+      const r = c.getBoundingClientRect();
+      return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+    });
   }
 
   /** Follow the Field after the page or the Field scrolled or moved: transforms only. */
@@ -144,6 +167,40 @@ export class MarksLayer {
     this.clip.style.width = `${right - left}px`;
     this.clip.style.height = `${bottom - top}px`;
     this.content.style.transform = `translate(${r.left - left - field.scrollLeft}px, ${r.top - top - field.scrollTop}px)`;
+    this.room = { left, top, width: right - left, height: bottom - top };
+    this.cut(this.room);
+  }
+
+  /** Leave out of `room` (the clip's box, in the viewport) where the page's own UI is now. */
+  private cut(room: Box): void {
+    this.covers = this.covers.filter((c) => c.isConnected);
+    const cuts = this.covers.map((c) => c.getBoundingClientRect()).filter((r) => r.width && r.height);
+    const region = cuts.length ? subtract(room, cuts) : [room];
+    // Untouched, `subtract` hands back `room` itself.
+    if (region.length === 1 && region[0] === room) return void (this.clip.style.clipPath = "");
+    // The clip's own coordinates.
+    this.clip.style.clipPath = clipPath(region.map((b) => ({ ...b, left: b.left - room.left, top: b.top - room.top })));
+  }
+
+  /** Look for the page's own UI over the Marks shown, and cut it out. */
+  private findCovers(): void {
+    const { field, room } = this;
+    if (!field || !room || document.hidden || this.clip.style.display === "none") return;
+    const r = field.getBoundingClientRect();
+    const ox = r.left - field.scrollLeft;
+    const oy = r.top - field.scrollTop;
+    const boxes = this.placed.flatMap((p) => p.boxes.map((b) => ({ ...b, left: ox + b.left, top: oy + b.top })));
+    const own = (this.root.getRootNode() as ShadowRoot).host;
+    // Cut again even when the same ones are found: one may have moved.
+    this.covers = findCovers(field, boxes, room, own);
+    this.cut(room);
+  }
+
+  private stopCovers(): void {
+    window.clearInterval(this.coversTimer);
+    this.coversTimer = undefined;
+    this.covers = [];
+    this.clip.style.clipPath = "";
   }
 
   /** How the Marks are drawn: a solid line, a wavy line, dots, or a tinted word. */
@@ -180,6 +237,9 @@ export class MarksLayer {
     this.field = null;
     this.clippers = [];
     this.active = null;
+    this.placed = [];
+    this.room = null;
+    this.stopCovers();
   }
 
   destroy(): void {

@@ -24,6 +24,12 @@ export interface DrawnField extends Field {
   boxes(spans: readonly { start: number; end: number }[]): FieldBox[][];
   /** The window the Field's keys are pressed in: the page may type through a frame of its own. */
   readonly keys: Window;
+  /**
+   * Whether `hit`, the page's topmost element at a point on the text, is the
+   * page's drawing of the text, not its own UI floating over it (a toolbar in
+   * `el`). Without it, everything in `el` counts as the drawing.
+   */
+  drawsAt?(hit: Element): boolean;
 }
 
 const fields = new WeakMap<HTMLElement, DrawnField>();

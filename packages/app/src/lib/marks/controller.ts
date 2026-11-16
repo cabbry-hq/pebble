@@ -385,8 +385,9 @@ export class MarksController {
     return this.el ? anchorOf(this.el, this.placed, mark) : null;
   }
 
+  /** No Mark under the page's own UI: the pointer is on that. */
   private hitTest(x: number, y: number): Mark | null {
-    return this.el ? hitTest(this.el, this.placed, x, y) : null;
+    return this.el && !this.layer.covered(x, y) ? hitTest(this.el, this.placed, x, y) : null;
   }
 }
 

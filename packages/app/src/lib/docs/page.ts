@@ -10,6 +10,12 @@ import type { Measure, Run } from "./drawing";
 export const EDITOR = ".kix-appview-editor";
 /** The frame Docs types through, and the empty contenteditable inside it. */
 export const TYPING_FRAME = "docs-texteventtarget-iframe";
+/**
+ * The stack of pages Docs draws the document on. Its own UI over the text
+ * sits beside it in the editor: the comment and emoji pill by the selection
+ * is a `.docs-bubble` (seen 2026-11-16).
+ */
+export const PAGES = ".kix-rotatingtilemanager";
 /** One per page Docs has drawn, holding the page's text as SVG. Only there in annotated canvas mode. */
 export const PAGE_TEXT = ".kix-canvas-tile-text";
 

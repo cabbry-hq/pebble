@@ -30,6 +30,8 @@ const MAX_COMPLETIONS = 3;
 const MAX_CANDIDATES = 6;
 /** A score above anything a near spelling gets: an exact contraction, a split with nothing close. */
 const CERTAIN = 50;
+/** A Personal word's score, before what any slip costs: above most common words. */
+const PERSONAL = -2;
 
 type Casing = "lower" | "capital" | "upper";
 
@@ -150,12 +152,22 @@ export class WordEngine {
     if (this.isKnown(lower)) return { word, misspelled: false, candidates: [] };
 
     const casing = casingOf(word);
-    const corrections = this.corrections(lower);
-    const completions = this.completions(lower).filter((w) => !corrections.includes(w));
-    const words = [
-      ...corrections.slice(0, MAX_CORRECTIONS).map((w) => ({ w, kind: "correction" as const })),
-      ...completions.slice(0, MAX_COMPLETIONS).map((w) => ({ w, kind: "completion" as const })),
-    ].slice(0, MAX_CANDIDATES);
+    // One list, by score: a common word that starts with every letter typed
+    // costs no slip, so "occas" gives "occasion" before "oscar". The score
+    // depends on the letters alone, never on the caret.
+    const best = new Map<string, { score: number; kind: "correction" | "completion" }>();
+    const offer = (list: [string, number][], kind: "correction" | "completion", max: number) => {
+      for (const [w, score] of list.slice(0, max)) {
+        const prev = best.get(w);
+        if (!prev || score > prev.score) best.set(w, { score, kind });
+      }
+    };
+    offer(this.corrections(lower), "correction", MAX_CORRECTIONS);
+    offer(this.completions(lower), "completion", MAX_COMPLETIONS);
+    const words = [...best.entries()]
+      .sort((a, b) => b[1].score - a[1].score)
+      .slice(0, MAX_CANDIDATES)
+      .map(([w, { kind }]) => ({ w, kind }));
 
     return {
       word,
@@ -167,8 +179,13 @@ export class WordEngine {
     };
   }
 
-  /** Common words that start with what was typed. */
-  private completions(prefix: string): string[] {
+  /**
+   * Common words that start with what was typed, scored like Corrections: the
+   * word's frequency, with the first letter right, plus what a word whose
+   * every letter so far is right earns. Personal words score as a near
+   * Correction of them would.
+   */
+  private completions(prefix: string): [string, number][] {
     if (prefix.length < 2 || prefix.includes("'")) return [];
     const hits: number[] = [];
     for (let k = this.sorted.lowerBound(prefix); k < this.sorted.size; k++) {
@@ -177,7 +194,12 @@ export class WordEngine {
       if (w.length > prefix.length) hits.push(this.rankAt[k]);
     }
     const personal = [...this.personal].filter((w) => w.startsWith(prefix) && w.length > prefix.length);
-    return [...personal, ...hits.sort((a, b) => a - b).map((i) => this.ranked[i])];
+    return [
+      ...personal.map((w): [string, number] => [w, PERSONAL]),
+      ...hits
+        .sort((a, b) => a - b)
+        .map((i): [string, number] => [this.ranked[i], frequency(i) + WEIGHTS.firstLetter + WEIGHTS.completion]),
+    ];
   }
 
   /**
@@ -206,7 +228,7 @@ export class WordEngine {
   }
 
   /** Likely intended words: close in spelling, or sounding the same. */
-  private corrections(lower: string): string[] {
+  private corrections(lower: string): [string, number][] {
     const W = WEIGHTS;
     const scores = new Map<string, number>();
     const bump = (w: string, score: number) => {
@@ -274,9 +296,9 @@ export class WordEngine {
 
     for (const w of this.personal) {
       const d = editDistance(bare, w, maxEdits);
-      if (d <= maxEdits) bump(w, -2 - (d - 1) * W.edit);
+      if (d <= maxEdits) bump(w, PERSONAL - (d - 1) * W.edit);
     }
 
-    return [...scores.entries()].sort((a, b) => b[1] - a[1]).map(([w]) => w);
+    return [...scores.entries()].sort((a, b) => b[1] - a[1]);
   }
 }

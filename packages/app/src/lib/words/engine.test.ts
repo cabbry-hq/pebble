@@ -140,6 +140,19 @@ describe("WordEngine", () => {
     expect(engine.analyze("environm").candidates.some((c) => c.kind === "completion")).toBe(true);
   });
 
+  it("puts a common word that starts with every letter typed before a guessed slip", () => {
+    expect(top("occas", 1)).toEqual(["occasion"]);
+    expect(top("occasi", 1)).toEqual(["occasion"]);
+    expect(top("tomor", 1)).toEqual(["tomorrow"]);
+    expect(engine.analyze("occas").candidates[0].kind).toBe("completion");
+  });
+
+  it("still gives a far more common slip first", () => {
+    expect(top("teh", 1)).toEqual(["the"]);
+    expect(top("thier", 2)).toContain("their");
+    expect(top("becaus", 1)).toEqual(["because"]);
+  });
+
   it("treats Personal Word List entries as known", () => {
     engine.setPersonalWords(["Injamul"]);
     expect(engine.analyze("Injamul").misspelled).toBe(false);

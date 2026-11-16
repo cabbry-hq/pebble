@@ -33,6 +33,14 @@ export const WEIGHTS = {
   splitRank: 20000,
   /** A half of two letters must be this common ("in", "of", but not "na" or "un"). */
   splitShortRank: 300,
+  /**
+   * What a Completion gets over a Correction of the same frequency: every
+   * letter typed was right, and the rest is still to come. Set on the dev
+   * half (2 was best of 0.5 to 3; top-4 never fell) and so that four letters
+   * reach the word ("occa" → "occasion", "tomor" → "tomorrow"). A far more
+   * common slip still wins: "teh" stays "the".
+   */
+  completion: 2,
   /** A substitution between neighbouring keys. */
   neighbour: 0.7,
 };

@@ -36,6 +36,13 @@ pub fn first_run(app: &AppHandle) -> bool {
     true
 }
 
+/// Tauri's own WebView2 arguments (they're replaced, not added to), and
+/// Chromium's window occlusion off: it takes a window under another app's
+/// see-through overlay (Grammarly's covers the screen) for hidden and stops
+/// drawing it, so the Island froze on its last frame: Marks left over another
+/// app, Marks stuck half faded in, no Island at all.
+const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion";
+
 /// The same browser arguments for every window: WebView2 won't open a window
 /// whose arguments differ from the first one's. For testing on the Windows VM,
 /// `PEBBLE_DEVTOOLS_PORT` opens Chromium's debugging port.
@@ -43,10 +50,8 @@ pub fn browser_args<'a, R: Runtime, M: Manager<R>>(
     builder: WebviewWindowBuilder<'a, R, M>,
 ) -> WebviewWindowBuilder<'a, R, M> {
     match std::env::var("PEBBLE_DEVTOOLS_PORT") {
-        Ok(port) => builder.additional_browser_args(&format!(
-            "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port={port}"
-        )),
-        Err(_) => builder,
+        Ok(port) => builder.additional_browser_args(&format!("{BROWSER_ARGS} --remote-debugging-port={port}")),
+        Err(_) => builder.additional_browser_args(BROWSER_ARGS),
     }
 }
 

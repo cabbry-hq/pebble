@@ -59,6 +59,8 @@ export interface MarkBoxes {
   frame: NativeRect;
   boxes: (NativeRect[] | null)[];
   covers: NativeRect[];
+  /** Time ran out with spans unmeasured: their `null` may be in sight. */
+  more: boolean;
 }
 
 /** What a Rewrite would replace: the selection, or else the whole box. */

@@ -260,7 +260,8 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
                         .and_then(|(id, pid, frame)| covers::covers(id, pid, &frame, |p| reader.pid_at(p)))
                         .map(css)
                         .unwrap_or_default();
-                    Some(Placed { frame, boxes: found.boxes.into_iter().map(|b| b.map(css)).collect(), covers })
+                    let boxes = found.boxes.into_iter().map(|b| b.map(css)).collect();
+                    Some(Placed { frame, boxes, covers, more: false })
                 });
                 let _ = reply.send(placed);
             }

@@ -44,6 +44,21 @@ pub struct Placed {
     /// The parts of `frame` other windows cover, in front of the box's own:
     /// nothing is drawn there either.
     pub covers: Vec<Rect>,
+    /// Time ran out before every span was measured: those left are `None`
+    /// though they may be in sight, and are asked for again.
+    pub more: bool,
+}
+
+/// The order to measure `spans` in when there may not be time for all of them:
+/// nearest the caret (`caret`, in UTF-16 units) first, as that's where the writer is.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn nearest_first(spans: &[Span], caret: usize) -> Vec<usize> {
+    let mut order: Vec<usize> = (0..spans.len()).collect();
+    order.sort_by_key(|&i| {
+        let span = &spans[i];
+        if caret < span.start { span.start - caret } else { caret.saturating_sub(span.end) }
+    });
+    order
 }
 
 #[cfg(windows)]
@@ -93,5 +108,22 @@ pub async fn mark_covers() -> Result<Option<Vec<Rect>>, String> {
     #[cfg(not(any(windows, target_os = "macos")))]
     {
         Ok(None)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Span, nearest_first};
+
+    fn span(start: usize, end: usize) -> Span {
+        Span { start, end, text: String::new() }
+    }
+
+    #[test]
+    fn the_spans_nearest_the_caret_come_first() {
+        let spans = [span(0, 4), span(10, 14), span(50, 55), span(90, 94)];
+        assert_eq!(nearest_first(&spans, 92), [3, 2, 1, 0]);
+        assert_eq!(nearest_first(&spans, 12), [1, 0, 2, 3]);
+        assert_eq!(nearest_first(&spans, 48), [2, 1, 3, 0]);
     }
 }

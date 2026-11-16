@@ -70,6 +70,12 @@ const CONFIRM: Duration = Duration::from_millis(120);
 /// How often focus is checked when nothing is typed (an app switch from the
 /// taskbar), and the box looked at for a move, a resize or a scroll no key or click caused.
 const IDLE: Duration = Duration::from_millis(100);
+/// A look at where the text sits that takes longer than this (the part in sight
+/// of a long web box, as the new Outlook's) is spaced out by `VIEW_SPACING` times
+/// its length, so Pebble's looks don't keep the app's accessibility busy and every
+/// other read waiting behind them.
+const SLOW_VIEW: Duration = Duration::from_millis(50);
+const VIEW_SPACING: u32 = 4;
 /// How long a write-back may wait for the watcher before it's called off.
 const REPLACE_WAIT: Duration = Duration::from_secs(2);
 
@@ -210,6 +216,9 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
     let mut shown: Option<marks::View> = None;
     // The idle check keeps its own time: the webview's asks for covers mustn't put it off.
     let mut next_idle = Instant::now() + IDLE;
+    // How long the last look at where the text sits took, and when the idle check may look again.
+    let mut view_cost = Duration::ZERO;
+    let mut next_view = Instant::now();
     loop {
         let at = due.map_or(next_idle, |(at, _)| at);
         let wait = at.saturating_duration_since(Instant::now());
@@ -255,10 +264,9 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
                 let _ = reply.send(text);
             }
             Ok(Msg::Boxes { spans, reply }) => {
-                // Where the text sits, taken before it's measured: a zoom or a smooth scroll
-                // still running then leaves a view the idle check finds changed, so the Marks
-                // are placed again where it stops rather than left where it was midway.
-                let view = uia.box_view();
+                // Where the text sits comes with the Marks, taken before they're measured: a zoom
+                // or a smooth scroll still running then leaves a view the idle check finds changed,
+                // so the Marks are placed again where it stops rather than left where it was midway.
                 let placed = uia.mark_rects(&spans).and_then(|found| {
                     // The overlay covers the box's monitor, which no read may have placed it on yet.
                     let PixelRect { left, top, height, .. } = found.frame;
@@ -273,9 +281,10 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
                         _ => front,
                     };
                     boxed = Some((window, found.frame));
-                    shown = view;
+                    shown = found.view;
                     let covers = covers::covers(window, &found.frame).map(css).unwrap_or_default();
-                    Some(Placed { frame, boxes: found.boxes.into_iter().map(|b| b.map(css)).collect(), covers })
+                    let boxes = found.boxes.into_iter().map(|b| b.map(css)).collect();
+                    Some(Placed { frame, boxes, covers, more: found.more })
                 });
                 let _ = reply.send(placed);
             }
@@ -293,8 +302,11 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
                     // An edit is the check's to place again. A key that only scrolled the
                     // text (Page Down, an arrow off the last line) moves it like a scroll:
                     // the app may still be scrolling, so the Marks hide until it settles.
-                    if let Some(was) = &shown {
-                        let view = uia.box_view();
+                    // A slow look waits for the second read.
+                    if let Some(was) = &shown
+                        && (!again || view_cost < SLOW_VIEW)
+                    {
+                        let view = look(&uia, &mut view_cost, &mut next_view);
                         let edited = last.as_ref().and_then(|f| f.length) != length;
                         if !edited && view.as_ref().is_some_and(|v| v != was) {
                             let _ = app.emit_to("island", "moving", ());
@@ -315,7 +327,8 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
                         emit(read(&mut overlay), &mut last);
                     }
                     if let (Some(was), true) = (&shown, last.is_some())
-                        && let Some(view) = uia.box_view()
+                        && Instant::now() >= next_view
+                        && let Some(view) = look(&uia, &mut view_cost, &mut next_view)
                         && view != *was
                     {
                         shown = Some(view);
@@ -326,6 +339,16 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
             Err(RecvTimeoutError::Disconnected) => return,
         }
     }
+}
+
+/// Where the focused box's text sits, noting how long that took to tell (`cost`)
+/// and, when it was slow, when the idle check may look again (`next`).
+fn look(uia: &uia::Uia, cost: &mut Duration, next: &mut Instant) -> Option<marks::View> {
+    let start = Instant::now();
+    let view = uia.box_view();
+    *cost = start.elapsed();
+    *next = Instant::now() + if *cost > SLOW_VIEW { *cost * VIEW_SPACING } else { Duration::ZERO };
+    view
 }
 
 /// Write `text` over the word around the caret (`around`: the characters

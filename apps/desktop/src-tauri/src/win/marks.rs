@@ -4,6 +4,8 @@
 //! is found by moving a range by characters and checked against its text, so
 //! an app that counts otherwise loses the Mark rather than misplacing it.
 
+use std::time::{Duration, Instant};
+
 use windows::Win32::Foundation::RECT;
 use windows::Win32::UI::Accessibility::{
     IUIAutomation, IUIAutomationElement, IUIAutomationTextPattern, IUIAutomationTextRange,
@@ -15,7 +17,7 @@ use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
 
 use super::safearray::doubles;
 use super::uia::{Source, Uia, text_pattern};
-use crate::marks::Span;
+use crate::marks::{Span, nearest_first};
 
 /// How far up the box's parents are looked through for the part of it in sight.
 const PARENT_DEPTH: usize = 16;
@@ -29,6 +31,11 @@ const LINE_SPACING: f64 = 1.25;
 const MIN_SHARE: f64 = 0.75;
 /// Nor is one shorter than this many pixels, whatever the font.
 const MIN_LINE: f64 = 6.0;
+
+/// How long one placing may measure: past it, the Marks left (lower in a long
+/// web box in sight, at some 25 ms each) aren't placed, rather than the app's
+/// answer coming too late for any Mark to show.
+const MEASURE_BUDGET: Duration = Duration::from_millis(1800);
 
 /// A box longer than this has no offsets, so no Marks: reading it whole after each key would be slow.
 const MAX_TEXT: i32 = 200_000;
@@ -49,10 +56,15 @@ pub struct PixelRect {
     pub height: f64,
 }
 
-/// Where the Marks are; the overlay turns them into the webview's pixels.
+/// Where the Marks are; the overlay turns them into the webview's pixels. With
+/// them, where the text sat when they were measured, from the same look at the
+/// part in sight: in a long web box that look is the slow part of a read.
 pub struct Boxes {
     pub frame: PixelRect,
     pub boxes: Vec<Option<Vec<PixelRect>>>,
+    pub view: Option<View>,
+    /// Measuring stopped at its time limit with spans left.
+    pub more: bool,
 }
 
 /// Where the box's text sits on screen: the box's rectangle, and the first
@@ -167,8 +179,8 @@ fn lines(range: &IUIAutomationTextRange) -> Option<Vec<PixelRect>> {
 /// web page's box, the new Outlook's, measures its empty lines and buttons
 /// that short); failing that, the font's line. All the lines in sight at once
 /// is more than Notepad will measure.
-fn line_height(pattern: &IUIAutomationTextPattern) -> Option<f64> {
-    let range = unsafe { pattern.GetVisibleRanges().ok()?.GetElement(0).ok()?.Clone().ok()? };
+fn line_height(first_in_sight: &IUIAutomationTextRange) -> Option<f64> {
+    let range = unsafe { first_in_sight.Clone().ok()? };
     let font = unsafe {
         range.MoveEndpointByRange(TextPatternRangeEndpoint_End, &range, TextPatternRangeEndpoint_Start).ok()?;
         let first = range.Clone().ok()?;
@@ -191,6 +203,17 @@ fn line_height(pattern: &IUIAutomationTextPattern) -> Option<f64> {
         .collect();
     heights.sort_by(f64::total_cmp);
     heights.get(heights.len() / 2).copied().or(font)
+}
+
+/// The first characters of `first_in_sight` and their rectangles, for a `View`.
+fn first_chars(first_in_sight: &IUIAutomationTextRange) -> Option<(String, Vec<f64>)> {
+    unsafe {
+        let range = first_in_sight.Clone().ok()?;
+        range.MoveEndpointByRange(TextPatternRangeEndpoint_End, &range, TextPatternRangeEndpoint_Start).ok()?;
+        range.MoveEndpointByUnit(TextPatternRangeEndpoint_End, TextUnit_Character, FIRST).ok()?;
+        let text = range.GetText(FIRST + 1).ok()?.to_string();
+        Some((text, doubles(range.GetBoundingRectangles().ok()?)))
+    }
 }
 
 /// A line's height from `range`'s font size, in the front window's pixels.
@@ -273,35 +296,34 @@ impl Uia {
                 return doc.view();
             }
             let r = el.CurrentBoundingRectangle().ok()?;
-            let first = text_pattern(&el).and_then(|pattern| {
-                let range = pattern.GetVisibleRanges().ok()?.GetElement(0).ok()?.Clone().ok()?;
-                range.MoveEndpointByRange(TextPatternRangeEndpoint_End, &range, TextPatternRangeEndpoint_Start).ok()?;
-                range.MoveEndpointByUnit(TextPatternRangeEndpoint_End, TextUnit_Character, FIRST).ok()?;
-                let text = range.GetText(FIRST + 1).ok()?.to_string();
-                Some((text, doubles(range.GetBoundingRectangles().ok()?)))
-            });
+            let first = text_pattern(&el)
+                .and_then(|pattern| first_chars(&pattern.GetVisibleRanges().ok()?.GetElement(0).ok()?));
             Some(View { rect: (r.left, r.top, r.right, r.bottom), first })
         }
     }
 
     /// Where each span is, if it still holds its text and is in sight.
     pub fn mark_rects(&self, spans: &[Span]) -> Option<Boxes> {
+        let start = Instant::now();
         let pattern = match self.source().ok()?.0 {
             Source::Pattern(pattern) => pattern,
             Source::Doc(doc) => return doc.mark_rects(spans),
         };
         unsafe {
             let el = self.focused_element().ok()?;
-            let whole = PixelRect::of(el.CurrentBoundingRectangle().ok()?);
+            let r = el.CurrentBoundingRectangle().ok()?;
+            let whole = PixelRect::of(r);
             if whole.width <= 0.0 || whole.height <= 0.0 {
                 return None;
             }
             let frame = visible_frame(&self.automation, &el, whole);
-            // The part on screen, so a span is reached by a short move from where it starts.
-            let seen = pattern.GetVisibleRanges().ok().and_then(|ranges| {
-                let n = ranges.Length().ok()?;
-                let first = ranges.GetElement(0).ok()?;
-                let last = ranges.GetElement(n - 1).ok()?;
+            // The part on screen, asked once (a long web box takes half a second to answer),
+            // so a span is reached by a short move from where it starts.
+            let ranges = pattern.GetVisibleRanges().ok();
+            let first = ranges.as_ref().and_then(|ranges| ranges.GetElement(0).ok());
+            let view = View { rect: (r.left, r.top, r.right, r.bottom), first: first.as_ref().and_then(first_chars) };
+            let seen = ranges.zip(first.clone()).and_then(|(ranges, first)| {
+                let last = ranges.GetElement(ranges.Length().ok()? - 1).ok()?;
                 let from = offset_of(&pattern, &first)?;
                 let end = pattern.DocumentRange().ok()?;
                 end.MoveEndpointByRange(TextPatternRangeEndpoint_End, &last, TextPatternRangeEndpoint_End).ok()?;
@@ -311,24 +333,32 @@ impl Uia {
                 Some(seen) => seen,
                 None => (pattern.DocumentRange().ok()?, 0, usize::MAX),
             };
-            let line = line_height(&pattern);
-            let boxes = spans
-                .iter()
-                .map(|span| {
-                    if span.end <= from || span.start >= to {
-                        return None;
-                    }
-                    // A span starting above the part on screen is measured from the box's start.
-                    let (base, origin) =
-                        if span.start >= from { (base.clone(), from) } else { (pattern.DocumentRange().ok()?, 0) };
-                    let mut rects = lines(&span_range(&base, span.start - origin, span.end - origin, &span.text)?)?;
-                    if let Some(line) = line {
-                        rects.iter_mut().for_each(|r| trim_top_line(r, &frame, line));
-                    }
-                    Some(rects)
-                })
-                .collect();
-            Some(Boxes { frame, boxes })
+            let line = first.as_ref().and_then(line_height);
+            let measure = |span: &Span| {
+                if span.end <= from || span.start >= to {
+                    return None;
+                }
+                // A span starting above the part on screen is measured from the box's start.
+                let (base, origin) =
+                    if span.start >= from { (base.clone(), from) } else { (pattern.DocumentRange().ok()?, 0) };
+                let mut rects = lines(&span_range(&base, span.start - origin, span.end - origin, &span.text)?)?;
+                if let Some(line) = line {
+                    rects.iter_mut().for_each(|r| trim_top_line(r, &frame, line));
+                }
+                Some(rects)
+            };
+            // Nearest the caret first: if time runs out, the Marks left are the farthest from the writer.
+            let caret = Self::caret(&pattern).and_then(|caret| offset_of(&pattern, &caret)).unwrap_or(from);
+            let mut boxes = vec![None; spans.len()];
+            let mut more = false;
+            for i in nearest_first(spans, caret) {
+                if start.elapsed() > MEASURE_BUDGET {
+                    more = true;
+                    break;
+                }
+                boxes[i] = measure(&spans[i]);
+            }
+            Some(Boxes { frame, boxes, view: Some(view), more })
         }
     }
 }

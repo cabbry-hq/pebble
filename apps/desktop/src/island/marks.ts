@@ -8,6 +8,7 @@ import * as settings from "@/lib/storage";
 import { boxText, markBoxes, markCovers, type FieldEvent, type NativeField, type NativeRect } from "~/native";
 import { holdTyping } from "./hold";
 import { type Box, dismissedPerBox, sameBox, sameMark } from "./mark-keys";
+import { type MarkBoxes, measureRest, placedFrom } from "./placing";
 import type { IslandStore } from "./store";
 
 /** Typing pauses this long before the box is checked. */
@@ -220,19 +221,19 @@ export function createMarks(store: IslandStore, changed: () => void) {
     if (mine !== placings || list !== marks) return;
     if (!got) return lost();
     lostTries = 0;
+    draw(list, got);
+    await measureRest(
+      spans,
+      got,
+      () => mine === placings && list === marks,
+      (more) => draw(list, more),
+    );
+  }
+
+  function draw(list: Mark[], got: MarkBoxes) {
     frame = got.frame;
     covers = got.covers;
-    const { left, top } = got.frame;
-    placed = list.flatMap((mark, i) => {
-      const rects = got.boxes[i];
-      if (!rects?.length) return [];
-      return [
-        {
-          mark,
-          boxes: rects.map((r) => ({ left: r.left - left, top: r.top - top, width: r.width, height: r.height })),
-        },
-      ];
-    });
+    placed = placedFrom(list, got);
     show();
   }
 

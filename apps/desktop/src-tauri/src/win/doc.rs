@@ -136,6 +136,6 @@ impl Doc {
                 lines(para, start, end)
             })
             .collect();
-        Some(Boxes { frame, boxes })
+        Some(Boxes { frame, boxes, view: self.view(), more: false })
     }
 }

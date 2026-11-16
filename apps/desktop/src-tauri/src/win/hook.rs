@@ -5,11 +5,12 @@
 
 use std::cell::Cell;
 use std::sync::OnceLock;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering};
 use std::sync::mpsc::Sender;
 
 use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, GetKeyState, GetKeyboardLayout, HKL, KEYBD_EVENT_FLAGS, KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP,
     MAPVK_VK_TO_CHAR, MapVirtualKeyExW, ToUnicodeEx, VIRTUAL_KEY, VK_CAPITAL, VK_CONTROL, VK_DOWN, VK_ESCAPE,
@@ -17,10 +18,10 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     VK_RIGHT, VK_RMENU, VK_RSHIFT, VK_RWIN, VK_SHIFT, VK_SPACE, VK_TAB, VK_UP,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    CallNextHookEx, DispatchMessageW, GetForegroundWindow, GetMessageW, GetWindowThreadProcessId, HC_ACTION,
-    KBDLLHOOKSTRUCT, MSG, SetWindowsHookExW, TranslateMessage, WH_KEYBOARD_LL, WH_MOUSE_LL, WM_KEYDOWN, WM_LBUTTONDOWN,
-    WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MOUSEHWHEEL, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONDOWN, WM_SYSKEYDOWN,
-    WM_XBUTTONDOWN,
+    CallNextHookEx, DispatchMessageW, GetForegroundWindow, GetMessageW, GetWindowThreadProcessId, HC_ACTION, HHOOK,
+    KBDLLHOOKSTRUCT, MSG, PostThreadMessageW, SetWindowsHookExW, TranslateMessage, UnhookWindowsHookEx, WH_KEYBOARD_LL,
+    WH_MOUSE_LL, WM_APP, WM_KEYDOWN, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MOUSEHWHEEL, WM_MOUSEMOVE,
+    WM_MOUSEWHEEL, WM_RBUTTONDOWN, WM_SYSKEYDOWN, WM_XBUTTONDOWN,
 };
 
 use super::{Msg, input};
@@ -33,6 +34,12 @@ pub const PEBBLE_INPUT: usize = 0x5042_4C45;
 static TYPED: OnceLock<Sender<Msg>> = OnceLock::new();
 /// The left button is down: moving the pointer drags (a window, a selection, a scroll bar).
 static LEFT_DOWN: AtomicBool = AtomicBool::new(false);
+
+/// The hook thread, and its keyboard hook.
+static THREAD: AtomicU32 = AtomicU32::new(0);
+static KEYBOARD: AtomicIsize = AtomicIsize::new(0);
+/// Asks the hook thread to put its keyboard hook first again.
+const COME_FIRST: u32 = WM_APP + 1;
 
 thread_local! {
     /// Keys whose key-down was kept: their key-up is kept too.
@@ -47,10 +54,12 @@ pub fn start(typed: Sender<Msg>, heard: Sender<Heard>) {
         .name("pebble-hooks".into())
         .spawn(|| unsafe {
             let module = GetModuleHandleW(None).ok().map(Into::into);
-            if SetWindowsHookExW(WH_KEYBOARD_LL, Some(keyboard), module, 0).is_err() {
+            let Ok(hook) = SetWindowsHookExW(WH_KEYBOARD_LL, Some(keyboard), module, 0) else {
                 eprintln!("Pebble: the keyboard hook couldn't be installed");
                 return;
-            }
+            };
+            KEYBOARD.store(hook.0 as isize, Ordering::SeqCst);
+            THREAD.store(GetCurrentThreadId(), Ordering::SeqCst);
             if SetWindowsHookExW(WH_MOUSE_LL, Some(mouse), module, 0).is_err() {
                 eprintln!("Pebble: the mouse hook couldn't be installed");
             }
@@ -58,12 +67,37 @@ pub fn start(typed: Sender<Msg>, heard: Sender<Heard>) {
                 super::events::install(sink.clone());
             }
             let mut msg = MSG::default();
+            let mut hooked = std::time::Instant::now();
             while GetMessageW(&mut msg, None, 0, 0).as_bool() {
+                if msg.message == COME_FIRST {
+                    // At most once a second: the Island offers again after most keys.
+                    if hooked.elapsed() < std::time::Duration::from_secs(1) {
+                        continue;
+                    }
+                    hooked = std::time::Instant::now();
+                    // The new hook goes in before the old one comes out, so no key slips past.
+                    if let Ok(hook) = SetWindowsHookExW(WH_KEYBOARD_LL, Some(keyboard), module, 0) {
+                        let old = KEYBOARD.swap(hook.0 as isize, Ordering::SeqCst);
+                        let _ = UnhookWindowsHookEx(HHOOK(old as *mut _));
+                    }
+                    continue;
+                }
                 let _ = TranslateMessage(&msg);
                 DispatchMessageW(&msg);
             }
         })
         .expect("Pebble: no hook thread");
+}
+
+/// Put Pebble's keyboard hook ahead of other apps' again. The last hook
+/// installed hears a key first, and Grammarly's, installed after Pebble's
+/// (it was restarted), took Tab while its card was open: a pick with Tab and
+/// a digit then never reached Pebble. Done as the Island starts offering.
+pub fn come_first() {
+    let thread = THREAD.load(Ordering::SeqCst);
+    if thread != 0 {
+        let _ = unsafe { PostThreadMessageW(thread, COME_FIRST, WPARAM(0), LPARAM(0)) };
+    }
 }
 
 fn held(vk: VIRTUAL_KEY) -> bool {

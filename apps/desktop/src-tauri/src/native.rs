@@ -122,7 +122,13 @@ pub fn start(_app: tauri::AppHandle, _island: tauri::WebviewWindow) -> tauri::Re
 /// Candidates the digits pick from, and whether the overlay is needed at all.
 #[tauri::command]
 pub fn set_island(window: tauri::WebviewWindow, level: KeyLevel, count: u8, seq: u64, visible: bool) {
+    #[cfg(windows)]
+    let was = crate::keys::level();
     crate::keys::raise(level, count, seq);
+    #[cfg(windows)]
+    if was == crate::keys::NONE && crate::keys::level() != crate::keys::NONE {
+        os::hook::come_first();
+    }
     #[cfg(target_os = "macos")]
     os::overlay::show(&window, visible);
     #[cfg(not(target_os = "macos"))]

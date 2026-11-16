@@ -248,7 +248,11 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
             }
             Ok(Msg::Replace { seq, delete_before, delete_after, expect, text, paste, deadline, reply }) => {
                 let around = (delete_before, delete_after);
-                let _ = reply.send(write::replace(&uia, seq, around, &expect, &text, paste, deadline));
+                let written = write::replace(&uia, seq, around, &expect, &text, paste, deadline);
+                if let Err(error) = &written {
+                    eprintln!("Pebble: pick not written: {error}");
+                }
+                let _ = reply.send(written);
                 // Pebble's own typing passes the hook unseen, so a write-back reads the box itself.
                 due = Some((Instant::now() + SETTLE, true));
             }

@@ -13,10 +13,12 @@ mod ia2;
 mod input;
 mod marks;
 mod overlay;
+mod page;
 mod safearray;
 pub mod startup;
 mod target;
 mod uia;
+mod write;
 
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Mutex, OnceLock};
@@ -52,9 +54,9 @@ pub enum Msg {
     /// Write a Rewrite over target `id`, if it's the one captured last, or at the caret.
     Apply { id: u64, text: String, insert: bool, deadline: Instant, reply: Sender<Result<(), String>> },
     /// The focused box's text for Marks, up to `limit` UTF-16 units around the caret.
-    Text { limit: usize, reply: Sender<Option<BoxText>> },
+    Text { limit: usize, until: Instant, reply: Sender<Option<BoxText>> },
     /// Where Marks' spans sit in the focused box.
-    Boxes { spans: Vec<Span>, reply: Sender<Option<Placed>> },
+    Boxes { spans: Vec<Span>, until: Instant, reply: Sender<Option<Placed>> },
     /// What covers the box the Marks were last placed in.
     Covers { reply: Sender<Option<Vec<Rect>>> },
 }
@@ -76,8 +78,13 @@ const IDLE: Duration = Duration::from_millis(100);
 /// other read waiting behind them.
 const SLOW_VIEW: Duration = Duration::from_millis(50);
 const VIEW_SPACING: u32 = 4;
+/// How often the focused box is read for a change no key made, at most.
+const LENGTH_EVERY: Duration = Duration::from_secs(1);
 /// How long a write-back may wait for the watcher before it's called off.
 const REPLACE_WAIT: Duration = Duration::from_secs(2);
+/// How long the Island waits for a read for Marks (the text, where they sit):
+/// the new Outlook's long body takes seconds. One it gave up on isn't done.
+const READ_WAIT: Duration = Duration::from_secs(5);
 
 pub fn start(app: AppHandle, island: WebviewWindow) -> tauri::Result<()> {
     clipboard::set_owner(island.hwnd()?);
@@ -104,10 +111,14 @@ pub fn start(app: AppHandle, island: WebviewWindow) -> tauri::Result<()> {
 /// Ask the watcher thread, which owns UI Automation, and wait for its answer
 /// a little past `REPLACE_WAIT`: it answers for work it has started.
 fn ask<T>(msg: impl FnOnce(Sender<T>) -> Msg) -> Result<T, String> {
+    ask_within(REPLACE_WAIT + Duration::from_millis(500), msg)
+}
+
+fn ask_within<T>(wait: Duration, msg: impl FnOnce(Sender<T>) -> Msg) -> Result<T, String> {
     let (reply, answer) = channel();
     let events = EVENTS.get().ok_or("Pebble isn't watching the keyboard.")?;
     events.send(msg(reply)).map_err(|_| "Pebble stopped watching the keyboard.")?;
-    answer.recv_timeout(REPLACE_WAIT + Duration::from_millis(500)).map_err(|_| "The app didn't answer in time.".into())
+    answer.recv_timeout(wait).map_err(|_| "The app didn't answer in time.".into())
 }
 
 /// Called from a command's blocking task, as are the two below.
@@ -124,11 +135,13 @@ pub fn replace_before_caret(
 }
 
 pub fn box_text(limit: usize) -> Result<Option<BoxText>, String> {
-    ask(|reply| Msg::Text { limit, reply })
+    let until = Instant::now() + READ_WAIT;
+    ask_within(READ_WAIT, |reply| Msg::Text { limit, until, reply })
 }
 
 pub fn mark_boxes(spans: Vec<Span>) -> Result<Option<Placed>, String> {
-    ask(|reply| Msg::Boxes { spans, reply })
+    let until = Instant::now() + READ_WAIT;
+    ask_within(READ_WAIT, |reply| Msg::Boxes { spans, until, reply })
 }
 
 pub fn mark_covers() -> Result<Option<Vec<Rect>>, String> {
@@ -212,6 +225,7 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
     let mut captures = 0;
     // The window the Marks were last placed in, and where its box is, in physical pixels.
     let mut boxed: Option<(HWND, PixelRect)> = None;
+    let mut page = page::Page::default();
     // Where the box's text sat when the Marks were placed, or after the last key.
     let mut shown: Option<marks::View> = None;
     // The idle check keeps its own time: the webview's asks for covers mustn't put it off.
@@ -219,6 +233,7 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
     // How long the last look at where the text sits took, and when the idle check may look again.
     let mut view_cost = Duration::ZERO;
     let mut next_view = Instant::now();
+    let mut next_read = Instant::now();
     loop {
         let at = due.map_or(next_idle, |(at, _)| at);
         let wait = at.saturating_duration_since(Instant::now());
@@ -233,7 +248,7 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
             }
             Ok(Msg::Replace { seq, delete_before, delete_after, expect, text, paste, deadline, reply }) => {
                 let around = (delete_before, delete_after);
-                let _ = reply.send(replace(&uia, seq, around, &expect, &text, paste, deadline));
+                let _ = reply.send(write::replace(&uia, seq, around, &expect, &text, paste, deadline));
                 // Pebble's own typing passes the hook unseen, so a write-back reads the box itself.
                 due = Some((Instant::now() + SETTLE, true));
             }
@@ -259,11 +274,13 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
                 let _ = reply.send(done);
                 due = Some((Instant::now() + SETTLE, true));
             }
-            Ok(Msg::Text { limit, reply }) => {
+            // Asked for so long ago the Island stopped waiting: reading now would only hold up what it asks next.
+            Ok(Msg::Text { until, .. } | Msg::Boxes { until, .. }) if Instant::now() > until => {}
+            Ok(Msg::Text { limit, reply, .. }) => {
                 let text = uia.box_text(limit).map(|t| BoxText { app: t.app, text: t.text, offset: t.offset });
                 let _ = reply.send(text);
             }
-            Ok(Msg::Boxes { spans, reply }) => {
+            Ok(Msg::Boxes { spans, reply, .. }) => {
                 // Where the text sits comes with the Marks, taken before they're measured: a zoom
                 // or a smooth scroll still running then leaves a view the idle check finds changed,
                 // so the Marks are placed again where it stops rather than left where it was midway.
@@ -282,7 +299,10 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
                     };
                     boxed = Some((window, found.frame));
                     shown = found.view;
-                    let covers = covers::covers(window, &found.frame).map(css).unwrap_or_default();
+                    page.placed(&uia.automation, found.el.as_ref(), &found.frame);
+                    let mut covers = covers::covers(window, &found.frame).unwrap_or_default();
+                    covers.extend(page.covers(&uia.automation));
+                    let covers = css(covers);
                     let boxes = found.boxes.into_iter().map(|b| b.map(css)).collect();
                     Some(Placed { frame, boxes, covers, more: found.more })
                 });
@@ -290,7 +310,10 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
             }
             Ok(Msg::Covers { reply }) => {
                 let found = match boxed {
-                    Some((window, frame)) => covers::covers(window, &frame),
+                    Some((window, frame)) => covers::covers(window, &frame).map(|mut rects| {
+                        rects.extend(page.covers(&uia.automation));
+                        rects
+                    }),
                     None => Some(Vec::new()),
                 };
                 let _ = reply.send(found.map(|rects| rects.into_iter().filter_map(|r| overlay.css(r)).collect()));
@@ -334,6 +357,17 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
                         shown = Some(view);
                         let _ = app.emit_to("island", "moving", ());
                     }
+                    // A change no key made, or that landed after its key's reads (a long
+                    // paste takes the new Outlook seconds, a paste from a menu has no key):
+                    // the box is read now and then, and told of only if its length changed.
+                    if last.is_some() && Instant::now() >= next_read {
+                        let start = Instant::now();
+                        let field = read(&mut overlay);
+                        next_read = Instant::now() + LENGTH_EVERY.max(start.elapsed() * VIEW_SPACING);
+                        if field.as_ref().map(|f| f.length) != last.as_ref().map(|f| f.length) {
+                            emit(field, &mut last);
+                        }
+                    }
                 }
             },
             Err(RecvTimeoutError::Disconnected) => return,
@@ -349,39 +383,4 @@ fn look(uia: &uia::Uia, cost: &mut Duration, next: &mut Instant) -> Option<marks
     *cost = start.elapsed();
     *next = Instant::now() + if *cost > SLOW_VIEW { *cost * VIEW_SPACING } else { Duration::ZERO };
     view
-}
-
-/// Write `text` over the word around the caret (`around`: the characters
-/// before it and after it), only in the field the Candidate was offered for
-/// (`seq`) and only while nothing has moved on.
-fn replace(
-    uia: &uia::Uia,
-    seq: u64,
-    (before, after): (usize, usize),
-    expect: &str,
-    text: &str,
-    paste: bool,
-    deadline: Instant,
-) -> Result<(), String> {
-    let moved_on = || Err("The text changed. Try again.".to_string());
-    if keys::current_field() != seq {
-        return moved_on();
-    }
-    let window = unsafe { GetForegroundWindow() };
-    // Snap Assist or the task switcher in front: the box keeps its Marks, but the typing would go to the shell.
-    if uia::passing(window) {
-        return moved_on();
-    }
-    uia.select_around_caret(before, after, expect)?;
-    std::thread::sleep(Duration::from_millis(10));
-    // Checked again right before typing (and before Ctrl+V, after getting the
-    // clipboard): focus may have moved while the app selected.
-    let still = || keys::current_field() == seq && unsafe { GetForegroundWindow() } == window;
-    if !still() {
-        return moved_on();
-    }
-    if Instant::now() > deadline {
-        return Err("The app didn't answer in time.".into());
-    }
-    if paste { clipboard::paste(text, still, || uia.landed(text)) } else { input::type_text(text) }
 }

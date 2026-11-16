@@ -48,7 +48,7 @@ pub struct Text {
 }
 
 /// A rectangle in physical screen pixels.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PixelRect {
     pub left: f64,
     pub top: f64,
@@ -65,6 +65,8 @@ pub struct Boxes {
     pub view: Option<View>,
     /// Measuring stopped at its time limit with spans left.
     pub more: bool,
+    /// The box, for what its page draws over it (`page`).
+    pub el: Option<IUIAutomationElement>,
 }
 
 /// Where the box's text sits on screen: the box's rectangle, and the first
@@ -86,7 +88,7 @@ impl View {
 }
 
 impl PixelRect {
-    fn of(r: RECT) -> Self {
+    pub(super) fn of(r: RECT) -> Self {
         Self {
             left: r.left as f64,
             top: r.top as f64,
@@ -304,7 +306,6 @@ impl Uia {
 
     /// Where each span is, if it still holds its text and is in sight.
     pub fn mark_rects(&self, spans: &[Span]) -> Option<Boxes> {
-        let start = Instant::now();
         let pattern = match self.source().ok()?.0 {
             Source::Pattern(pattern) => pattern,
             Source::Doc(doc) => return doc.mark_rects(spans),
@@ -351,6 +352,9 @@ impl Uia {
             let caret = Self::caret(&pattern).and_then(|caret| offset_of(&pattern, &caret)).unwrap_or(from);
             let mut boxes = vec![None; spans.len()];
             let mut more = false;
+            // From here: finding the part on screen can take a long web box most of
+            // the budget, and the spans would then never be measured, however often asked.
+            let start = Instant::now();
             for i in nearest_first(spans, caret) {
                 if start.elapsed() > MEASURE_BUDGET {
                     more = true;
@@ -358,7 +362,7 @@ impl Uia {
                 }
                 boxes[i] = measure(&spans[i]);
             }
-            Some(Boxes { frame, boxes, view: Some(view), more })
+            Some(Boxes { frame, boxes, view: Some(view), more, el: Some(el) })
         }
     }
 }

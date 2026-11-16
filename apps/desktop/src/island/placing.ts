@@ -1,6 +1,6 @@
 import type { PlacedMark } from "@/lib/marks/layer";
 import type { Mark } from "@/lib/marks/types";
-import { type MarkBoxes, type MarkSpan, markBoxes } from "~/native";
+import { type MarkBoxes, type MarkSpan, markBoxes, type NativeRect } from "~/native";
 
 export type { MarkBoxes };
 
@@ -41,4 +41,10 @@ export function placedFrom(list: Mark[], got: MarkBoxes): PlacedMark[] {
     const boxes = rects.map((r) => ({ left: r.left - left, top: r.top - top, width: r.width, height: r.height }));
     return [{ mark, boxes }];
   });
+}
+
+/** Put the box's stand-in, which clips the Marks, over the box. */
+export function standAt(stand: HTMLElement, frame: NativeRect) {
+  const { left, top, width, height } = frame;
+  Object.assign(stand.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
 }

@@ -8,7 +8,7 @@ import * as settings from "@/lib/storage";
 import { boxText, markBoxes, markCovers, type FieldEvent, type NativeField, type NativeRect } from "~/native";
 import { holdTyping } from "./hold";
 import { type Box, dismissedPerBox, sameBox, sameMark } from "./mark-keys";
-import { type MarkBoxes, measureRest, placedFrom } from "./placing";
+import { type MarkBoxes, measureRest, placedFrom, standAt } from "./placing";
 import type { IslandStore } from "./store";
 
 /** Typing pauses this long before the box is checked. */
@@ -23,9 +23,13 @@ const MAX_CHECK = 20_000;
 const COVERS_EVERY_MS = 250;
 /** How far past the box a Mark may draw (an underline below the last line). */
 const SPILL = 8;
-/** When the box can't be measured (its window mid-animation, a Space switching), how soon to try again, and how often. */
+/**
+ * When the box can't be measured (its window mid-animation, a Space switching), how soon to try again, and how
+ * often; how often a read of its text that timed out (an app busy after a long paste) is tried again.
+ */
 const LOST_RETRY_MS = 250;
 const LOST_TRIES = 20;
+const READ_TRIES = 5;
 /** How many boxes' dismissed Marks are remembered. */
 const REMEMBERED_BOXES = 50;
 
@@ -73,6 +77,8 @@ export function createMarks(store: IslandStore, changed: () => void) {
   let ignored = new Set<string>();
   /** Tries left at placing Marks the box couldn't be measured for. */
   let lostTries = 0;
+  /** Tries left at reading a box whose app didn't answer in time. */
+  let readTries = 0;
   // Each check and each placing has a number: an answer for an older one is dropped.
   let checks = 0;
   let placings = 0;
@@ -88,14 +94,7 @@ export function createMarks(store: IslandStore, changed: () => void) {
 
   function show() {
     layer.setStyle(store.get().prefs.markStyle);
-    if (frame) {
-      Object.assign(stand.style, {
-        left: `${frame.left}px`,
-        top: `${frame.top}px`,
-        width: `${frame.width}px`,
-        height: `${frame.height}px`,
-      });
-    }
+    if (frame) standAt(stand, frame);
     layer.show(stand, placed);
     layer.setActive(active);
     layer.setHidden(false);
@@ -180,8 +179,12 @@ export function createMarks(store: IslandStore, changed: () => void) {
     reading = read;
     const got = await read;
     if (mine !== checks) return;
-    // The app didn't answer in time: the Marks stay as they were checked, placed where they are now.
-    if (got === undefined) return place();
+    // The app didn't answer in time: the Marks stay as they were checked, placed where they are now, and it's asked again.
+    if (got === undefined) {
+      if (readTries++ < READ_TRIES) scheduleCheck(LOST_RETRY_MS);
+      return place();
+    }
+    readTries = 0;
     if (!got || got.app !== box.app) return clear();
     // Rust reads a whole window's worth when it can't read the whole box.
     windowed = got.text.length >= MAX_CHECK;

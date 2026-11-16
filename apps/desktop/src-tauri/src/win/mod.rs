@@ -255,6 +255,10 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
                 let _ = reply.send(text);
             }
             Ok(Msg::Boxes { spans, reply }) => {
+                // Where the text sits, taken before it's measured: a zoom or a smooth scroll
+                // still running then leaves a view the idle check finds changed, so the Marks
+                // are placed again where it stops rather than left where it was midway.
+                let view = uia.box_view();
                 let placed = uia.mark_rects(&spans).and_then(|found| {
                     // The overlay covers the box's monitor, which no read may have placed it on yet.
                     let PixelRect { left, top, height, .. } = found.frame;
@@ -269,7 +273,7 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
                         _ => front,
                     };
                     boxed = Some((window, found.frame));
-                    shown = uia.box_view();
+                    shown = view;
                     let covers = covers::covers(window, &found.frame).map(css).unwrap_or_default();
                     Some(Placed { frame, boxes: found.boxes.into_iter().map(|b| b.map(css)).collect(), covers })
                 });

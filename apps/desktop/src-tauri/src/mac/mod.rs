@@ -241,6 +241,8 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
                 let _ = reply.send(text);
             }
             Ok(Msg::Boxes { spans, reply }) => {
+                // Taken before the measuring, as on Windows: a scroll still running then leaves a changed view.
+                let view = reader.box_view();
                 let placed = reader.mark_rects(&spans).and_then(|found| {
                     // The overlay covers the box's display, which no read may have placed it on yet.
                     let origin = found.frame.origin;
@@ -252,7 +254,7 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
                     let frame = overlay.css(found.frame)?;
                     let css = |rects: Vec<_>| rects.into_iter().filter_map(|r| overlay.css(r)).collect::<Vec<_>>();
                     let pid = reader.focused_pid();
-                    shown = reader.box_view();
+                    shown = view;
                     boxed = pid.and_then(|pid| Some((covers::window_of(pid, &found.frame)?, pid, found.frame)));
                     let covers = boxed
                         .and_then(|(id, pid, frame)| covers::covers(id, pid, &frame, |p| reader.pid_at(p)))

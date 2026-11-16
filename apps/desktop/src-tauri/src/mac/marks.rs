@@ -57,7 +57,6 @@ impl Reader {
     }
 
     /// Where each span is, if it still holds its text and is in sight.
-
     pub fn mark_rects(&self, spans: &[Span]) -> Option<Boxes> {
         let (el, _) = self.focus().ok()?;
         let frame = visible_frame(&el)?;

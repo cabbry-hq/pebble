@@ -288,7 +288,10 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
                     next_idle = Instant::now() + IDLE;
                     idle = idle.wrapping_add(1);
                     let now = reader.focused_pid();
-                    if now != focused || (last.is_some() && idle % BOX_EVERY == 0) || idle % NO_BOX_EVERY == 0 {
+                    if now != focused
+                        || (last.is_some() && idle.is_multiple_of(BOX_EVERY))
+                        || idle.is_multiple_of(NO_BOX_EVERY)
+                    {
                         focused = now;
                         emit(read(&mut overlay), &mut last);
                     }

@@ -211,9 +211,7 @@ impl Uia {
             if too_narrow(&el) {
                 return Err(format!("a box too narrow for writing in {}", app.name));
             }
-            // A one-line box says what it holds in its name; a document's name can be
-            // anything (Outlook names the body after the subject), so only edit boxes are asked.
-            if edit && let Some(word) = stay_out_of_field(&el) {
+            if let Some(word) = stay_out_of_field(&el) {
                 return Err(format!("a field for {word:?} in {}, not writing", app.name));
             }
             Ok((el, app))

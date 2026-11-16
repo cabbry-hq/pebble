@@ -2,8 +2,8 @@
 //! UI Automation's parents and the box's own labels.
 
 use windows::Win32::UI::Accessibility::{
-    IUIAutomation, IUIAutomationElement, IUIAutomationElement9, UIA_ComboBoxControlTypeId, UIA_ToolBarControlTypeId,
-    UIA_WindowControlTypeId,
+    IUIAutomation, IUIAutomationElement, IUIAutomationElement9, UIA_ComboBoxControlTypeId, UIA_EditControlTypeId,
+    UIA_ToolBarControlTypeId, UIA_WindowControlTypeId,
 };
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
@@ -62,9 +62,15 @@ pub(super) unsafe fn home(automation: &IUIAutomation, el: &IUIAutomationElement)
     }
 }
 
-/// Why an edit box holds no writing (an address, a search, a code), from its
-/// name, automation id and help text.
+/// Why a one-line box holds no writing (an address, a search, a code), from its
+/// name, automation id and help text. Only an edit box or an editable combo box
+/// (the new Outlook's search) is asked: a document's name can be anything, as
+/// Outlook names the message body after its subject.
 pub(super) unsafe fn stay_out_of_field(el: &IUIAutomationElement) -> Option<String> {
+    let kind = unsafe { el.CurrentControlType() }.unwrap_or_default();
+    if kind != UIA_EditControlTypeId && kind != UIA_ComboBoxControlTypeId {
+        return None;
+    }
     let labels: Vec<String> = unsafe { [el.CurrentName(), el.CurrentAutomationId(), el.CurrentHelpText()] }
         .into_iter()
         .filter_map(|label| label.ok().map(|l| l.to_string()))

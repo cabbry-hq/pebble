@@ -22,7 +22,7 @@ export function desktopController(session: DesktopSession, now: DesktopIslandSta
     chargeKey: now.prefs.chargeKey,
     learnable: false,
     noKeys: false,
-    preferAbove: false,
+    preferAbove: now.preferAbove,
     history: now.history,
     next: () => session.step(1),
     previous: () => session.step(-1),

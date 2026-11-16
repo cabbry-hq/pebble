@@ -131,7 +131,8 @@ pub fn replace_before_caret(
     paste: bool,
 ) -> Result<(), String> {
     let deadline = Instant::now() + REPLACE_WAIT;
-    ask(|reply| Msg::Replace { seq, delete_before, delete_after, expect, text, paste, deadline, reply })?
+    let msg = |reply| Msg::Replace { seq, delete_before, delete_after, expect, text, paste, deadline, reply };
+    marks::write(|| ask(msg))?
 }
 
 pub fn box_text(limit: usize) -> Result<Option<BoxText>, String> {
@@ -154,7 +155,7 @@ pub fn capture_target(limit: i32) -> Result<TargetInfo, String> {
 
 pub fn apply_rewrite(id: u64, text: String, insert: bool) -> Result<(), String> {
     let deadline = Instant::now() + REPLACE_WAIT;
-    ask(|reply| Msg::Apply { id, text, insert, deadline, reply })?
+    marks::write(|| ask(|reply| Msg::Apply { id, text, insert, deadline, reply }))?
 }
 
 /// The Charge key, and the apps it doesn't Charge in. Takes effect from the next read of the box.
@@ -220,6 +221,13 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
     };
     // When to read the box next, and whether to read it once more after that.
     let mut due: Option<(Instant, bool)> = None;
+    // A key's read goes before a read for Marks: until it, the Island's keys pass to the app.
+    let key_first = |overlay: &mut overlay::Overlay, last: &mut Option<Field>, due: &mut Option<(Instant, bool)>| {
+        if due.is_some() {
+            emit(read(overlay), last);
+            *due = Some((Instant::now() + CONFIRM, false));
+        }
+    };
     // What the last Charge would rewrite, and its number.
     let mut target: Option<(u64, target::Target)> = None;
     let mut captures = 0;
@@ -281,10 +289,12 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
             // Asked for so long ago the Island stopped waiting: reading now would only hold up what it asks next.
             Ok(Msg::Text { until, .. } | Msg::Boxes { until, .. }) if Instant::now() > until => {}
             Ok(Msg::Text { limit, reply, .. }) => {
+                key_first(&mut overlay, &mut last, &mut due);
                 let text = uia.box_text(limit).map(|t| BoxText { app: t.app, text: t.text, offset: t.offset });
                 let _ = reply.send(text);
             }
             Ok(Msg::Boxes { spans, reply, .. }) => {
+                key_first(&mut overlay, &mut last, &mut due);
                 // Where the text sits comes with the Marks, taken before they're measured: a zoom
                 // or a smooth scroll still running then leaves a view the idle check finds changed,
                 // so the Marks are placed again where it stops rather than left where it was midway.

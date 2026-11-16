@@ -1,14 +1,13 @@
 import type { CaretRect } from "@/lib/field/caret";
 import { dismissedKey as keyOf, shiftDismissed } from "@/lib/marks/dismissed";
 import { MarksLayer, type PlacedMark } from "@/lib/marks/layer";
-import { subtract } from "@/lib/marks/region";
 import type { Mark } from "@/lib/marks/types";
 import { request } from "@/lib/messages";
 import * as settings from "@/lib/storage";
 import { boxText, markBoxes, markCovers, type FieldEvent, type NativeField, type NativeRect } from "~/native";
 import { holdTyping } from "./hold";
 import { type Box, dismissedPerBox, sameBox, sameMark } from "./mark-keys";
-import { type MarkBoxes, measureRest, placedFrom, standAt } from "./placing";
+import { type MarkBoxes, measureRest, placedFrom, regionOf, standAt } from "./placing";
 import type { IslandStore } from "./store";
 
 /** Typing pauses this long before the box is checked. */
@@ -23,6 +22,7 @@ const MAX_CHECK = 20_000;
 const COVERS_EVERY_MS = 250;
 /** How far past the box a Mark may draw (an underline below the last line). */
 const SPILL = 8;
+const NO_COVERS: NativeRect[] = [];
 /**
  * When the box can't be measured (its window mid-animation, a Space switching), how soon to try again, and how
  * often; how often a read of its text that timed out (an app busy after a long paste) is tried again.
@@ -108,14 +108,11 @@ export function createMarks(store: IslandStore, changed: () => void) {
     }
   }
 
-  /** Draw only where no other window is in front of the box. */
+  /** Draw only where no other window is in front of the box; the Island hears what is. */
   function cut() {
-    if (!frame || !covers) return layer.setRegion(covers ? null : []);
-    const { left, top, width, height } = frame;
     // A tint stays inside its line, so it stops at the box: a line cut off at the bottom doesn't spill onto a status bar.
-    const spill = store.get().prefs.markStyle === "tint" ? 0 : SPILL;
-    const room = { left: left - spill, top: top - spill, width: width + 2 * spill, height: height + 2 * spill };
-    layer.setRegion(covers.length ? subtract(room, covers) : null);
+    layer.setRegion(regionOf(frame, covers, store.get().prefs.markStyle === "tint" ? 0 : SPILL));
+    if ((covers ?? NO_COVERS) !== store.get().covers) store.set({ covers: covers ?? NO_COVERS });
   }
 
   // Windows move, open and come forward without a key or a click in the box: ask now and then.

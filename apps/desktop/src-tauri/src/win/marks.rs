@@ -4,6 +4,7 @@
 //! is found by moving a range by characters and checked against its text, so
 //! an app that counts otherwise loses the Mark rather than misplacing it.
 
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use windows::Win32::Foundation::RECT;
@@ -275,12 +276,19 @@ impl Uia {
             let caret = Self::caret(&pattern)?;
             let range = in_sight(&pattern, &caret).unwrap_or(caret);
             // A whole window's worth, even near either end, so the Island can tell it's a part.
-            let half = (limit / 2) as i32;
-            let back = -range.MoveEndpointByUnit(TextPatternRangeEndpoint_Start, TextUnit_Character, -half).ok()?;
-            let ahead = limit as i32 - back;
-            let moved = range.MoveEndpointByUnit(TextPatternRangeEndpoint_End, TextUnit_Character, ahead).ok()?;
-            if moved < ahead {
-                range.MoveEndpointByUnit(TextPatternRangeEndpoint_Start, TextUnit_Character, moved - ahead).ok()?;
+            // A web box's range moves on past its ends into the page around it (the new
+            // Outlook's header and folders), so each move is held to what the box has.
+            let half = limit / 2;
+            let at = offset_of(&pattern, &range)?;
+            let back = half.min(at);
+            range.MoveEndpointByUnit(TextPatternRangeEndpoint_Start, TextUnit_Character, -(back as i32)).ok()?;
+            range.MoveEndpointByUnit(TextPatternRangeEndpoint_End, TextUnit_Character, (limit - back) as i32).ok()?;
+            let doc = pattern.DocumentRange().ok()?;
+            if range.CompareEndpoints(TextPatternRangeEndpoint_End, &doc, TextPatternRangeEndpoint_End).ok()? > 0 {
+                range.MoveEndpointByRange(TextPatternRangeEndpoint_End, &doc, TextPatternRangeEndpoint_End).ok()?;
+                // Near the end: the rest of the window's worth comes from before.
+                let short = limit.saturating_sub(units(&range)?).min(at - back);
+                range.MoveEndpointByUnit(TextPatternRangeEndpoint_Start, TextUnit_Character, -(short as i32)).ok()?;
             }
             let offset = offset_of(&pattern, &range)?;
             let text = range.GetText(limit as i32).ok()?.to_string();
@@ -355,8 +363,12 @@ impl Uia {
             // From here: finding the part on screen can take a long web box most of
             // the budget, and the spans would then never be measured, however often asked.
             let start = Instant::now();
+            // A key gives way at once: until its read, the Island's keys pass to the app,
+            // so a Tab for a pick right after an arrow key would land in the text. A pick
+            // waiting to be written does too: it has two seconds before it gives up.
+            let keys = super::hook::keys_heard();
             for i in nearest_first(spans, caret) {
-                if start.elapsed() > MEASURE_BUDGET {
+                if start.elapsed() > MEASURE_BUDGET || super::hook::keys_heard() != keys || writing() {
                     more = true;
                     break;
                 }
@@ -365,4 +377,19 @@ impl Uia {
             Some(Boxes { frame, boxes, view: Some(view), more, el: Some(el) })
         }
     }
+}
+
+/// Writes asked for and not yet done: measuring stops for them.
+static WRITES: AtomicUsize = AtomicUsize::new(0);
+
+fn writing() -> bool {
+    WRITES.load(Ordering::SeqCst) > 0
+}
+
+/// Asks for a write, which Marks being measured give way to.
+pub(super) fn write<T>(ask: impl FnOnce() -> T) -> T {
+    WRITES.fetch_add(1, Ordering::SeqCst);
+    let done = ask();
+    WRITES.fetch_sub(1, Ordering::SeqCst);
+    done
 }

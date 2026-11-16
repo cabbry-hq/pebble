@@ -2,6 +2,7 @@ import type { StyleChoice } from "@/components/island/session/store";
 import type { IslandState } from "@/components/island/state";
 import type { CaretRect } from "@/lib/field/caret";
 import type { ChargeKey, MarkStyle, Snippet, WritingMode } from "@/lib/storage";
+import type { NativeRect } from "~/native";
 
 /** The settings the desktop Island acts on (see `prefs.ts`). */
 export interface DesktopPrefs {
@@ -36,6 +37,10 @@ export interface DesktopIslandState {
   anchor: CaretRect | null;
   /** Bumped whenever the Island points somewhere new. */
   anchorTick: number;
+  /** What's in front of the box the Marks are in (other windows, the page's own cards). */
+  covers: NativeRect[];
+  /** Something covers the Island's place under the word: it opens above the line. */
+  preferAbove: boolean;
   prefs: DesktopPrefs;
   /** The Styles the Composer switches between (free: the first two). */
   styles: StyleChoice[];

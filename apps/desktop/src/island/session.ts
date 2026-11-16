@@ -14,6 +14,7 @@ import {
   type NativeField,
 } from "~/native";
 import { createMarks, type MarkAtCaret } from "./marks";
+import { coveredBelow } from "./placing";
 import { createRewrites } from "./rewrites";
 import { createStore, DEFAULT_PREFS, type IslandStore } from "./store";
 
@@ -55,6 +56,8 @@ export function createDesktopSession() {
     state: { kind: "hidden" },
     anchor: null,
     anchorTick: 0,
+    covers: [],
+    preferAbove: false,
     prefs: DEFAULT_PREFS,
     styles: [],
     styleId: undefined,
@@ -155,6 +158,12 @@ export function createDesktopSession() {
     }
   }
   store.subscribe(sync);
+  // Grammarly's card, or the app's own, under the word: the Island opens above the line.
+  store.subscribe(() => {
+    const { anchor, covers, preferAbove } = store.get();
+    const above = coveredBelow(anchor, covers);
+    if (above !== preferAbove) store.set({ preferAbove: above });
+  });
   // The Mark the Island was open for goes back to looking like the others.
   store.subscribe(() => {
     const st = store.get().state;

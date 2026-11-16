@@ -169,7 +169,15 @@ fn pressed(vk: VIRTUAL_KEY) -> Pressed {
     }
 }
 
+/// How many keys the hook has heard, the Island's too, for a long measuring to give way to what follows one.
+static HEARD_KEYS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+pub fn keys_heard() -> u64 {
+    HEARD_KEYS.load(Ordering::SeqCst)
+}
+
 fn typed() {
+    HEARD_KEYS.fetch_add(1, Ordering::SeqCst);
     if let Some(typed) = TYPED.get() {
         let _ = typed.send(Msg::Typed);
     }
@@ -251,6 +259,7 @@ unsafe extern "system" fn keyboard(code: i32, wparam: WPARAM, lparam: LPARAM) ->
                 if !shell && let Some(key) = keys::island_key(pressed(vk), held(VK_SHIFT), chord, level, typing) {
                     kept[slot] = true;
                     KEPT.set(kept);
+                    HEARD_KEYS.fetch_add(1, Ordering::SeqCst);
                     keys::keep(key, level);
                     return LRESULT(1);
                 }

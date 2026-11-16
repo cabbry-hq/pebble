@@ -1,4 +1,6 @@
+import type { CaretRect } from "@/lib/field/caret";
 import type { PlacedMark } from "@/lib/marks/layer";
+import { type Box, subtract } from "@/lib/marks/region";
 import type { Mark } from "@/lib/marks/types";
 import { type MarkBoxes, type MarkSpan, markBoxes, type NativeRect } from "~/native";
 
@@ -47,4 +49,34 @@ export function placedFrom(list: Mark[], got: MarkBoxes): PlacedMark[] {
 export function standAt(stand: HTMLElement, frame: NativeRect) {
   const { left, top, width, height } = frame;
   Object.assign(stand.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
+}
+
+/**
+ * Where the Marks may draw: the box (and `spill` past it) less what's in front of it. Null draws
+ * everywhere; no frame with covers unknown draws nowhere.
+ */
+export function regionOf(frame: NativeRect | null, covers: NativeRect[] | null, spill: number): Box[] | null {
+  if (!frame || !covers) return covers ? null : [];
+  const { left, top, width, height } = frame;
+  const room = { left: left - spill, top: top - spill, width: width + 2 * spill, height: height + 2 * spill };
+  return covers.length ? subtract(room, covers) : null;
+}
+
+/** Where the Island's bar goes under a word: as wide as a few Candidates, and the gap above it. */
+const BAR = { width: 320, height: 56 };
+
+/**
+ * Something in front of the box sits where the Island would open under the word at `anchor`
+ * (Grammarly's card opens there for the same word): it opens above the line instead.
+ */
+export function coveredBelow(anchor: CaretRect | null, covers: NativeRect[]): boolean {
+  if (!anchor) return false;
+  const top = anchor.top + anchor.height;
+  return covers.some(
+    (r) =>
+      r.left < anchor.left + BAR.width &&
+      r.left + r.width > anchor.left &&
+      r.top < top + BAR.height &&
+      r.top + r.height > top,
+  );
 }

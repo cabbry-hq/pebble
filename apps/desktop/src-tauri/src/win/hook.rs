@@ -27,7 +27,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 use super::{Msg, input};
 use crate::keys::{self, Heard, Pressed};
-use crate::native::ChargeKey;
+use crate::native::{ChargeKey, IslandKey};
 
 /// Marks the input Pebble sends itself (`SendInput`'s extra info), so the hook lets it through unseen.
 pub const PEBBLE_INPUT: usize = 0x5042_4C45;
@@ -46,6 +46,9 @@ thread_local! {
     /// Where the left button went down, while it's down: moving the pointer past the system's
     /// drag distance from there drags (a window, a selection, a scroll bar); a click's jiggle doesn't.
     static LEFT_DOWN: Cell<Option<POINT>> = const { Cell::new(None) };
+    /// Pick Mode came from a Tab (Shift held, or not) and no other key has gone to the Island since:
+    /// a key that types next meant the Tab for the app (the next table cell, an indent), so the app gets both.
+    static TAB_PICK: Cell<Option<bool>> = const { Cell::new(None) };
 }
 
 /// Install both hooks on a thread of their own, which then pumps its messages forever.
@@ -266,6 +269,10 @@ unsafe extern "system" fn keyboard(code: i32, wparam: WPARAM, lparam: LPARAM) ->
                 if !shell && let Some(key) = keys::island_key(pressed(vk), held(VK_SHIFT), chord, level, typing) {
                     kept[slot] = true;
                     KEPT.set(kept);
+                    TAB_PICK.set(match key {
+                        IslandKey::Tab { shift } if level == keys::OFFERING => Some(shift),
+                        _ => None,
+                    });
                     HEARD_KEYS.fetch_add(1, Ordering::SeqCst);
                     keys::keep(key, level);
                     return LRESULT(1);
@@ -274,6 +281,12 @@ unsafe extern "system" fn keyboard(code: i32, wparam: WPARAM, lparam: LPARAM) ->
                     // The app has the key: what the Island shows may be out of date.
                     keys::drop_level();
                     typed();
+                    let tab = TAB_PICK.take().filter(|_| level == keys::PICKING && !chord && typing().is_some());
+                    if let Some(shift) = tab
+                        && input::tab_then(shift, held(VK_SHIFT), vk, info.scanCode as u16).is_ok()
+                    {
+                        return LRESULT(1);
+                    }
                 }
             } else if kept[slot] {
                 kept[slot] = false;
@@ -301,6 +314,7 @@ unsafe extern "system" fn mouse(code: i32, wparam: WPARAM, lparam: LPARAM) -> LR
                 if message == WM_LBUTTONDOWN {
                     LEFT_DOWN.set(Some(at));
                 }
+                TAB_PICK.set(None);
                 keys::drop_level();
                 if keys::charging() {
                     keys::spoil_charge();

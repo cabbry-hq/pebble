@@ -2,7 +2,8 @@
 
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     INPUT, INPUT_0, INPUT_KEYBOARD, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP,
-    KEYEVENTF_UNICODE, SendInput, VIRTUAL_KEY, VK_DOWN, VK_ESCAPE, VK_LEFT, VK_RETURN, VK_RIGHT, VK_TAB, VK_UP,
+    KEYEVENTF_UNICODE, SendInput, VIRTUAL_KEY, VK_DOWN, VK_ESCAPE, VK_LEFT, VK_RETURN, VK_RIGHT, VK_SHIFT, VK_TAB,
+    VK_UP,
 };
 
 use super::hook::PEBBLE_INPUT;
@@ -43,6 +44,23 @@ pub fn type_text(text: &str) -> Result<(), String> {
 /// Press and release keys in order: `(key, flags)` for each event.
 pub fn keys(events: &[(VIRTUAL_KEY, KEYBD_EVENT_FLAGS)]) -> Result<(), String> {
     let inputs: Vec<INPUT> = events.iter().map(|(vk, flags)| event(*vk, 0, *flags)).collect();
+    send(&inputs)
+}
+
+/// Press Tab in the app, with Shift as it was when the hook kept it (`shift`) whatever
+/// is held now (`held_shift`), then the key-down of `vk` the writer pressed after it.
+pub fn tab_then(shift: bool, held_shift: bool, vk: VIRTUAL_KEY, scan: u16) -> Result<(), String> {
+    let up = KEYEVENTF_KEYUP;
+    let none = KEYBD_EVENT_FLAGS(0);
+    let mut inputs = Vec::new();
+    if shift != held_shift {
+        inputs.push(event(VK_SHIFT, 0, if shift { none } else { up }));
+    }
+    inputs.extend([event(VK_TAB, 0, none), event(VK_TAB, 0, up)]);
+    if shift != held_shift {
+        inputs.push(event(VK_SHIFT, 0, if shift { up } else { none }));
+    }
+    inputs.push(event(vk, scan, none));
     send(&inputs)
 }
 

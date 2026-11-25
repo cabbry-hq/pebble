@@ -5,10 +5,10 @@
 
 use std::cell::Cell;
 use std::sync::OnceLock;
-use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicIsize, AtomicU32, Ordering};
 use std::sync::mpsc::Sender;
 
-use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
+use windows::Win32::Foundation::{LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
@@ -18,10 +18,11 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     VK_RCONTROL, VK_RETURN, VK_RIGHT, VK_RMENU, VK_RSHIFT, VK_RWIN, VK_SHIFT, VK_SPACE, VK_TAB, VK_UP,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    CallNextHookEx, DispatchMessageW, GetForegroundWindow, GetMessageW, GetWindowThreadProcessId, HC_ACTION, HHOOK,
-    KBDLLHOOKSTRUCT, MSG, PostThreadMessageW, SetWindowsHookExW, TranslateMessage, UnhookWindowsHookEx, WH_KEYBOARD_LL,
-    WH_MOUSE_LL, WM_APP, WM_KEYDOWN, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MOUSEHWHEEL, WM_MOUSEMOVE,
-    WM_MOUSEWHEEL, WM_RBUTTONDOWN, WM_SYSKEYDOWN, WM_XBUTTONDOWN,
+    CallNextHookEx, DispatchMessageW, GetForegroundWindow, GetMessageW, GetSystemMetrics, GetWindowThreadProcessId,
+    HC_ACTION, HHOOK, KBDLLHOOKSTRUCT, MSG, MSLLHOOKSTRUCT, PostThreadMessageW, SM_CXDRAG, SM_CYDRAG,
+    SetWindowsHookExW, TranslateMessage, UnhookWindowsHookEx, WH_KEYBOARD_LL, WH_MOUSE_LL, WM_APP, WM_KEYDOWN,
+    WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MOUSEHWHEEL, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_RBUTTONDOWN,
+    WM_SYSKEYDOWN, WM_XBUTTONDOWN,
 };
 
 use super::{Msg, input};
@@ -32,8 +33,6 @@ use crate::native::ChargeKey;
 pub const PEBBLE_INPUT: usize = 0x5042_4C45;
 
 static TYPED: OnceLock<Sender<Msg>> = OnceLock::new();
-/// The left button is down: moving the pointer drags (a window, a selection, a scroll bar).
-static LEFT_DOWN: AtomicBool = AtomicBool::new(false);
 
 /// The hook thread, and its keyboard hook.
 static THREAD: AtomicU32 = AtomicU32::new(0);
@@ -44,6 +43,9 @@ const COME_FIRST: u32 = WM_APP + 1;
 thread_local! {
     /// Keys whose key-down was kept: their key-up is kept too.
     static KEPT: Cell<[bool; 256]> = const { Cell::new([false; 256]) };
+    /// Where the left button went down, while it's down: moving the pointer past the system's
+    /// drag distance from there drags (a window, a selection, a scroll bar); a click's jiggle doesn't.
+    static LEFT_DOWN: Cell<Option<POINT>> = const { Cell::new(None) };
 }
 
 /// Install both hooks on a thread of their own, which then pumps its messages forever.
@@ -283,15 +285,21 @@ unsafe extern "system" fn keyboard(code: i32, wparam: WPARAM, lparam: LPARAM) ->
     unsafe { CallNextHookEx(None, code, wparam, lparam) }
 }
 
+fn dragged(from: POINT, to: POINT) -> bool {
+    let (x, y) = unsafe { (GetSystemMetrics(SM_CXDRAG), GetSystemMetrics(SM_CYDRAG)) };
+    (to.x - from.x).abs() > x || (to.y - from.y).abs() > y
+}
+
 /// A click may move the caret or the focus: the Island waits for a fresh read.
 /// The end of a drag (a window moved or resized, text selected) and scrolling
 /// move the text on screen: the Marks follow it.
 unsafe extern "system" fn mouse(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     if code == HC_ACTION as i32 {
+        let at = unsafe { (*(lparam.0 as *const MSLLHOOKSTRUCT)).pt };
         match wparam.0 as u32 {
             message @ (WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN | WM_XBUTTONDOWN) => {
                 if message == WM_LBUTTONDOWN {
-                    LEFT_DOWN.store(true, Ordering::Relaxed);
+                    LEFT_DOWN.set(Some(at));
                 }
                 keys::drop_level();
                 if keys::charging() {
@@ -300,14 +308,14 @@ unsafe extern "system" fn mouse(code: i32, wparam: WPARAM, lparam: LPARAM) -> LR
                 typed();
             }
             WM_LBUTTONUP => {
-                LEFT_DOWN.store(false, Ordering::Relaxed);
+                LEFT_DOWN.set(None);
                 typed();
             }
             WM_MOUSEWHEEL | WM_MOUSEHWHEEL => {
                 keys::moving();
                 typed();
             }
-            WM_MOUSEMOVE if LEFT_DOWN.load(Ordering::Relaxed) => keys::moving(),
+            WM_MOUSEMOVE if LEFT_DOWN.get().is_some_and(|down| dragged(down, at)) => keys::moving(),
             _ => {}
         }
     }

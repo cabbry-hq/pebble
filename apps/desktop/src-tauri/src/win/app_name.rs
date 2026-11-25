@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use std::ffi::c_void;
 
 use windows::Win32::Storage::FileSystem::{GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW};
+use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowTextW};
 use windows::core::{HSTRING, PCWSTR};
 
 thread_local! {
@@ -55,4 +56,11 @@ fn description(path: &str) -> Option<String> {
         let text = text.trim_end_matches('\0').trim().to_string();
         (!text.is_empty()).then_some(text)
     }
+}
+
+/// The foreground window's title.
+pub(super) fn window_title() -> String {
+    let mut buf = [0u16; 256];
+    let n = unsafe { GetWindowTextW(GetForegroundWindow(), &mut buf) };
+    String::from_utf16_lossy(&buf[..n.max(0) as usize])
 }

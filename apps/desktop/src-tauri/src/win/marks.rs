@@ -16,6 +16,7 @@ use windows::Win32::UI::Accessibility::{
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
 
+use super::ranges::{lines, offset_of, span_range, units};
 use super::safearray::doubles;
 use super::uia::{Source, Uia, text_pattern};
 use crate::marks::{Span, nearest_first};
@@ -37,9 +38,6 @@ const MIN_LINE: f64 = 6.0;
 /// web box in sight, at some 25 ms each) aren't placed, rather than the app's
 /// answer coming too late for any Mark to show.
 const MEASURE_BUDGET: Duration = Duration::from_millis(1800);
-
-/// A box longer than this has no offsets, so no Marks: reading it whole after each key would be slow.
-const MAX_TEXT: i32 = 200_000;
 
 /// The box's text for a check: all of it, or `limit` UTF-16 units around the caret.
 pub struct Text {
@@ -133,47 +131,6 @@ unsafe fn visible_frame(automation: &IUIAutomation, el: &IUIAutomationElement, m
         }
         frame
     }
-}
-
-/// How long `range`'s text is, in UTF-16 units; none past `MAX_TEXT`.
-fn units(range: &IUIAutomationTextRange) -> Option<usize> {
-    let text = unsafe { range.GetText(MAX_TEXT + 1) }.ok()?.to_string();
-    let n = text.encode_utf16().count();
-    (n <= MAX_TEXT as usize).then_some(n)
-}
-
-/// Where `at` starts, counted from the box's start.
-fn offset_of(pattern: &IUIAutomationTextPattern, at: &IUIAutomationTextRange) -> Option<usize> {
-    unsafe {
-        let range = pattern.DocumentRange().ok()?;
-        range.MoveEndpointByRange(TextPatternRangeEndpoint_End, at, TextPatternRangeEndpoint_Start).ok()?;
-        units(&range)
-    }
-}
-
-/// The span `from`..`to` units past where `base` starts, if it reads `text`.
-fn span_range(base: &IUIAutomationTextRange, from: usize, to: usize, text: &str) -> Option<IUIAutomationTextRange> {
-    unsafe {
-        let range = base.Clone().ok()?;
-        range.MoveEndpointByRange(TextPatternRangeEndpoint_End, &range, TextPatternRangeEndpoint_Start).ok()?;
-        range.MoveEndpointByUnit(TextPatternRangeEndpoint_End, TextUnit_Character, to as i32).ok()?;
-        range.MoveEndpointByUnit(TextPatternRangeEndpoint_Start, TextUnit_Character, from as i32).ok()?;
-        let got = range.GetText(text.encode_utf16().count() as i32 + 1).ok()?.to_string();
-        (got == text).then_some(range)
-    }
-}
-
-/// One box per line `range` covers: UI Automation answers with them already.
-fn lines(range: &IUIAutomationTextRange) -> Option<Vec<PixelRect>> {
-    let values = unsafe { doubles(range.GetBoundingRectangles().ok()?) };
-    let out: Vec<PixelRect> = values
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .map(|&[left, top, width, height]| PixelRect { left, top, width, height })
-        .filter(|r| r.width > 0.0 && r.height > 0.0)
-        .collect();
-    (!out.is_empty()).then_some(out)
 }
 
 /// How tall a line in sight is: the middle of the heights of the first few
@@ -318,6 +275,7 @@ impl Uia {
             Source::Pattern(pattern) => pattern,
             Source::Doc(doc) => return doc.mark_rects(spans),
         };
+        let heard = super::hook::keys_heard();
         unsafe {
             let el = self.focused_element().ok()?;
             let r = el.CurrentBoundingRectangle().ok()?;
@@ -365,31 +323,37 @@ impl Uia {
             let start = Instant::now();
             // A key gives way at once: until its read, the Island's keys pass to the app,
             // so a Tab for a pick right after an arrow key would land in the text. A pick
-            // waiting to be written does too: it has two seconds before it gives up.
+            // waiting to be written does too: it has two seconds before it gives up. So does
+            // a read for a check: in a long document the Marks just typed wait on it.
             let keys = super::hook::keys_heard();
             for i in nearest_first(spans, caret) {
-                if start.elapsed() > MEASURE_BUDGET || super::hook::keys_heard() != keys || writing() {
+                if start.elapsed() > MEASURE_BUDGET || super::hook::keys_heard() != keys || waiting() {
                     more = true;
                     break;
                 }
                 boxes[i] = measure(&spans[i]);
+            }
+            // A key meanwhile (a Page Down) may have moved the text after it was found there: these
+            // places would be where it was, so there are none, and the Island asks again.
+            if super::hook::keys_heard() != heard && self.box_view().as_ref() != Some(&view) {
+                return None;
             }
             Some(Boxes { frame, boxes, view: Some(view), more, el: Some(el) })
         }
     }
 }
 
-/// Writes asked for and not yet done: measuring stops for them.
-static WRITES: AtomicUsize = AtomicUsize::new(0);
+/// Writes and reads asked for and not yet done: measuring stops for them.
+static ASKED: AtomicUsize = AtomicUsize::new(0);
 
-fn writing() -> bool {
-    WRITES.load(Ordering::SeqCst) > 0
+fn waiting() -> bool {
+    ASKED.load(Ordering::SeqCst) > 0
 }
 
-/// Asks for a write, which Marks being measured give way to.
-pub(super) fn write<T>(ask: impl FnOnce() -> T) -> T {
-    WRITES.fetch_add(1, Ordering::SeqCst);
+/// Asks for a write or a read, which Marks being measured give way to.
+pub(super) fn first<T>(ask: impl FnOnce() -> T) -> T {
+    ASKED.fetch_add(1, Ordering::SeqCst);
     let done = ask();
-    WRITES.fetch_sub(1, Ordering::SeqCst);
+    ASKED.fetch_sub(1, Ordering::SeqCst);
     done
 }

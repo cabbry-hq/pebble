@@ -261,7 +261,7 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
                         .map(css)
                         .unwrap_or_default();
                     let boxes = found.boxes.into_iter().map(|b| b.map(css)).collect();
-                    Some(Placed { frame, boxes, covers, more: false })
+                    Some(Placed { frame, boxes, covers, more: false, view: 0 })
                 });
                 let _ = reply.send(placed);
             }

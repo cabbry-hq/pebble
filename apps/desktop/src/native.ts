@@ -61,6 +61,8 @@ export interface MarkBoxes {
   covers: NativeRect[];
   /** Time ran out with spans unmeasured: their `null` may be in sight. */
   more: boolean;
+  /** Where the text sat: the same number while it hasn't moved. */
+  view: number;
 }
 
 /** What a Rewrite would replace: the selection, or else the whole box. */

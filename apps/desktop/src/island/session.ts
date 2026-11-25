@@ -80,8 +80,19 @@ export function createDesktopSession() {
   let shown = false;
   let hideTimer: ReturnType<typeof setTimeout> | undefined;
   let messageTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The last field whose caret was in no Mark on show: one placed after it (a long body is measured a part at a time) may still open. */
+  let unmarked = -1;
   /** Marks in the box; the overlay stays up while any show. */
-  const marks = createMarks(store, () => sync());
+  const marks = createMarks(
+    store,
+    () => sync(),
+    () => {
+      const st = store.get().state;
+      const open = st.kind === "hidden" || (st.kind === "candidates" && !st.mark && !st.picking);
+      const hit = open && latest.seq === unmarked && latest.field && marks.at(latest.field);
+      if (hit) showMark(latest.seq, hit);
+    },
+  );
   /** The Mark the Candidates on show are for, and its text either side of the caret then. */
   let shownMark: MarkAtCaret | null = null;
   /** The newest field in the app the Rewrites came from: what a kept one comes back to. */
@@ -243,6 +254,7 @@ export function createDesktopSession() {
     }
     const mark = field && marks.at(field);
     if (mark) return showMark(event.seq, mark);
+    unmarked = event.seq;
     const { prefs } = store.get();
     if (!field || !prefs.candidates || prefs.offIn.includes(field.app)) return hideCandidates();
     const snippet = snippetBefore(field);

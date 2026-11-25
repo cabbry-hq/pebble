@@ -47,6 +47,9 @@ pub struct Placed {
     /// Time ran out before every span was measured: those left are `None`
     /// though they may be in sight, and are asked for again.
     pub more: bool,
+    /// Where the text sat, as a number that changes when it moves: Marks placed in the same view
+    /// are still where they were, so a measuring cut short leaves the ones it didn't reach.
+    pub view: u64,
 }
 
 /// The order to measure `spans` in when there may not be time for all of them:

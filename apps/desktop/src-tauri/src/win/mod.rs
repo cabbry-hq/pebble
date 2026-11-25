@@ -14,6 +14,7 @@ mod input;
 mod marks;
 mod overlay;
 mod page;
+mod ranges;
 mod safearray;
 pub mod startup;
 mod target;
@@ -26,7 +27,7 @@ use std::time::{Duration, Instant};
 
 use tauri::{AppHandle, Emitter, WebviewWindow};
 use windows::Win32::Foundation::HWND;
-use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowTextW};
+use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
 
 use self::marks::PixelRect;
 use crate::keys::{self, Heard};
@@ -132,12 +133,12 @@ pub fn replace_before_caret(
 ) -> Result<(), String> {
     let deadline = Instant::now() + REPLACE_WAIT;
     let msg = |reply| Msg::Replace { seq, delete_before, delete_after, expect, text, paste, deadline, reply };
-    marks::write(|| ask(msg))?
+    marks::first(|| ask(msg))?
 }
 
 pub fn box_text(limit: usize) -> Result<Option<BoxText>, String> {
     let until = Instant::now() + READ_WAIT;
-    ask_within(READ_WAIT, |reply| Msg::Text { limit, until, reply })
+    marks::first(|| ask_within(READ_WAIT, |reply| Msg::Text { limit, until, reply }))
 }
 
 pub fn mark_boxes(spans: Vec<Span>) -> Result<Option<Placed>, String> {
@@ -155,7 +156,7 @@ pub fn capture_target(limit: i32) -> Result<TargetInfo, String> {
 
 pub fn apply_rewrite(id: u64, text: String, insert: bool) -> Result<(), String> {
     let deadline = Instant::now() + REPLACE_WAIT;
-    marks::write(|| ask(|reply| Msg::Apply { id, text, insert, deadline, reply }))?
+    marks::first(|| ask(|reply| Msg::Apply { id, text, insert, deadline, reply }))?
 }
 
 /// The Charge key, and the apps it doesn't Charge in. Takes effect from the next read of the box.
@@ -172,13 +173,6 @@ pub fn copy_text(text: &str) -> Result<(), String> {
 
 pub fn pass_key(key: &crate::native::IslandKey) {
     let _ = input::press(key);
-}
-
-/// The foreground window's title.
-fn window_title() -> String {
-    let mut buf = [0u16; 256];
-    let n = unsafe { GetWindowTextW(GetForegroundWindow(), &mut buf) };
-    String::from_utf16_lossy(&buf[..n.max(0) as usize])
 }
 
 fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
@@ -210,7 +204,7 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
         Some(Field {
             app: snap.app,
             app_name: snap.app_name,
-            title: window_title(),
+            title: app_name::window_title(),
             before: snap.before,
             after: snap.after,
             anchor,
@@ -236,6 +230,8 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
     let mut page = page::Page::default();
     // Where the box's text sat when the Marks were placed, or after the last key.
     let mut shown: Option<marks::View> = None;
+    // Where the text sat at the last measuring, and its number.
+    let mut views: (Option<marks::View>, u64) = (None, 0);
     // The idle check keeps its own time: the webview's asks for covers mustn't put it off.
     let mut next_idle = Instant::now() + IDLE;
     // How long the last look at where the text sits took, and when the idle check may look again.
@@ -312,13 +308,16 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
                         _ => front,
                     };
                     boxed = Some((window, found.frame));
+                    if found.view.is_none() || found.view != views.0 {
+                        views = (found.view.clone(), views.1 + 1);
+                    }
                     shown = found.view;
                     page.placed(&uia.automation, found.el.as_ref(), &found.frame);
                     let mut covers = covers::covers(window, &found.frame).unwrap_or_default();
                     covers.extend(page.covers(&uia.automation));
                     let covers = css(covers);
                     let boxes = found.boxes.into_iter().map(|b| b.map(css)).collect();
-                    Some(Placed { frame, boxes, covers, more: found.more })
+                    Some(Placed { frame, boxes, covers, more: found.more, view: views.1 })
                 });
                 let _ = reply.send(placed);
             }
@@ -371,14 +370,14 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
                         shown = Some(view);
                         let _ = app.emit_to("island", "moving", ());
                     }
-                    // A change no key made, or that landed after its key's reads (a long
-                    // paste takes the new Outlook seconds, a paste from a menu has no key):
-                    // the box is read now and then, and told of only if its length changed.
+                    // A change no key made, or that landed after its key's reads (a long paste, or a
+                    // click in a long body, takes the new Outlook seconds; a menu's paste has no key):
+                    // the box is read now and then, and told of if its length or the caret moved.
                     if last.is_some() && Instant::now() >= next_read {
                         let start = Instant::now();
                         let field = read(&mut overlay);
                         next_read = Instant::now() + LENGTH_EVERY.max(start.elapsed() * VIEW_SPACING);
-                        if field.as_ref().map(|f| f.length) != last.as_ref().map(|f| f.length) {
+                        if field.as_ref().map(|f| (f.length, f.offset)) != last.as_ref().map(|f| (f.length, f.offset)) {
                             emit(field, &mut last);
                         }
                     }

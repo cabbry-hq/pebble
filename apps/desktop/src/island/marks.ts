@@ -1,12 +1,30 @@
-import type { CaretRect } from "@/lib/field/caret";
-import { dismissedKey as keyOf, shiftDismissed } from "@/lib/marks/dismissed";
+import { dismissedKey as keyOf } from "@/lib/marks/dismissed";
 import { MarksLayer, type PlacedMark } from "@/lib/marks/layer";
 import type { Mark } from "@/lib/marks/types";
 import { request } from "@/lib/messages";
 import * as settings from "@/lib/storage";
-import { boxText, markBoxes, markCovers, type FieldEvent, type NativeField, type NativeRect } from "~/native";
+import {
+  boxText,
+  markBoxes,
+  markCovers,
+  type FieldEvent,
+  type MarkSpan,
+  type NativeField,
+  type NativeRect,
+} from "~/native";
 import { holdTyping } from "./hold";
-import { type Box, dismissedPerBox, sameBox, sameMark } from "./mark-keys";
+import {
+  type Box,
+  dismissedPerBox,
+  type MarkAtCaret,
+  markAt,
+  type Part,
+  perBox,
+  sameBox,
+  sameMark,
+  shiftMarks,
+  wholeWords,
+} from "./mark-keys";
 import { type MarkBoxes, measureRest, placedFrom, regionOf, standAt } from "./placing";
 import type { IslandStore } from "./store";
 
@@ -33,13 +51,7 @@ const READ_TRIES = 5;
 /** How many boxes' dismissed Marks are remembered. */
 const REMEMBERED_BOXES = 50;
 
-/** The Mark the caret is in, its text either side of the caret, and where its first line is. */
-export interface MarkAtCaret {
-  mark: Mark;
-  before: string;
-  after: string;
-  anchor: CaretRect;
-}
+export type { MarkAtCaret };
 
 /**
  * Marks in the box being written in, in another app: its text is checked
@@ -48,7 +60,7 @@ export interface MarkAtCaret {
  * stand-in for the box that clips them to the part on screen. A Mark's
  * offsets here count from the start of the box, not of the text checked.
  */
-export function createMarks(store: IslandStore, changed: () => void) {
+export function createMarks(store: IslandStore, changed: () => void, drawn: () => void) {
   const host = document.createElement("div");
   const layer = new MarksLayer(host.attachShadow({ mode: "open" }));
   /** Where the box is in this window: the layer clips the Marks to it. */
@@ -68,13 +80,17 @@ export function createMarks(store: IslandStore, changed: () => void) {
   let visible = false;
   let active: Mark | null = null;
   let typedAt = 0;
-  /** The box was too long to check whole, so only the part around the caret or in sight was. */
-  let windowed = false;
+  /** Where the text sat when the Marks on show were measured, as Rust numbers it. */
+  let view = -1;
+  /** The box was too long to check whole, so only this part, around the caret or in sight, was. */
+  let windowed: Part = null;
   /** The rules changed: the next check's Marks replace the ones on show, even where they match. */
   let fresh = false;
   /** The Marks the writer dismissed, per box: they stay away when the writer comes back to it from another app. */
   const ignoredFor = dismissedPerBox(REMEMBERED_BOXES);
   let ignored = new Set<string>();
+  /** The Marks of the boxes the writer left, and how long each box was: back in one unchanged, they show at once. */
+  const left = perBox<{ marks: Mark[]; windowed: Part; length: number }>(REMEMBERED_BOXES);
   /** Tries left at placing Marks the box couldn't be measured for. */
   let lostTries = 0;
   /** Tries left at reading a box whose app didn't answer in time. */
@@ -86,6 +102,9 @@ export function createMarks(store: IslandStore, changed: () => void) {
   /** The read on its way: Rust reads one box at a time, so a check asked for meanwhile waits for it rather than queue behind it. */
   let reading: Promise<unknown> | null = null;
   let placeTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The measuring on its way: likewise one at a time, so a placing per key doesn't pile up ahead of a check's read. */
+  let measuring: Promise<unknown> | null = null;
+  const measure = (spans: MarkSpan[]) => (measuring = markBoxes(spans).catch(() => null));
 
   const on = (f: NativeField | null): f is NativeField => {
     const { prefs } = store.get();
@@ -143,7 +162,7 @@ export function createMarks(store: IslandStore, changed: () => void) {
     clearTimeout(placeTimer);
     checks++;
     placings++;
-    windowed = false;
+    windowed = null;
     marks = [];
     placed = [];
     active = null;
@@ -183,15 +202,15 @@ export function createMarks(store: IslandStore, changed: () => void) {
     }
     readTries = 0;
     if (!got || got.app !== box.app) return clear();
-    // Rust reads a whole window's worth when it can't read the whole box.
-    windowed = got.text.length >= MAX_CHECK;
-    const result = await request("marks:check", { text: got.text, lang: undefined }).catch(() => null);
+    const { text, offset, part } = wholeWords(got.text, got.offset, last?.length ?? null, MAX_CHECK);
+    windowed = part;
+    const result = await request("marks:check", { text, lang: undefined }).catch(() => null);
     if (mine !== checks || !result) return;
     const caret = last?.offset ?? -1;
     const shown = new Map(fresh ? [] : marks.map((m) => [sameMark(m), m]));
     fresh = false;
     const found = result.marks
-      .map((m) => ({ ...m, start: m.start + got.offset, end: m.end + got.offset }))
+      .map((m) => ({ ...m, start: m.start + offset, end: m.end + offset }))
       .map((m) => shown.get(sameMark(m)) ?? m)
       .filter((m) => !ignored.has(keyOf(m)));
     const { now, held, wait } = holdTyping(found, caret, Date.now() - typedAt);
@@ -217,7 +236,9 @@ export function createMarks(store: IslandStore, changed: () => void) {
       return show();
     }
     const spans = list.map(({ start, end, text }) => ({ start, end, text }));
-    const got = await markBoxes(spans).catch(() => null);
+    await measuring;
+    if (mine !== placings || list !== marks) return;
+    const got = await measure(spans);
     if (mine !== placings || list !== marks) return;
     if (!got) return lost();
     lostTries = 0;
@@ -225,16 +246,21 @@ export function createMarks(store: IslandStore, changed: () => void) {
     await measureRest(
       spans,
       got,
+      measure,
       () => mine === placings && list === marks,
       (more) => draw(list, more),
     );
   }
 
   function draw(list: Mark[], got: MarkBoxes) {
+    // Measuring cut short (a key, a read waiting): the Marks it didn't reach stay where they were, unless the text moved.
+    const keep = got.more && got.view === view ? placed : [];
+    view = got.view;
     frame = got.frame;
     covers = got.covers;
-    placed = placedFrom(list, got);
+    placed = placedFrom(list, got, keep);
     show();
+    drawn();
   }
 
   /**
@@ -255,6 +281,10 @@ export function createMarks(store: IslandStore, changed: () => void) {
     const before = last;
     const f = event.field;
     last = f;
+    // Leaving the box: its Marks are kept for when the writer comes back.
+    if (box && (!on(f) || !sameBox(box, f)) && before?.length != null && (marks.length || windowed)) {
+      left.set(box, { marks, windowed, length: before.length });
+    }
     if (!on(f)) {
       box = null;
       return clear();
@@ -264,6 +294,13 @@ export function createMarks(store: IslandStore, changed: () => void) {
       lostTries = 0;
       ignored = ignoredFor(f);
       box = { app: f.app, title: f.title };
+      // A long document takes seconds to read and check again: its Marks are placed meanwhile, if its length says it's as it was.
+      const back = left.take(box);
+      if (back && back.length === f.length) {
+        marks = back.marks.filter((m) => !ignored.has(keyOf(m)));
+        windowed = back.windowed;
+        schedulePlace(0);
+      }
       return scheduleCheck(CHECK_AFTER_MS);
     }
     const edited =
@@ -275,37 +312,17 @@ export function createMarks(store: IslandStore, changed: () => void) {
       shiftForEdit(before, f);
       return scheduleCheck(CHECK_AFTER_MS);
     }
+    // The caret left the part of a long box that was checked (a jump to its top or end): its new part is checked.
+    if (windowed && f.offset !== null && (f.offset < windowed.from || f.offset > windowed.to)) {
+      return scheduleCheck(PLACE_AFTER_MS);
+    }
     // The caret moved, or the box did: the Marks follow the text on screen.
     if (marks.length) schedulePlace(PLACE_AFTER_MS);
   }
 
-  /**
-   * An edit between two reads: Marks before it stay where they are, Marks after it move by its
-   * length and are placed again at once (Rust checks each still holds its words), and Marks it
-   * touched go until the check finds them again. Mutates in place, so a shown Mark keeps its element.
-   */
+  /** An edit between two reads: the Marks it moved are placed again at once (Rust checks each still holds its words). */
   function shiftForEdit(before: NativeField | null, f: NativeField) {
-    const was = before?.offset ?? 0;
-    const now = f.offset ?? 0;
-    // A box that doesn't say its length can't say how far the text after the edit moved.
-    const known = before && f.length !== null && before.length !== null;
-    const delta = known ? f.length! - before.length! : 0;
-    const at = Math.min(was, now);
-    // Where the edit ends in the text before it: past what it deleted.
-    const cut = at + Math.max(0, -delta);
-    // A dismissed Mark moves with its words too, so it stays away wherever the edit was.
-    if (known) shiftDismissed(ignored, at, cut, delta);
-    const kept: Mark[] = [];
-    const moved = new Set<Mark>();
-    for (const m of marks) {
-      if (m.end < at) kept.push(m);
-      else if (known && m.start > cut) {
-        m.start += delta;
-        m.end += delta;
-        kept.push(m);
-        moved.add(m);
-      }
-    }
+    const { kept, moved } = shiftMarks(marks, ignored, before, f);
     if (kept.length === marks.length && !moved.size) return;
     marks = kept;
     placed = placed.filter((p) => kept.includes(p.mark) && !moved.has(p.mark));
@@ -317,6 +334,9 @@ export function createMarks(store: IslandStore, changed: () => void) {
   function moving() {
     if (!marks.length && !windowed) return;
     lostTries = 0;
+    // A measuring on its way may have been taken before the text moved: its answer is dropped.
+    placings++;
+    view = -1;
     if (placed.length) layer.setHidden(true);
     // Where it stops, a long box's part in sight may be past what was checked: read it again.
     if (windowed) scheduleCheck(SETTLE_MS);
@@ -325,25 +345,7 @@ export function createMarks(store: IslandStore, changed: () => void) {
 
   /** The Mark the caret is in, if it still reads as it did when checked. */
   function at(f: NativeField): MarkAtCaret | null {
-    if (f.offset === null || !frame || !sameBox(box, f)) return null;
-    const caret = f.offset;
-    for (const { mark, boxes } of placed) {
-      if (caret < mark.start || caret >= mark.end || !mark.candidates.length) continue;
-      const before = mark.text.slice(0, caret - mark.start);
-      const after = mark.text.slice(caret - mark.start);
-      // Rust sends a window of text around the caret, which may be shorter than the Mark.
-      const fits = (a: string, b: string) => a.startsWith(b) || b.startsWith(a);
-      const reversed = (s: string) => Array.from(s).reverse().join("");
-      if (!fits(reversed(before), reversed(f.before)) || !fits(after, f.after)) continue;
-      const first = boxes[0];
-      return {
-        mark,
-        before,
-        after,
-        anchor: { left: frame.left + first.left, top: frame.top + first.top, height: first.height },
-      };
-    }
-    return null;
+    return frame && sameBox(box, f) ? markAt(placed, frame, f) : null;
   }
 
   /** Light up the Mark the Island is open for, or none. */

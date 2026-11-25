@@ -2,7 +2,7 @@ import type { CaretRect } from "@/lib/field/caret";
 import type { PlacedMark } from "@/lib/marks/layer";
 import { type Box, subtract } from "@/lib/marks/region";
 import type { Mark } from "@/lib/marks/types";
-import { type MarkBoxes, type MarkSpan, markBoxes, type NativeRect } from "~/native";
+import type { MarkBoxes, MarkSpan, NativeRect } from "~/native";
 
 export type { MarkBoxes };
 
@@ -19,27 +19,30 @@ const MORE_ROUNDS = 5;
 export async function measureRest(
   spans: MarkSpan[],
   got: MarkBoxes,
+  measure: (spans: MarkSpan[]) => Promise<MarkBoxes | null>,
   still: () => boolean,
   drawn: (got: MarkBoxes) => void,
 ): Promise<void> {
   let found = got;
-  for (let round = 0; found.more && round < MORE_ROUNDS; round++) {
+  for (let round = 0; found.more && round < MORE_ROUNDS && still(); round++) {
     const left = spans.flatMap((_, i) => (found.boxes[i] ? [] : [i]));
-    const again = await markBoxes(left.map((i) => spans[i])).catch(() => null);
+    const again = await measure(left.map((i) => spans[i]));
     if (!again || !still()) return;
-    const boxes = [...found.boxes];
+    // The text moved meanwhile: what was measured before is no longer where it was.
+    const boxes = again.view === found.view ? [...found.boxes] : spans.map(() => null);
     left.forEach((i, k) => (boxes[i] = again.boxes[k] ?? null));
     found = { ...again, boxes };
     drawn(found);
   }
 }
 
-/** The Marks `got` found boxes for, each box taken into the frame's own coordinates. */
-export function placedFrom(list: Mark[], got: MarkBoxes): PlacedMark[] {
+/** The Marks `got` found boxes for, each box taken into the frame's own coordinates; the rest as `keep` had them. */
+export function placedFrom(list: Mark[], got: MarkBoxes, keep: PlacedMark[] = []): PlacedMark[] {
   const { left, top } = got.frame;
+  const kept = new Map(keep.map((p) => [p.mark, p]));
   return list.flatMap((mark, i) => {
     const rects = got.boxes[i];
-    if (!rects?.length) return [];
+    if (!rects?.length) return kept.has(mark) ? [kept.get(mark)!] : [];
     const boxes = rects.map((r) => ({ left: r.left - left, top: r.top - top, width: r.width, height: r.height }));
     return [{ mark, boxes }];
   });

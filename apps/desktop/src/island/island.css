@@ -1,0 +1,5 @@
+/* What island.css puts on the shadow host in the extension, on this window's page instead. */
+body {
+  font-family: "Pebble Geist", ui-sans-serif, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}

@@ -52,7 +52,7 @@ The icon is a white pebble floating over its own shadow on a soft blue square, d
 
 ## Evidence on Hand
 
-- Word data: FrequencyWords (CC BY-SA 4.0) and word-list (MIT); see `public/words/NOTICE.txt`.
+- Word data: FrequencyWords (CC BY-SA 4.0) and word-list (MIT); see `packages/app/public/words/NOTICE.txt`.
 - There are no users, testimonials, ratings or press yet. Don't invent any.
 
 - Performance: Marks cost about 2 ms of main-thread work per keystroke on a 4,500-character field with 240 Marks (headless Chromium, 2026-11-07). Checking runs in the background worker, after a pause in typing.

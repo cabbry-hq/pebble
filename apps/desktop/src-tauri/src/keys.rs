@@ -1,0 +1,273 @@
+//! The key level and the Charge, the same on every OS: the platform's keyboard
+//! hook (Windows) or event tap (macOS) says what was pressed, and this decides
+//! whether the Island keeps it.
+//!
+//! The level belongs here. The webview raises it for the field it was shown
+//! (`raise`, checked against `FIELD`); anything that may have moved on from
+//! there (a new field, a key or click that reached the app) drops it.
+//!
+//! The Charge key, held alone, starts a Charge; released alone it ends one;
+//! anything else meanwhile calls it off.
+
+// Only `raise` is reached where there's no keyboard to watch.
+#![cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
+
+use std::sync::OnceLock;
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
+use std::sync::mpsc::Sender;
+
+use crate::native::{ChargeEvent, ChargeKey, IslandKey, KeyLevel};
+
+pub const NONE: u8 = 0;
+pub const OFFERING: u8 = 1;
+pub const PICKING: u8 = 2;
+pub const REWRITES: u8 = 3;
+/// Only Esc, to stop a Charge or the Rewrites being written.
+pub const ESCAPE: u8 = 4;
+
+static LEVEL: AtomicU8 = AtomicU8::new(NONE);
+/// The level the webview last set for the current field, for `same_field` to restore.
+static RAISED: AtomicU8 = AtomicU8::new(NONE);
+/// How many Candidates the digits can pick from.
+static COUNT: AtomicU8 = AtomicU8::new(0);
+/// The field the webview last heard about; it may raise the level only for that one.
+static FIELD: AtomicU64 = AtomicU64::new(0);
+
+/// The Charge key the webview set: none, either Alt (Option), the right one, or either Control.
+static CHARGE: AtomicU8 = AtomicU8::new(CHARGE_OFF);
+const CHARGE_OFF: u8 = 0;
+const CHARGE_ALT: u8 = 1;
+const CHARGE_ALT_RIGHT: u8 = 2;
+const CHARGE_CONTROL: u8 = 3;
+/// The box read last is one a Charge works in (a text box, not in an app the writer turned Pebble off for).
+/// Elsewhere the Charge key is left alone.
+static CHARGEABLE: AtomicBool = AtomicBool::new(false);
+
+/// Where the Charge key is: up, down alone, or down but called off by another key or a click.
+const IDLE: u8 = 0;
+const ALONE: u8 = 1;
+const SPOILED: u8 = 2;
+static HOLD: AtomicU8 = AtomicU8::new(IDLE);
+
+/// What the Island hears from the keyboard and the pointer: a key kept for
+/// it, the Charge key, or the text on screen starting to move.
+pub enum Heard {
+    Key(IslandKey),
+    Charge(ChargeEvent),
+    Moving,
+}
+
+/// When the Island last heard `Moving`, in ms since the epoch: a scroll or a
+/// drag sends many events, and the Island needs to hear only that it goes on.
+static MOVED_AT: AtomicU64 = AtomicU64::new(0);
+const MOVING_EVERY_MS: u64 = 150;
+
+static HEARD: OnceLock<Sender<Heard>> = OnceLock::new();
+
+/// Where kept keys and the Charge go: straight to the Island, never behind a slow read of the box.
+pub fn start(heard: Sender<Heard>) {
+    let _ = HEARD.set(heard);
+}
+
+fn heard(event: Heard) {
+    if let Some(heard) = HEARD.get() {
+        let _ = heard.send(event);
+    }
+}
+
+/// A scroll or a drag: the Marks hide until the box is read again.
+pub fn moving() {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
+    let last = MOVED_AT.load(Ordering::SeqCst);
+    if now.saturating_sub(last) >= MOVING_EVERY_MS
+        && MOVED_AT.compare_exchange(last, now, Ordering::SeqCst, Ordering::SeqCst).is_ok()
+    {
+        heard(Heard::Moving);
+    }
+}
+
+/// Which key Charges, from the setting (`ChargeKey` in the shared settings); `None` turns Charging off.
+pub fn set_charge_key(key: Option<ChargeKey>) {
+    let n = match key {
+        None => CHARGE_OFF,
+        Some(ChargeKey::Alt) => CHARGE_ALT,
+        Some(ChargeKey::AltRight) => CHARGE_ALT_RIGHT,
+        Some(ChargeKey::Control) => CHARGE_CONTROL,
+    };
+    CHARGE.store(n, Ordering::SeqCst);
+}
+
+/// The Charge key the setting names.
+pub fn charge_key() -> Option<ChargeKey> {
+    match CHARGE.load(Ordering::SeqCst) {
+        CHARGE_ALT => Some(ChargeKey::Alt),
+        CHARGE_ALT_RIGHT => Some(ChargeKey::AltRight),
+        CHARGE_CONTROL => Some(ChargeKey::Control),
+        _ => None,
+    }
+}
+
+/// Whether the box read last is one a Charge works in.
+pub fn set_chargeable(yes: bool) {
+    CHARGEABLE.store(yes, Ordering::SeqCst);
+}
+
+/// A new field is going to the webview: keys go to the app until it answers for this one.
+pub fn new_field() -> u64 {
+    LEVEL.store(NONE, Ordering::SeqCst);
+    RAISED.store(NONE, Ordering::SeqCst);
+    FIELD.fetch_add(1, Ordering::SeqCst) + 1
+}
+
+/// The field the webview last heard about.
+pub fn current_field() -> u64 {
+    FIELD.load(Ordering::SeqCst)
+}
+
+/// A read found the field as it was (the key that reached the app changed
+/// nothing): what the Island shows still holds, and so do its keys.
+pub fn same_field() {
+    LEVEL.store(RAISED.load(Ordering::SeqCst), Ordering::SeqCst);
+}
+
+/// The webview's level for field `seq`. Lowering always holds; raising only for the current field.
+pub fn raise(level: KeyLevel, count: u8, seq: u64) {
+    let n = match level {
+        KeyLevel::None => NONE,
+        KeyLevel::Offering => OFFERING,
+        KeyLevel::Picking => PICKING,
+        KeyLevel::Rewrites => REWRITES,
+        KeyLevel::Escape => ESCAPE,
+    };
+    if n == NONE || seq == FIELD.load(Ordering::SeqCst) {
+        COUNT.store(count, Ordering::SeqCst);
+        RAISED.store(n, Ordering::SeqCst);
+        LEVEL.store(n, Ordering::SeqCst);
+    }
+}
+
+pub fn level() -> u8 {
+    LEVEL.load(Ordering::SeqCst)
+}
+
+/// A key reached the app: what the Island shows may be out of date until the box is read again.
+pub fn drop_level() {
+    LEVEL.store(NONE, Ordering::SeqCst);
+}
+
+/// A key as the platform read it: which one, and what it types.
+pub enum Pressed {
+    Tab,
+    Esc,
+    Enter,
+    Space,
+    Left,
+    Right,
+    Up,
+    Down,
+    /// A key that types this digit in the writer's layout, on the top row or the keypad.
+    Digit(u8),
+    Other,
+}
+
+/// The Island key `pressed` is at `level`, if the Island wants it. As in the
+/// extension: Tab and Esc while Candidates show; in Pick Mode also the digits
+/// up to the number of Candidates, Enter, Space and the arrows. Over Rewrites:
+/// Tab, the up and down arrows, Enter, Esc and the digits, and any other key
+/// that types a character (`typed`), which starts an Instruction. While a
+/// Rewrite is on its way, Esc alone. Never with Control, Alt (Option),
+/// Windows or Command held (`chord`), nor Enter with Shift (a new line).
+pub fn island_key(
+    pressed: Pressed,
+    shift: bool,
+    chord: bool,
+    level: u8,
+    typed: impl FnOnce() -> Option<String>,
+) -> Option<IslandKey> {
+    if level == NONE || chord {
+        return None;
+    }
+    if level == ESCAPE {
+        return matches!(pressed, Pressed::Esc).then_some(IslandKey::Esc);
+    }
+    if level == REWRITES {
+        match pressed {
+            Pressed::Up => return Some(IslandKey::Up),
+            Pressed::Down => return Some(IslandKey::Down),
+            Pressed::Left | Pressed::Right => return None,
+            _ => {}
+        }
+    }
+    let picking = level == PICKING || level == REWRITES;
+    match pressed {
+        Pressed::Digit(digit) if picking && !shift => {
+            (digit <= COUNT.load(Ordering::SeqCst)).then_some(IslandKey::Digit { digit })
+        }
+        Pressed::Tab => Some(IslandKey::Tab { shift }),
+        Pressed::Esc => Some(IslandKey::Esc),
+        Pressed::Enter if picking && !shift => Some(IslandKey::Enter),
+        Pressed::Space if level == PICKING && !shift => Some(IslandKey::Space),
+        Pressed::Left if picking => Some(IslandKey::Left),
+        Pressed::Right if picking => Some(IslandKey::Right),
+        _ if level == REWRITES => typed().map(|text| IslandKey::Text { text }),
+        _ => None,
+    }
+}
+
+/// The Island keeps `key`, pressed at `level`: it goes to the webview, and the
+/// level becomes what it will be once the webview answers, since the next key may come first.
+pub fn keep(key: IslandKey, level: u8) {
+    let next = match key {
+        IslandKey::Tab { .. } | IslandKey::Up | IslandKey::Down if level == REWRITES => REWRITES,
+        IslandKey::Tab { .. } | IslandKey::Left | IslandKey::Right => PICKING,
+        IslandKey::Esc if level == PICKING => OFFERING,
+        _ => NONE,
+    };
+    LEVEL.store(next, Ordering::SeqCst);
+    RAISED.store(next, Ordering::SeqCst);
+    heard(Heard::Key(key));
+}
+
+/// The Charge key went down. `alone`: no other modifier is held (Alt+Tab,
+/// Ctrl+C and AltGr, which holds the left Control too, are not a Charge).
+pub fn charge_down(alone: bool) {
+    // Held, the key repeats: the Charge started with the first press.
+    if HOLD.load(Ordering::SeqCst) == IDLE {
+        let alone = alone && CHARGEABLE.load(Ordering::SeqCst);
+        HOLD.store(if alone { ALONE } else { SPOILED }, Ordering::SeqCst);
+        if alone {
+            heard(Heard::Charge(ChargeEvent::Down));
+        }
+    }
+}
+
+/// The Charge key came up. True when it was a Charge, which the Island now hears end.
+pub fn charge_up() -> bool {
+    if HOLD.swap(IDLE, Ordering::SeqCst) != ALONE {
+        return false;
+    }
+    heard(Heard::Charge(ChargeEvent::Up));
+    true
+}
+
+/// The Charge key is down alone.
+pub fn charging() -> bool {
+    HOLD.load(Ordering::SeqCst) == ALONE
+}
+
+/// Something other than the Charge key happened while it was down: no Charge.
+pub fn spoil_charge() {
+    if HOLD.swap(SPOILED, Ordering::SeqCst) == ALONE {
+        heard(Heard::Charge(ChargeEvent::Cancel));
+    }
+}
+
+/// A release the platform never reported (focus handed over while the key is
+/// down, as when the Composer opens over Rewrites) would leave the key down
+/// here for good, and the next Charge spoiled. Before each key, the keyboard's
+/// own word (`held`) settles it: if the key is up, so is the hold.
+pub fn forget_lost_release(held: impl FnOnce() -> bool) {
+    if HOLD.load(Ordering::SeqCst) != IDLE && !held() {
+        HOLD.store(IDLE, Ordering::SeqCst);
+    }
+}

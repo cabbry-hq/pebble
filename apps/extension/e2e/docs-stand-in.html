@@ -1,0 +1,341 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Pebble's stand-in for a Google Docs document</title>
+    <!--
+      Not Google Docs: a page with the parts of it Pebble uses, as they were
+      measured in a real document on 2026-11-13, so the built extension can be
+      run against them without anyone's login (see steps/quirks-covers.mjs).
+
+      - The text is drawn on a canvas. An extension that set
+        _docs_annotate_canvas_by_ext before this script ran also gets an
+        invisible SVG over the page (a rect per piece of a line), redrawn a
+        moment after the last key, and _docs_annotate_getAnnotatedText.
+      - Keys go to an empty contenteditable in an about:blank frame. A key is
+        in the text at once; a paste a moment later, wherever the caret is by
+        then, without the spaces at its ends.
+      - The caret is an element that moves at once.
+      - A header comes after the body in the text, behind its own U+0003,
+        though the page draws it first. Selecting by offsets works only in
+        the part the caret is in (measured 2026-11-14).
+    -->
+    <style>
+      body {
+        margin: 0;
+        background: #f9fbfd;
+        font: 14px system-ui;
+      }
+      .bar {
+        height: 60px;
+        box-sizing: border-box;
+        padding: 20px;
+        border-bottom: 1px solid #dadce0;
+      }
+      .kix-appview-editor {
+        position: absolute;
+        inset: 60px 0 0 0;
+        overflow: auto;
+      }
+      .kix-rotatingtilemanager {
+        position: relative;
+        width: 640px;
+        margin: 20px auto;
+      }
+      .kix-page-paginated {
+        position: relative;
+        width: 640px;
+        height: 900px;
+        background: #fff;
+        box-shadow: 0 0 0 1px #dadce0;
+        cursor: text;
+      }
+      .kix-page-paginated canvas,
+      .kix-canvas-tile-content {
+        position: absolute;
+        left: 0;
+        top: 0;
+      }
+      .kix-cursor {
+        position: absolute;
+        z-index: 2;
+      }
+      .kix-cursor-caret {
+        border-left: 2px solid #000;
+      }
+      .docs-texteventtarget-iframe {
+        position: absolute;
+        left: -10000px;
+        top: 0;
+        width: 10px;
+        height: 10px;
+        border: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="bar">Untitled document</div>
+    <div class="kix-appview-editor">
+      <div class="kix-rotatingtilemanager">
+        <div class="kix-page-paginated"><canvas></canvas></div>
+        <div class="kix-cursor"><div id="kix-current-user-cursor-caret" class="kix-cursor-caret"></div></div>
+      </div>
+    </div>
+    <iframe class="docs-texteventtarget-iframe"></iframe>
+    <script>
+      (() => {
+        const FONT = "400 16px Arial";
+        const LINE = 24;
+        const PAD = 40;
+        const WIDTH = 560;
+        const REDRAW_MS = 700;
+        const PASTE_MS = 40;
+        const annotated =
+          typeof window._docs_annotate_canvas_by_ext === "string" && !!window._docs_annotate_canvas_by_ext;
+
+        const page = document.querySelector(".kix-page-paginated");
+        const canvas = page.querySelector("canvas");
+        const cursor = document.querySelector(".kix-cursor");
+        const caret = cursor.firstElementChild;
+        const frame = document.querySelector("iframe");
+        const inner = frame.contentDocument;
+        inner.body.innerHTML = '<div contenteditable="true" role="textbox" aria-label="Document content"></div>';
+        const box = inner.body.firstElementChild;
+
+        const ratio = window.devicePixelRatio || 1;
+        canvas.width = 640 * ratio;
+        canvas.height = 900 * ratio;
+        canvas.style.width = "640px";
+        canvas.style.height = "900px";
+        const ctx = canvas.getContext("2d");
+        const widthOf = (s) => {
+          ctx.font = FONT;
+          return ctx.measureText(s).width;
+        };
+
+        // The document: the body after U+0003, each paragraph ending in "\n"; then a header, the same way.
+        let text = "\u0003\n";
+        // The selection runs from `anchor` to `focus`; the caret is at `focus`.
+        let anchor = 1;
+        let focus = 1;
+        const span = () => ({ start: Math.min(anchor, focus), end: Math.max(anchor, focus) });
+        /** The part the caret is in: from after its U+0003 to its last line's end. */
+        const part = () => {
+          const mark = text.lastIndexOf("\u0003", focus - 1);
+          const next = text.indexOf("\u0003", mark + 1);
+          return { start: mark + 1, end: (next < 0 ? text.length : next) - 1 };
+        };
+
+        /** The lines as drawn: a paragraph wraps at its spaces. */
+        function layout() {
+          const lines = [];
+          let at = 1;
+          let y = PAD;
+          let section = "body";
+          while (at < text.length) {
+            if (text[at] === "\u0003") {
+              // The header: above the body on the page.
+              section = "header";
+              y = 8;
+              at++;
+            }
+            const end = text.indexOf("\n", at);
+            let from = at;
+            do {
+              let to = end;
+              if (widthOf(text.slice(from, end)) > WIDTH) {
+                to = from;
+                for (let i = text.indexOf(" ", from); i >= 0 && i < end; i = text.indexOf(" ", i + 1)) {
+                  if (widthOf(text.slice(from, i)) > WIDTH) break;
+                  to = i + 1;
+                }
+                if (to === from) to = end;
+              }
+              lines.push({ start: from, end: to, first: from === at, last: to === end, y, section });
+              y += LINE;
+              from = to;
+            } while (from < end);
+            at = end + 1;
+          }
+          return lines;
+        }
+        const lineOf = (lines, offset) =>
+          lines.find((l) => offset >= l.start && (offset < l.end || (l.last && offset === l.end))) ?? lines.at(-1);
+        const xOf = (line, offset) => PAD + widthOf(text.slice(line.start, Math.max(line.start, offset)));
+
+        /** What the writer sees: at once. */
+        function paint() {
+          const lines = layout();
+          ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+          ctx.clearRect(0, 0, 640, 900);
+          const { start, end } = span();
+          for (const line of lines) {
+            const a = Math.max(start, line.start);
+            const b = Math.min(end, line.end);
+            if (a < b) {
+              ctx.fillStyle = "#c8dafc";
+              ctx.fillRect(xOf(line, a), line.y, xOf(line, b) - xOf(line, a), LINE);
+            }
+            ctx.fillStyle = "#000";
+            ctx.font = FONT;
+            ctx.textBaseline = "middle";
+            ctx.fillText(text.slice(line.start, line.end), PAD, line.y + LINE / 2);
+          }
+          const line = lineOf(lines, focus);
+          cursor.style.left = `${xOf(line, focus)}px`;
+          cursor.style.top = `${line.y + 2}px`;
+          cursor.style.opacity = start === end ? "1" : "0";
+          caret.style.height = `${LINE - 4}px`;
+        }
+
+        /** What an extension reads: a moment after the writer stops. */
+        function annotate() {
+          if (!annotated) return;
+          page.querySelector(".kix-canvas-tile-content")?.remove();
+          const tile = document.createElement("div");
+          tile.className = "kix-canvas-tile-content kix-canvas-tile-text";
+          const ns = "http://www.w3.org/2000/svg";
+          const svg = document.createElementNS(ns, "svg");
+          svg.setAttribute("width", "640");
+          svg.setAttribute("height", "900");
+          let group = null;
+          for (const line of layout()) {
+            if (line.first) {
+              group = document.createElementNS(ns, "g");
+              group.setAttribute("role", "paragraph");
+              group.setAttribute("data-section-type", line.section);
+              svg.append(group);
+            }
+            // The spaces a line wraps at aren't drawn.
+            const label = line.last ? text.slice(line.start, line.end) : text.slice(line.start, line.end).trimEnd();
+            if (!label) continue;
+            const rect = document.createElementNS(ns, "rect");
+            rect.setAttribute("x", String(PAD));
+            rect.setAttribute("y", String(line.y));
+            rect.setAttribute("width", String(widthOf(label)));
+            rect.setAttribute("height", String(LINE));
+            rect.setAttribute("fill", "rgba(0,0,0,0)");
+            rect.setAttribute("aria-label", label);
+            rect.setAttribute("data-font-css", FONT);
+            group.append(rect);
+          }
+          tile.append(svg);
+          page.append(tile);
+        }
+
+        let redraw;
+        function changed() {
+          paint();
+          clearTimeout(redraw);
+          redraw = setTimeout(annotate, REDRAW_MS);
+        }
+        function put(s) {
+          const { start, end } = span();
+          text = text.slice(0, start) + s + text.slice(end);
+          anchor = focus = start + s.length;
+          changed();
+        }
+        function move(to, extend) {
+          const { start, end } = part();
+          focus = Math.max(start, Math.min(end, to));
+          if (!extend) anchor = focus;
+          paint();
+        }
+
+        // Keys: listened for where Docs does, inside the typing frame.
+        inner.addEventListener("keydown", (e) => {
+          if (e.defaultPrevented) return;
+          const { start, end } = span();
+          const lines = layout();
+          const line = lineOf(lines, focus);
+          const mod = e.ctrlKey || e.metaKey;
+          const here = part();
+          const act = {
+            Backspace: () => (start === end && start > here.start && (anchor = start - 1), anchor !== focus) && put(""),
+            Delete: () => (start === end && end < here.end && (focus = end + 1), anchor !== focus) && put(""),
+            Enter: () => put("\n"),
+            Tab: () => put("\t"),
+            ArrowLeft: () => move(e.shiftKey || start === end ? focus - 1 : start, e.shiftKey),
+            ArrowRight: () => move(e.shiftKey || start === end ? focus + 1 : end, e.shiftKey),
+            Home: () => move(mod ? here.start : line.start, e.shiftKey),
+            End: () => move(mod ? here.end : line.last ? line.end : line.end - 1, e.shiftKey),
+            a: () => mod && ((anchor = here.start), move(here.end, true)),
+          }[e.key];
+          if (!act || (e.key === "a" && !mod)) return;
+          e.preventDefault();
+          act();
+        });
+        inner.addEventListener("keypress", (e) => {
+          if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.charCode < 32) return;
+          e.preventDefault();
+          put(String.fromCharCode(e.charCode));
+        });
+        inner.addEventListener("paste", (e) => {
+          e.preventDefault();
+          const got = e.clipboardData?.getData("text/plain") ?? "";
+          const trimmed = got.replace(/^ +| +$/g, "");
+          // Only spaces: nothing happens. Nothing at all: what's selected goes.
+          if (got && !trimmed) return;
+          setTimeout(() => put(trimmed.replace(/\r\n?/g, "\n")), PASTE_MS);
+        });
+        inner.addEventListener("beforeinput", (e) => e.preventDefault());
+
+        // A press on the page puts the caret there and types through the frame.
+        page.addEventListener("mousedown", (e) => {
+          e.preventDefault();
+          const r = page.getBoundingClientRect();
+          const lines = layout();
+          const line = lines.findLast((l) => e.clientY - r.top >= l.y) ?? lines[0];
+          let to = line.start;
+          const x = e.clientX - r.left;
+          const stop = line.last ? line.end : line.end - 1;
+          while (to < stop && (xOf(line, to) + xOf(line, to + 1)) / 2 < x) to++;
+          // A press is the one way from the body into the header and back.
+          if (!e.shiftKey) anchor = focus = to;
+          move(to, e.shiftKey);
+          box.focus();
+        });
+
+        const doc = {
+          getText: () => text,
+          getSelection: () => [span()],
+          setSelection: (start, end) => {
+            const here = part();
+            if (start < here.start || end > here.end) return;
+            anchor = start;
+            focus = end;
+            paint();
+          },
+          getAnnotations: () => [],
+        };
+        const loaded = new Promise((resolve) => {
+          // Docs focuses its typing box before the document is there.
+          box.focus();
+          setTimeout(() => {
+            paint();
+            annotate();
+            resolve(doc);
+          }, 400);
+        });
+        if (annotated) window._docs_annotate_getAnnotatedText = () => loaded;
+
+        /** For the test: the document as it is, and a way to fill it without typing. */
+        window.standIn = {
+          text: () => text,
+          selection: span,
+          load: (body, header) => {
+            text = `\u0003${body}\n${header === undefined ? "" : `\u0003${header}\n`}`;
+            anchor = focus = 1;
+            changed();
+          },
+          /** Where the page draws `start` to `end` (on one line), in the viewport. */
+          boxOf: (start, end) => {
+            const line = lineOf(layout(), start);
+            const r = page.getBoundingClientRect();
+            return { x: r.left + xOf(line, start), y: r.top + line.y, w: xOf(line, end) - xOf(line, start), h: LINE };
+          },
+        };
+      })();
+    </script>
+  </body>
+</html>

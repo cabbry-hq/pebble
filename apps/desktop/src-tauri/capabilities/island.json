@@ -1,0 +1,25 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "island",
+  "description": "Pebble's windows (the Island, Settings, setup): hear the native field and keys, write back, keep the settings file, run the tray, and call the AI and Polar.",
+  "windows": ["island", "settings", "onboarding"],
+  "permissions": [
+    "core:default",
+    "core:app:allow-default-window-icon",
+    "core:window:allow-close",
+    "store:default",
+    "opener:allow-open-url",
+    {
+      "identifier": "http:default",
+      "allow": [
+        { "url": "https://chatgpt.com/*" },
+        { "url": "https://auth.openai.com/*" },
+        { "url": "https://openrouter.ai/*" },
+        { "url": "https://api.polar.sh/*" },
+        { "url": "https://sandbox-api.polar.sh/*" },
+        { "url": "https://cdn.jsdelivr.net/*" },
+        { "url": "https://registry.npmjs.org/*" }
+      ]
+    }
+  ]
+}

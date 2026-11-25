@@ -5,6 +5,14 @@
   "editor.codeActionsOnSave": {
     "source.fixAll.oxc": "explicit"
   },
+  // The extension's lint config is type-aware, which oxlint allows only in the config it
+  // starts from: name it, and the tools installed beside it, rather than let a root start
+  // read it as a nested config.
+  "oxc.configPath": "apps/extension/.oxlintrc.json",
+  "oxc.tsConfigPath": "apps/extension/tsconfig.json",
+  "oxc.path.oxlint": "apps/extension/node_modules/.bin/oxlint",
+  "oxc.path.oxfmt": "apps/extension/node_modules/.bin/oxfmt",
+  "oxc.path.tsgolint": "apps/extension/node_modules/.bin/tsgolint",
   // Class names inside these calls get Tailwind completions, like oxfmt sorts them.
   "tailwindCSS.classFunctions": ["cn", "cva", "clsx"]
 }

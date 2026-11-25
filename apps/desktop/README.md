@@ -1,0 +1,58 @@
+# Pebble for Windows
+
+A Tauri v2 app. The plan and its milestones are in [`docs/desktop.md`](../../docs/desktop.md).
+
+## How it fits together
+
+- `src-tauri/src/win/` is everything Windows:
+  - `hook.rs`, low-level keyboard and mouse hooks on their own thread. It keeps keys the way the extension's Island takes them: Tab and Esc while Candidates show; in Pick Mode also the digits up to the number of Candidates, Enter, Space and the arrows; over Rewrites Tab, the up and down arrows, Enter, Esc, the digits, and any other key that types a character (it starts an Instruction); while a Charge or a Rewrite is on its way, Esc alone. It owns that level: the webview can raise it only for the field it was last told about (each `field` event has a number), and any key or click that reaches the app drops it until the box is read again. A kept key the Island can't use any more goes back to the app (`pass_key`). It also hears the Charge key, only while the box read last is one a Charge works in (a text box, outside the apps Pebble is off in): a press alone sends `charge` down, its release up, and any other key or click meanwhile cancels it. There an Alt released alone is masked with `vkE8` so the menu bar stays shut; everywhere else Alt works as usual.
+  - `uia.rs` reads the focused box through UI Automation: 64 characters before the caret, 16 after, and where the word before the caret is on screen. While Snap Assist or the task switcher passes over the window, it keeps the box focused before, so its Marks stay, cut where the shell's window covers them (no pick or key goes to the box meanwhile). It stays out of password boxes, browsers and Pebble itself; `home.rs` keeps it out of boxes that hold a setting (in a list of choices, a toolbar), one-line boxes in dialogs and boxes narrower than 150 DIPs. While the emoji panel, the touch keyboard or voice typing has focus, the box under it stays the box.
+  - `ia2.rs` and `doc.rs` read a document UI Automation gives no text for, LibreOffice Writer's, through IAccessible2: the focused element's MSAA object, or the document found below the window, has a text object per paragraph. The box is the paragraphs the document holds (the ones on screen), joined by line breaks; the paragraph with the caret must also have focus, so a box in the toolbar isn't taken for the document. When a scroll takes the caret's paragraph out of sight, the document stays the box with no caret: its Marks are checked again on the paragraphs in sight, and the Island waits for the caret. Rewrites don't work there yet.
+  - `marks.rs` gives Marks the box's text and offsets, and a box per line for each Mark. A Mark is found by moving a range from the part on screen, and its text checked. Windows 11 Notepad counts the padding above its first line as part of it, so a box at the top of the text much taller than a line keeps only its bottom; a line is measured from the first few lines in sight (Notepad won't measure all of a long document's at once), or from the font's size when that fails.
+  - `covers.rs` finds what of the box other windows cover, so its Marks aren't drawn over them: the Island's window is topmost, so the windows above the box's own in the desktop's order stand in. Click-through, cloaked and minimized windows don't count, nor does a window where a click in the middle of what it covers would reach the box's window anyway (an overlay drawn see-through with per-pixel alpha, such as Grammarly's assistant).
+  - `target.rs` takes what a Charge rewrites (the selection, else the whole box) and writes the Rewrite back over it, after checking the text hasn't changed meanwhile. It writes only the pieces that changed (`hunks.rs`, at most six, last to first), so the words kept keep their formatting in Word; Undo steps back through the pieces.
+  - `clipboard.rs` pastes: it keeps the clipboard (or pastes nothing if it can't), puts the text there, checks the box still has focus, sends Ctrl+V, waits until the box shows the text (2 s at most), and puts the old contents back unless another app has copied meanwhile. The Island's window owns the clipboard while Pebble has it; that's how it tells.
+  - `focus.rs` hands the keyboard to the Island while the Composer is open, and back to the app after.
+  - `overlay.rs` is the Island's window: transparent, click-through, never focused, covering the caret's monitor.
+  - `input.rs` types text with `SendInput`, marked so the hook lets it pass.
+  - `startup.rs` starts Pebble with Windows, from the writer's own `Run` key (never the machine's, even as an administrator).
+  - `app_name.rs` names an app the way people know it ("Notepad"), from its program file.
+  - `events.rs` hooks WinEvents: focus changes, and the window in front starting to move or resize (Marks hide at once). It tells Chromium apps (Slack, Discord, Teams) that a screen reader listens, so they build their whole tree.
+  - `mod.rs` is the watcher thread that owns UI Automation: it reads the box once typing settles (and once more, since the hook hears a key before the app handles it) and whenever focus moves, inside a window too (a find box closing hands focus back with no key to hear), and sends the result to the webview as the `field` event. A key that moved the text without editing it (Page Down) sends `moving`, as a scroll does, since the app may still be scrolling. A write-back happens only in the field the Candidate was offered for, checked again right before typing.
+- `src-tauri/src/auth.rs` catches the ChatGPT sign-in's redirect on `localhost:1455`.
+- `src-tauri/src/pages.rs` opens Settings and setup in their own windows, once each, and opens setup on the first start (no settings file yet). Pebble runs once: a second start opens Settings in the running one. Every window gets the same browser arguments: WebView2 won't open one whose arguments differ.
+- `src-tauri/src/mac/` is the same for macOS, through the Accessibility API and an event tap (`tap.rs`). Its `covers.rs` takes the windows in front of the box's from the window server's list, counting only apps' levels (below the Dock's, which has an invisible window the size of the screen). The box's window is the app's one that holds the whole box (not a panel such as TextEdit's Fonts). Another app's window counts only if a click in the middle of what it covers wouldn't reach the box's app: Grammarly's overlays and the full-screen window of a screen-reading tool let clicks through. `markers.rs` measures text in Chromium's editors (Slack, Discord), whose `AXBoundsForRange` is empty: it steps text markers out from the caret's own. `overlay.rs` keeps the Island on every Space, over full-screen apps too. That works only because Pebble is an accessory app (no Dock icon) from launch, set in `lib.rs` before `run`: macOS keeps a window a regular app made out of other apps' full-screen Spaces, even after the app turns accessory, and tao makes every app regular at launch whatever `LSUIElement` says. `field.rs` logs what it finds when that changes (`Pebble: reading a box in Slack`, `Pebble: no box: …`). `src-tauri/src/marks.rs` holds the three Marks commands both share; a box too long to check whole is read as a window of 20,000 characters around the part in sight, and in a mail app without the quoted thread under a reply (`mail.rs`); `mark_covers` is asked again every 250 ms while Marks show.
+- `src/` is the webview. `host.ts` is the shared code's host (see `packages/app/src/lib/host.ts`): settings in `settings.json` through the store plugin (`host/storage.ts`), and every `https` request through the HTTP plugin (`host/fetch.ts`). `native.ts` holds the commands and events of the Rust side. `island/` is the session: `session.ts` turns a `field` into Candidates or Snippets, `rewrites.ts` runs Charges, the Composer and Rewrites, `kept.ts` holds a Rewrite while the writer is in another app (it goes on there, and shows again when they're back), `marks.ts` checks the box and draws its Marks (one read at a time; a long box is checked again when a scroll stops), `hold.ts` holds a Mark on the word being typed for 0.5 s after the last key, `mark-keys.ts` names boxes and Marks and remembers the ones dismissed, `prefs.ts` reads the settings they use, `tray.ts` is the icon by the clock and its menu, `switch.ts` the tray's on and pause settings. `settings/` and `onboarding/` mount the shared pages in their windows.
+
+## Building
+
+Rust cross-checks from Linux, which is quick for type errors:
+
+```sh
+rustup target add x86_64-pc-windows-msvc
+cd apps/desktop/src-tauri
+PATH=/usr/lib/llvm-18/bin:$PATH cargo clippy --target x86_64-pc-windows-msvc   # llvm-rc builds the icon resource
+# macOS (rustup target add x86_64-apple-darwin): clang builds objc2's helper; links only on a Mac
+PATH=/usr/lib/llvm-18/bin:$PATH CC_x86_64_apple_darwin=clang AR_x86_64_apple_darwin=llvm-ar cargo check --target x86_64-apple-darwin
+```
+
+The app itself builds and runs on the Windows VM (`/vmlab/tools/vmlab/AGENTS.md`):
+
+```sh
+vm start win && vm push win .
+vm ssh win "npm i -g pnpm@12.11.2; cd C:\cache\src\pebble; pnpm install --frozen-lockfile"
+vm ssh win "cd C:\cache\src\pebble\apps\desktop; pnpm app"
+```
+
+`pnpm app` builds `src-tauri/target/release/pebble-desktop.exe` without an installer. Start it on the visible desktop with `C:\vmlab\run-interactive.ps1`; anything started over SSH runs where no window is seen.
+
+## Testing on the VM
+
+Two switches help a script drive the app:
+
+- `VITE_PEBBLE_FAKE_AI=1` at build time (`$env:VITE_PEBBLE_FAKE_AI="1"; pnpm app`) answers Rewrites with a stand-in model (`Rewritten: …`, `Also: …`) and puts the session on `window.pebble`. With `VITE_PEBBLE_FAKE_AI_MS=4000` too, each answer takes that long.
+- `PEBBLE_DEVTOOLS_PORT=9222` at run time opens the webviews' debugging port (the Island, Settings and setup are each a page there), for a CDP client to read their state and console.
+
+On the Mac, type with `vm gui mac type '…'` and `vm gui mac key tab`: keys sent through vmlab-mcp don't reach Pebble's event tap. Sign the build with the same identity each time (`codesign --identifier com.cabbry.pebble`) so the Accessibility grant holds. Over SSH, `pnpm` is in `~/cache/tools/bin`, and the login keychain must be unlocked (`security unlock-keychain`) before `codesign` can use the self-signed `Pebble Dev` identity. Start the build with `open --stdout /tmp/pebble.log --stderr /tmp/pebble.log -a /Applications/Pebble.app` to read its `Pebble:` lines. Test full screen with Ctrl+Cmd+F and switch Spaces with Ctrl+arrow or Cmd+Tab: on the VM the Dock doesn't slide up over a full-screen app. Grammarly Desktop runs there too, and its underlines look like Marks, so check `Pebble:` lines or the Island's Candidates rather than a red line alone.
+
+To see setup again, delete `%APPDATA%\com.cabbry.pebble\settings.json`. The tray icon may sit under the taskbar's "Show Hidden Icons" arrow; a script finds it with UI Automation (a button named `Pebble`) and works its menu with the arrow keys.

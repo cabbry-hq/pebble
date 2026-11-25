@@ -1,5 +1,15 @@
 # Agent notes
 
+## Layout
+
+A pnpm workspace run by Turborepo. `pnpm check`, `pnpm build`, `pnpm test` and `pnpm fmt` at the root run that script in every package; `pnpm dev`, `pnpm zip`, `pnpm e2e` and `pnpm playground` pass through to the extension.
+
+- `packages/app/`: what the extension and the desktop app share (the Island, Settings, onboarding, the word engine, Marks, Rewrites, the words and icons in `public/`). It reaches the platform only through the host (`src/lib/host.ts`), set first thing by each app's entrypoints; nothing in it imports `#imports`, `chrome` or Tauri.
+- `apps/extension/`: the browser extension for Chrome and Firefox (WXT), with its own `README.md`, `docs/`, `bench/`, `e2e/` and `store/`. Its own files import as `~/…`; `@/…` is `packages/app/src/` in every app.
+- `apps/desktop/`: the Windows app (Tauri v2), with its own `README.md`; the plan and its milestones are in `docs/desktop.md`.
+- `apps/`, `packages/`: a new app or a shared package gets its own folder and `package.json`.
+- At the root: what holds for the whole product (`PRODUCT.md`, `GLOSSARY.md`, `design/`).
+
 ## Icons
 
 Icons come from `@tabler/icons-react` only (`IconChevronLeft`, `IconCheck`, …), in every surface: the Island, the options page and the popup. Shadcn components follow the same rule (`components.json` sets `iconLibrary: "tabler"`); when one arrives with another icon set, swap its icons for the Tabler equivalents before committing.
@@ -12,7 +22,7 @@ A card is one flat surface. Its content sits directly on it, grouped by spacing 
 
 A file holds at most 400 lines, so it stays one concern an agent can read whole. Split by what the code is (a view, a hook, a store, a group of e2e steps), each part in its own file beside the others, with the entry point re-exporting what callers already import. oxlint's `max-lines` enforces this in `pnpm check`.
 
-The one exception is code copied in as it ships (the beui Motion components in `src/components/motion/`), listed in `.oxlintrc.json` so it stays comparable with its source.
+The one exception is code copied in as it ships (the beui Motion components in `packages/app/src/components/motion/`), listed in that package's `.oxlintrc.json` so it stays comparable with its source.
 
 ## Checks
 

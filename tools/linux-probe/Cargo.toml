@@ -1,0 +1,13 @@
+[package]
+name = "linux-probe"
+version = "0.0.0"
+description = "Proof code for Pebble on Linux: AT-SPI, IBus and X11 probes. Not part of the app."
+edition = "2024"
+publish = false
+
+[dependencies]
+atspi = "=0.30.0"
+# The versions atspi 0.30 already brings in.
+zbus = { version = "5", default-features = false, features = ["async-io"] }
+futures-lite = "2"
+async-io = "2"

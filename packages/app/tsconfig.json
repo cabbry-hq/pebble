@@ -1,0 +1,24 @@
+{
+  "compilerOptions": {
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "target": "ESNext",
+    "module": "Preserve",
+    "moduleDetection": "force",
+    "moduleResolution": "Bundler",
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "noEmit": true,
+    "strict": true,
+    "skipLibCheck": true,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitOverride": true,
+    // The word engine and diff are index-heavy numeric loops; per-access `| undefined` adds noise, not safety.
+    "noUncheckedIndexedAccess": false,
+    "jsx": "react-jsx",
+    // `?inline` assets and `import.meta.env`, as each app's Vite build provides them.
+    "types": ["vite/client", "node"],
+    // Each app maps "@" to this folder too (see AGENTS.md, Layout).
+    "paths": { "@/*": ["./src/*"] }
+  },
+  "include": ["src", "*.config.ts"]
+}

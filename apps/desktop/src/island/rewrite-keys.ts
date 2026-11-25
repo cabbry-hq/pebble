@@ -1,0 +1,58 @@
+import type { IslandState } from "@/components/island/state";
+import type { IslandKey } from "~/native";
+
+/** What a key kept over Rewrites can do. */
+export interface RewriteKeyActions {
+  hide(): void;
+  openSettings(): void;
+  move(delta: number): void;
+  apply(index: number): void;
+  /** Open the Composer to refine them, its Instruction starting with `draft`. */
+  refine(draft: string): void;
+}
+
+/**
+ * Act on a key the hook kept while `st` shows, as the extension's Island
+ * would: pick or move through Rewrites, start an Instruction by typing over
+ * them, open Settings from the Connect note, or stop a Charge or a Rewrite on
+ * its way with Esc. False when it means
+ * nothing here, so the key goes back to the app.
+ */
+export function rewriteKey(st: IslandState, key: IslandKey, act: RewriteKeyActions): boolean {
+  if (st.kind === "connect") {
+    if (key.key === "esc") act.hide();
+    else if (key.key === "enter") act.openSettings();
+    else return false;
+    return true;
+  }
+  if (st.kind === "generating" || st.kind === "charging") {
+    if (key.key !== "esc") return false;
+    act.hide();
+    return true;
+  }
+  if (st.kind !== "rewrites") return false;
+  switch (key.key) {
+    case "tab":
+      act.move(key.shift ? -1 : 1);
+      return true;
+    case "up":
+    case "down":
+      act.move(key.key === "up" ? -1 : 1);
+      return true;
+    case "enter":
+      act.apply(st.highlight);
+      return true;
+    case "digit":
+      if (key.digit > st.rewrites.length) return false;
+      act.apply(key.digit - 1);
+      return true;
+    case "esc":
+      act.hide();
+      return true;
+    case "text":
+      act.refine(key.text);
+      return true;
+    default:
+      return false;
+  }
+}

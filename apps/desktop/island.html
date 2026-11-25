@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- No icon: the window has no tab, and asking for /favicon.ico logs a 500. -->
+    <link rel="icon" href="data:," />
+    <title>Pebble Island</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: transparent;
+        overflow: hidden;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="island"></div>
+    <script type="module" src="/src/island/main.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "tasks": {
+    "build": {
+      // WXT bakes the Polar ids from .env into the build; .env isn't tracked, so name it.
+      "inputs": ["$TURBO_DEFAULT$", ".env", ".env.*"],
+      "outputs": [".output/chrome-mv3/**"]
+    },
+    "check": {},
+    "test": {},
+    "fmt": {
+      "cache": false
+    }
+  }
+}

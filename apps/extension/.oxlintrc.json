@@ -1,0 +1,71 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "react", "react-perf", "jsx-a11y", "unicorn", "oxc", "import", "vitest"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "warn"
+  },
+  "options": {
+    "typeAware": true
+  },
+  "env": {
+    "browser": true,
+    "es2024": true
+  },
+  "globals": {
+    "chrome": "readonly",
+    "browser": "readonly"
+  },
+  "rules": {
+    // React 19's automatic JSX runtime: nothing needs React in scope.
+    "react/react-in-jsx-scope": "off",
+    // React Compiler rules. The project doesn't use the compiler, and its hooks
+    // deliberately read refs and adjust state in render and effects; the classic
+    // rules-of-hooks and exhaustive-deps cover what matters without it.
+    "react/refs": "off",
+    "react/set-state-in-effect": "off",
+    "react/immutability": "off",
+    "react/purity": "off",
+    "react/memo-dependencies": "off",
+    "react/exhaustive-effect-dependencies": "off",
+    // Controllers and stores are objects of closures: no method reads `this`.
+    "typescript/unbound-method": "off",
+    // Tips carry a plain-text `then` (what happens after the action), never a function.
+    "unicorn/no-thenable": "off",
+    // Shadcn and Base UI components take ARIA roles and render props by design.
+    "jsx-a11y/prefer-tag-over-role": "off",
+    "jsx-a11y/control-has-associated-label": "off",
+    // Components may take an autoFocus prop; a DOM element using it is still flagged.
+    "jsx-a11y/no-autofocus": ["error", { "ignoreNonDOM": true }],
+    // `{ [key]: _, ...rest }` is how a key is dropped from a copy.
+    "eslint/no-unused-vars": [
+      "error",
+      { "ignoreRestSiblings": true, "argsIgnorePattern": "^_", "varsIgnorePattern": "^_", "caughtErrors": "none" }
+    ],
+    // Style preferences rather than bugs in this codebase.
+    "typescript/no-unsafe-type-assertion": "off",
+    "typescript/consistent-return": "off",
+    "eslint/no-shadow": "off",
+    "eslint/no-underscore-dangle": "off",
+    "unicorn/consistent-function-scoping": "off",
+    "unicorn/no-array-sort": "off",
+    "unicorn/no-array-reverse": "off",
+    // Stylesheets and libraries that register themselves are imported for their effect.
+    "import/no-unassigned-import": "off",
+    // One concern per file; see AGENTS.md (File size).
+    "eslint/max-lines": ["error", { "max": 400 }]
+  },
+  "overrides": [
+    {
+      // A usage note for the live driver, with no code yet.
+      "files": ["e2e/live/batch.mjs"],
+      "rules": { "unicorn/no-empty-file": "off" }
+    },
+    {
+      // Node scripts and Playwright drivers.
+      "files": ["e2e/**", "scripts/**", "store/**", "*.config.ts"],
+      "env": { "node": true }
+    }
+  ],
+  "ignorePatterns": [".agents/", "break/", ".fx/", ".impeccable/", "design/"]
+}

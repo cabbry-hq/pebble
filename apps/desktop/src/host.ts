@@ -1,0 +1,62 @@
+import { invoke } from "@tauri-apps/api/core";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { setHost, type PebbleHost } from "@/lib/host";
+import { isMac } from "@/lib/keys";
+import type { Handlers } from "@/lib/messages";
+import { startLicense } from "@/lib/pro/license";
+import { createServices, runRewrite } from "@/lib/services";
+import { fakeAi } from "./host/fake-ai";
+import { routeFetchThroughRust } from "./host/fetch";
+import { fileStorage } from "./host/storage";
+
+/**
+ * The shared code's host on desktop. The engines run in each window that
+ * uses them, so a request is a function call, not a message; settings are one
+ * file every window shares, and web requests go out through Rust.
+ */
+let services: Handlers | null = null;
+/** Settings or setup in its own window, opened once and brought forward after that. */
+const openPage = (page: "settings" | "onboarding", path?: string) => invoke<void>("open_page", { page, path });
+
+const handlers = (): Handlers =>
+  (services ??= createServices({
+    // ChatGPT sends the browser back to localhost:1455, where Rust listens for it.
+    catchRedirect: (url) => invoke<string>("catch_redirect", { url }),
+    openSettings: (path) => openPage("settings", path),
+    uiLanguage: () => navigator.language,
+    detectLanguage: () => Promise.resolve({ isReliable: false, languages: [] }),
+  }));
+
+export const desktopHost: PebbleHost = {
+  kind: "desktop",
+  storage: fileStorage(),
+
+  async request(type, args) {
+    const handler = handlers()[type] as (a: typeof args) => unknown;
+    return (await handler(args)) as never;
+  },
+
+  rewrite(req, onEvent) {
+    const controller = new AbortController();
+    void runRewrite(req, onEvent, controller.signal);
+    return () => controller.abort();
+  },
+
+  alive: () => true,
+  // The words and Harper's wasm are bundled with the window's own files.
+  assetUrl: (path) => path,
+  openUrl: (url) => openUrl(url),
+  closeWindow: () => getCurrentWindow().close(),
+  openOnboarding: () => openPage("onboarding"),
+  startAtLogin: {
+    get: () => invoke<boolean>("start_at_login"),
+    set: (on) => invoke<void>("set_start_at_login", { on }),
+  },
+  deviceLabel: () => Promise.resolve(isMac ? "Pebble for Mac" : "Pebble for Windows"),
+};
+
+routeFetchThroughRust();
+setHost(import.meta.env.VITE_PEBBLE_FAKE_AI === "1" ? fakeAi(desktopHost) : desktopHost);
+// The Island's window lives as long as the app: it keeps the licence fresh.
+if (getCurrentWindow().label === "island") startLicense();

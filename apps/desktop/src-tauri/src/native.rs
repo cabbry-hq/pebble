@@ -1,0 +1,279 @@
+//! What the Island asks of the platform, the same on every OS: Windows (`win`)
+//! and macOS (`mac`) each answer it; elsewhere the app starts and does nothing.
+
+use serde::{Deserialize, Serialize};
+
+/// Which keys the keyboard hook keeps from the app (see `src/native.ts`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum KeyLevel {
+    None,
+    Offering,
+    Picking,
+    Rewrites,
+    Escape,
+}
+
+/// The key that Charges (`ChargeKey` in the shared settings).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+pub enum ChargeKey {
+    Alt,
+    AltRight,
+    Control,
+}
+
+/// The Charge key went down alone, came up alone, or something else happened meanwhile.
+#[derive(Debug, Clone, Copy, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ChargeEvent {
+    Down,
+    Up,
+    Cancel,
+}
+
+/// What a Rewrite would replace: the selection, or else the whole box (`NativeTarget` in `src/native.ts`).
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TargetInfo {
+    /// This capture's number, which `apply_rewrite` quotes back.
+    pub id: u64,
+    /// Up to the limit asked for and one character more, so the webview can tell it's too long.
+    pub text: String,
+    /// No selection: the whole box.
+    pub whole: bool,
+    /// The character before the caret, so an inserted Rewrite can keep a gap from it.
+    pub before_caret: String,
+}
+
+/// Where the Island points: the word before the caret, in the overlay's CSS pixels.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Anchor {
+    pub left: f64,
+    pub top: f64,
+    pub height: f64,
+}
+
+/// The focused text box, as the Island hears it (`NativeField` in `src/native.ts`).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Field {
+    pub app: String,
+    /// The app's name as people know it ("Notepad").
+    #[serde(rename = "appName")]
+    pub app_name: String,
+    /// The window's title, which tells the model what's being written.
+    pub title: String,
+    pub before: String,
+    pub after: String,
+    /// The word before the caret, which Candidates point at.
+    pub anchor: Option<Anchor>,
+    /// The caret, or near it, which a Charge points at.
+    pub caret: Option<Anchor>,
+    /// Where the caret is in the box, in UTF-16 units, and how long the box's
+    /// text is, where the app says: Marks follow the text with them.
+    pub offset: Option<usize>,
+    pub length: Option<usize>,
+}
+
+/// A field and its number, which the webview quotes back when it raises the key level.
+#[derive(Debug, Clone, Serialize)]
+pub struct FieldEvent {
+    pub seq: u64,
+    pub field: Option<Field>,
+}
+
+/// A key kept from the app while the Island offered something (`IslandKey` in `src/native.ts`).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "key", rename_all = "lowercase")]
+pub enum IslandKey {
+    Tab {
+        shift: bool,
+    },
+    Digit {
+        digit: u8,
+    },
+    Enter,
+    Space,
+    Esc,
+    Left,
+    Right,
+    Up,
+    Down,
+    /// A character typed over Rewrites: it starts an Instruction.
+    Text {
+        text: String,
+    },
+}
+
+#[cfg(windows)]
+use crate::win as os;
+
+#[cfg(target_os = "macos")]
+use crate::mac as os;
+
+#[cfg(any(windows, target_os = "macos"))]
+pub use os::start;
+
+#[cfg(not(any(windows, target_os = "macos")))]
+pub fn start(_app: tauri::AppHandle, _island: tauri::WebviewWindow) -> tauri::Result<()> {
+    Ok(())
+}
+
+/// What the Island shows for field `seq`: which keys to keep, how many
+/// Candidates the digits pick from, and whether the overlay is needed at all.
+#[tauri::command]
+pub fn set_island(window: tauri::WebviewWindow, level: KeyLevel, count: u8, seq: u64, visible: bool) {
+    #[cfg(windows)]
+    let was = crate::keys::level();
+    crate::keys::raise(level, count, seq);
+    #[cfg(windows)]
+    if was == crate::keys::NONE && crate::keys::level() != crate::keys::NONE {
+        os::hook::come_first();
+    }
+    #[cfg(target_os = "macos")]
+    os::overlay::show(&window, visible);
+    #[cfg(not(target_os = "macos"))]
+    let _ = if visible { window.show() } else { window.hide() };
+}
+
+/// Give the app a key the hook kept but the Island had no use for after all.
+#[tauri::command]
+pub fn pass_key(key: IslandKey) {
+    #[cfg(any(windows, target_os = "macos"))]
+    os::pass_key(&key);
+    #[cfg(not(any(windows, target_os = "macos")))]
+    let _ = key;
+}
+
+/// Replace the `delete_before` characters before the caret and the `delete_after` after it,
+/// which together must read `expect`, with `text`, in field `seq`: the one the Candidate was
+/// offered for. `paste` goes through the clipboard (a Snippet, which may span lines); otherwise
+/// it's typed.
+#[tauri::command]
+pub async fn replace_before_caret(
+    seq: u64,
+    delete_before: usize,
+    delete_after: usize,
+    expect: String,
+    text: String,
+    paste: bool,
+) -> Result<(), String> {
+    #[cfg(any(windows, target_os = "macos"))]
+    {
+        blocking(move || os::replace_before_caret(seq, delete_before, delete_after, expect, text, paste)).await
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        let _ = (seq, delete_before, delete_after, expect, text, paste);
+        Err(ELSEWHERE.into())
+    }
+}
+
+/// Which key Charges; none turns Charging off (Rewrites off, or Pebble paused). Not in the `off` apps.
+#[tauri::command]
+pub fn set_charge_key(key: Option<ChargeKey>, off: Vec<String>) {
+    #[cfg(any(windows, target_os = "macos"))]
+    os::set_charge_key(key, off);
+    #[cfg(not(any(windows, target_os = "macos")))]
+    let _ = (key, off);
+}
+
+/// Remember what a Rewrite would replace in the focused box, up to `limit` characters (and one more).
+/// Fails, saying which step did, when there's no text box or the app won't say what's in it.
+#[tauri::command]
+pub async fn capture_target(limit: i32) -> Result<TargetInfo, String> {
+    #[cfg(any(windows, target_os = "macos"))]
+    {
+        blocking(move || os::capture_target(limit)).await
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        let _ = limit;
+        Err(ELSEWHERE.into())
+    }
+}
+
+/// Write a Rewrite over target `id`, the one captured last, or (`insert`) at the caret.
+/// Fails with "changed" when replacing and the text is no longer what was captured.
+#[tauri::command]
+pub async fn apply_rewrite(id: u64, text: String, insert: bool) -> Result<(), String> {
+    #[cfg(any(windows, target_os = "macos"))]
+    {
+        blocking(move || os::apply_rewrite(id, text, insert)).await
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        let _ = (id, text, insert);
+        Err(ELSEWHERE.into())
+    }
+}
+
+/// Put `text` on the clipboard, kept out of the clipboard's history.
+#[tauri::command]
+pub async fn copy_text(text: String) -> Result<(), String> {
+    #[cfg(any(windows, target_os = "macos"))]
+    {
+        blocking(move || os::copy_text(&text)).await
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        let _ = text;
+        Err(ELSEWHERE.into())
+    }
+}
+
+/// Bring the Island forward to take typing (the Composer), remembering the window it came from.
+#[tauri::command]
+pub fn focus_island(window: tauri::WebviewWindow) -> Result<(), String> {
+    #[cfg(any(windows, target_os = "macos"))]
+    {
+        os::focus::take(&window)
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        let _ = window;
+        Err(ELSEWHERE.into())
+    }
+}
+
+/// Give the keyboard back: to the window the Composer came from (`back`), or to whatever has it now.
+#[tauri::command]
+pub fn release_island(window: tauri::WebviewWindow, back: bool) {
+    #[cfg(any(windows, target_os = "macos"))]
+    os::focus::give_back(&window, back);
+    #[cfg(not(any(windows, target_os = "macos")))]
+    let _ = (window, back);
+}
+
+/// Whether Pebble starts when the writer signs in.
+#[tauri::command]
+pub fn start_at_login() -> bool {
+    #[cfg(any(windows, target_os = "macos"))]
+    {
+        os::startup::enabled()
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    false
+}
+
+#[tauri::command]
+pub fn set_start_at_login(on: bool) -> Result<(), String> {
+    #[cfg(any(windows, target_os = "macos"))]
+    {
+        os::startup::set(on)
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        let _ = on;
+        Err(ELSEWHERE.into())
+    }
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
+const ELSEWHERE: &str = "Writing back works on Windows and macOS only, so far.";
+
+#[cfg(any(windows, target_os = "macos"))]
+pub(crate) async fn blocking<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(work).await.map_err(|e| e.to_string())?
+}

@@ -13,6 +13,7 @@ stats.html
 stats-*.json
 .wxt
 web-ext.config.ts
+.turbo
 
 # Editor directories and files
 .vscode/*
@@ -27,11 +28,11 @@ web-ext.config.ts
 *.sw?
 
 # The benchmark's Python environment (bench/py)
-bench/py/.venv
+apps/extension/bench/py/.venv
 __pycache__/
 
 # The spelling scorer's copy of the baseline engine (bench/spell/score.ts)
-bench/spell/.old
+apps/extension/bench/spell/.old
 
 # Build settings (Polar ids); .env.example lists them
 .env

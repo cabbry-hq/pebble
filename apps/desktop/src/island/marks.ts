@@ -3,15 +3,8 @@ import { MarksLayer, type PlacedMark } from "@/lib/marks/layer";
 import type { Mark } from "@/lib/marks/types";
 import { request } from "@/lib/messages";
 import * as settings from "@/lib/storage";
-import {
-  boxText,
-  markBoxes,
-  markCovers,
-  type FieldEvent,
-  type MarkSpan,
-  type NativeField,
-  type NativeRect,
-} from "~/native";
+import { boxText, markBoxes, markCovers } from "~/native";
+import type { FieldEvent, MarkSpan, NativeField, NativeRect } from "~/native";
 import { holdTyping } from "./hold";
 import {
   type Box,
@@ -28,8 +21,9 @@ import {
 import { type MarkBoxes, measureRest, placedFrom, regionOf, standAt } from "./placing";
 import type { IslandStore } from "./store";
 
-/** Typing pauses this long before the box is checked. */
+/** Typing pauses this long before the box is checked; back in a box whose Marks were kept, at most this long. */
 const CHECK_AFTER_MS = 200;
+const BACK_CHECK_MS = 3000;
 /** After the caret or the box moved, this long before the Marks are placed again. */
 const PLACE_AFTER_MS = 40;
 /** After a scroll or a drag, the Marks come back this long after the last of it, if no read brought them sooner. */
@@ -98,6 +92,7 @@ export function createMarks(store: IslandStore, changed: () => void, drawn: () =
   // Each check and each placing has a number: an answer for an older one is dropped.
   let checks = 0;
   let placings = 0;
+  let checkPlaced = false; // A check waits for the next placing to draw, as its read would cut the measuring short.
   let checkTimer: ReturnType<typeof setTimeout> | undefined;
   /** The read on its way: Rust reads one box at a time, so a check asked for meanwhile waits for it rather than queue behind it. */
   let reading: Promise<unknown> | null = null;
@@ -162,6 +157,7 @@ export function createMarks(store: IslandStore, changed: () => void, drawn: () =
     clearTimeout(placeTimer);
     checks++;
     placings++;
+    checkPlaced = false;
     windowed = null;
     marks = [];
     placed = [];
@@ -188,6 +184,7 @@ export function createMarks(store: IslandStore, changed: () => void, drawn: () =
 
   async function check() {
     const mine = ++checks;
+    checkPlaced = false;
     if (!box) return;
     await reading;
     if (mine !== checks) return;
@@ -243,6 +240,7 @@ export function createMarks(store: IslandStore, changed: () => void, drawn: () =
     if (!got) return lost();
     lostTries = 0;
     draw(list, got);
+    if (checkPlaced) scheduleCheck(CHECK_AFTER_MS);
     await measureRest(
       spans,
       got,
@@ -294,12 +292,14 @@ export function createMarks(store: IslandStore, changed: () => void, drawn: () =
       lostTries = 0;
       ignored = ignoredFor(f);
       box = { app: f.app, title: f.title };
-      // A long document takes seconds to read and check again: its Marks are placed meanwhile, if its length says it's as it was.
+      // A long document takes seconds to read and check again: its Marks are placed first, if its length says it's as it was.
       const back = left.take(box);
       if (back && back.length === f.length) {
         marks = back.marks.filter((m) => !ignored.has(keyOf(m)));
         windowed = back.windowed;
-        schedulePlace(0);
+        checkPlaced = true;
+        scheduleCheck(BACK_CHECK_MS);
+        return void place();
       }
       return scheduleCheck(CHECK_AFTER_MS);
     }
@@ -338,9 +338,12 @@ export function createMarks(store: IslandStore, changed: () => void, drawn: () =
     placings++;
     view = -1;
     if (placed.length) layer.setHidden(true);
-    // Where it stops, a long box's part in sight may be past what was checked: read it again.
-    if (windowed) scheduleCheck(SETTLE_MS);
-    else schedulePlace(SETTLE_MS);
+    // Where it stops, a long box's part in sight may be past what was checked: read it again once placed.
+    if (windowed) {
+      checkPlaced = true;
+      scheduleCheck(SETTLE_MS + BACK_CHECK_MS);
+    }
+    schedulePlace(SETTLE_MS);
   }
 
   /** The Mark the caret is in, if it still reads as it did when checked. */

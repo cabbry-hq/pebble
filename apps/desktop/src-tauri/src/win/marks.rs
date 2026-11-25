@@ -38,6 +38,8 @@ const MIN_LINE: f64 = 6.0;
 /// web box in sight, at some 25 ms each) aren't placed, rather than the app's
 /// answer coming too late for any Mark to show.
 const MEASURE_BUDGET: Duration = Duration::from_millis(1800);
+/// A measuring longer than this looks again at what's in sight before its places are given.
+const SETTLED: Duration = Duration::from_millis(100);
 
 /// The box's text for a check: all of it, or `limit` UTF-16 units around the caret.
 pub struct Text {
@@ -275,7 +277,7 @@ impl Uia {
             Source::Pattern(pattern) => pattern,
             Source::Doc(doc) => return doc.mark_rects(spans),
         };
-        let heard = super::hook::keys_heard();
+        let (heard, began) = (super::hook::keys_heard(), Instant::now());
         unsafe {
             let el = self.focused_element().ok()?;
             let r = el.CurrentBoundingRectangle().ok()?;
@@ -333,9 +335,11 @@ impl Uia {
                 }
                 boxes[i] = measure(&spans[i]);
             }
-            // A key meanwhile (a Page Down) may have moved the text after it was found there: these
-            // places would be where it was, so there are none, and the Island asks again.
-            if super::hook::keys_heard() != heard && self.box_view().as_ref() != Some(&view) {
+            // A key meanwhile (a Page Down), or a zoom or a smooth scroll still running, may have moved
+            // the text after it was found there: these places would be where it was, so there are none,
+            // and the Island asks again.
+            let long = began.elapsed() > SETTLED;
+            if (super::hook::keys_heard() != heard || long) && self.box_view().as_ref() != Some(&view) {
                 return None;
             }
             Some(Boxes { frame, boxes, view: Some(view), more, el: Some(el) })

@@ -132,7 +132,7 @@ When you add a spelling language (Pebble Pro), Pebble downloads that language's 
 When Pebble lists the models your ChatGPT account offers, it first looks up the latest version number of OpenAI's Codex app on the npm registry (registry.npmjs.org), because ChatGPT lists models by app version. Nothing about you is sent.
 
 Sync (Pebble Pro, only if you turn it on)
-Your words, Styles, Snippets and settings are stored with Chrome's own sync, in your Google account, so they're the same on every Chrome you sign in to. Google's privacy policy covers that storage. You can turn sync off on Pebble's Backup & sync page.
+Your words, Styles, Snippets and settings are stored with your browser's own sync, so they're the same on every browser you sign in to: in Chrome, in your Google account, covered by Google's privacy policy; in Firefox, in your Mozilla account, covered by Mozilla's. You can turn sync off on Pebble's Backup & sync page.
 
 Paying for Pebble Pro
 Pebble Pro is sold by Polar (polar.sh), which handles the payment as the merchant of record. Polar sees your email address and payment details; Pebble never sees your card. Polar emails you a license key. When you paste it into Pebble, Pebble sends the key to Polar with a name for this browser (such as "Pebble in Chrome on Windows"), so you can see in Polar where the key is used. After that, Pebble checks the key with Polar about once a day, so a refunded key stops working. Removing the key on Pebble's Pro page frees this browser's place on it. Polar's privacy policy covers what it keeps.
@@ -141,7 +141,7 @@ What the developer receives
 Pebble has no server, no analytics and no tracking, and it doesn't sell, share or transfer your data to anyone. If you buy Pebble Pro, Polar shows the developer your email address and purchase, as any store shows a seller their orders.
 
 Removing your data
-Sign out or clear your OpenRouter key on Pebble's settings page, or remove the extension to delete everything it stored on your device. If you used sync, the synced copy stays in your Chrome sync data until you clear that data in your Google Account.
+Sign out or clear your OpenRouter key on Pebble's settings page, or remove the extension to delete everything it stored on your device. If you used sync, the synced copy stays in your browser's sync data until you clear it: in your Google Account for Chrome, in your Mozilla account for Firefox.
 
 Contact
 <your contact email or the repo's issues page>

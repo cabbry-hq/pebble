@@ -1,4 +1,4 @@
-import { island, log, page, sw, wait, want } from "../harness.mjs";
+import { BENCH, island, log, page, sw, wait, want } from "../harness.mjs";
 
 // Steps: markreview.
 //
@@ -72,6 +72,9 @@ const pick = async () => {
 };
 
 if (want("markreview")) {
+  // A fresh visit: a Mark ignored with Esc stays away for the rest of the visit
+  // (GLOSSARY.md), and "marks" ignores the same "recieve" these cases need.
+  await page.goto(BENCH);
   const bad = [];
   const check = (name, problem) => {
     log(`  ${problem ? "FAIL" : "ok  "} ${name}${problem ? `: ${problem}` : ""}`);

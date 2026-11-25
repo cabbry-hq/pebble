@@ -6,8 +6,8 @@ are in this folder; rebuild them with `pnpm build && node store/capture.mjs`
 
 ## Package
 
-- Upload the zip from `pnpm zip` (`.output/pebble-1.0.0-chrome.zip`).
-- The version comes from `package.json`: `1.0.0` for the first upload. Every later upload needs a higher number.
+- Upload the zip from `pnpm zip` (`.output/pebble-<version>-chrome.zip`).
+- The version comes from `package.json`: `1.0.0` was the first upload, `1.1.0` the renamed listing. Every later upload needs a higher number.
 - **Before the first upload, set up Pebble Pro in Polar** (polar.sh):
   1. Create the product: Pebble Pro, $4.99, one-time.
   2. Give it a **License key** benefit. An activation limit (say 3) caps how many browsers one key unlocks; Pebble handles keys with or without one.

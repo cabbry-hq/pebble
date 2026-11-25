@@ -1,6 +1,6 @@
 {
   "name": "@pebble/extension",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Spelling and grammar help while you type on any site, plus AI rewrites on a held key.",
   "type": "module",

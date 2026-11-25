@@ -37,7 +37,6 @@ pnpm dev          # Chrome with the extension loaded, hot reload
 pnpm test         # bench unit tests (the word engine's and the rest live in packages/app)
 pnpm build && pnpm e2e words pages   # real-browser checks, screenshots in .output/e2e/
 pnpm e2e ai       # also hits ChatGPT using your ~/.codex/auth.json (throwaway profile)
-pnpm e2e docs     # Google Docs, against a stand-in page (e2e/docs-stand-in.html): the real one needs a login
 pnpm build:firefox && pnpm e2e:firefox   # the same build in a real Firefox (needs geckodriver), screenshots in .output/e2e-firefox/
 pnpm words        # rebuild packages/app/public/words/ from the frequency list
 ```

@@ -1,4 +1,6 @@
+import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { parseEnv } from "node:util";
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import type { Plugin as PostCssPlugin } from "postcss";
@@ -139,6 +141,13 @@ export default defineConfig({
       if (wxt.config.mode !== "production") return;
       const lab = entrypoints.findIndex((e) => e.name === "island-lab");
       if (lab >= 0) entrypoints.splice(lab, 1);
+    },
+    // .env goes into the sources zip for Mozilla's reviewers, so it may hold only the build
+    // settings (WXT_*, public ids the add-on carries anyway). Test keys belong in .env.local.
+    "zip:sources:start"() {
+      const env = parseEnv(readFileSync(join(import.meta.dirname, ".env"), "utf8"));
+      const other = Object.keys(env).filter((name) => !name.startsWith("WXT_"));
+      if (other.length) throw new Error(`.env would ship in the sources zip: move ${other.join(", ")} to .env.local`);
     },
   },
   // The name is what the Chrome Web Store searches first, so it says what Pebble is, not only its

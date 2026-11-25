@@ -5,12 +5,13 @@ import { parseEnv } from "node:util";
 import { ROOT, log, sw } from "./harness.mjs";
 
 // The live model the AI steps ask. With OPEN_ROUTER_KEY (the shell's, or
-// apps/extension/.env's), OpenRouter: OPEN_ROUTER_MODEL at OPEN_ROUTER_EFFORT,
+// apps/extension/.env.local's), OpenRouter: OPEN_ROUTER_MODEL at OPEN_ROUTER_EFFORT,
 // the app's own defaults when unset. Without it, the local Codex login
 // (~/.codex/auth.json) on your ChatGPT plan. Either goes into the throwaway
 // profile's storage when a step asks for it; nothing is built into the extension.
 
-const envFile = path.join(ROOT, ".env");
+// .env.local, not .env: .env ships in the Firefox sources zip (see wxt.config.ts).
+const envFile = path.join(ROOT, ".env.local");
 const fromFile = fs.existsSync(envFile) ? parseEnv(fs.readFileSync(envFile, "utf8")) : {};
 // The shell wins, even empty: `OPEN_ROUTER_KEY= pnpm e2e ai` runs on the Codex login.
 const env = (name) => (name in process.env ? process.env[name] : fromFile[name]) || undefined;
@@ -33,7 +34,8 @@ let told = false;
 
 /** Points the extension at the live model, with `extra` settings set alongside. */
 export async function useLiveModel(extra = {}) {
-  if (!liveModel) throw new Error("No live model: set OPEN_ROUTER_KEY in apps/extension/.env, or sign in to Codex.");
+  if (!liveModel)
+    throw new Error("No live model: set OPEN_ROUTER_KEY in apps/extension/.env.local, or sign in to Codex.");
   if (!told) log("live model:", liveModel);
   told = true;
   if (openrouter) {

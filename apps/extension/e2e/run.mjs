@@ -4,7 +4,7 @@ import { ctx, profile, server } from "./harness.mjs";
 // End-to-end check of the built extension in Playwright's Chromium.
 //   pnpm build && pnpm e2e [words] [ai] [pages] [docs]
 // "ai" and the other Rewrites steps make real requests inside a throwaway profile:
-// on OpenRouter with OPEN_ROUTER_KEY in .env, else on your Codex login (see e2e/model.mjs).
+// on OpenRouter with OPEN_ROUTER_KEY in .env.local, else on your Codex login (see e2e/model.mjs).
 // Screenshots land in .output/e2e/.
 //
 // Step groups live in e2e/steps/, run in this order; each step runs when named or when none is.

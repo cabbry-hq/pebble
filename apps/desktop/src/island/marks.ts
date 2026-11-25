@@ -18,7 +18,7 @@ import {
   shiftMarks,
   wholeWords,
 } from "./mark-keys";
-import { type MarkBoxes, measureNear, measureRest, placedFrom, regionOf, standAt } from "./placing";
+import { type MarkBoxes, measureFirst, measureRest, placedFrom, regionOf, standAt } from "./placing";
 import { createShifted } from "./shifted";
 import type { IslandStore } from "./store";
 
@@ -230,7 +230,7 @@ export function createMarks(store: IslandStore, changed: () => void, drawn: () =
       return show();
     }
     const spans = list.map(({ start, end, text }) => ({ start, end, text }));
-    const near = await measureNear(spans, last?.offset ?? null, typedAt, measure);
+    const near = await measureFirst(list, view === -1 ? placed : [], last?.offset ?? null, typedAt, measure);
     if (mine !== placings || list !== marks) return;
     if (near) draw(list, near);
     const got = await measure(spans);

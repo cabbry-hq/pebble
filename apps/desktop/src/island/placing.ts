@@ -45,7 +45,7 @@ const NEAR_AFTER_MS = 1500;
  * they show without waiting for the whole screenful: the answer has a place for every span, the rest
  * not reached. Null when it isn't worth a call of its own.
  */
-export async function measureNear(
+async function measureNear(
   spans: MarkSpan[],
   caret: number | null,
   typedAt: number,
@@ -61,6 +61,59 @@ export async function measureNear(
   if (!got) return null;
   const boxes: MarkBoxes["boxes"] = spans.map(() => null);
   near.forEach((i, k) => (boxes[i] = got.boxes[k] ?? null));
+  return { ...got, boxes, more: true };
+}
+
+/**
+ * What's measured before the whole screenful: after a scroll (`scrolled`, the Marks on show before it)
+ * they move by what a few of them did; just after an edit, those nearest the caret show first.
+ */
+export async function measureFirst(
+  list: Mark[],
+  scrolled: PlacedMark[],
+  caret: number | null,
+  typedAt: number,
+  measure: (spans: MarkSpan[]) => Promise<MarkBoxes | null>,
+): Promise<MarkBoxes | null> {
+  const spans = list.map(({ start, end, text }) => ({ start, end, text }));
+  return (await measureScrolled(list, scrolled, measure)) ?? measureNear(spans, caret, typedAt, measure);
+}
+
+/** How many of the Marks on show before a scroll are measured to learn how far it moved the text. */
+const PROBES = 2;
+
+/**
+ * After a scroll (or a drag of the window) the Marks on show moved together. A few are measured:
+ * if each moved by the same amount straight up or down and kept its width, every Mark on show is
+ * placed moved by that much at once, while the rest are measured. Null when none was found in
+ * sight, or they moved apart (a zoom, lines wrapping anew).
+ */
+async function measureScrolled(
+  list: Mark[],
+  placed: PlacedMark[],
+  measure: (spans: MarkSpan[]) => Promise<MarkBoxes | null>,
+): Promise<MarkBoxes | null> {
+  const was = new Map(placed.filter((p) => p.boxes.length).map((p) => [p.mark, p.boxes]));
+  const shown = list.filter((m) => was.has(m));
+  if (!shown.length) return null;
+  const probes = [
+    ...new Set(Array.from({ length: PROBES }, (_, k) => shown[Math.floor(((k + 1) * shown.length) / (PROBES + 1))])),
+  ];
+  const got = await measure(probes.map(({ start, end, text }) => ({ start, end, text })));
+  if (!got) return null;
+  const { left, top } = got.frame;
+  const moves = probes.flatMap((m, k) => {
+    const [now, then] = [got.boxes[k]?.[0], was.get(m)![0]];
+    return now ? [{ dx: now.left - left - then.left, dy: now.top - top - then.top, dw: now.width - then.width }] : [];
+  });
+  const dy = moves[0]?.dy;
+  if (dy === undefined || moves.some((m) => Math.abs(m.dx) > 1 || Math.abs(m.dw) > 1 || Math.abs(m.dy - dy) > 1))
+    return null;
+  const boxes = list.map(
+    (m) =>
+      was.get(m)?.map((r) => ({ left: r.left + left, top: r.top + top + dy, width: r.width, height: r.height })) ??
+      null,
+  );
   return { ...got, boxes, more: true };
 }
 

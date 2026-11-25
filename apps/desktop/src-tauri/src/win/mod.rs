@@ -143,7 +143,7 @@ pub fn box_text(limit: usize) -> Result<Option<BoxText>, String> {
 
 pub fn mark_boxes(spans: Vec<Span>) -> Result<Option<Placed>, String> {
     let until = Instant::now() + READ_WAIT;
-    ask_within(READ_WAIT, |reply| Msg::Boxes { spans, until, reply })
+    marks::measure(|| ask_within(READ_WAIT, |reply| Msg::Boxes { spans, until, reply }))
 }
 
 pub fn mark_covers() -> Result<Option<Vec<Rect>>, String> {

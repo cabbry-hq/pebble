@@ -18,7 +18,7 @@ import {
   shiftMarks,
   wholeWords,
 } from "./mark-keys";
-import { type MarkBoxes, measureRest, placedFrom, regionOf, standAt } from "./placing";
+import { type MarkBoxes, measureNear, measureRest, placedFrom, regionOf, standAt } from "./placing";
 import type { IslandStore } from "./store";
 
 /** Typing pauses this long before the box is checked; back in a box whose Marks were kept, at most this long. */
@@ -97,9 +97,8 @@ export function createMarks(store: IslandStore, changed: () => void, drawn: () =
   /** The read on its way: Rust reads one box at a time, so a check asked for meanwhile waits for it rather than queue behind it. */
   let reading: Promise<unknown> | null = null;
   let placeTimer: ReturnType<typeof setTimeout> | undefined;
-  /** The measuring on its way: likewise one at a time, so a placing per key doesn't pile up ahead of a check's read. */
-  let measuring: Promise<unknown> | null = null;
-  const measure = (spans: MarkSpan[]) => (measuring = markBoxes(spans).catch(() => null));
+  /** Rust stops a measuring on its way when another is asked for, so a placing per key doesn't pile up ahead of a check's read. */
+  const measure = (spans: MarkSpan[]) => markBoxes(spans).catch(() => null);
 
   const on = (f: NativeField | null): f is NativeField => {
     const { prefs } = store.get();
@@ -233,8 +232,9 @@ export function createMarks(store: IslandStore, changed: () => void, drawn: () =
       return show();
     }
     const spans = list.map(({ start, end, text }) => ({ start, end, text }));
-    await measuring;
+    const near = await measureNear(spans, last?.offset ?? null, typedAt, measure);
     if (mine !== placings || list !== marks) return;
+    if (near) draw(list, near);
     const got = await measure(spans);
     if (mine !== placings || list !== marks) return;
     if (!got) return lost();

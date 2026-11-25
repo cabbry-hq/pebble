@@ -278,6 +278,10 @@ impl Uia {
             Source::Doc(doc) => return doc.mark_rects(spans),
         };
         let (heard, began) = (super::hook::keys_heard(), Instant::now());
+        // Only the latest measure is drawn: one asked for since is all that counts.
+        if newer() {
+            return None;
+        }
         unsafe {
             let el = self.focused_element().ok()?;
             let r = el.CurrentBoundingRectangle().ok()?;
@@ -329,7 +333,7 @@ impl Uia {
             // a read for a check: in a long document the Marks just typed wait on it.
             let keys = super::hook::keys_heard();
             for i in nearest_first(spans, caret) {
-                if start.elapsed() > MEASURE_BUDGET || super::hook::keys_heard() != keys || waiting() {
+                if start.elapsed() > MEASURE_BUDGET || super::hook::keys_heard() != keys || waiting() || newer() {
                     more = true;
                     break;
                 }
@@ -352,6 +356,21 @@ static ASKED: AtomicUsize = AtomicUsize::new(0);
 
 fn waiting() -> bool {
     ASKED.load(Ordering::SeqCst) > 0
+}
+
+/// Measures asked for and not yet done, the one being measured among them.
+static MEASURES: AtomicUsize = AtomicUsize::new(0);
+
+fn newer() -> bool {
+    MEASURES.load(Ordering::SeqCst) > 1
+}
+
+/// Asks for Marks to be measured: a measure on its way stops for it.
+pub(super) fn measure<T>(ask: impl FnOnce() -> T) -> T {
+    MEASURES.fetch_add(1, Ordering::SeqCst);
+    let done = ask();
+    MEASURES.fetch_sub(1, Ordering::SeqCst);
+    done
 }
 
 /// Asks for a write or a read, which Marks being measured give way to.

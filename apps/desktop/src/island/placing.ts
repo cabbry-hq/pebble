@@ -36,6 +36,34 @@ export async function measureRest(
   }
 }
 
+/** How many Marks nearest the caret are measured on their own first, this soon after an edit. */
+const NEAR = 6;
+const NEAR_AFTER_MS = 1500;
+
+/**
+ * Just after an edit, measures only the Marks nearest the caret (the word just typed among them), so
+ * they show without waiting for the whole screenful: the answer has a place for every span, the rest
+ * not reached. Null when it isn't worth a call of its own.
+ */
+export async function measureNear(
+  spans: MarkSpan[],
+  caret: number | null,
+  typedAt: number,
+  measure: (spans: MarkSpan[]) => Promise<MarkBoxes | null>,
+): Promise<MarkBoxes | null> {
+  if (caret === null || spans.length <= NEAR || Date.now() - typedAt > NEAR_AFTER_MS) return null;
+  const near = spans
+    .map((s, i) => [Math.min(Math.abs(s.start - caret), Math.abs(s.end - caret)), i])
+    .sort((a, b) => a[0] - b[0])
+    .slice(0, NEAR)
+    .map(([, i]) => i);
+  const got = await measure(near.map((i) => spans[i]));
+  if (!got) return null;
+  const boxes: MarkBoxes["boxes"] = spans.map(() => null);
+  near.forEach((i, k) => (boxes[i] = got.boxes[k] ?? null));
+  return { ...got, boxes, more: true };
+}
+
 /** The Marks `got` found boxes for, each box taken into the frame's own coordinates; the rest as `keep` had them. */
 export function placedFrom(list: Mark[], got: MarkBoxes, keep: PlacedMark[] = []): PlacedMark[] {
   const { left, top } = got.frame;

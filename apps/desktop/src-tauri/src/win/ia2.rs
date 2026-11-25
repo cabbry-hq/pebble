@@ -103,9 +103,13 @@ impl Para {
         (h > 0).then_some(PixelRect { left: x as f64, top: y as f64, width: w as f64, height: h as f64 })
     }
 
-    /// Select `start..end` and wait until the app has.
+    /// Select `start..end` and wait until the app has. An app still busy with the
+    /// last keys can drop a selection: it's made a second time before giving up.
     pub(super) fn select(&self, start: usize, end: usize) -> bool {
-        let (start, end) = (start as i32, end as i32);
+        (0..2).any(|_| self.select_once(start as i32, end as i32))
+    }
+
+    fn select_once(&self, start: i32, end: i32) -> bool {
         unsafe {
             let mut n = 0;
             let _ = self.text.n_selections(&mut n);

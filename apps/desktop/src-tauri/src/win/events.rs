@@ -21,7 +21,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::BOOL;
 
-use super::{Msg, uia};
+use super::{Msg, home, uia};
 
 /// The window itself, not a part of it (a caret, a scroll bar, the pointer).
 const OBJID_WINDOW: i32 = 0;
@@ -104,7 +104,7 @@ fn is_render(window: HWND) -> bool {
 fn wake(window: HWND) {
     let mut pid = 0;
     unsafe { GetWindowThreadProcessId(window, Some(&mut pid)) };
-    if uia::app_of(pid).is_none_or(|app| uia::is_browser(&app.exe)) {
+    if uia::app_of(pid).is_none_or(|app| home::is_browser(&app.exe)) {
         return;
     }
     let ask = LPARAM(CHROMIUM_ASK as isize);

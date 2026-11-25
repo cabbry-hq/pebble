@@ -23,6 +23,30 @@ pub(super) const TEXT_INPUT: &str = "textinputhost.exe";
 /// has its boxes in a process of this, not in its own.
 const WEBVIEW: &str = "msedgewebview2.exe";
 
+/// Browsers get the extension, which knows the page; the desktop app stays out of them.
+const BROWSERS: &[&str] = &[
+    "chrome.exe",
+    "msedge.exe",
+    "firefox.exe",
+    "brave.exe",
+    "opera.exe",
+    "vivaldi.exe",
+    "arc.exe",
+    "chromium.exe",
+    "iexplore.exe",
+    "librewolf.exe",
+    "waterfox.exe",
+    "floorp.exe",
+    "zen.exe",
+    "thorium.exe",
+    "yandex.exe",
+];
+
+/// Whether `exe` is a browser's program file.
+pub(super) fn is_browser(exe: &str) -> bool {
+    BROWSERS.contains(&exe)
+}
+
 /// How far up a box's parents are looked through for where it sits.
 const HOME_DEPTH: usize = 12;
 

@@ -22,7 +22,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{BOOL, Interface, PWSTR, Result};
 
-use super::home::{Home, TEXT_INPUT, home, host, stay_out_of_field, too_narrow};
+use super::home::{Home, TEXT_INPUT, home, host, is_browser, stay_out_of_field, too_narrow};
 use super::ia2::Doc;
 use super::safearray::doubles;
 use crate::words::is_word_char;
@@ -37,30 +37,8 @@ const TIMEOUT_MS: u32 = 1000;
 pub(super) const SELECT_WAIT: Duration = Duration::from_millis(400);
 /// How often the selection is read meanwhile.
 pub(super) const SELECT_POLL: Duration = Duration::from_millis(15);
-
-/// Browsers get the extension, which knows the page; the desktop app stays out of them.
-const BROWSERS: &[&str] = &[
-    "chrome.exe",
-    "msedge.exe",
-    "firefox.exe",
-    "brave.exe",
-    "opera.exe",
-    "vivaldi.exe",
-    "arc.exe",
-    "chromium.exe",
-    "iexplore.exe",
-    "librewolf.exe",
-    "waterfox.exe",
-    "floorp.exe",
-    "zen.exe",
-    "thorium.exe",
-    "yandex.exe",
-];
-
-/// Whether `exe` is a browser's program file.
-pub(super) fn is_browser(exe: &str) -> bool {
-    BROWSERS.contains(&exe)
-}
+/// How many reads of the selection a slow box gets to show it.
+const SELECT_READS: u32 = 3;
 
 /// Whether `window` is one of the shell's windows that come and go over the
 /// others without taking their place: Snap Assist, the task switcher, Task View.
@@ -246,13 +224,18 @@ impl Uia {
         }
     }
 
-    /// Whether the selection comes to pass `ok` within `SELECT_WAIT` of a `Select`.
+    /// Whether the selection comes to pass `ok` within `SELECT_WAIT` of a `Select`, or a few
+    /// reads of it where one takes longer (the new Outlook's long body takes half a second).
     pub(super) fn selection_settles(pattern: &IUIAutomationTextPattern, ok: impl Fn(Option<&str>) -> bool) -> bool {
-        let until = Instant::now() + SELECT_WAIT;
+        let start = Instant::now();
+        let mut until = start + SELECT_WAIT;
         loop {
-            if ok(Self::selected(pattern).as_deref()) {
+            let asked = Instant::now();
+            let now = Self::selected(pattern);
+            if ok(now.as_deref()) {
                 return true;
             }
+            until = until.max(start + asked.elapsed() * SELECT_READS);
             if Instant::now() >= until {
                 return false;
             }
@@ -318,14 +301,16 @@ impl Uia {
             if text != expect {
                 return Err("The text changed. Try again.".into());
             }
-            range.Select().map_err(|e| e.to_string())?;
+            // Some apps accept the selection and don't make it: typing then would add, not replace.
+            // One still busy with the last keys can drop it: it's made a second time before giving up.
+            for _ in 0..2 {
+                range.Select().map_err(|e| e.to_string())?;
+                if Self::selection_settles(&pattern, |now| now == Some(expect)) {
+                    return Ok(());
+                }
+            }
         }
-        // Some apps accept the selection and don't make it: typing then would add, not replace.
-        if Self::selection_settles(&pattern, |now| now == Some(expect)) {
-            Ok(())
-        } else {
-            Err("This app didn't let Pebble select the word.".into())
-        }
+        Err("This app didn't let Pebble select the word.".into())
     }
 }
 

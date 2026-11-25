@@ -171,11 +171,11 @@ const shots = {
   async 3() {
     await open(
       "chat",
-      "Spell it the way it sounds",
-      "Corrections come from a word list on your computer, so they’re instant and work offline.",
+      "Finish long words as you type",
+      "Start a word and Pebble offers the rest. Instant and offline: spelling is checked on your computer.",
     );
-    await preset("Yes! Loved the ");
-    await page.keyboard.type("fizics", { delay: 60 });
+    await preset("Yes! It was really ");
+    await page.keyboard.type("interes", { delay: 60 });
     await wait(900);
   },
   async 4() {

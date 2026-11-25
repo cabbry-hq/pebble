@@ -141,10 +141,13 @@ export default defineConfig({
       if (lab >= 0) entrypoints.splice(lab, 1);
     },
   },
-  // `pnpm dev` builds are named "Dev: Pebble", to tell them apart from a release in chrome://extensions.
+  // The name is what the Chrome Web Store searches first, so it says what Pebble is, not only its
+  // name; the toolbar button and Pebble's own pages still say "Pebble". `pnpm dev` builds are
+  // named "Dev: Pebble", to tell them apart from a release in chrome://extensions.
   manifest: ({ mode, browser }) => ({
-    name: mode === "development" ? "Dev: Pebble" : "Pebble",
-    description: "Spelling and grammar help while you type on any site, plus AI rewrites on a held key.",
+    name: mode === "development" ? "Dev: Pebble" : "Pebble: Spell Checker, Grammar Check & AI Rewrite",
+    description:
+      "Free spell checker and grammar checker for any text box. Fixes typos as you type, offline and private. Hold Alt for AI rewrites.",
     permissions: ["storage", "tabs"],
     host_permissions: [
       // ChatGPT sign-in and Codex calls, made from the background worker.

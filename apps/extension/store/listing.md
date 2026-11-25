@@ -17,17 +17,17 @@ are in this folder; rebuild them with `pnpm build && node store/capture.mjs`
 
 ## Store listing tab
 
-| Field                  | Value                                                                                                                                 |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Name                   | Pebble (from the manifest)                                                                                                            |
-| Summary                | Spelling and grammar help while you type on any site, plus AI rewrites on a held key. (from the manifest, 132 characters at most: 85) |
-| Category               | Productivity › Tools                                                                                                                  |
-| Language               | English                                                                                                                               |
-| Store icon             | `icon-128.png` (the same file as `packages/app/public/icon/128.png`: 96 px artwork inside 16 px of transparent padding)               |
-| Screenshots            | `screenshot-1.png` … `screenshot-5.png`, 1280×800, in that order (see below)                                                          |
-| Small promo tile       | `promo-small-440x280.png`                                                                                                             |
-| Marquee promo tile     | `promo-marquee-1400x560.png` (only used if the store features Pebble)                                                                 |
-| Homepage / support URL | Optional. The GitHub repo works for both.                                                                                             |
+| Field                  | Value                                                                                                                                                                             |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name                   | Pebble: Spell Checker, Grammar Check & AI Rewrite (from the manifest, 75 characters at most: 49)                                                                                  |
+| Summary                | Free spell checker and grammar checker for any text box. Fixes typos as you type, offline and private. Hold Alt for AI rewrites. (from the manifest, 132 characters at most: 128) |
+| Category               | Productivity › Tools                                                                                                                                                              |
+| Language               | English                                                                                                                                                                           |
+| Store icon             | `icon-128.png` (the same file as `packages/app/public/icon/128.png`: 96 px artwork inside 16 px of transparent padding)                                                           |
+| Screenshots            | `screenshot-1.png` … `screenshot-5.png`, 1280×800, in that order (see below)                                                                                                      |
+| Small promo tile       | `promo-small-440x280.png`                                                                                                                                                         |
+| Marquee promo tile     | `promo-marquee-1400x560.png` (only used if the store features Pebble)                                                                                                             |
+| Homepage / support URL | Optional. The GitHub repo works for both.                                                                                                                                         |
 
 ### Screenshots
 
@@ -35,7 +35,7 @@ are in this folder; rebuild them with `pnpm build && node store/capture.mjs`
 | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | `screenshot-1.png` | Fix a word without leaving the keyboard. Suggestions appear under the word you’re typing. Tab picks one, Enter puts it in.                      |
 | `screenshot-2.png` | Catch the slips you missed. Misspellings and grammar slips are underlined. Checked on your computer; nothing is sent.                           |
-| `screenshot-3.png` | Spell it the way it sounds. Corrections come from a word list on your computer, so they’re instant and work offline.                            |
+| `screenshot-3.png` | Finish long words as you type. Start a word and Pebble offers the rest. Instant and offline: spelling is checked on your computer.              |
 | `screenshot-4.png` | Hold Alt and pick a version. A short hold sends your text to your own ChatGPT or OpenRouter account. The words each version changed are marked. |
 | `screenshot-5.png` | Or say what you want. Tap Alt and type an instruction: shorter, friendlier, more formal.                                                        |
 
@@ -44,20 +44,20 @@ Screenshot 4 uses a second Style, "A few ways", that asks for three versions; th
 ### Description
 
 ```
-Pebble fixes your writing in the box you're already typing in: emails, chats, comments, docs and forms on any site.
+Pebble is a free spell checker and grammar checker for the box you're already typing in: Gmail, Outlook, Google Docs, Slack, LinkedIn, ChatGPT, and comments and forms on any site. It fixes typos as you type, underlines grammar mistakes, and rewrites your text with AI when you ask. No sidebars, no account to make, and spelling and grammar never leave your computer.
 
-SPELLING AS YOU TYPE
-Suggestions appear under the word you're typing. Press Tab to pick one, then Enter to put it in, a number to choose another, or Space to take it and keep typing. Pebble understands words spelled the way they sound, so "fizics" finds "physics" and "nolij" finds "knowledge". It also offers to finish the word you're typing. Press Esc twice to teach it a word it doesn't know.
+SPELL CHECK AS YOU TYPE
+Suggestions appear under the word you're typing. Press Tab to pick one, then Enter to put it in, a number to choose another, or Space to take it and keep typing. It also offers to finish long words. Press Esc twice to teach it a word it doesn't know.
 
-UNDERLINES FOR WHAT YOU MISSED
-Misspelled words get a line under them, and so do grammar slips in English, like "their is" or "he go". Point at one, or move the caret into it, and the fixes open right there. In settings you can pick a solid, wavy or dotted line or a tint, choose American, British, Australian, Canadian or Indian English, or turn grammar off.
+GRAMMAR CHECK AND PROOFREADING
+Misspelled words get a line under them, and so do grammar mistakes in English, like "their is" or "he go". Point at one, or move the caret into it, and the fixes open right there. In settings you can pick a solid, wavy or dotted line or a tint, choose American, British, Australian, Canadian or Indian English, or turn grammar off.
 
 ALL ON YOUR COMPUTER
 Spelling comes from a word list inside the extension, and grammar from Harper, a checker that runs inside Pebble. Both are instant, work offline, and what you type for them never leaves your device.
 
 AI REWRITES WHEN YOU ASK
 Hold Alt (Option on a Mac) in a text box and Pebble rewrites what you've written: fixed spelling, grammar and punctuation, in your own voice. When there's more than one good way to say it, you get up to three versions, with the words each one changed marked. Press a number to use one.
-Tap Alt instead to say what you want first: shorter, friendlier, more formal, or "write a thank-you note" in an empty box.
+Tap Alt instead to say what you want first: rephrase it, make it shorter, friendlier or more formal, or "write a thank-you note" in an empty box.
 Styles tell Pebble how you like to write, like casual or formal. Switch between them with Tab while you type an instruction.
 Rewrites use your own account: sign in with ChatGPT, or paste an OpenRouter key and pick a model. Nothing is sent until you hold or tap the key.
 

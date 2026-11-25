@@ -2,7 +2,7 @@
 
 A browser extension, for Chrome (and Edge and the like) and Firefox, that helps you write in any text field on the web.
 
-- **Candidates.** While you type, a floating Island under the word offers spelling Corrections (including sound-alike spellings like "nolij" → "knowledge") and Completions. It is local and instant, with no AI.
+- **Candidates.** While you type, a floating Island under the word offers spelling Corrections and Completions. It is local and instant, with no AI.
 - **Rewrites.** Hold <kbd>Alt</kbd> until the Island fills and it returns one to three AI rewrites of your selection or the whole field. Let go early to type an Instruction first.
 
 The vocabulary (Island, Candidate, Pick Mode, Charge, Composer, Rewrite…) is defined in [GLOSSARY.md](../../GLOSSARY.md).

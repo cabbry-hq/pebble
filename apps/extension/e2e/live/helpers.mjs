@@ -10,7 +10,8 @@ export async function extension(context) {
     if (!sw.url().startsWith("chrome-extension://")) continue;
     try {
       const name = await sw.evaluate(() => chrome.runtime.getManifest().name);
-      if (name === "Pebble") return sw;
+      // A release build ("Pebble: Spell Checker, …"), not a dev build ("Dev: Pebble").
+      if (name.startsWith("Pebble")) return sw;
     } catch {
       // Another extension's worker.
     }

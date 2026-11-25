@@ -95,7 +95,7 @@ export function TryStep() {
   return (
     <>
       <Heading id="try-title" title="Try it here">
-        Type a word wrong, like <span className="font-medium text-foreground">nolij</span>, then press Tab and Enter.
+        Type a word wrong, like <span className="font-medium text-foreground">recieve</span>, then press Tab and Enter.
         {rewrites !== false && ` Or write a sentence and hold ${CHARGE_KEY_LABELS[key ?? "Alt"]}.`}
       </Heading>
       <div className="mt-5">

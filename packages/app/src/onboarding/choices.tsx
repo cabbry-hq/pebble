@@ -42,8 +42,9 @@ export function Choices<T extends string>({
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const pickByDigit = useEffectEvent((e: KeyboardEvent) => {
     if (e.altKey || e.ctrlKey || e.metaKey || typing(e)) return;
-    // A digit inside a dialog (the skip confirmation) isn't an answer to this question.
-    if (e.target instanceof Element && e.target.closest("[role=dialog]")) return;
+    // A digit while a dialog (the skip confirmation) is up isn't an answer to this
+    // question, even in the frame before the dialog takes focus.
+    if (document.querySelector("[role=dialog]")) return;
     const n = Number(e.key);
     if (!Number.isInteger(n) || n < 1 || n > options.length) return;
     e.preventDefault();

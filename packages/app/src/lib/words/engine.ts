@@ -264,9 +264,14 @@ export class WordEngine {
       });
     }
 
+    // A split is certain only when nothing common is a slip away and no common
+    // word starts with what's typed: "beautif" is "beautiful" half typed, not
+    // "beaut if".
     const splits = this.english && !lower.includes("'") ? this.splits(bare) : [];
     splits.sort((a, b) => b[1] - a[1]);
-    splits.forEach(([w, s], k) => bump(w, k === 0 && nearest > 1 ? CERTAIN : s));
+    const next = this.sorted.lowerBound(bare);
+    const certain = nearest > 1 && !(next < this.sorted.size && this.sorted.at(next).startsWith(bare));
+    splits.forEach(([w, s], k) => bump(w, k === 0 && certain ? CERTAIN : s));
 
     // Spelled the way it sounds ("nolij" → "knowledge"), even when far apart
     // in letters. Not when a common word is a slip away, and only within a

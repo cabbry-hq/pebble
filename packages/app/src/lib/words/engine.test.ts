@@ -105,6 +105,10 @@ describe("WordEngine", () => {
     expect(top(typo, 1)).toEqual([fix]);
   });
 
+  it("finishes a half-typed word before splitting it", () => {
+    expect(top("beautif", 1)).toEqual(["beautiful"]);
+  });
+
   it("doesn't split into contraction pieces or rare short words", () => {
     expect(top("charmain", 4)).not.toContain("charm ain");
     expect(top("unplease", 4)).not.toContain("un please");

@@ -154,7 +154,13 @@ export default defineConfig({
   // name; the toolbar button and Pebble's own pages still say "Pebble". `pnpm dev` builds are
   // named "Dev: Pebble", to tell them apart from a release in chrome://extensions.
   manifest: ({ mode, browser }) => ({
-    name: mode === "development" ? "Dev: Pebble" : "Pebble: Spell Checker, Grammar Check & AI Rewrite",
+    // Firefox allows 45 characters, Chrome 75.
+    name:
+      mode === "development"
+        ? "Dev: Pebble"
+        : browser === "firefox"
+          ? "Pebble: Spell Checker, Grammar & AI Rewrite"
+          : "Pebble: Spell Checker, Grammar Check & AI Rewrite",
     description:
       "Free spell checker and grammar checker for any text box. Fixes typos as you type, offline and private. Hold Alt for AI rewrites.",
     permissions: ["storage", "tabs"],

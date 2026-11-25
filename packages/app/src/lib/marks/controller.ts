@@ -304,18 +304,21 @@ export class MarksController {
         this.detach();
         return this.host.gone(el);
       }
+      const opened = this.opened;
+      const unplaced = opened && !this.anchorOf(opened.mark);
       this.placed = measure(el, this.ft, this.marks);
       this.layer.show(el, this.placed);
       this.watch();
-      const opened = this.opened;
       if (!opened) return;
       // The text moved, or the editor swapped the nodes holding it: help for the Mark must
-      // replace it where it is now, or close.
+      // replace it where it is now, or close. Help opened before its Mark had a box (the
+      // caret into a Docs header) is placed now that it has one.
       const word = this.marks.includes(opened.mark) ? this.wordOf(opened.mark) : null;
       if (!word) {
         this.opened = null;
         this.host.leave(opened.via);
-      } else if (!sameTarget(word, opened.word)) this.openMark(opened.mark, opened.via);
+      } else if (!sameTarget(word, opened.word) || (unplaced && this.anchorOf(opened.mark)))
+        this.openMark(opened.mark, opened.via);
     });
   }
 

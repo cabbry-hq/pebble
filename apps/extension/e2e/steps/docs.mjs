@@ -46,7 +46,12 @@ if (want("docs")) {
         })
         .filter((m) => m.w > 0);
     });
-  const shows = (word) => until(async () => !!(await island(page))?.text.includes(word), 4000);
+  // Shown means on screen: an Island not placed yet waits off it, its text already in.
+  const shows = (word) =>
+    until(async () => {
+      const at = await island(page);
+      return !!at?.text.includes(word) && at.y >= 0;
+    }, 4000);
 
   // Pebble's script in the page's own world ran before the page's: the page annotates its drawing for it.
   expect(
@@ -195,6 +200,8 @@ if (want("docs")) {
   const inHeader = await boxOf("wrod");
   await page.mouse.click(inHeader.x + inHeader.w + 2, inHeader.y + 12);
   expect(await shown(["Hedder", "wrod"]), "from the header, only the header's Marks should show");
+  // The press left the caret in "wrod": its help opens there, before the header's Marks had boxes.
+  expect(await shows("word"), "the caret in the header's Mark should open its help");
   await page.mouse.move(inHeader.x + inHeader.w / 2, inHeader.y + 12);
   expect(await shows("word"), "hovering the header's Mark should open its help");
   const headerFix = await page.evaluate(() => {

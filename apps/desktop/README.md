@@ -54,6 +54,12 @@ The art is in `src-tauri/installer/`: the Windows installer's side panel (first 
 
 The app icon (`src-tauri/icons/`) shows on macOS 26 as it is, without the grey plate macOS 26 puts behind icons that don't fill its shape, so no Icon Composer file is needed.
 
+### Releases and updates
+
+A tag `desktop-v<version>` (matching `tauri.conf.json`) runs `.github/workflows/desktop-release.yml`: the Windows installer and one Mac build for both kinds of Mac, then `release/publish.mjs` puts them on `downloads.cabbry.com`, an R2 bucket (`pebble-downloads`), each version in its own folder. `desktop/Pebble-Setup.exe` and `desktop/Pebble.dmg` are always the newest, for the website's links, and `desktop/latest.json` is what installed apps read; both go up last.
+
+Installed apps look at start and every 6 hours (`src/island/update.ts`). Found at start, an update goes in at once and Pebble starts again; found later, the tray offers "Restart to update". Updates are signed with the updater's own key (not Apple's or Windows' signing): its public half is in `tauri.conf.json`, the private one and its password are the GitHub secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, with a copy in the maintainer's `~/.tauri/`. Lost, installed apps can't be updated again; they'd need a new install. Checked on the Windows VM (2026-11-25): 0.1.0 found 0.1.1 at start, installed it and started again in 10 seconds, and refused an update with the wrong signature.
+
 ## Testing on the VM
 
 Two switches help a script drive the app:

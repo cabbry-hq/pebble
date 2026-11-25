@@ -8,6 +8,7 @@ import { onField } from "~/native";
 import type { IslandStore } from "./store";
 import { desktopOn, PAUSE_MS, pausedUntil } from "./switch";
 import template from "./tray-template.png?url";
+import { startUpdates, type Updates } from "./update";
 
 const TRAY_ID = "pebble";
 
@@ -27,7 +28,7 @@ interface LastApp {
 }
 
 /** Everything the menu shows, so it's rebuilt only when one of them changes. */
-function describe(store: IslandStore, app: LastApp | null) {
+function describe(store: IslandStore, app: LastApp | null, update: string | null) {
   const { prefs, styles } = store.get();
   return {
     on: prefs.on,
@@ -37,6 +38,8 @@ function describe(store: IslandStore, app: LastApp | null) {
     appOff: app ? prefs.offIn.includes(app.exe) : false,
     styles: styles.map((s) => ({ id: s.id, name: s.name })),
     styleId: styles.find((s) => s.id === prefs.defaultStyleId)?.id ?? styles[0]?.id,
+    /** A new version downloaded and waiting for a restart. */
+    update,
   };
 }
 type View = ReturnType<typeof describe>;
@@ -67,7 +70,7 @@ interface Built {
 }
 
 /** Build the menu for `v`. Every action ends with `redraw`, since Windows ticks a check item by itself. */
-async function buildMenu(v: View, redraw: () => void): Promise<Built> {
+async function buildMenu(v: View, redraw: () => void, updates: Updates): Promise<Built> {
   const parts: Built["parts"] = [];
   const keep = <T extends { close(): Promise<void> }>(part: T) => (parts.push(part), part);
   const act = (work: () => unknown) => () => void Promise.resolve(work()).finally(redraw);
@@ -103,15 +106,17 @@ async function buildMenu(v: View, redraw: () => void): Promise<Built> {
     await item("Settings…", () => openSettings()),
     await item(v.paid ? "Pebble Pro" : "Upgrade to Pro…", () => openSettings("/pro")),
     await separator(),
-    await item("Quit Pebble", () => void invoke("quit")),
   );
+  if (v.update) items.push(await item(`Restart to update to ${v.update}`, () => void updates.apply()));
+  items.push(await item("Quit Pebble", () => void invoke("quit")));
   return { menu: keep(await Menu.new({ items })), parts };
 }
 
 /**
  * Pebble's icon by the clock, the one way to reach it while nothing is on
  * show: switch it off or pause it, turn it off for the app in use, pick the
- * Style, open Settings, quit. The menu follows the settings as they change.
+ * Style, open Settings, restart into an update, quit. The menu follows the
+ * settings as they change.
  * Returns a stop.
  */
 export function startTray(store: IslandStore): () => void {
@@ -121,6 +126,7 @@ export function startTray(store: IslandStore): () => void {
   // Builds run one at a time, in order: the menu ends on the newest settings.
   // The menu on show; the one before it is closed once replaced (each holds Windows menu handles).
   let built: Built | null = null;
+  const updates = startUpdates(() => refresh());
   const redraw = () => {
     shown = "";
     refresh();
@@ -128,9 +134,9 @@ export function startTray(store: IslandStore): () => void {
   let queue: Promise<unknown> = (async () => {
     // A reloaded Island (in development) leaves the last one behind.
     await TrayIcon.removeById(TRAY_ID).catch(() => {});
-    const v = describe(store, app);
+    const v = describe(store, app, updates.ready());
     shown = JSON.stringify(v);
-    built = await buildMenu(v, redraw);
+    built = await buildMenu(v, redraw, updates);
     return TrayIcon.new({
       id: TRAY_ID,
       ...(await trayIcon()),
@@ -144,12 +150,12 @@ export function startTray(store: IslandStore): () => void {
   function refresh() {
     queue = queue
       .then(async () => {
-        const v = describe(store, app);
+        const v = describe(store, app, updates.ready());
         const next = JSON.stringify(v);
         if (stopped || next === shown) return;
         shown = next;
         const t = await tray;
-        const fresh = await buildMenu(v, redraw);
+        const fresh = await buildMenu(v, redraw, updates);
         const old = built;
         built = fresh;
         await t.setMenu(fresh.menu);
@@ -168,6 +174,7 @@ export function startTray(store: IslandStore): () => void {
   });
   return () => {
     stopped = true;
+    updates.stop();
     unsubscribe();
     void unlisten.then((stop) => stop());
     void tray

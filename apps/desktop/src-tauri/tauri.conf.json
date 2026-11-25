@@ -33,7 +33,19 @@
     ],
     "macOS": {
       "minimumSystemVersion": "13.0"
-    }
+    },
+    "createUpdaterArtifacts": true
   },
-  "mainBinaryName": "Pebble"
+  "mainBinaryName": "Pebble",
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDQ5QjU0QzkxNUQxM0QzRkIKUldUNzB4TmRrVXkxU2JRMU9vUFlSRWF0cWI4Ym9qbDNCM1lHa0J2MHBOcDcwanhFeHRYYzQvVE8K",
+      "endpoints": [
+        "https://downloads.cabbry.com/desktop/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  }
 }

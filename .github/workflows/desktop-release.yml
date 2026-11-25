@@ -19,17 +19,20 @@ concurrency:
 
 jobs:
   build:
+    name: build (${{ matrix.name }})
     strategy:
       fail-fast: true
       matrix:
         include:
           - os: windows-latest
+            name: Windows
             args: ""
             bundles: |
               apps/desktop/src-tauri/target/release/bundle/nsis/*-setup.exe
               apps/desktop/src-tauri/target/release/bundle/nsis/*-setup.exe.sig
           # One build for both kinds of Mac.
           - os: macos-latest
+            name: Mac
             args: --target universal-apple-darwin
             targets: aarch64-apple-darwin,x86_64-apple-darwin
             bundles: |
@@ -96,7 +99,22 @@ jobs:
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          # With CI set, Tauri skips the step that has Finder lay out the disk image's window (the
+          # background, the two icons), and the window opens plain. GitHub's Mac runners have a
+          # desktop whose Finder answers, as tauri-action relies on.
+          TAURI_BUNDLER_DMG_IGNORE_CI: "true"
         run: pnpm tauri build ${{ matrix.args }}
+
+      - name: The disk image kept its layout
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          dmg=$(ls apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg)
+          mnt="$RUNNER_TEMP/dmg"
+          hdiutil attach "$dmg" -nobrowse -readonly -mountpoint "$mnt" > /dev/null
+          ok=1; [ -f "$mnt/.DS_Store" ] || ok=0
+          hdiutil detach "$mnt" > /dev/null
+          [ "$ok" = 1 ] || { echo "::error::$dmg has no window layout (.DS_Store): Finder's step was skipped"; exit 1; }
 
       - uses: actions/upload-artifact@v7
         with:

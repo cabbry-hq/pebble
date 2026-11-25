@@ -1,6 +1,6 @@
 [package]
 name = "pebble-desktop"
-version = "0.1.0"
+version = "0.1.1"
 description = "Pebble for Windows and macOS: the Island at the caret in any app."
 edition = "2024"
 publish = false

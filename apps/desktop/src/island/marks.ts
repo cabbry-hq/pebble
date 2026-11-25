@@ -19,6 +19,7 @@ import {
   wholeWords,
 } from "./mark-keys";
 import { type MarkBoxes, measureNear, measureRest, placedFrom, regionOf, standAt } from "./placing";
+import { createShifted } from "./shifted";
 import type { IslandStore } from "./store";
 
 /** Typing pauses this long before the box is checked; back in a box whose Marks were kept, at most this long. */
@@ -35,10 +36,7 @@ const COVERS_EVERY_MS = 250;
 /** How far past the box a Mark may draw (an underline below the last line). */
 const SPILL = 8;
 const NO_COVERS: NativeRect[] = [];
-/**
- * When the box can't be measured (its window mid-animation, a Space switching), how soon to try again, and how
- * often; how often a read of its text that timed out (an app busy after a long paste) is tried again.
- */
+/** Retries: a box that can't be measured (its window mid-animation, a Space switching), a read that timed out. */
 const LOST_RETRY_MS = 250;
 const LOST_TRIES = 20;
 const READ_TRIES = 5;
@@ -85,10 +83,10 @@ export function createMarks(store: IslandStore, changed: () => void, drawn: () =
   let ignored = new Set<string>();
   /** The Marks of the boxes the writer left, and how long each box was: back in one unchanged, they show at once. */
   const left = perBox<{ marks: Mark[]; windowed: Part; length: number }>(REMEMBERED_BOXES);
-  /** Tries left at placing Marks the box couldn't be measured for. */
+  /** Tries at placing Marks the box couldn't be measured for, and at reading a box whose app didn't answer in time. */
   let lostTries = 0;
-  /** Tries left at reading a box whose app didn't answer in time. */
   let readTries = 0;
+  const shifted = createShifted();
   // Each check and each placing has a number: an answer for an older one is dropped.
   let checks = 0;
   let placings = 0;
@@ -256,7 +254,7 @@ export function createMarks(store: IslandStore, changed: () => void, drawn: () =
     view = got.view;
     frame = got.frame;
     covers = got.covers;
-    placed = placedFrom(list, got, keep);
+    placed = shifted.restore(list, placedFrom(list, got, keep), got.view);
     show();
     drawn();
   }
@@ -325,6 +323,7 @@ export function createMarks(store: IslandStore, changed: () => void, drawn: () =
     const { kept, moved } = shiftMarks(marks, ignored, before, f);
     if (kept.length === marks.length && !moved.size) return;
     marks = kept;
+    shifted.hold(placed, moved, view);
     placed = placed.filter((p) => kept.includes(p.mark) && !moved.has(p.mark));
     show();
     if (moved.size) schedulePlace(PLACE_AFTER_MS);

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useStore } from "zustand";
 import { controllerFor, controllerParts, type IslandController } from "./session/controller";
+import { followFieldMoves } from "./session/field-moves";
 import { followField } from "./session/host";
 import { startMarks } from "./session/marks";
 import { listenToPage } from "./session/page-events";
@@ -25,7 +26,9 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
     const stopPage = listenToPage(session);
     const stopMarks = startMarks(session);
     const stopHost = followField(session);
+    const stopMoves = followFieldMoves(session);
     return () => {
+      stopMoves();
       stopHost();
       stopSettings();
       stopPage();

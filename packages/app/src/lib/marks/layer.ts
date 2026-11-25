@@ -1,4 +1,5 @@
 import type { FieldBox } from "@/lib/field/caret";
+import { watchMoves } from "@/lib/field/moves";
 import type { MarkStyle } from "@/lib/storage";
 import { raise } from "@/lib/top-layer";
 import { findCovers } from "./covers";
@@ -53,12 +54,13 @@ const CSS = `
  * The layer ignores the pointer (hover is found by position), so every
  * click, selection and drag still reaches the page.
  *
- * Mark boxes are measured once per text or size change; scrolling only moves
- * two transforms. The layer is clipped to the Field and to every scrolling
- * box around it, so a scrolled-away line's Mark doesn't draw over the page,
- * and around the page's own UI over the text (see covers.ts), which it
- * would otherwise paint over from the top layer. Those are looked for while
- * Marks show; scrolling only reads where the ones found are now.
+ * Mark boxes are measured once per text or size change; scrolling, or the
+ * Field moving any other way (see watchMoves), only moves two transforms.
+ * The layer is clipped to the Field and to every scrolling box around it,
+ * so a scrolled-away line's Mark doesn't draw over the page, and around the
+ * page's own UI over the text (see covers.ts), which it would otherwise
+ * paint over from the top layer. Those are looked for while Marks show;
+ * scrolling only reads where the ones found are now.
  */
 export class MarksLayer {
   private readonly root: HTMLDivElement;
@@ -73,6 +75,8 @@ export class MarksLayer {
   private room: Box | null = null;
   private covers: Element[] = [];
   private coversTimer: number | undefined;
+  private stopMoves = () => {};
+  private placeFrame = 0;
 
   constructor(shadow: ShadowRoot) {
     const style = document.createElement("style");
@@ -99,6 +103,13 @@ export class MarksLayer {
       this.clear();
       this.field = field;
       this.clippers = clippingAncestors(field);
+      // Nothing else says when the Field moves with no scroll (an attachment put above it).
+      this.stopMoves = watchMoves(field, () => {
+        this.placeFrame ||= requestAnimationFrame(() => {
+          this.placeFrame = 0;
+          this.place();
+        });
+      });
     }
     const keep = new Set(placed.map((p) => p.mark));
     for (const [mark, el] of this.shown) {
@@ -234,6 +245,10 @@ export class MarksLayer {
   clear(): void {
     for (const el of this.shown.values()) el.remove();
     this.shown.clear();
+    this.stopMoves();
+    this.stopMoves = () => {};
+    cancelAnimationFrame(this.placeFrame);
+    this.placeFrame = 0;
     this.field = null;
     this.clippers = [];
     this.active = null;

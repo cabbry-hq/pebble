@@ -44,7 +44,15 @@ vm ssh win "npm i -g pnpm@12.11.2; cd C:\cache\src\pebble; pnpm install --frozen
 vm ssh win "cd C:\cache\src\pebble\apps\desktop; pnpm app"
 ```
 
-`pnpm app` builds `src-tauri/target/release/pebble-desktop.exe` without an installer. Start it on the visible desktop with `C:\vmlab\run-interactive.ps1`; anything started over SSH runs where no window is seen.
+`pnpm app` builds `src-tauri/target/release/Pebble.exe` without an installer. Start it on the visible desktop with `C:\vmlab\run-interactive.ps1`; anything started over SSH runs where no window is seen.
+
+### Installers
+
+`pnpm tauri build` makes the installer of the system it runs on: `bundle/nsis/Pebble_<version>_x64-setup.exe` on Windows, installing for the writer alone into `%LOCALAPPDATA%\Pebble`; `bundle/macos/Pebble.app` and `bundle/dmg/Pebble_<version>_<arch>.dmg` on a Mac. What differs per system is in `tauri.windows.conf.json` and `tauri.macos.conf.json`, laid over `tauri.conf.json`.
+
+The art is in `src-tauri/installer/`: the Windows installer's side panel (first and last pages) and header, and the disk image's window, with an arrow from Pebble to Applications. `node apps/desktop/installer/render.mjs` draws them again from the icon's SVG (`design/logo/final/logo.svg`). Finder names the disk image's icons in near-black whatever the Mac's appearance, so its ground stays light. Off a CI machine, the disk image's layout needs Terminal (or SSH) to control Finder; `CI=true` skips the layout.
+
+The app icon (`src-tauri/icons/`) shows on macOS 26 as it is, without the grey plate macOS 26 puts behind icons that don't fill its shape, so no Icon Composer file is needed.
 
 ## Testing on the VM
 

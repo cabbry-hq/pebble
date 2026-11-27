@@ -4,7 +4,7 @@ import { host } from "@/lib/host";
 import { cn } from "@/lib/utils";
 
 /** Pebble's Discord, where people tell us what's broken or what they'd like. */
-export const DISCORD_URL = "https://discord.gg/XKaSvfMs3";
+export const DISCORD_URL = "https://discord.gg/QJnDg6dk2x";
 
 /** Discord's own blurple, so the mark reads as Discord at a glance. */
 export function DiscordMark({ className }: { className?: string }) {

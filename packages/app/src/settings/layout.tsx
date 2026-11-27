@@ -1,4 +1,5 @@
 import {
+  IconArrowUpRight,
   IconBook2,
   IconCloud,
   IconDeviceDesktop,
@@ -17,6 +18,7 @@ import {
 import type { Hotkey } from "@tanstack/react-hotkeys";
 import { Link, useRouterState } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import { DiscordLink, DiscordMark } from "@/components/discord-link";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { ProBadge, UpgradeProvider, useUpgrade } from "@/components/pro";
 import { Button } from "@/components/ui/button";
@@ -74,7 +76,10 @@ export function Shell({ children }: { children: ReactNode }) {
               ))}
             </nav>
             <div className="mt-auto flex flex-col gap-4">
-              <PlanCard />
+              <div className="flex flex-col gap-2">
+                <Feedback />
+                <PlanCard />
+              </div>
               <ThemeSwitcher className="px-1" />
             </div>
           </aside>
@@ -94,7 +99,8 @@ export function Shell({ children }: { children: ReactNode }) {
           <main className="mx-auto flex w-full max-w-[700px] flex-col gap-10 px-5 pt-10 pb-24 sm:px-10 md:pt-14">
             {children}
           </main>
-          <div className="flex justify-center pb-10 md:hidden">
+          <div className="flex flex-col items-center gap-4 pb-10 md:hidden">
+            <Feedback />
             <ThemeSwitcher />
           </div>
         </div>
@@ -127,6 +133,17 @@ function NavLink({ page }: { page: Page }) {
       />
       <span className="flex-1">{page.label}</span>
     </Link>
+  );
+}
+
+/** The way to the Discord, to say something's wrong or ask for something. */
+function Feedback() {
+  return (
+    <DiscordLink className={NAV_LINK}>
+      <DiscordMark />
+      <span className="flex-1">Feedback on Discord</span>
+      <IconArrowUpRight aria-hidden className="size-3.5 shrink-0 opacity-70" stroke={1.75} />
+    </DiscordLink>
   );
 }
 

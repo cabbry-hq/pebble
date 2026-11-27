@@ -1,7 +1,8 @@
-import { IconArrowRight, IconWorld } from "@tabler/icons-react";
+import { IconArrowRight, IconArrowUpRight, IconWorld } from "@tabler/icons-react";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { browser } from "#imports";
 import { DevProSwitch } from "@/components/dev-pro";
+import { DiscordLink, DiscordMark } from "@/components/discord-link";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { ProBadge, UpgradeSheet } from "@/components/pro";
 import { Button } from "@/components/ui/button";
@@ -128,6 +129,13 @@ export default function App() {
           />
         </button>
       )}
+
+      {/* Where to say something's wrong, there whenever the popup is open. */}
+      <DiscordLink className="flex items-center gap-2.5 border-t border-border px-4 py-2.5 text-[12.5px] text-muted-foreground transition-[color,background-color] duration-150 outline-none hover:bg-muted hover:text-foreground focus-visible:bg-muted">
+        <DiscordMark />
+        <span className="flex-1">Something not working? Tell us on Discord</span>
+        <IconArrowUpRight aria-hidden className="size-3.5 shrink-0" stroke={1.75} />
+      </DiscordLink>
     </main>
   );
 }

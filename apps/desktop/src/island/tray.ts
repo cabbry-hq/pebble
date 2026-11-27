@@ -2,6 +2,8 @@ import { defaultWindowIcon } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu } from "@tauri-apps/api/menu";
 import { TrayIcon } from "@tauri-apps/api/tray";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { DISCORD_URL } from "@/components/discord-link";
 import { isMac } from "@/lib/keys";
 import * as settings from "@/lib/storage";
 import { onField } from "~/native";
@@ -105,6 +107,7 @@ async function buildMenu(v: View, redraw: () => void, updates: Updates): Promise
   items.push(
     await item("Settings…", () => openSettings()),
     await item(v.paid ? "Pebble Pro" : "Upgrade to Pro…", () => openSettings("/pro")),
+    await item("Feedback on Discord…", () => void openUrl(DISCORD_URL).catch(() => {})),
     await separator(),
   );
   if (v.update) items.push(await item(`Restart to update to ${v.update}`, () => void updates.apply()));
@@ -115,7 +118,7 @@ async function buildMenu(v: View, redraw: () => void, updates: Updates): Promise
 /**
  * Pebble's icon by the clock, the one way to reach it while nothing is on
  * show: switch it off or pause it, turn it off for the app in use, pick the
- * Style, open Settings, restart into an update, quit. The menu follows the
+ * Style, open Settings, say something on Discord, restart into an update, quit. The menu follows the
  * settings as they change.
  * Returns a stop.
  */

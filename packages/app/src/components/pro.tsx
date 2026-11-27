@@ -1,6 +1,7 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { IconCloud, IconLanguage, IconPalette, IconSlash, IconWorld, IconX, type Icon } from "@tabler/icons-react";
 import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
+import { ProConfetti } from "@/components/pro-confetti";
 import { KeyForm } from "@/components/pro-key";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -157,6 +158,7 @@ export function UpgradeSheet({
           <BuyButtons />
         )}
       </div>
+      <ProConfetti />
     </div>
   );
 }

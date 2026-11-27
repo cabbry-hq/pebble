@@ -2,6 +2,7 @@ import { IconChevronRight, IconPalette, IconWorld } from "@tabler/icons-react";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { BuyButtons, PRO_FEATURES, ProHero } from "@/components/pro";
+import { ProConfetti } from "@/components/pro-confetti";
 import { Button } from "@/components/ui/button";
 import { request } from "@/lib/messages";
 import { PRICE, PRO_PITCH, type ProFeature, usePro } from "@/lib/pro";
@@ -17,6 +18,7 @@ export function ProPage() {
 
   return (
     <>
+      <ProConfetti className="fixed z-50" />
       <div className="overflow-hidden rounded-2xl ring-1 ring-border">
         <ProHero
           title={pro ? "You have Pebble Pro" : "Pebble Pro"}

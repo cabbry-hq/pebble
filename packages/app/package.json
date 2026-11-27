@@ -21,6 +21,7 @@
     "@tanstack/react-hotkeys": "^0.22.0",
     "@tanstack/react-router": "^1.170.46",
     "ai": "^7.0.162",
+    "canvas-confetti": "^1.9.4",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "double-metaphone": "^2.0.1",
@@ -36,6 +37,7 @@
     "zustand": "5.0.16"
   },
   "devDependencies": {
+    "@types/canvas-confetti": "^1.9.0",
     "@types/node": "^26.6.6",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",

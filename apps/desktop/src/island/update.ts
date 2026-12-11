@@ -17,7 +17,7 @@ export interface Updates {
 }
 
 /**
- * Pebble's updates, from downloads.cabbry.com (tauri.conf.json), signed with
+ * Pebble's updates, from GitHub Releases (tauri.conf.json), signed with
  * the key whose public half is there. Found at start (at sign-in, before the
  * writer is typing), a new version goes in at once and Pebble restarts. Found
  * later, it waits: `onReady` puts "Restart to update" in the tray. A Mac

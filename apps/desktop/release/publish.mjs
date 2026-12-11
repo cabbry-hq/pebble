@@ -1,23 +1,23 @@
-// Puts one release of the desktop app on downloads.cabbry.com (the R2 bucket behind it), from the
-// files the release job's builds left in one folder:
+// Puts one release of the desktop app on GitHub Releases, from the files the release job's builds
+// left in one folder:
 //   node apps/desktop/release/publish.mjs <folder> <version>
-// Needs CLOUDFLARE_API_TOKEN (R2 edit) and CLOUDFLARE_ACCOUNT_ID.
+// Needs GH_TOKEN (contents: write) and GITHUB_REPOSITORY, both set in the release job.
 //
-// Each version keeps its own folder, never changed again. The fixed names the website links to
-// (Pebble-Setup.exe, Pebble.dmg) and latest.json, which installed apps read to find an update,
-// go up last, so neither ever names a file that isn't there yet.
+// The release is made as a draft, filled, then published, so neither latest.json (what installed
+// apps read to find an update) nor the fixed names the website links to (Pebble-Setup.exe,
+// Pebble.dmg) ever name a file that isn't there yet. Both are reached through
+// releases/latest/download/, which follows GitHub's "latest" release: mark only desktop releases
+// as latest.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
-
-const BUCKET = "pebble-downloads";
-const ORIGIN = "https://downloads.cabbry.com";
-const WRANGLER = "wrangler@4.159.0";
-const FOREVER = "public, max-age=31536000, immutable";
-const SHORT = "public, max-age=300";
 
 const [folder, version] = process.argv.slice(2);
 if (!folder || !/^\d+\.\d+\.\d+$/.test(version ?? "")) throw new Error("usage: publish.mjs <folder> <version>");
+const repo = process.env.GITHUB_REPOSITORY;
+if (!repo) throw new Error("GITHUB_REPOSITORY isn't set");
+const tag = `desktop-v${version}`;
 
 const files = fs.readdirSync(folder, { recursive: true }).map((f) => path.join(folder, String(f)));
 const one = (test, what) => {
@@ -34,51 +34,37 @@ const signature = (file) =>
     "utf8",
   );
 
-function put(key, file, type, cache) {
-  execFileSync(
-    "npx",
-    [
-      "-y",
-      WRANGLER,
-      "r2",
-      "object",
-      "put",
-      `${BUCKET}/${key}`,
-      "--file",
-      file,
-      "--remote",
-      "--content-type",
-      type,
-      "--cache-control",
-      cache,
-    ],
-    { stdio: "inherit" },
-  );
-  return `${ORIGIN}/${key}`;
-}
+// Every asset under the name it's published as.
+const out = fs.mkdtempSync(path.join(os.tmpdir(), "pebble-release-"));
+const asset = (file, name) => {
+  fs.copyFileSync(file, path.join(out, name));
+  return name;
+};
+const url = (name) => `https://github.com/${repo}/releases/download/${tag}/${encodeURIComponent(name)}`;
 
-const dir = `desktop/${version}`;
-const exe = "application/vnd.microsoft.portable-executable";
-const setupUrl = put(`${dir}/${path.basename(setup)}`, setup, exe, FOREVER);
-put(`${dir}/${path.basename(dmg)}`, dmg, "application/x-apple-diskimage", FOREVER);
-const tarballUrl = put(`${dir}/Pebble.app.tar.gz`, tarball, "application/gzip", FOREVER);
-
-put("desktop/Pebble-Setup.exe", setup, exe, SHORT);
-put("desktop/Pebble.dmg", dmg, "application/x-apple-diskimage", SHORT);
+const setupName = asset(setup, path.basename(setup));
+asset(dmg, path.basename(dmg));
+const tarballName = asset(tarball, "Pebble.app.tar.gz");
+asset(setup, "Pebble-Setup.exe");
+asset(dmg, "Pebble.dmg");
 
 // The universal Mac build serves both kinds of Mac.
-const mac = { signature: signature(tarball), url: tarballUrl };
+const mac = { signature: signature(tarball), url: url(tarballName) };
 const latest = {
   version,
   notes: process.env.RELEASE_NOTES ?? "",
   pub_date: new Date().toISOString(),
   platforms: {
-    "windows-x86_64": { signature: signature(setup), url: setupUrl },
+    "windows-x86_64": { signature: signature(setup), url: url(setupName) },
     "darwin-x86_64": mac,
     "darwin-aarch64": mac,
   },
 };
-const manifest = path.join(folder, "latest.json");
-fs.writeFileSync(manifest, `${JSON.stringify(latest, null, 2)}\n`);
-put("desktop/latest.json", manifest, "application/json", SHORT);
-console.log(`Pebble ${version} is on ${ORIGIN}/desktop/`);
+fs.writeFileSync(path.join(out, "latest.json"), `${JSON.stringify(latest, null, 2)}\n`);
+
+const gh = (...args) => execFileSync("gh", ["release", ...args, "--repo", repo], { stdio: "inherit" });
+const notes = process.env.RELEASE_NOTES || `Pebble for Windows and Mac, version ${version}.`;
+const assets = fs.readdirSync(out).map((f) => path.join(out, f));
+gh("create", tag, "--draft", "--verify-tag", "--title", `Pebble for desktop ${version}`, "--notes", notes, ...assets);
+gh("edit", tag, "--draft=false", "--latest");
+console.log(`Pebble ${version} is on https://github.com/${repo}/releases/tag/${tag}`);

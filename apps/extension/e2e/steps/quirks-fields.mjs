@@ -3,10 +3,9 @@ import { expect, sitePage } from "../site.mjs";
 
 // Steps: skip-boxes, stay-off, late-focus.
 //
-// Which boxes Pebble stays out of (to-dos 5 and 14 in docs/grammarly-site-quirks.md):
-// searches, right-to-left text, and one-line boxes for names, addresses and
-// codes. Writing boxes of any size keep it, and so do boxes opted out of
-// Grammarly (Slack's message box is one).
+// Which boxes Pebble stays out of: searches, right-to-left text, and one-line
+// boxes for names, addresses and codes. Writing boxes of any size keep it, and
+// so do boxes opted out of Grammarly (Slack's message box is one).
 
 if (want("skip-boxes")) {
   const site = await sitePage(

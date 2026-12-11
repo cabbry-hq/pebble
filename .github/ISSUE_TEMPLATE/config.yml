@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Ask in Pebble's Discord
+    url: https://discord.gg/QJnDg6dk2x
+    about: Questions, quick help and ideas.
+  - name: Report a security problem
+    url: https://github.com/inj-src/pebble/blob/master/SECURITY.md
+    about: Please email us instead of opening a public issue.

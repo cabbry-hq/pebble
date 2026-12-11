@@ -177,13 +177,21 @@ def _covers(digests: tuple[str, ...], keys: set[str], digest: str) -> bool:
     return _covered[(digests, digest)]
 
 
+def _shown(root: Path) -> str:
+    """A root as the report records it: under the home folder it starts with `~`, so no one's home path lands in the repo."""
+    try:
+        return "~/" + root.resolve().relative_to(Path.home()).as_posix()
+    except ValueError:
+        return str(root)
+
+
 def _scan_all(sentences: set[str], quiet: bool = False) -> tuple[dict[str, str], list[str], dict]:
     """Seen benchmark sentences (normalised -> where), files scanned this time, totals."""
     keys, grams, digest = _index(sentences)
     CACHE.mkdir(parents=True, exist_ok=True)
     if not (CACHE / f"keys-{digest}.json").exists():
         (CACHE / f"keys-{digest}.json").write_text(json.dumps(sorted(keys)))
-    todo, total = [], {"files": 0, "chars": 0, "roots": [str(r) for r in ROOTS]}
+    todo, total = [], {"files": 0, "chars": 0, "roots": [_shown(r) for r in ROOTS]}
     by_file: dict[str, dict[str, str]] = {}  # what each file holds, merged in path order below
     for p in training_files():
         st = p.stat()

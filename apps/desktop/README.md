@@ -36,15 +36,15 @@ PATH=/usr/lib/llvm-18/bin:$PATH cargo clippy --target x86_64-pc-windows-msvc   #
 PATH=/usr/lib/llvm-18/bin:$PATH CC_x86_64_apple_darwin=clang AR_x86_64_apple_darwin=llvm-ar cargo check --target x86_64-apple-darwin
 ```
 
-The app itself builds and runs on the Windows VM (`/vmlab/tools/vmlab/AGENTS.md`):
+The app itself builds on the system it runs on. On Windows, with Rust (MSVC) and Node installed:
 
 ```sh
-vm start win && vm push win .
-vm ssh win "npm i -g pnpm@12.11.2; cd C:\cache\src\pebble; pnpm install --frozen-lockfile"
-vm ssh win "cd C:\cache\src\pebble\apps\desktop; pnpm app"
+pnpm install --frozen-lockfile
+cd apps/desktop
+pnpm app
 ```
 
-`pnpm app` builds `src-tauri/target/release/Pebble.exe` without an installer. Start it on the visible desktop with `C:\vmlab\run-interactive.ps1`; anything started over SSH runs where no window is seen.
+`pnpm app` builds `src-tauri/target/release/Pebble.exe` without an installer. Started over SSH, it runs where no window is seen: start it from the desktop session.
 
 ### Installers
 
@@ -58,15 +58,15 @@ The app icon (`src-tauri/icons/`) shows on macOS 26 as it is, without the grey p
 
 A tag `desktop-v<version>` (matching `tauri.conf.json`) runs `.github/workflows/desktop-release.yml`: the Windows installer and one Mac build for both kinds of Mac, then `release/publish.mjs` puts them on `downloads.cabbry.com`, an R2 bucket (`pebble-downloads`), each version in its own folder. `desktop/Pebble-Setup.exe` and `desktop/Pebble.dmg` are always the newest, for the website's links, and `desktop/latest.json` is what installed apps read; both go up last.
 
-Installed apps look at start and every 6 hours (`src/island/update.ts`). Found at start, an update goes in at once and Pebble starts again; found later, the tray offers "Restart to update". Updates are signed with the updater's own key (not Apple's or Windows' signing): its public half is in `tauri.conf.json`, the private one and its password are the GitHub secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, with a copy in the maintainer's `~/.tauri/`. Lost, installed apps can't be updated again; they'd need a new install. Checked on the Windows VM (2026-11-25): 0.1.0 found 0.1.1 at start, installed it and started again in 10 seconds, and refused an update with the wrong signature.
+Installed apps look at start and every 6 hours (`src/island/update.ts`). Found at start, an update goes in at once and Pebble starts again; found later, the tray offers "Restart to update". Updates are signed with the updater's own key (not Apple's or Windows' signing): its public half is in `tauri.conf.json`, the private one and its password are the GitHub secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, with a copy in the maintainer's `~/.tauri/`. Lost, installed apps can't be updated again; they'd need a new install. Checked on Windows (2026-11-25): 0.1.0 found 0.1.1 at start, installed it and started again in 10 seconds, and refused an update with the wrong signature.
 
-## Testing on the VM
+## Testing
 
 Two switches help a script drive the app:
 
 - `VITE_PEBBLE_FAKE_AI=1` at build time (`$env:VITE_PEBBLE_FAKE_AI="1"; pnpm app`) answers Rewrites with a stand-in model (`Rewritten: …`, `Also: …`) and puts the session on `window.pebble`. With `VITE_PEBBLE_FAKE_AI_MS=4000` too, each answer takes that long.
 - `PEBBLE_DEVTOOLS_PORT=9222` at run time opens the webviews' debugging port (the Island, Settings and setup are each a page there), for a CDP client to read their state and console.
 
-On the Mac, type with `vm gui mac type '…'` and `vm gui mac key tab`: keys sent through vmlab-mcp don't reach Pebble's event tap. Sign the build with the same identity each time (`codesign --identifier com.cabbry.pebble`) so the Accessibility grant holds. Over SSH, `pnpm` is in `~/cache/tools/bin`, and the login keychain must be unlocked (`security unlock-keychain`) before `codesign` can use the self-signed `Pebble Dev` identity. Start the build with `open --stdout /tmp/pebble.log --stderr /tmp/pebble.log -a /Applications/Pebble.app` to read its `Pebble:` lines. Test full screen with Ctrl+Cmd+F and switch Spaces with Ctrl+arrow or Cmd+Tab: on the VM the Dock doesn't slide up over a full-screen app. Grammarly Desktop runs there too, and its underlines look like Marks, so check `Pebble:` lines or the Island's Candidates rather than a red line alone.
+On a Mac, keys sent by accessibility automation tools may not reach Pebble's event tap; type through real key events. Sign the build with the same identity each time (`codesign --identifier com.cabbry.pebble`) so the Accessibility grant holds. Over SSH, the login keychain must be unlocked (`security unlock-keychain`) before `codesign` can use a self-signed signing identity. Start the build with `open --stdout /tmp/pebble.log --stderr /tmp/pebble.log -a /Applications/Pebble.app` to read its `Pebble:` lines. Test full screen with Ctrl+Cmd+F and switch Spaces with Ctrl+arrow or Cmd+Tab: in a VM the Dock may not slide up over a full-screen app. If Grammarly Desktop runs there too, its underlines look like Marks, so check `Pebble:` lines or the Island's Candidates rather than a red line alone.
 
 To see setup again, delete `%APPDATA%\com.cabbry.pebble\settings.json`. The tray icon may sit under the taskbar's "Show Hidden Icons" arrow; a script finds it with UI Automation (a button named `Pebble`) and works its menu with the arrow keys.

@@ -4,9 +4,9 @@ import { chargeAndPick, stubModel, unstubModel } from "../stub.mjs";
 
 // Steps: quoted, let-go, fullscreen, quiet.
 //
-// To-do 1 in docs/grammarly-site-quirks.md: a reply's quoted thread and
-// signature, code, and hidden text aren't the writer's prose. Marks leave them
-// out, and a Rewrite of the whole Field stops before the quote and signature.
+// A reply's quoted thread and signature, code, and hidden text aren't the
+// writer's prose. Marks leave them out, and a Rewrite of the whole Field stops
+// before the quote and signature.
 
 if (want("quoted")) {
   const site = await sitePage(

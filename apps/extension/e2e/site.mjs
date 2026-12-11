@@ -1,9 +1,9 @@
 import path from "node:path";
 import { ctx, log, SHOTS, wait } from "./harness.mjs";
 
-// A page served at a real site's address, for the steps that check a site
-// rule or a site's quirk without anyone's login (see the to-dos in
-// docs/grammarly-site-quirks.md). Each is a new tab; `close()` drops it and its route.
+// A page served at a real site's address, for the steps that check a site rule
+// or a site's quirk without anyone's login. Each is a new tab; `close()` drops
+// it and its route.
 
 const STYLE = `<style>
   body { font: 16px/1.5 system-ui; margin: 24px; }

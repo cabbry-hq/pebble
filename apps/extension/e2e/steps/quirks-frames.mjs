@@ -3,9 +3,9 @@ import { expect, sitePage } from "../site.mjs";
 
 // Steps: frames.
 //
-// To-do 11 in docs/grammarly-site-quirks.md: editors that write in a
-// same-origin iframe (TinyMCE, CKEditor 4, Gutenberg's canvas, Wix). Pebble's
-// content script runs in the frame too, and draws its Marks and Island there.
+// Editors that write in a same-origin iframe (TinyMCE, CKEditor 4, Gutenberg's
+// canvas, Wix). Pebble's content script runs in the frame too, and draws its
+// Marks and Island there.
 
 if (want("frames")) {
   const site = await sitePage(

@@ -6,7 +6,7 @@
 // Inputs
 // - Word frequencies: hermitdave/FrequencyWords `en_50k.txt` (OpenSubtitles
 //   2018, CC BY-SA 4.0). Downloaded (at a pinned commit) when no path is given.
-// - Spelling: the `word-list` package (MIT), a SCOWL-derived English list.
+// - Spelling: the `word-list` package (MIT), an English list from atebits/Words.
 //
 // Outputs (packages/app/public/words/)
 // - ranked.txt  Common words, most frequent first: Candidates scored by their
@@ -80,8 +80,8 @@ fs.writeFileSync(
   path.join(outDir, "NOTICE.txt"),
   [
     "Word frequencies: FrequencyWords by Hermit Dave (https://github.com/hermitdave/FrequencyWords),",
-    "derived from OpenSubtitles 2018, licensed CC BY-SA 4.0. ranked.txt is an adaptation of it.",
-    "Spelling list: word-list by Sindre Sorhus (MIT), derived from SCOWL.",
+    "derived from OpenSubtitles 2018, licensed CC BY-SA 4.0. ranked.txt and seen.txt are adaptations of it.",
+    "Spelling list: word-list by Sindre Sorhus (MIT), from atebits/Words.",
     "Language packs (Pebble Pro) are downloaded on request from the same FrequencyWords",
     "project, at a pinned commit, and are adaptations of it under CC BY-SA 4.0.",
     "",

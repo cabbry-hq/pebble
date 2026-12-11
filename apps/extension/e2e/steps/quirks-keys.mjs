@@ -4,11 +4,10 @@ import { stubModel, unstubModel } from "../stub.mjs";
 
 // Steps: alt-first.
 //
-// The note above to-do 1 in docs/grammarly-site-quirks.md: Outlook opens its
-// ribbon's key tips on a lone Alt, so a lone Charge key held in a Field must
-// not reach the page's listeners, not even a window capture listener the page
-// added as early as it can. Alt+letter, Alt outside a Field, fake keys and a
-// site that keeps its keys (Sheets) still reach the page.
+// Outlook opens its ribbon's key tips on a lone Alt, so a lone Charge key held
+// in a Field must not reach the page's listeners, not even a window capture
+// listener the page added as early as it can. Alt+letter, Alt outside a Field,
+// fake keys and a site that keeps its keys (Sheets) still reach the page.
 
 /** The page's own listener, added by its first script: what it heard, in order. */
 const EAR = `<script>

@@ -18,21 +18,21 @@ The agreed sketch split `packages/app` into island, settings, onboarding and cor
 
 ## Decisions
 
-| | |
-| --- | --- |
-| Platform | Windows first; macOS later, behind the same Rust interface (`focused_field`, `caret_rect`, `replace_range`) |
-| v1 features | Candidates, Rewrites with the Composer, Snippets, Marks. No Tips. Marks were added on 2026-11-13, once a study of how Grammarly draws in other apps (`docs/underlines.md`) showed an overlay can follow the text |
-| Browsers | The desktop app stays out of every browser; the extension covers the web |
-| Settings | One JSON file owned by Rust; each window hears changes. Same keys as the extension's backup, so a backup imports across |
-| Keys | As in the extension. Alt holds and taps go through a mask key (`vkE8`) so Windows doesn't open the menu bar; Tab and digits are swallowed only while the Island offers something |
-| Writing back | Select the word or range through UI Automation, paste, restore the clipboard; typing as the fallback |
-| Tray | A native menu: Pebble on, Pause for 1 hour, Off in this app, Style ▸, Settings…, Pebble Pro, Quit |
-| Apps | Known by their program file (`slack.exe`), shown by its friendly name. Never in password fields |
-| Pro | One Polar key for both |
-| Sync | Backup file export and import only |
-| Ships as | NSIS installer from cabbry.com, updating from GitHub Releases, starting at login; signed before any public link |
-| Builds | The Windows VM day to day; GitHub Actions `windows-latest` on `desktop-v*` tags for releases |
-| Must work in | Notepad, Word, new Outlook, Teams, Slack, Discord |
+|              |                                                                                                                                                                                           |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Platform     | Windows first; macOS later, behind the same Rust interface (`focused_field`, `caret_rect`, `replace_range`)                                                                               |
+| v1 features  | Candidates, Rewrites with the Composer, Snippets, Marks. No Tips. Marks were added on 2026-11-13, once a study of how Grammarly draws in other apps showed an overlay can follow the text |
+| Browsers     | The desktop app stays out of every browser; the extension covers the web                                                                                                                  |
+| Settings     | One JSON file owned by Rust; each window hears changes. Same keys as the extension's backup, so a backup imports across                                                                   |
+| Keys         | As in the extension. Alt holds and taps go through a mask key (`vkE8`) so Windows doesn't open the menu bar; Tab and digits are swallowed only while the Island offers something          |
+| Writing back | Select the word or range through UI Automation, paste, restore the clipboard; typing as the fallback                                                                                      |
+| Tray         | A native menu: Pebble on, Pause for 1 hour, Off in this app, Style ▸, Settings…, Pebble Pro, Quit                                                                                         |
+| Apps         | Known by their program file (`slack.exe`), shown by its friendly name. Never in password fields                                                                                           |
+| Pro          | One Polar key for both                                                                                                                                                                    |
+| Sync         | Backup file export and import only                                                                                                                                                        |
+| Ships as     | NSIS installer from cabbry.com, updating from GitHub Releases, starting at login; signed before any public link                                                                           |
+| Builds       | The Windows VM day to day; GitHub Actions `windows-latest` on `desktop-v*` tags for releases                                                                                              |
+| Must work in | Notepad, Word, new Outlook, Teams, Slack, Discord                                                                                                                                         |
 
 ## Milestones
 

@@ -2,8 +2,7 @@ import type { SiteRule } from "./types";
 
 /**
  * Sites with nothing for Pebble to help write, or where help does harm, by
- * kind. Built from the kinds Grammarly's page config switches off (see
- * apps/extension/docs/grammarly-site-quirks.md), with the desktop app's
+ * kind. Built from the kinds other writing tools switch off, with the desktop app's
  * stay_out.rs where the two meet (password managers, code editors).
  * A host matches itself and its subdomains.
  */

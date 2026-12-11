@@ -1,5 +1,5 @@
 Word frequencies: FrequencyWords by Hermit Dave (https://github.com/hermitdave/FrequencyWords),
-derived from OpenSubtitles 2018, licensed CC BY-SA 4.0. ranked.txt is an adaptation of it.
-Spelling list: word-list by Sindre Sorhus (MIT), derived from SCOWL.
+derived from OpenSubtitles 2018, licensed CC BY-SA 4.0. ranked.txt and seen.txt are adaptations of it.
+Spelling list: word-list by Sindre Sorhus (MIT), from atebits/Words.
 Language packs (Pebble Pro) are downloaded on request from the same FrequencyWords
 project, at a pinned commit, and are adaptations of it under CC BY-SA 4.0.

@@ -38,3 +38,12 @@ apps/extension/bench/spell/.old
 .env
 .env.*
 !.env.example
+
+# Scratch files and screenshots kept out of the repo
+temp.txt
+break/
+
+# Notes from studying other writing tools, kept out of the public repo
+apps/extension/docs/grammarly-site-quirks.md
+apps/desktop/docs/grammarly-*.md
+docs/underlines.md

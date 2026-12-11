@@ -7,7 +7,7 @@ import { chargeAndPick, stubModel, unstubModel } from "../stub.mjs";
 // Steps: ime, edge-spaces, mentions.
 //
 // How Pebble writes into a Field when the page or the writer is mid-way
-// through something (to-dos in docs/grammarly-site-quirks.md).
+// through something.
 
 if (want("ime")) {
   // To-do 9: a Candidate picked (with the mouse) while an IME composition is

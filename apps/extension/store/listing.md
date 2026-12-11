@@ -43,8 +43,10 @@ Screenshot 4 uses a second Style, "A few ways", that asks for three versions; th
 
 ### Description
 
+Name no other products as places Pebble works (Gmail, Slack, …): the store rejected 1.1.0 for keyword spam over such a list. Naming ChatGPT and OpenRouter as the accounts rewrites use is a feature, not a list, and stays.
+
 ```
-Pebble is a free spell checker and grammar checker for the box you're already typing in: Gmail, Outlook, Google Docs, Slack, LinkedIn, ChatGPT, and comments and forms on any site. It fixes typos as you type, underlines grammar mistakes, and rewrites your text with AI when you ask. No sidebars, no account to make, and spelling and grammar never leave your computer.
+Pebble is a free spell checker and grammar checker for the box you're already typing in: email, documents, chat, and comments and forms on any site. It fixes typos as you type, underlines grammar mistakes, and rewrites your text with AI when you ask. No sidebars, no account to make, and spelling and grammar never leave your computer.
 
 SPELL CHECK AS YOU TYPE
 Suggestions appear under the word you're typing. Press Tab to pick one, then Enter to put it in, a number to choose another, or Space to take it and keep typing. It also offers to finish long words. Press Esc twice to teach it a word it doesn't know.

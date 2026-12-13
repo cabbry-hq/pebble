@@ -1,80 +1,15 @@
 import { log, page, shot, wait, want } from "../harness.mjs";
+import { HOST_FIXTURES, HOSTILE } from "../host-fixtures.mjs";
 
 // Steps: quirks-hosts.
 
-// Boxes whose page decides which children get drawn. While the Island shows,
-// Pebble's host sits beside the Field; in each box below a host put there
-// naively is never drawn, and the Island with it, while Pebble still takes
-// Alt for it (Reddit's comment box did exactly this). In each: the pill for
-// a typo is drawn, and Alt opens a Composer that is drawn and has focus.
-const FIXTURES = [
-  {
-    // Reddit's composer: a web component whose shadow root has named slots
-    // only; the editor is light DOM in slot="rte". The host joins that slot.
-    name: "named-slots",
-    field: "slotted",
-    inside: "e2e-composer",
-    html: `<e2e-composer id="named"><div slot="rte" id="slotted" contenteditable="true" role="textbox" style="min-height: 60px"></div><button slot="actions">Comment</button></e2e-composer>`,
-    script: () => {
-      if (customElements.get("e2e-composer")) return;
-      customElements.define(
-        "e2e-composer",
-        class extends HTMLElement {
-          constructor() {
-            super();
-            this.attachShadow({ mode: "open" }).innerHTML =
-              '<div style="border: 1px solid #ccc; padding: 8px"><slot name="rte"></slot><slot name="actions"></slot></div>';
-          }
-        },
-      );
-    },
-  },
-  {
-    // A component that assigns its slot by hand (slot.assign()), so a slot
-    // attribute does nothing: the host can't join the editor there, and
-    // moves a level out, beside the component.
-    name: "manual-slots",
-    field: "manual-ed",
-    inside: null,
-    html: `<e2e-manual id="manual"><div id="manual-ed" contenteditable="true" role="textbox" style="min-height: 60px"></div></e2e-manual>`,
-    script: () => {
-      if (customElements.get("e2e-manual")) return;
-      customElements.define(
-        "e2e-manual",
-        class extends HTMLElement {
-          constructor() {
-            super();
-            this.attachShadow({ mode: "open", slotAssignment: "manual" }).innerHTML =
-              '<div style="border: 1px solid #ccc; padding: 8px"><slot></slot></div>';
-          }
-          connectedCallback() {
-            this.shadowRoot.querySelector("slot").assign(this.querySelector("[contenteditable]"));
-          }
-        },
-      );
-    },
-  },
-  {
-    // A box inside a component's own shadow root (no slots): the host goes in that root.
-    name: "shadow-editor",
-    field: null,
-    inside: null,
-    html: `<e2e-editor id="own"></e2e-editor>`,
-    script: () => {
-      if (customElements.get("e2e-editor")) return;
-      customElements.define(
-        "e2e-editor",
-        class extends HTMLElement {
-          constructor() {
-            super();
-            this.attachShadow({ mode: "open" }).innerHTML = '<textarea rows="3" cols="50"></textarea>';
-          }
-        },
-      );
-    },
-  },
-];
-
+// Boxes whose page decides which children get drawn (see host-fixtures.mjs).
+// While the Island shows, Pebble's host sits beside the Field; a host put there
+// naively can go undrawn, and the Island with it, while Pebble still takes Alt
+// for it (Reddit's comment box did exactly this). In each: the pill for a typo
+// is drawn, and Alt opens a Composer that is drawn and has focus. Then a page
+// that removes the host wherever it goes: the Island can't be shown, so Pebble
+// must leave Alt and typing to the page.
 if (want("quirks-hosts")) {
   const until = async (fn, ms = 6000) => {
     for (let t = 0; t < ms; t += 100) {
@@ -107,8 +42,7 @@ if (want("quirks-hosts")) {
         composerFocused: host?.shadowRoot?.activeElement?.getAttribute("aria-label") === "Instruction",
       };
     });
-
-  for (const f of FIXTURES) {
+  const mount = async (f) => {
     await page.evaluate(f.script);
     await page.evaluate((html) => {
       const wrap = document.createElement("div");
@@ -116,35 +50,69 @@ if (want("quirks-hosts")) {
       wrap.innerHTML = html;
       document.body.append(wrap);
     }, f.html);
-    if (f.field) await page.click(`#${f.field}`);
-    else await page.click("e2e-editor");
+    await page.click(f.field);
+  };
+  const unmount = async (f) => {
+    if (f.cleanup) await page.evaluate(f.cleanup);
+    await page.evaluate(() => document.getElementById("hosts-fixture")?.remove());
+    await page.click("#ta");
+    await until(async () => (await state()).parent === "(root)", 2000);
+    await page.fill("#ta", "");
+  };
+  const tapAlt = async () => {
+    await page.keyboard.down("Alt");
+    await wait(60);
+    await page.keyboard.up("Alt");
+    await wait(700);
+  };
+
+  // HOSTS_ONLY=<name>[,<name>] runs those fixtures (and skips the hostile page).
+  const only = process.env.HOSTS_ONLY?.split(",");
+  for (const f of HOST_FIXTURES) {
+    if (only && !only.includes(f.name)) continue;
+    await mount(f);
     await page.keyboard.type("We recieve", { delay: 20 });
-    await until(async () => (await state()).text.includes("receive"));
+    // Drawn within a moment: a page that throws the host out gets it back at the root.
+    await until(async () => {
+      const now = await state();
+      return now.text.includes("receive") && now.islandDrawn;
+    });
     const { text: _, ...pill } = await state();
     log(`${f.name}: pill, host in ${pill.parent}${pill.slot ? ` slot=${pill.slot}` : ""}:`, JSON.stringify(pill));
     if (!pill.hostDrawn || !pill.islandDrawn) throw new Error(`${f.name}: the page should draw the pill`);
-    if (f.inside && pill.parent !== f.inside && pill.parent !== "named")
-      throw new Error(`${f.name}: the host should stay inside ${f.inside}, got ${pill.parent}`);
+    if (f.inside && pill.parent !== f.inside)
+      throw new Error(`${f.name}: the host should stay inside #${f.inside}, got ${pill.parent}`);
 
     // Alt: the Composer opens, drawn, with focus.
     await page.keyboard.press("End");
     await page.keyboard.type(" the letter.", { delay: 15 });
     await wait(300);
-    await page.keyboard.down("Alt");
-    await wait(60);
-    await page.keyboard.up("Alt");
-    await wait(700);
+    await tapAlt();
     const { text: __, ...alt } = await state();
     log(`${f.name}: Alt →`, JSON.stringify(alt));
     await shot(`hosts-${f.name}`);
     if (!alt.composerFocused || !alt.islandDrawn)
       throw new Error(`${f.name}: Alt should open a Composer the page draws`);
-
     await page.keyboard.press("Escape");
     await wait(400);
-    await page.evaluate(() => document.getElementById("hosts-fixture")?.remove());
-    await page.click("#ta");
-    await until(async () => (await state()).parent === "(root)", 2000);
-    await page.fill("#ta", "");
+    await unmount(f);
+  }
+
+  // Nowhere to show the Island: after one try, Alt and typing are the page's.
+  if (!only) {
+    await mount(HOSTILE);
+    await page.keyboard.type("We recieve", { delay: 20 });
+    await wait(800);
+    await page.keyboard.press("End");
+    await page.keyboard.type(" the letter.", { delay: 15 });
+    await wait(300);
+    await page.evaluate(() => (window.__keys = []));
+    await tapAlt();
+    const heard = await page.evaluate(() => window.__keys);
+    const text = await page.inputValue(HOSTILE.field);
+    log("hostile: the page heard", JSON.stringify(heard), "box:", JSON.stringify(text));
+    if (!heard.includes("Alt")) throw new Error("hostile: with the Island unshowable, Alt should reach the page");
+    if (text !== "We recieve the letter.") throw new Error("hostile: typing should land in the box untouched");
+    await unmount(HOSTILE);
   }
 }

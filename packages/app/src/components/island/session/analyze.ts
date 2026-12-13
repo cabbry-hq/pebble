@@ -4,6 +4,7 @@ import { matchSnippets, SNIPPET_MARK } from "@/lib/snippets";
 import type { Candidate } from "@/lib/words/engine";
 import { keyboardRows } from "@/lib/words/layout";
 import { tipSignal } from "../tips";
+import { mayShowIn } from "./seen";
 import { islandState, reanchor, restingHighlight, setState, type IslandSession } from "./session";
 import { fieldLang, hasOwnSuggestions, snippetAtCaret } from "./text";
 
@@ -28,6 +29,8 @@ export async function analyze(s: IslandSession): Promise<void> {
   const f = s.field;
   const { enabled, prefs } = s.store.getState();
   if (!f || !enabled || !prefs.candidates) return;
+  // Where the page wouldn't show the Island, Candidates would only take keys.
+  if (!mayShowIn(s, f.el)) return;
   const kind = islandState(s).kind;
   if (kind !== "hidden" && kind !== "candidates" && kind !== "learn") return;
   // Help for a Mark opened since the last key (typing closes it) wins over the

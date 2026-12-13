@@ -7,6 +7,7 @@ import { analyze } from "./analyze";
 import { ALT_SETTLE_MS, cancelCharge, releaseCharge, startCharge } from "./charge";
 import { placeHost } from "./host";
 import { openComposer } from "./requests";
+import { mayShowIn, stillSeen } from "./seen";
 import { hide, islandState, restingHighlight, setState, type IslandSession } from "./session";
 import { isPrintable, matchesChargeKey, onlyChargeKeyHeld } from "./text";
 
@@ -158,6 +159,8 @@ export function listenToPage(s: IslandSession): () => void {
     }
     if (!enabled || ours(e.target)) return;
     if (e.isComposing) return;
+    // The Island's keys are only for an Island the writer can see.
+    if (!stillSeen(s)) return;
     const st = islandState(s);
 
     if (s.altOverRewrites !== undefined && !matchesChargeKey(e, chargeKey)) {
@@ -172,6 +175,8 @@ export function listenToPage(s: IslandSession): () => void {
 
     if (matchesChargeKey(e, chargeKey) && !e.repeat && onlyChargeKeyHeld(e, chargeKey)) {
       if (st.kind === "composer" || st.kind === "generating") return;
+      // Where the page wouldn't show the Island, the key is the page's.
+      if (s.field && !mayShowIn(s, s.field.el)) return;
       if (st.kind === "rewrites") {
         // Over Rewrites the key opens the Composer to refine them (no new Charge),
         // after 100ms: a combination like Alt+Tab presses its second key first.

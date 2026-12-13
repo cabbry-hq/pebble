@@ -62,6 +62,8 @@ export interface IslandSession {
   readonly viewportListeners: Set<(resized: boolean) => void>;
   /** The underlines in the focused Field (none where the shadow root is closed). */
   marks: MarksController | null;
+  /** The Field where the page wouldn't show the Island: its keys stay the page's (see seen.ts). */
+  unseenIn: HTMLElement | null;
 }
 
 export function createSession(shadowHost: HTMLElement, noKeys: boolean): IslandSession {
@@ -89,6 +91,7 @@ export function createSession(shadowHost: HTMLElement, noKeys: boolean): IslandS
     styleMenuClose: null,
     viewportListeners: new Set(),
     marks: null,
+    unseenIn: null,
   };
 }
 

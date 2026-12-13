@@ -7,6 +7,14 @@ const RETURN_AFTER_MS = 800;
 /** Where each host was mounted (the page's root on a site), to go back to once the Island closes. */
 const mountedAt = new WeakMap<HTMLElement, ParentNode>();
 
+/** Parents that took the host out after it was put in them (see seen.ts): placements skip them. */
+const refused = new WeakSet<ParentNode>();
+
+/** `parent` took the host out: don't put it there again. */
+export function refusedBy(parent: ParentNode): void {
+  refused.add(parent);
+}
+
 /**
  * While the Island shows, its shadow host sits beside the Field (last child of
  * the Field's parent); once it closes, the host goes back to the page's root.
@@ -79,15 +87,31 @@ export function placeHost(s: IslandSession): void {
  * is checked, the next one out tried, and the page's root is the last resort.
  */
 function placeBeside(host: HTMLElement, el: Element, root: ParentNode): void {
-  for (let parent: ParentNode | null = besideField(el); parent; parent = outward(parent)) {
-    moveTo(host, parent, slotBeside(el, parent));
-    if (drawn(host)) return;
+  const reopen = toReopen(host);
+  try {
+    for (let parent: ParentNode | null = besideField(el); parent; parent = outward(parent)) {
+      if (refused.has(parent)) continue;
+      put(host, parent, slotBeside(el, parent));
+      if (drawn(host)) return;
+    }
+    put(host, root);
+  } finally {
+    for (const p of reopen) raise(p);
   }
-  moveTo(host, root);
+}
+
+/**
+ * Back to the page's root, the one place the page always draws, with the
+ * Island open again: for a host the page took out or hid after it was placed
+ * (see seen.ts). The next placement may try beside the Field again.
+ */
+export function rescueHost(s: IslandSession): void {
+  const host = s.shadowHost;
+  moveTo(host, mountedAt.get(host) ?? document.documentElement);
 }
 
 /** Whether the page gives the host a box (WebKit before 17.4 can't say: assume it does). */
-function drawn(host: HTMLElement): boolean {
+export function drawn(host: HTMLElement): boolean {
   return host.checkVisibility?.() ?? true;
 }
 
@@ -98,13 +122,28 @@ function outward(node: ParentNode): ParentNode | null {
 }
 
 function moveTo(host: HTMLElement, parent: ParentNode, slot = ""): void {
+  const reopen = toReopen(host);
+  put(host, parent, slot);
+  for (const p of reopen) raise(p);
+}
+
+/** Into `parent` (in `slot`), opening nothing: the caller opens the popovers again once it's settled. */
+function put(host: HTMLElement, parent: ParentNode, slot = ""): void {
   if (host.slot !== slot) host.slot = slot;
   // Already there: stay, even if the page added children after it (moving a focused Composer blurs it).
   if (host.parentNode === parent) return;
-  // Taking a node out of the page closes its popovers: open them again after, in the same order.
-  const open = [...(host.shadowRoot?.querySelectorAll<HTMLElement>(":popover-open") ?? [])];
   parent.append(host);
-  for (const el of open) raise(el);
+}
+
+/**
+ * The popovers to open again after a move: taking a node out of the page closes
+ * its popovers. Those open now, in the same order; for a host the page already
+ * took out, the Island itself (it opens its popover only when it mounts).
+ */
+function toReopen(host: HTMLElement): HTMLElement[] {
+  const sr = host.shadowRoot;
+  if (!sr) return [];
+  return [...sr.querySelectorAll<HTMLElement>(host.isConnected ? ":popover-open" : ".island")];
 }
 
 /**
@@ -124,12 +163,13 @@ export function besideField(el: Element): ParentNode {
 
 /**
  * The slot the host takes in `parent`: the one the branch holding the Field
- * fills, when `parent` draws its children through a shadow root. Sharing it
- * keeps the host inside the box the page treats as the Field's (Reddit's
- * composer) instead of a level out.
+ * fills. Sharing it keeps the host inside the box the page treats as the
+ * Field's (Reddit's composer, whose shadow root has named slots only) instead
+ * of a level out. Read from the branch, not the shadow root, so a closed root
+ * works too; without a shadow root the attribute does nothing.
  */
 export function slotBeside(el: Element, parent: ParentNode): string {
-  if (!(parent instanceof Element) || !parent.shadowRoot) return "";
+  if (!(parent instanceof Element)) return "";
   // Up through shadow roots too: past one, the branch is that root's host.
   let child: Node | null = el;
   while (child && child.parentNode !== parent)

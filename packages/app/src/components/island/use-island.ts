@@ -5,6 +5,7 @@ import { followFieldMoves } from "./session/field-moves";
 import { followField } from "./session/host";
 import { startMarks } from "./session/marks";
 import { listenToPage } from "./session/page-events";
+import { watchSeen } from "./session/seen";
 import { createSession } from "./session/session";
 import { watchSettings } from "./session/settings";
 
@@ -27,7 +28,9 @@ export function useIsland(shadowHost: HTMLElement, options: { noKeys?: boolean }
     const stopMarks = startMarks(session);
     const stopHost = followField(session);
     const stopMoves = followFieldMoves(session);
+    const stopSeen = watchSeen(session);
     return () => {
+      stopSeen();
       stopMoves();
       stopHost();
       stopSettings();

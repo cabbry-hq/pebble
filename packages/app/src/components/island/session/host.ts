@@ -60,10 +60,7 @@ export function placeHost(s: IslandSession): void {
     mountedAt.set(host, root);
   }
   window.clearTimeout(returnTimers.get(host));
-  if (islandState(s).kind !== "hidden" && s.field) {
-    moveTo(host, besideField(s.field.el));
-    return;
-  }
+  if (islandState(s).kind !== "hidden" && s.field) return placeBeside(host, s.field.el, root);
   if (!host.isConnected) return moveTo(host, root);
   const home = root;
   if (host.parentNode !== home)
@@ -73,7 +70,35 @@ export function placeHost(s: IslandSession): void {
     );
 }
 
-function moveTo(host: HTMLElement, parent: ParentNode): void {
+/**
+ * Beside the Field, or as near it as the page draws the host. The page decides
+ * whether a child it doesn't know about is drawn at all: a shadow host shows
+ * only what its slots take (Reddit's composer has named slots alone), and a
+ * stylesheet can hide children it doesn't expect. A host the page doesn't draw
+ * hides the whole Island while Pebble goes on taking keys for it, so each spot
+ * is checked, the next one out tried, and the page's root is the last resort.
+ */
+function placeBeside(host: HTMLElement, el: Element, root: ParentNode): void {
+  for (let parent: ParentNode | null = besideField(el); parent; parent = outward(parent)) {
+    moveTo(host, parent, slotBeside(el, parent));
+    if (drawn(host)) return;
+  }
+  moveTo(host, root);
+}
+
+/** Whether the page gives the host a box (WebKit before 17.4 can't say: assume it does). */
+function drawn(host: HTMLElement): boolean {
+  return host.checkVisibility?.() ?? true;
+}
+
+/** The next spot out: the parent's own parent, through a shadow root to its host's, stopping at the document. */
+function outward(node: ParentNode): ParentNode | null {
+  const next = node instanceof ShadowRoot ? node.host.parentNode : node.parentNode;
+  return !next || next instanceof Document ? null : next;
+}
+
+function moveTo(host: HTMLElement, parent: ParentNode, slot = ""): void {
+  if (host.slot !== slot) host.slot = slot;
   // Already there: stay, even if the page added children after it (moving a focused Composer blurs it).
   if (host.parentNode === parent) return;
   // Taking a node out of the page closes its popovers: open them again after, in the same order.
@@ -95,4 +120,19 @@ export function besideField(el: Element): ParentNode {
   // In a designMode document (TinyMCE's frame) even <html> is editable: the root element it is.
   if (!p || p instanceof Document) return el.ownerDocument.documentElement;
   return p;
+}
+
+/**
+ * The slot the host takes in `parent`: the one the branch holding the Field
+ * fills, when `parent` draws its children through a shadow root. Sharing it
+ * keeps the host inside the box the page treats as the Field's (Reddit's
+ * composer) instead of a level out.
+ */
+export function slotBeside(el: Element, parent: ParentNode): string {
+  if (!(parent instanceof Element) || !parent.shadowRoot) return "";
+  // Up through shadow roots too: past one, the branch is that root's host.
+  let child: Node | null = el;
+  while (child && child.parentNode !== parent)
+    child = child.parentNode ?? (child instanceof ShadowRoot ? child.host : null);
+  return child instanceof Element ? child.slot : "";
 }

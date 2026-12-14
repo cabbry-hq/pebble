@@ -78,6 +78,12 @@ jobs:
           WXT_POLAR_CHECKOUT_URL: ${{ secrets.WXT_POLAR_CHECKOUT_URL }}
           WXT_POLAR_PORTAL_URL: ${{ secrets.WXT_POLAR_PORTAL_URL }}
         run: |
+          # Without Pro's build settings the extension builds fine with Pro turned off: never ship that.
+          missing=""
+          for name in WXT_POLAR_ORG_ID WXT_POLAR_CHECKOUT_URL WXT_POLAR_PORTAL_URL; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then echo "::error::empty secrets:$missing; the stores would get Pro off"; exit 1; fi
           # The Firefox sources zip carries .env, so Mozilla's reviewers build the same thing.
           {
             echo "WXT_POLAR_ORG_ID=$WXT_POLAR_ORG_ID"

@@ -46,6 +46,8 @@ pnpm app
 
 `pnpm app` builds `src-tauri/target/release/Pebble.exe` without an installer. Started over SSH, it runs where no window is seen: start it from the desktop session.
 
+Pro needs Polar's build settings, the same `WXT_POLAR_*` the extension uses: put them in `apps/desktop/.env` (see [`.env.example`](.env.example)) or in the extension's `apps/extension/.env`, which the desktop build reads too, so one file serves both. Without them the app works fully except Pro, whose buttons say it isn't set up in this build. A build on a VM needs the file there too.
+
 ### Installers
 
 `pnpm tauri build` makes the installer of the system it runs on: `bundle/nsis/Pebble_<version>_x64-setup.exe` on Windows, installing for the writer alone into `%LOCALAPPDATA%\Pebble`; `bundle/macos/Pebble.app` and `bundle/dmg/Pebble_<version>_<arch>.dmg` on a Mac. What differs per system is in `tauri.windows.conf.json` and `tauri.macos.conf.json`, laid over `tauri.conf.json`.

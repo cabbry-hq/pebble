@@ -42,7 +42,7 @@ pnpm zip      # the extension's store zip, in apps/extension/.output/
 
 To load your own build in Chrome, open `chrome://extensions`, turn on Developer mode, choose "Load unpacked" and pick `apps/extension/.output/chrome-mv3`.
 
-Pro is sold through Polar, and a build without Polar settings works fully except for buying Pro (see [`apps/extension/.env.example`](apps/extension/.env.example)).
+Pro is sold through Polar, and a build without Polar settings works fully except for buying Pro (see [`apps/extension/.env.example`](apps/extension/.env.example); the desktop app reads that `.env` too, or its own, [`apps/desktop/.env.example`](apps/desktop/.env.example)).
 
 The desktop app is a [Tauri](https://tauri.app) app and needs Rust as well; see [`apps/desktop/README.md`](apps/desktop/README.md).
 

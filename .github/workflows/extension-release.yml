@@ -1,7 +1,14 @@
 # Ships the extension when apps/extension/package.json's version goes up on master: builds the
 # Chrome and Firefox zips, sends each to its store for review, then tags extension-v<version>.
-# A store that fails can be retried alone with "Re-run failed jobs"; a version already tagged is
-# never sent again.
+#
+# Each store keeps its own mark: once a store has taken a version, its job tags
+# extension-v<version>-chrome or -firefox on the commit that zip was built from. A run sends a
+# version only to the stores without that mark, so when one store failed, "Re-run failed jobs" (or
+# a new run by hand, after a fix) sends it to that store alone: the other store, which refuses a
+# version it has, isn't asked again. extension-v<version> is tagged once both have it, and a
+# version with that tag is never sent again. If a store took a version but its mark wasn't
+# pushed, push the mark by hand on the commit that was sent (git push origin <sha>:refs/tags/…).
+#
 # Secrets:
 #   CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL, CHROME_SERVICE_ACCOUNT_PRIVATE_KEY: a Google Cloud service
 #     account added under Account → Service accounts in the Chrome Web Store dashboard;
@@ -28,36 +35,43 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
-      ship: ${{ steps.version.outputs.ship }}
+      chrome: ${{ steps.version.outputs.chrome }}
+      firefox: ${{ steps.version.outputs.firefox }}
+      tag: ${{ steps.version.outputs.tag }}
     steps:
       - uses: actions/checkout@v7
 
-      - name: A version not shipped yet
+      - name: What each store still needs
         id: version
         run: |
           v="$(node -p 'require("./apps/extension/package.json").version')"
           echo "version=$v" >> "$GITHUB_OUTPUT"
-          if git ls-remote --exit-code --tags origin "refs/tags/extension-v$v" > /dev/null; then
+          has() { git ls-remote --exit-code --tags origin "refs/tags/$1" > /dev/null; }
+          chrome=false firefox=false tag=false
+          if has "extension-v$v"; then
             echo "::notice::extension-v$v is out already: nothing to ship"
-            echo "ship=false" >> "$GITHUB_OUTPUT"
           else
-            echo "ship=true" >> "$GITHUB_OUTPUT"
+            tag=true
+            if has "extension-v$v-chrome"; then echo "::notice::the Chrome Web Store has $v already"; else chrome=true; fi
+            if has "extension-v$v-firefox"; then echo "::notice::Firefox Add-ons has $v already"; else firefox=true; fi
           fi
+          { echo "chrome=$chrome"; echo "firefox=$firefox"; echo "tag=$tag"; } >> "$GITHUB_OUTPUT"
+          if [ "$chrome" = true ] || [ "$firefox" = true ]; then echo "zip=true" >> "$GITHUB_OUTPUT"; fi
 
       - uses: pnpm/action-setup@v6
-        if: steps.version.outputs.ship == 'true'
+        if: steps.version.outputs.zip == 'true'
       - uses: actions/setup-node@v7
-        if: steps.version.outputs.ship == 'true'
+        if: steps.version.outputs.zip == 'true'
         with:
           node-version: 24
           cache: pnpm
-      - if: steps.version.outputs.ship == 'true'
+      - if: steps.version.outputs.zip == 'true'
         run: pnpm install --frozen-lockfile
-      - if: steps.version.outputs.ship == 'true'
+      - if: steps.version.outputs.zip == 'true'
         run: pnpm check
 
       - name: Zip for Chrome and Firefox
-        if: steps.version.outputs.ship == 'true'
+        if: steps.version.outputs.zip == 'true'
         working-directory: apps/extension
         env:
           WXT_POLAR_ORG_ID: ${{ secrets.WXT_POLAR_ORG_ID }}
@@ -74,7 +88,7 @@ jobs:
           pnpm zip:firefox
 
       - uses: actions/upload-artifact@v7
-        if: steps.version.outputs.ship == 'true'
+        if: steps.version.outputs.zip == 'true'
         with:
           name: zips
           path: apps/extension/.output/*.zip
@@ -84,8 +98,10 @@ jobs:
 
   chrome:
     needs: build
-    if: needs.build.outputs.ship == 'true'
+    if: needs.build.outputs.chrome == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/download-artifact@v8
         with:
@@ -99,11 +115,18 @@ jobs:
           CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL: ${{ secrets.CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL }}
           CHROME_SERVICE_ACCOUNT_PRIVATE_KEY: ${{ secrets.CHROME_SERVICE_ACCOUNT_PRIVATE_KEY }}
         run: npx -y publish-browser-extension@6.2.0
+      - name: Mark the version as in the Chrome Web Store
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: extension-v${{ needs.build.outputs.version }}-chrome
+        run: gh api "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$TAG" -f "sha=$GITHUB_SHA" > /dev/null
 
   firefox:
     needs: build
-    if: needs.build.outputs.ship == 'true'
+    if: needs.build.outputs.firefox == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/download-artifact@v8
         with:
@@ -117,16 +140,31 @@ jobs:
           FIREFOX_JWT_ISSUER: ${{ secrets.FIREFOX_JWT_ISSUER }}
           FIREFOX_JWT_SECRET: ${{ secrets.FIREFOX_JWT_SECRET }}
         run: npx -y publish-browser-extension@6.2.0
+      - name: Mark the version as in Firefox Add-ons
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: extension-v${{ needs.build.outputs.version }}-firefox
+        run: gh api "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$TAG" -f "sha=$GITHUB_SHA" > /dev/null
 
   tag:
     needs: [build, chrome, firefox]
+    # A store skipped here had the version already.
+    if: >-
+      !cancelled() && needs.build.result == 'success' && needs.build.outputs.tag == 'true' &&
+      (needs.chrome.result == 'success' || needs.chrome.result == 'skipped') &&
+      (needs.firefox.result == 'success' || needs.firefox.result == 'skipped')
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v7
-      - name: Tag what shipped
+      - name: Tag the version both stores have
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ needs.build.outputs.version }}
         run: |
-          tag="extension-v${{ needs.build.outputs.version }}"
-          git tag "$tag" "$GITHUB_SHA"
-          git push origin "$tag"
+          for store in chrome firefox; do
+            gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/extension-v$V-$store" > /dev/null ||
+              { echo "::error::extension-v$V-$store is missing"; exit 1; }
+          done
+          # Each store's own tag names the commit its zip came from; this one, the run that finished.
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/extension-v$V" -f "sha=$GITHUB_SHA" > /dev/null

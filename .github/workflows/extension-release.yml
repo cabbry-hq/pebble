@@ -1,0 +1,130 @@
+# Ships the extension when apps/extension/package.json's version goes up on master: builds the
+# Chrome and Firefox zips, sends each to its store for review, then tags extension-v<version>.
+# A store that fails can be retried alone with "Re-run failed jobs"; a version already tagged is
+# never sent again.
+# Secrets:
+#   CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL, CHROME_SERVICE_ACCOUNT_PRIVATE_KEY: a Google Cloud service
+#     account added under Account → Service accounts in the Chrome Web Store dashboard;
+#   CHROME_EXTENSION_ID, CHROME_PUBLISHER_ID;
+#   FIREFOX_JWT_ISSUER, FIREFOX_JWT_SECRET: addons.mozilla.org → Tools → Manage API Keys;
+#   WXT_POLAR_ORG_ID, WXT_POLAR_CHECKOUT_URL, WXT_POLAR_PORTAL_URL: Pro's build settings (.env).
+name: Extension release
+
+on:
+  push:
+    branches: [master]
+    paths: [apps/extension/package.json]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: extension-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      ship: ${{ steps.version.outputs.ship }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: A version not shipped yet
+        id: version
+        run: |
+          v="$(node -p 'require("./apps/extension/package.json").version')"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags origin "refs/tags/extension-v$v" > /dev/null; then
+            echo "::notice::extension-v$v is out already: nothing to ship"
+            echo "ship=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ship=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: pnpm/action-setup@v6
+        if: steps.version.outputs.ship == 'true'
+      - uses: actions/setup-node@v7
+        if: steps.version.outputs.ship == 'true'
+        with:
+          node-version: 24
+          cache: pnpm
+      - if: steps.version.outputs.ship == 'true'
+        run: pnpm install --frozen-lockfile
+      - if: steps.version.outputs.ship == 'true'
+        run: pnpm check
+
+      - name: Zip for Chrome and Firefox
+        if: steps.version.outputs.ship == 'true'
+        working-directory: apps/extension
+        env:
+          WXT_POLAR_ORG_ID: ${{ secrets.WXT_POLAR_ORG_ID }}
+          WXT_POLAR_CHECKOUT_URL: ${{ secrets.WXT_POLAR_CHECKOUT_URL }}
+          WXT_POLAR_PORTAL_URL: ${{ secrets.WXT_POLAR_PORTAL_URL }}
+        run: |
+          # The Firefox sources zip carries .env, so Mozilla's reviewers build the same thing.
+          {
+            echo "WXT_POLAR_ORG_ID=$WXT_POLAR_ORG_ID"
+            echo "WXT_POLAR_CHECKOUT_URL=$WXT_POLAR_CHECKOUT_URL"
+            echo "WXT_POLAR_PORTAL_URL=$WXT_POLAR_PORTAL_URL"
+          } > .env
+          pnpm zip
+          pnpm zip:firefox
+
+      - uses: actions/upload-artifact@v7
+        if: steps.version.outputs.ship == 'true'
+        with:
+          name: zips
+          path: apps/extension/.output/*.zip
+          if-no-files-found: error
+
+  chrome:
+    needs: build
+    if: needs.build.outputs.ship == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: zips
+      - name: Send to the Chrome Web Store
+        env:
+          CHROME_API_VERSION: v2
+          CHROME_ZIP: pebble-${{ needs.build.outputs.version }}-chrome.zip
+          CHROME_EXTENSION_ID: ${{ secrets.CHROME_EXTENSION_ID }}
+          CHROME_PUBLISHER_ID: ${{ secrets.CHROME_PUBLISHER_ID }}
+          CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL: ${{ secrets.CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL }}
+          CHROME_SERVICE_ACCOUNT_PRIVATE_KEY: ${{ secrets.CHROME_SERVICE_ACCOUNT_PRIVATE_KEY }}
+        run: npx -y publish-browser-extension@6.2.0
+
+  firefox:
+    needs: build
+    if: needs.build.outputs.ship == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: zips
+      - name: Send to Firefox Add-ons
+        env:
+          FIREFOX_ZIP: pebble-${{ needs.build.outputs.version }}-firefox.zip
+          FIREFOX_SOURCES_ZIP: pebble-${{ needs.build.outputs.version }}-sources.zip
+          FIREFOX_EXTENSION_ID: pebble@cabbry.com
+          FIREFOX_CHANNEL: listed
+          FIREFOX_JWT_ISSUER: ${{ secrets.FIREFOX_JWT_ISSUER }}
+          FIREFOX_JWT_SECRET: ${{ secrets.FIREFOX_JWT_SECRET }}
+        run: npx -y publish-browser-extension@6.2.0
+
+  tag:
+    needs: [build, chrome, firefox]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Tag what shipped
+        run: |
+          tag="extension-v${{ needs.build.outputs.version }}"
+          git tag "$tag" "$GITHUB_SHA"
+          git push origin "$tag"

@@ -56,7 +56,7 @@ The app icon (`src-tauri/icons/`) shows on macOS 26 as it is, without the grey p
 
 ### Releases and updates
 
-A tag `desktop-v<version>` (matching `tauri.conf.json`) runs `.github/workflows/desktop-release.yml`: the Windows installer and one Mac build for both kinds of Mac, then `release/publish.mjs` publishes them as a GitHub release. Besides the versioned files, each release carries `Pebble-Setup.exe` and `Pebble.dmg` for the website's links and `latest.json` for installed apps, all reached through `releases/latest/download/`, so only desktop releases may be marked latest. The release is filled as a draft and published last, so no link names a file that isn't there yet.
+Raising the version in `tauri.conf.json` on master runs `.github/workflows/desktop-release.yml`, which tags `desktop-v<version>` itself (a tag pushed by hand runs it too, and must match): the Windows installer and one Mac build for both kinds of Mac, then `release/publish.mjs` publishes them as a GitHub release. A version whose release is out already is never built again. Besides the versioned files, each release carries `Pebble-Setup.exe` and `Pebble.dmg` for the website's links and `latest.json` for installed apps, all reached through `releases/latest/download/`, so only desktop releases may be marked latest. The release is filled as a draft and published last, so no link names a file that isn't there yet.
 
 Versions 0.1.0 and 0.1.1 came from `downloads.cabbry.com` (an R2 bucket) and look for updates there. After the first GitHub release, `node apps/desktop/release/bridge-r2.mjs <version>` copies its `latest.json` to the bucket once, so those installs move over.
 

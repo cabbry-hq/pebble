@@ -88,4 +88,8 @@ pnpm --filter @pebble/extension zip:firefox
 
 Make the zips from a clean checkout. Tailwind reads every file under `apps/extension/` that git doesn't ignore for class names, so a stray file there changes the stylesheet, and the reviewers' build no longer matches. The sources zip carries `.env` too (Polar's ids, which the built add-on shows anyway).
 
+### Releases
+
+Raising `version` in `package.json` on master ships it: `.github/workflows/extension-release.yml` runs `pnpm check`, makes both zips from that commit, sends them to the Chrome Web Store (API v2, as a service account) and to Firefox Add-ons (with the sources zip), and tags `extension-v<version>` once both took it. Each store is its own job, so one that failed can be retried alone ("Re-run failed jobs"); a tagged version is never sent again. Both stores still review a version before it reaches anyone. The secrets it needs are listed at the top of the workflow.
+
 Word data: FrequencyWords (CC BY-SA 4.0) and word-list (MIT). See `packages/app/public/words/NOTICE.txt`.

@@ -1,12 +1,16 @@
-# Builds Pebble for Windows and Mac and publishes the release on GitHub Releases.
-# Start it with a tag that matches apps/desktop/src-tauri/tauri.conf.json's version:
+# Builds Pebble for Windows and Mac and publishes the release on GitHub Releases, where installed
+# apps find their update. It runs when apps/desktop/src-tauri/tauri.conf.json's version goes up on
+# master (it tags desktop-v<version> itself), or on a tag pushed by hand:
 #   git tag desktop-v0.2.0 && git push origin desktop-v0.2.0
+# A version whose release is out already is never built again.
 # Secrets: TAURI_SIGNING_PRIVATE_KEY and its _PASSWORD (the updater's key). Apple's APPLE_* secrets sign and notarize the Mac app once
 # they're there; without them it's signed for this machine only ("ad hoc"), as a beta.
 name: Desktop release
 
 on:
   push:
+    branches: [master]
+    paths: [apps/desktop/src-tauri/tauri.conf.json]
     tags: ["desktop-v*"]
 
 permissions:
@@ -17,7 +21,41 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  version:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      ship: ${{ steps.version.outputs.ship }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: A version not released yet
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v="$(node -p 'require("./apps/desktop/src-tauri/tauri.conf.json").version')"
+          tag="desktop-v$v"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "$tag" ]; then
+            echo "::error::tag says ${GITHUB_REF_NAME#desktop-v}, tauri.conf.json says $v"; exit 1
+          fi
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "::notice::$tag is out already: nothing to build"
+            echo "ship=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # A version bump on master tags itself (a tag pushed with this token starts no second run).
+          if ! git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null; then
+            git tag "$tag" "$GITHUB_SHA"
+            git push origin "$tag"
+          fi
+          echo "ship=true" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: version
+    if: needs.version.outputs.ship == 'true'
     name: build (${{ matrix.name }})
     strategy:
       fail-fast: true
@@ -41,13 +79,6 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
-
-      - name: The tag matches the app's version
-        shell: bash
-        run: |
-          want="${GITHUB_REF_NAME#desktop-v}"
-          have="$(node -p 'require("./apps/desktop/src-tauri/tauri.conf.json").version')"
-          [ "$want" = "$have" ] || { echo "::error::tag says $want, tauri.conf.json says $have"; exit 1; }
 
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
@@ -122,7 +153,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    needs: build
+    needs: [version, build]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -137,4 +168,4 @@ jobs:
       - name: Publish the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node apps/desktop/release/publish.mjs release "${GITHUB_REF_NAME#desktop-v}"
+        run: node apps/desktop/release/publish.mjs release "${{ needs.version.outputs.version }}"

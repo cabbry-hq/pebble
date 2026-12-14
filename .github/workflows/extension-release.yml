@@ -78,6 +78,8 @@ jobs:
         with:
           name: zips
           path: apps/extension/.output/*.zip
+          # .output starts with a dot, which upload-artifact leaves out unless told.
+          include-hidden-files: true
           if-no-files-found: error
 
   chrome:

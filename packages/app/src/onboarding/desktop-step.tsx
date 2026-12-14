@@ -22,9 +22,15 @@ export function DesktopStep({ onCommit }: { onCommit: () => void }) {
       () => setStart("manual"),
     );
   }, [startAtLogin]);
+  const [refused, setRefused] = useState<string | null>(null);
   const change = (next: Start) => {
     setStart(next);
-    void startAtLogin?.set(next === "login").catch(() => {});
+    setRefused(null);
+    // On a Mac run from its disk image, Pebble won't be there at the next login: say so, and keep what's there.
+    void startAtLogin?.set(next === "login").catch((error: unknown) => {
+      setRefused(error instanceof Error ? error.message : String(error));
+      setStart("manual");
+    });
   };
   return (
     <>
@@ -42,6 +48,11 @@ export function DesktopStep({ onCommit }: { onCommit: () => void }) {
             { value: "manual", label: "Only when I open it" },
           ]}
         />
+      )}
+      {refused && (
+        <p className="mt-3 text-[13px] leading-5 text-destructive" aria-live="polite">
+          {refused}
+        </p>
       )}
       <p className="mt-5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[13px] leading-5 text-muted-foreground">
         <IconBrandChrome aria-hidden className="size-4 text-foreground" stroke={1.75} />

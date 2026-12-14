@@ -49,6 +49,12 @@ export interface PebbleHost {
     get(): Promise<boolean>;
     set(on: boolean): Promise<void>;
   };
+  /**
+   * Desktop: save `text` as a file where the writer chooses (the system's Save
+   * dialog, `name` filled in). False when they cancelled. Absent where a
+   * download does it (the extension).
+   */
+  saveFile?(name: string, text: string): Promise<boolean>;
   /** How this install names itself in Polar's list of where a key is used: "Pebble in Chrome on Windows". */
   deviceLabel(): Promise<string>;
 }

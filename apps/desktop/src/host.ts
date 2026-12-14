@@ -52,6 +52,7 @@ export const desktopHost: PebbleHost = {
     get: () => invoke<boolean>("start_at_login"),
     set: (on) => invoke<void>("set_start_at_login", { on }),
   },
+  saveFile: (name, text) => invoke<boolean>("save_file", { name, contents: text }),
   deviceLabel: () => Promise.resolve(isMac ? "Pebble for Mac" : "Pebble for Windows"),
 };
 

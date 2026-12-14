@@ -10,6 +10,7 @@ mod mac;
 mod marks;
 mod native;
 mod pages;
+mod save;
 // Asked only by the Windows writer.
 #[allow(dead_code)]
 mod hunks;
@@ -79,6 +80,7 @@ pub fn run() {
             auth::catch_redirect,
             pages::open_page,
             pages::quit,
+            save::save_file,
         ])
         .build(tauri::generate_context!())
         .expect("Pebble couldn't start");

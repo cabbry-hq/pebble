@@ -44,11 +44,13 @@ windows = { version = "0.62.2", features = [
   "Win32_UI_Accessibility",
   "Win32_UI_HiDpi",
   "Win32_UI_Input_KeyboardAndMouse",
+  "Win32_UI_Shell",
+  "Win32_UI_Shell_Common",
   "Win32_UI_WindowsAndMessaging",
 ] }
 
 # The versions Tauri already brings in: Core Graphics for the event tap and typing,
-# AppKit for the pasteboard and the apps, the Accessibility API declared by hand in `mac/ax.rs`.
+# AppKit for the pasteboard, the apps and the Save dialog, the Accessibility API declared by hand in `mac/ax.rs`.
 [target.'cfg(target_os = "macos")'.dependencies]
 core-foundation = "0.10.1"
 core-graphics = "0.25.0"
@@ -58,13 +60,15 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = [
   "std",
   "libc",
   "NSPasteboard",
+  "NSPanel",
   "NSPasteboardItem",
   "NSResponder",
   "NSRunningApplication",
+  "NSSavePanel",
   "NSWindow",
   "NSWorkspace",
 ] }
-objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSArray", "NSData", "NSString"] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSArray", "NSData", "NSString", "NSURL"] }
 
 [profile.release]
 # One codegen unit and whole-program LTO: a smaller, faster app for a slower build (Tauri's own advice).

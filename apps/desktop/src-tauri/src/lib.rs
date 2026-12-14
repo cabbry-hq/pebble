@@ -6,6 +6,9 @@
 mod auth;
 mod compose;
 mod keys;
+// Asked only by the Windows and Mac writers.
+#[allow(dead_code)]
+mod landing;
 #[cfg(target_os = "macos")]
 mod mac;
 mod marks;

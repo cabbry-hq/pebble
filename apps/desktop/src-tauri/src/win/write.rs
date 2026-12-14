@@ -39,5 +39,5 @@ pub(super) fn replace(
     if Instant::now() > deadline {
         return Err("The app didn't answer in time.".into());
     }
-    if paste { clipboard::paste(text, still, || uia.landed(text)) } else { input::type_text(text) }
+    if paste { clipboard::paste(text, still, || uia.at_caret(text)) } else { input::type_text(text) }
 }

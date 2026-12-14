@@ -9,6 +9,7 @@ use windows::Win32::UI::Accessibility::{
 use super::clipboard;
 use super::uia::{Source, Uia};
 use crate::hunks::{Hunk, MAX_HUNKS, hunks};
+use crate::landing::{self, AtCaret};
 use crate::native::TargetInfo;
 
 /// The target as the watcher keeps it, until the next Charge.
@@ -85,7 +86,7 @@ impl Uia {
         // Checked again right before Ctrl+V: getting the clipboard can take a moment.
         let selection = if insert { String::new() } else { target.text.clone() };
         let ready = || self.still_in(target) && Self::selected(&pattern).unwrap_or_default() == selection;
-        clipboard::paste(text, ready, || self.landed(text))
+        clipboard::paste(text, ready, || self.at_caret(text))
     }
 
     /// The Rewrite written a piece at a time, last first, so each piece's place
@@ -118,7 +119,7 @@ impl Uia {
                 return Some(Err("This app didn't let Pebble select the text.".into()));
             }
             let ready = || self.still_in(target) && Self::selected(pattern).unwrap_or_default() == piece.old;
-            if let Err(e) = clipboard::paste(&piece.text, ready, || self.landed(&piece.text)) {
+            if let Err(e) = clipboard::paste(&piece.text, ready, || self.at_caret(&piece.text)) {
                 return Some(Err(e));
             }
         }
@@ -137,34 +138,23 @@ impl Uia {
         }
     }
 
-    /// Whether the text just before the caret ends as `text` does: a paste of it has landed.
-    /// Apps write line breaks their own way (`\r` alone in RichEdit and Word), so only the
-    /// characters other than spaces and breaks count.
-    pub(super) fn landed(&self, text: &str) -> bool {
-        let plain = |s: &str| s.chars().filter(|c| !c.is_whitespace()).collect::<String>();
-        let tail: String = {
-            let all: Vec<char> = plain(text).chars().collect();
-            all[all.len().saturating_sub(24)..].iter().collect()
-        };
-        if tail.is_empty() {
-            return true;
-        }
+    /// What the box shows at its caret, read far enough back to see a paste of `text` land.
+    pub(super) fn at_caret(&self, text: &str) -> Option<AtCaret> {
+        let back = i32::try_from(landing::reach(text)).ok()?;
         let pattern = match self.source() {
             Ok((Source::Pattern(pattern), _)) => pattern,
             Ok((Source::Doc(doc), _)) => {
-                return plain(&doc.before_caret(tail.encode_utf16().count() * 2 + 16)).ends_with(&tail);
+                let before = doc.before_caret(back as usize);
+                return Some(AtCaret { before, selected: String::new() });
             }
-            Err(_) => return false,
+            Err(_) => return None,
         };
-        let Some(caret) = Self::caret(&pattern) else { return false };
+        let caret = Self::caret(&pattern)?;
         unsafe {
-            let Ok(before) = caret.Clone() else { return false };
-            // Room for the spaces and breaks among those characters.
-            let back = tail.encode_utf16().count() as i32 * 2 + 16;
-            if before.MoveEndpointByUnit(TextPatternRangeEndpoint_Start, TextUnit_Character, -back).is_err() {
-                return false;
-            }
-            before.GetText(-1).is_ok_and(|got| plain(&got.to_string()).ends_with(&tail))
+            let range = caret.Clone().ok()?;
+            range.MoveEndpointByUnit(TextPatternRangeEndpoint_Start, TextUnit_Character, -back).ok()?;
+            let before = range.GetText(-1).ok()?.to_string();
+            Some(AtCaret { before, selected: Self::selected(&pattern).unwrap_or_default() })
         }
     }
 }

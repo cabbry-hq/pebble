@@ -70,6 +70,6 @@ impl Reader {
         let ready = || {
             self.focus().is_ok_and(|(now, _)| now == target.element) && el.range("AXSelectedTextRange") == Some(range)
         };
-        clipboard::paste(text, ready, || self.landed(text))
+        clipboard::paste(text, ready, || self.at_caret(text))
     }
 }

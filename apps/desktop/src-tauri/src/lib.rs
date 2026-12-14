@@ -15,6 +15,7 @@ mod marks;
 mod native;
 mod pages;
 mod save;
+mod settings_file;
 // Asked only by the Windows writer.
 #[allow(dead_code)]
 mod hunks;
@@ -28,7 +29,7 @@ mod stay_out;
 mod win;
 mod words;
 
-use tauri::{WebviewUrl, WebviewWindowBuilder};
+use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
 
 pub fn run() {
     #[cfg_attr(not(target_os = "macos"), allow(unused_mut))]
@@ -40,12 +41,21 @@ pub fn run() {
             let app = app.clone();
             std::thread::spawn(move || pages::open(&app, "settings", None));
         }))
-        .plugin(tauri_plugin_store::Builder::new().build())
+        // Each save keeps a whole copy first, which a file cut short by a crash is read from.
+        .plugin(
+            tauri_plugin_store::Builder::new()
+                .default_serialize_fn(settings_file::serialize)
+                .default_deserialize_fn(settings_file::deserialize)
+                .build(),
+        )
         .plugin(tauri_plugin_http::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .setup(|app| {
+            if let Ok(dir) = app.path().app_data_dir() {
+                settings_file::keep_beside(&dir.join(pages::SETTINGS_FILE));
+            }
             let island = WebviewWindowBuilder::new(app, "island", WebviewUrl::App("island.html".into()))
                 .title("Pebble Island")
                 .transparent(true)

@@ -74,7 +74,8 @@ export function createServices(platform: ServicePlatform): Handlers {
         if (!packs.has(code))
           packs.set(
             code,
-            loadPack(code).catch(() => null),
+            // A pack that gets its full list later is loaded again, with it.
+            loadPack(code, () => packs.delete(code)).catch(() => null),
           );
         const engine = await packs.get(code)!;
         if (engine) list.push({ code, engine });

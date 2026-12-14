@@ -12,10 +12,19 @@ function deepActive(): Element | null {
   return el;
 }
 
-/** Until the Composer's box has the keys this window gets, or a short while has passed. */
+/** How often the window asks for the keyboard again while it hasn't got it. */
+const FOCUS_AGAIN_MS = 96;
+
+/**
+ * Until the Composer's box has the keys this window gets, or a short while
+ * has passed. On a Mac, Pebble becoming the active app can hand the
+ * keyboard to another of its windows (Settings, left open), so the Island asks
+ * again while it doesn't have it.
+ */
 async function boxFocused() {
   for (let waited = 0; waited < FOCUS_WAIT_MS; waited += FOCUS_POLL_MS) {
     if (document.hasFocus() && deepActive()?.tagName === "TEXTAREA") return;
+    if (waited > 0 && waited % FOCUS_AGAIN_MS === 0 && !document.hasFocus()) await focusIsland().catch(() => {});
     await new Promise((r) => setTimeout(r, FOCUS_POLL_MS));
   }
 }

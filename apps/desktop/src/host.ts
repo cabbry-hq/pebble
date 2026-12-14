@@ -25,7 +25,6 @@ const handlers = (): Handlers =>
     catchRedirect: (url) => invoke<string>("catch_redirect", { url }),
     openSettings: (path) => openPage("settings", path),
     uiLanguage: () => navigator.language,
-    detectLanguage: () => Promise.resolve({ isReliable: false, languages: [] }),
   }));
 
 export const desktopHost: PebbleHost = {
@@ -44,7 +43,7 @@ export const desktopHost: PebbleHost = {
   },
 
   alive: () => true,
-  // The words and Harper's wasm are bundled with the window's own files.
+  // The words and Harper's wasm (copied in by vite.config.ts) are bundled with the window's own files.
   assetUrl: (path) => path,
   openUrl: (url) => openUrl(url),
   closeWindow: () => getCurrentWindow().close(),

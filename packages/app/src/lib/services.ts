@@ -6,7 +6,7 @@ import { host } from "@/lib/host";
 import { checkText } from "@/lib/marks/check";
 import { englishVariant } from "@/lib/marks/dialect";
 import { grammarMarks } from "@/lib/marks/grammar";
-import type { Detection } from "@/lib/marks/language";
+import { wordsDetection, type Detection } from "@/lib/marks/language";
 import type { Handlers, RewriteEvent, RewriteRequest } from "@/lib/messages";
 import { activateKey, openCheckout, openPortal, refreshLicense, removeKey } from "@/lib/pro/license";
 import * as settings from "@/lib/storage";
@@ -24,7 +24,8 @@ export interface ServicePlatform {
   openSettings(path: string | undefined): Promise<void>;
   /** The interface language ("en-GB"), the last fallback for which English. */
   uiLanguage(): string;
-  detectLanguage(text: string): Promise<Detection>;
+  /** The platform's own language detector; absent where there's none (desktop), which judges by the word lists. */
+  detectLanguage?: (text: string) => Promise<Detection>;
   /** Chrome sync; absent where there's none (desktop). */
   syncNow?: () => Promise<SyncState>;
 }
@@ -109,7 +110,7 @@ export function createServices(platform: ServicePlatform): Handlers {
       const english = englishVariant(variant, lang, platform.uiLanguage());
       return checkText(text, lang, {
         engines: list,
-        detect: (t) => platform.detectLanguage(t),
+        detect: async (t) => (platform.detectLanguage ? platform.detectLanguage(t) : wordsDetection(t, list)),
         // Grammar is English only, by Harper's rules; other languages get spelling.
         grammar: grammar ? async (t, code) => (code === "en" ? grammarMarks(t, english) : []) : undefined,
       });

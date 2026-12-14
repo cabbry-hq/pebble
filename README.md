@@ -19,15 +19,17 @@ Everything is free. [Pebble Pro](https://cabbry.com/pebble/) is a one-time $4.99
 
 ## What goes where
 
-| What                                     | Where it goes                                                                                     |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| Words you type, for spelling and grammar | Nowhere. Checked on your device.                                                                  |
-| Text you ask to rewrite                  | The AI provider you chose (OpenAI or OpenRouter), with the page's title and site name for context |
-| A Pro license key                        | [Polar](https://polar.sh), to check it                                                            |
-| Language word lists                      | Downloaded from `cdn.jsdelivr.net` when you turn a language on                                    |
-| Pro sync, once you turn it on            | Pebble's sync server (`sync.cabbry.com`), encrypted on your device first: the server can't read it |
+| What                                     | Where it goes                                                                                      |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Words you type, for spelling and grammar | Nowhere. Checked on your device.                                                                   |
+| Text you ask to rewrite                  | The AI provider you chose (OpenAI or OpenRouter), with the page's title and site name for context  |
+| A Pro license key                        | [Polar](https://polar.sh), to check it, with a name for this install ("Pebble in Chrome on Linux") |
+| Language word lists                      | Downloaded from `cdn.jsdelivr.net` when you turn a language on                                     |
+| ChatGPT's model list                     | Asks `registry.npmjs.org` for the Codex CLI's latest version number, which that list needs         |
+| Update checks (desktop app)              | `github.com`, at start and every 6 hours; versions 0.1.0 and 0.1.1 ask `downloads.cabbry.com`      |
+| Pro sync, once you turn it on | Pebble's sync server (`sync.cabbry.com`), encrypted on your device first: the server can't read it |
 
-The full list is in the [privacy policy](https://cabbry.com/pebble/privacy/). In the code, the requests start in [`packages/app/src/lib/ai/`](packages/app/src/lib/ai/) (AI providers), [`lib/pro/polar.ts`](packages/app/src/lib/pro/polar.ts) (Polar) [`lib/words/packs.ts`](packages/app/src/lib/words/packs.ts) (word lists) and [`lib/sync/`](packages/app/src/lib/sync/) (sync; the server is [`apps/sync`](apps/sync/)).
+The full list is in the [privacy policy](https://cabbry.com/pebble/privacy/). In the code, the requests start in [`packages/app/src/lib/ai/`](packages/app/src/lib/ai/) (AI providers, and the Codex version in `models.ts`), [`lib/pro/polar.ts`](packages/app/src/lib/pro/polar.ts) (Polar), [`lib/words/packs.ts`](packages/app/src/lib/words/packs.ts) (word lists), [`lib/sync/`](packages/app/src/lib/sync/) (sync; the server is [`apps/sync`](apps/sync/)) and [`apps/desktop/src/island/update.ts`](apps/desktop/src/island/update.ts) (updates).
 
 ## Build it
 
@@ -43,7 +45,7 @@ pnpm zip      # the extension's store zip, in apps/extension/.output/
 
 To load your own build in Chrome, open `chrome://extensions`, turn on Developer mode, choose "Load unpacked" and pick `apps/extension/.output/chrome-mv3`.
 
-Pro is sold through Polar, and a build without Polar settings works fully except for buying Pro (see [`apps/extension/.env.example`](apps/extension/.env.example)).
+Pro is sold through Polar, and a build without Polar settings works fully except for buying Pro (see [`apps/extension/.env.example`](apps/extension/.env.example); the desktop app reads that `.env` too, or its own, [`apps/desktop/.env.example`](apps/desktop/.env.example)).
 
 The desktop app is a [Tauri](https://tauri.app) app and needs Rust as well; see [`apps/desktop/README.md`](apps/desktop/README.md).
 

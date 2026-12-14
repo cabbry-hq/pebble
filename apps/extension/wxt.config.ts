@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseEnv } from "node:util";
 import tailwindcss from "@tailwindcss/vite";
@@ -77,6 +77,7 @@ export default defineConfig({
     // the extension, the package it shares with the desktop app, and what pnpm needs to install them.
     // Tailwind reads every file here that git would keep (tests and docs too) for class names, so
     // all of them go in, with the list of what git ignores: the reviewer's build is then the same.
+    // (WXT leaves tests out by default; the config:resolved hook below puts them back.)
     sourcesRoot: workspace,
     includeSources: [
       ".gitignore",
@@ -129,6 +130,13 @@ export default defineConfig({
   srcDir: "src",
   publicDir: join(shared, "public"),
   hooks: {
+    // WXT's default excludeSources drops tests (*.test.ts, __tests__), which Tailwind reads for
+    // class names like any other file: without them the reviewers' stylesheet could differ.
+    "config:resolved"(wxt) {
+      wxt.config.zip.excludeSources = wxt.config.zip.excludeSources.filter(
+        (glob) => !glob.includes("__tests__") && !glob.includes("test|spec"),
+      );
+    },
     // Harper's WebAssembly (grammar Marks), copied from the package at build
     // time rather than committed: 20 MB that changes with each Harper release.
     "build:publicAssets"(wxt, files) {
@@ -144,8 +152,14 @@ export default defineConfig({
     },
     // .env goes into the sources zip for Mozilla's reviewers, so it may hold only the build
     // settings (WXT_*, public ids the add-on carries anyway). Test keys belong in .env.local.
-    "zip:sources:start"() {
-      const env = parseEnv(readFileSync(join(import.meta.dirname, ".env"), "utf8"));
+    // Without a .env (a fresh clone) the zips are made all the same, with Pro off.
+    "zip:sources:start"(wxt) {
+      const file = join(import.meta.dirname, ".env");
+      if (!existsSync(file)) {
+        wxt.logger.warn("No .env: these zips have Pro off, and the sources zip carries no build settings.");
+        return;
+      }
+      const env = parseEnv(readFileSync(file, "utf8"));
       const other = Object.keys(env).filter((name) => !name.startsWith("WXT_"));
       if (other.length) throw new Error(`.env would ship in the sources zip: move ${other.join(", ")} to .env.local`);
     },
@@ -182,9 +196,17 @@ export default defineConfig({
           // Firefox needs an id of the add-on's own for Manifest V3.
           id: "pebble@cabbry.com",
           strict_min_version: `${TARGETS.firefox.replace("firefox", "")}.0`,
-          // What leaves the browser, shown when the add-on is installed: the text a Rewrite is
-          // asked for goes to the AI the writer connected.
-          data_collection_permissions: { required: ["websiteContent"] },
+          // What leaves the add-on, shown when it's installed (Mozilla counts anything sent
+          // outside it, whoever receives it). Spelling and grammar send nothing; the rest matches
+          // the Chrome Web Store's privacy answers (store/listing.md):
+          // - authenticationInfo: the ChatGPT sign-in tokens or OpenRouter key, sent to that
+          //   provider; the Pro license key, sent to Polar to check it.
+          // - personalCommunications: the text a Rewrite is asked for can be an email or a chat.
+          // - websiteContent: that text, and the page's title, go to the AI the writer connected.
+          // - browsingActivity: with them goes the site's name (pageContext in island/session/text.ts).
+          data_collection_permissions: {
+            required: ["authenticationInfo", "personalCommunications", "websiteContent", "browsingActivity"],
+          },
         },
       },
     }),

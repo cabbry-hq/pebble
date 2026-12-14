@@ -1,4 +1,4 @@
-# Pebble for Windows
+# Pebble for Windows and macOS
 
 A Tauri v2 app. The plan and its milestones are in [`docs/desktop.md`](../../docs/desktop.md).
 
@@ -46,6 +46,8 @@ pnpm app
 
 `pnpm app` builds `src-tauri/target/release/Pebble.exe` without an installer. Started over SSH, it runs where no window is seen: start it from the desktop session.
 
+Pro needs Polar's build settings, the same `WXT_POLAR_*` the extension uses: put them in `apps/desktop/.env` (see [`.env.example`](.env.example)) or in the extension's `apps/extension/.env`, which the desktop build reads too, so one file serves both. Without them the app works fully except Pro, whose buttons say it isn't set up in this build. A build on a VM needs the file there too.
+
 ### Installers
 
 `pnpm tauri build` makes the installer of the system it runs on: `bundle/nsis/Pebble_<version>_x64-setup.exe` on Windows, installing for the writer alone into `%LOCALAPPDATA%\Pebble`; `bundle/macos/Pebble.app` and `bundle/dmg/Pebble_<version>_<arch>.dmg` on a Mac. What differs per system is in `tauri.windows.conf.json` and `tauri.macos.conf.json`, laid over `tauri.conf.json`.
@@ -56,7 +58,9 @@ The app icon (`src-tauri/icons/`) shows on macOS 26 as it is, without the grey p
 
 ### Releases and updates
 
-Raising the version in `tauri.conf.json` on master runs `.github/workflows/desktop-release.yml`, which tags `desktop-v<version>` itself (a tag pushed by hand runs it too, and must match): the Windows installer and one Mac build for both kinds of Mac, then `release/publish.mjs` publishes them as a GitHub release. A version whose release is out already is never built again. Besides the versioned files, each release carries `Pebble-Setup.exe` and `Pebble.dmg` for the website's links and `latest.json` for installed apps, all reached through `releases/latest/download/`, so only desktop releases may be marked latest. The release is filled as a draft and published last, so no link names a file that isn't there yet.
+Raising the version in `tauri.conf.json` on master runs `.github/workflows/desktop-release.yml`: `pnpm check` (types, lint, format and unit tests), the Windows installer and one Mac build for both kinds of Mac, then `release/publish.mjs` publishes them as a GitHub release. Each build also runs the Rust side's unit tests (`cargo test --lib`). Only once the checks and both builds pass does it tag `desktop-v<version>`, on the commit they were built from, so the tag is the source of the release's binaries. A version whose release is out already is never built for release again. A release stops before building if any of Pro's build settings (the `WXT_POLAR_*` secrets) is empty, since the app would build with Pro turned off; a trial only warns. Besides the versioned files, each release carries `Pebble-Setup.exe` and `Pebble.dmg` for the website's links and `latest.json` for installed apps, all reached through `releases/latest/download/`, so only desktop releases may be marked latest. The release is filled as a draft and published last, so no link names a file that isn't there yet.
+
+The workflow can also be run by hand (Actions → Desktop release → Run workflow). Left as it is, that's a trial: both apps are built and kept as the run's artifacts, and nothing is tagged or published. With "publish" ticked, on master only (anywhere else the run stops), it ships the version in `tauri.conf.json` if it isn't out yet. That's how a failed release is finished: push the fix (it needn't touch `tauri.conf.json`), then run it with "publish" ticked. A `desktop-v<version>` tag on another commit with no release published under it (from a run that failed while publishing, or pushed by hand) is moved to the commit built, with a warning, and a draft left by such a run is replaced.
 
 Versions 0.1.0 and 0.1.1 came from `downloads.cabbry.com` (an R2 bucket) and look for updates there. After the first GitHub release, `node apps/desktop/release/bridge-r2.mjs <version>` copies its `latest.json` to the bucket once, so those installs move over.
 

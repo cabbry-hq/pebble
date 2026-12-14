@@ -27,7 +27,14 @@ export interface GrantedKey {
   expiresAt: string | null;
 }
 
-type Body = { status?: string; display_key?: string; expires_at?: string | null; detail?: unknown };
+type Body = {
+  status?: string;
+  display_key?: string;
+  expires_at?: string | null;
+  /** How many places (browsers, computers) the key unlocks; null or 0 when it has no limit. */
+  limit_activations?: number | null;
+  detail?: unknown;
+};
 
 async function post(path: string, body: Record<string, unknown>): Promise<{ status: number; json: Body }> {
   if (!ORG_ID) throw new KeyError("Pebble Pro isn't set up in this build.");
@@ -49,10 +56,20 @@ async function post(path: string, body: Record<string, unknown>): Promise<{ stat
 const live = (k: Body) => k.status === "granted" && (!k.expires_at || Date.parse(k.expires_at) > Date.now());
 const granted = (k: Body): GrantedKey => ({ displayKey: k.display_key ?? "", expiresAt: k.expires_at ?? null });
 
-/** The key's current state: granted, or null when Polar says it can't be used (unknown, revoked, expired). */
-export async function validate(key: string, activationId: string | null): Promise<GrantedKey | null> {
+/** Polar's answer for the key when it can be used, else null (unknown, revoked, expired). */
+async function check(key: string, activationId: string | null): Promise<Body | null> {
   const { status, json } = await post("validate", activationId ? { key, activation_id: activationId } : { key });
-  return status === 200 && live(json) ? granted(json) : null;
+  return status === 200 && live(json) ? json : null;
+}
+
+/**
+ * The key's current state: granted, or null when Polar says it can't be used (unknown, revoked,
+ * expired). A key with an activation limit counts only with this install's place on it: one used
+ * without (as Pebble once allowed when the key was full) is paste-again, and takes a place then.
+ */
+export async function validate(key: string, activationId: string | null): Promise<GrantedKey | null> {
+  const json = await check(key, activationId);
+  return json && (activationId || !json.limit_activations) ? granted(json) : null;
 }
 
 /**
@@ -68,11 +85,12 @@ export async function activate(key: string, label: string): Promise<GrantedKey &
   }
   if (status === 404 || status === 422) throw new KeyError("That key wasn't found. Check it against Polar's email.");
   if (status === 403) {
-    // Keys without an activation limit can't be activated, only validated.
-    const plain = await validate(key, null);
-    if (plain) return { ...plain, activationId: null };
-    const detail = typeof json.detail === "string" ? json.detail : "";
-    if (/limit/i.test(detail))
+    // Keys without an activation limit can't be activated, only validated. Polar validates a key
+    // with a limit too when no activation is named, so the 403 of a full key must not pass here:
+    // only a key whose limit_activations is unset is used without a place of its own.
+    const plain = await check(key, null);
+    if (plain && !plain.limit_activations) return { ...granted(plain), activationId: null };
+    if (plain)
       throw new KeyError("This key is in use on as many browsers as it allows. Remove it from one, then try again.");
     throw new KeyError("This key can't be used any more. It may have been refunded or turned off.");
   }

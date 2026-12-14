@@ -31,7 +31,7 @@ The agreed sketch split `packages/app` into island, settings, onboarding and cor
 | Pro          | One Polar key for both                                                                                                                                                                    |
 | Sync         | Backup file export and import only                                                                                                                                                        |
 | Ships as     | NSIS installer from cabbry.com, updating from GitHub Releases, starting at login; signed before any public link                                                                           |
-| Builds       | The Windows VM day to day; GitHub Actions `windows-latest` on `desktop-v*` tags for releases                                                                                              |
+| Builds       | The Windows VM day to day; GitHub Actions (`desktop-release.yml`) for releases, on a version bump on master                                                                               |
 | Must work in | Notepad, Word, new Outlook, Teams, Slack, Discord                                                                                                                                         |
 
 ## Milestones

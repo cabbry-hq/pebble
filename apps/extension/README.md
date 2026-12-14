@@ -18,9 +18,8 @@ The vocabulary (Island, Candidate, Pick Mode, Charge, Composer, Rewrite…) is d
 | Field     | tap <kbd>Alt</kbd> (or hold it in an empty box)                      | Open the Composer, e.g. to have the AI write something |
 | Rewrites  | <kbd>1</kbd>–<kbd>3</kbd>, <kbd>↑</kbd><kbd>↓</kbd>+<kbd>Enter</kbd> | Apply (undo with <kbd>Ctrl</kbd>+<kbd>Z</kbd>)         |
 | Rewrites  | type anything, or press <kbd>Alt</kbd>                               | Refine them with an Instruction                        |
-| Anywhere  | <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Shift</kbd>+<kbd>.</kbd>           | Turn off/on for this site                              |
 
-Tab, Esc and the toggle can be rebound on the options page. The Charge key and its length are there too.
+Tab and Esc can be rebound on the options page. The Charge key and its length are there too. Pebble is turned off for a site from the toolbar popup.
 
 ## Models
 
@@ -90,6 +89,6 @@ Make the zips from a clean checkout. Tailwind reads every file under `apps/exten
 
 ### Releases
 
-Raising `version` in `package.json` on master ships it: `.github/workflows/extension-release.yml` runs `pnpm check`, makes both zips from that commit, sends them to the Chrome Web Store (API v2, as a service account) and to Firefox Add-ons (with the sources zip), and tags `extension-v<version>` once both took it. Each store is its own job, so one that failed can be retried alone ("Re-run failed jobs"); a tagged version is never sent again. Both stores still review a version before it reaches anyone. The secrets it needs are listed at the top of the workflow.
+Raising `version` in `package.json` on master ships it: `.github/workflows/extension-release.yml` runs `pnpm check`, makes both zips from that commit, and sends them to the Chrome Web Store (API v2, as a service account) and to Firefox Add-ons (with the sources zip). Each store is its own job, and once a store takes the version its job tags `extension-v<version>-chrome` or `-firefox` on the commit sent; `extension-v<version>` follows once both have it, and a version with that tag is never sent again. A run sends a version only to the stores without their tag, so after one store fails, "Re-run failed jobs" (or a new run by hand after a fix) sends it to that store alone, and the store that has it already isn't asked again (it would refuse the version). A run stops if any of Pro's build settings (the `WXT_POLAR_*` secrets) is empty, since the zips would have Pro turned off. Only master ships: run by hand (Actions → Extension release → Run workflow), it's a trial that checks and zips the branch chosen and keeps the zips as the run's artifacts, unless "publish" is ticked on master. Both stores still review a version before it reaches anyone. The secrets it needs are listed at the top of the workflow.
 
 Word data: FrequencyWords (CC BY-SA 4.0) and word-list (MIT). See `packages/app/public/words/NOTICE.txt`.

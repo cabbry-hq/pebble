@@ -8,7 +8,7 @@ web
 
 ## Users
 
-People writing in text fields on the web: emails, chats, comments, docs and forms. They want spelling and phrasing fixed in place without moving to a separate editor. The first user is the author, who uses it for their own writing and is not dyslexic. The extension will be published on the Chrome Web Store, where it sits next to Grammarly-style spelling and AI writing tools.
+People writing in text fields on the web: emails, chats, comments, docs and forms. They want spelling and phrasing fixed in place without moving to a separate editor. The first user is the author, who uses it for their own writing and is not dyslexic. Pebble is published on the Chrome Web Store and Firefox Add-ons, and as a desktop app for Windows and macOS, where it sits next to Grammarly-style spelling and AI writing tools.
 
 ## Product Purpose
 
@@ -25,20 +25,19 @@ Success means the writer fixes a word or a sentence without leaving the keyboard
 - **One floating Island follows the caret** and changes shape for each job: Candidates, the Charge meter, the Composer, or Rewrites. It never adds sidebars or panels. Marks are the one thing drawn in the text, and they are drawn over the page, never written into the Field.
 - **Spelling is local and phonetic** (Double Metaphone over a frequency list), so it is instant and private.
 - **Grammar is local too**: Harper (Apache-2.0, WebAssembly) checks English in the background worker, so nothing is sent anywhere. English spelling and grammar are free; other languages need a Language Pack (Pro).
-  - Grammar is English only. Other languages get spelling, no grammar. Pebble's own grammar models were tried and set aside for v1; they're kept as `archive/*` tags (see `docs/todo.md`).
+  - Grammar is English only. Other languages get spelling, no grammar. Pebble's own grammar models were tried and set aside for v1.
 - **AI comes only on a deliberate hold of the Charge key** (Alt): a full Charge returns Rewrites, and a tap opens the Composer. The writer brings their own model (ChatGPT sign-in or an OpenRouter key).
 
 ## Operating Context
 
-- **Runs on:** Chromium MV3 browsers, Chrome 123+.
-- **Where it shows:** inside any site's text input, textarea or contenteditable, mounted in a shadow root.
+- **Runs on:** Chrome, Edge and other Chromium browsers (123+) and Firefox 140+, one Manifest V3 extension for both; and the desktop app on Windows and macOS.
+- **Where it shows:** in the extension, inside any site's text input, textarea or contenteditable, mounted in a shadow root; in the desktop app, at the caret of the text box in any app.
 - **Keyboard-first:**
   - Tab enters Pick Mode.
   - Moving the caret into a Mark opens its fixes (Grammarly opens them only on hover).
   - 1–9 or Enter choose a Candidate.
   - Hold Alt to Charge.
-  - Ctrl/⌘+Shift+. turns it off for the site.
-- **Settings:** an options page and a popup.
+- **Settings:** an options page, and the toolbar popup, which turns Pebble off for a site; in the desktop app, Settings and the tray menu, which turns it off for an app.
 
 ## Capabilities and Constraints
 

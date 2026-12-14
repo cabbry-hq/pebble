@@ -2,6 +2,7 @@ import type { CaretRect } from "@/lib/field/caret";
 import { drawnField, onDrawnChange, type DrawnChange } from "@/lib/field/drawn";
 import { focusedEditable, type WordAtCaret } from "@/lib/field/field";
 import { pollFocus } from "@/lib/field/focus-poll";
+import { langOf } from "@/lib/field/lang";
 import type { MarkStyle } from "@/lib/storage";
 import { fieldGone } from "./gone";
 import { MarksLayer, type PlacedMark } from "./layer";
@@ -11,6 +12,7 @@ import { Spellcheck } from "./quiet";
 import { shiftMarks } from "./shift";
 import { caretOffset, locate, readFieldText, sameTarget, type FieldText } from "./text";
 import type { Mark, MarksResult } from "./types";
+import { checkWindow } from "./window";
 
 /** Typing pauses this long before the text is checked. */
 const CHECK_AFTER_MS = 450;
@@ -266,11 +268,10 @@ export class MarksController {
     const seq = ++this.seq;
     const full = this.ft.text;
     const caret = caretOffset(el, this.ft) ?? 0;
-    const from = full.length > MAX_CHECK ? Math.max(0, Math.min(caret - MAX_CHECK / 2, full.length - MAX_CHECK)) : 0;
-    const sent = full.slice(from, from + MAX_CHECK);
+    const { from, text: sent } = checkWindow(full, caret, MAX_CHECK);
     let result: MarksResult;
     try {
-      result = await this.host.check(sent, el.closest("[lang]")?.getAttribute("lang") ?? undefined);
+      result = await this.host.check(sent, langOf(el));
     } catch {
       return; // The extension reloaded; the next pause tries again.
     }

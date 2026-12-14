@@ -9794,6 +9794,7 @@ approximates
 approximating
 approximations
 approximative
+apps
 appui
 appuied
 appuis
@@ -21094,6 +21095,8 @@ blockbusters
 blockbusting
 blockbustings
 blockbusts
+blockchain
+blockchains
 blockheaded
 blockheadedly
 blockheadedness
@@ -21451,6 +21454,7 @@ bluetit
 bluetits
 bluetongue
 bluetongues
+bluetooth
 bluets
 bluette
 bluettes
@@ -32127,6 +32131,8 @@ chechia
 chechias
 checkable
 checkbooks
+checkbox
+checkboxes
 checkclerk
 checkclerks
 checkerberries
@@ -43898,6 +43904,7 @@ covetousnesses
 covets
 covey
 coveys
+covid
 covin
 coving
 covings
@@ -45796,6 +45803,8 @@ cryptococcoses
 cryptococcosis
 cryptococcus
 cryptocrystalline
+cryptocurrencies
+cryptocurrency
 cryptogam
 cryptogamian
 cryptogamic
@@ -60414,6 +60423,8 @@ droopingly
 droops
 dropcloth
 dropcloths
+dropdown
+dropdowns
 dropflies
 dropfly
 dropforge
@@ -64278,6 +64289,8 @@ emmoves
 emmoving
 emodin
 emodins
+emoji
+emojis
 emollescence
 emollescences
 emolliate
@@ -82940,6 +82953,8 @@ gidgees
 gidjee
 gidjees
 gieing
+gif
+gifs
 giftable
 giftables
 giftedly
@@ -114762,6 +114777,8 @@ liveryman
 liverymen
 livest
 livestocks
+livestream
+livestreams
 livetrap
 livetrapped
 livetrapping
@@ -120944,6 +120961,7 @@ membraned
 membraneous
 membranous
 membranously
+meme
 mementoes
 memes
 memetic
@@ -137726,6 +137744,7 @@ onanistic
 onanists
 onbeat
 onbeats
+onboarding
 oncer
 oncers
 onces
@@ -147686,6 +147705,8 @@ pazazz
 pazazzes
 pazzazz
 pazzazzes
+pdf
+pdfs
 peaberries
 peaberry
 peaceable
@@ -157011,6 +157032,8 @@ populous
 populously
 populousness
 populousnesses
+popup
+popups
 porae
 poraes
 poral
@@ -175473,6 +175496,9 @@ returnik
 returniks
 returnless
 retuse
+retweet
+retweeted
+retweets
 retwist
 retwisted
 retwisting
@@ -184731,6 +184757,8 @@ selfheal
 selfheals
 selfhood
 selfhoods
+selfie
+selfies
 selfing
 selfings
 selfishnesses
@@ -188662,6 +188690,8 @@ signory
 signposted
 signposting
 signposts
+signup
+signups
 sijos
 sikas
 siker
@@ -191144,6 +191174,8 @@ smartmouth
 smartmouths
 smartnesses
 smartphones
+smartwatch
+smartwatches
 smartweed
 smartweeds
 smartypants
@@ -211703,6 +211735,8 @@ timeworker
 timeworkers
 timeworks
 timeworn
+timezone
+timezones
 timider
 timidest
 timidities
@@ -212750,6 +212784,8 @@ toolset
 toolsets
 toolshed
 toolsheds
+tooltip
+tooltips
 toomed
 toomer
 toomest
@@ -213323,6 +213359,8 @@ touchpad
 touchpads
 touchpaper
 touchpapers
+touchscreen
+touchscreens
 touchstones
 touchtone
 touchtones
@@ -221598,6 +221636,8 @@ unfolders
 unfoldings
 unfoldment
 unfoldments
+unfollow
+unfollowed
 unfond
 unfool
 unfooled
@@ -223027,6 +223067,8 @@ unmusical
 unmusically
 unmusicalness
 unmusicalnesses
+unmute
+unmuted
 unmutilated
 unmuzzle
 unmuzzled
@@ -226475,6 +226517,8 @@ urinose
 urinous
 urite
 urites
+url
+urls
 urman
 urmans
 urnal
@@ -230004,6 +230048,7 @@ vizzieing
 vizzies
 vleis
 vlies
+vlog
 vlogger
 vloggers
 vlogging
@@ -233486,6 +233531,7 @@ wifelinesses
 wifely
 wifes
 wifeys
+wifi
 wifie
 wifies
 wifing

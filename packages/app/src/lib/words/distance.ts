@@ -81,6 +81,15 @@ function subCost(a: number, b: number): number {
   return baseOf(a) === baseOf(b) ? 0.5 : 1;
 }
 
+const H = "h".charCodeAt(0);
+/** Letters an "h" pairs with into one sound: "ch", "sh", "th", "wh", "ph", "gh". */
+const DIGRAPH_START = new Set(Array.from("cstwpg", (c) => c.charCodeAt(0)));
+/**
+ * The "h" of such a pair is easy to leave out or add ("wich" for "which"): it
+ * costs half an edit, as a vowel swap does.
+ */
+const DIGRAPH_H = 0.5;
+
 /**
  * One row of the distance table: the cost of turning the first `i` letters of
  * one word (whose `i`th letter is `ac`, preceded by `acPrev`) into each prefix
@@ -101,9 +110,9 @@ export function fillRow(
   for (let j = 1; j <= n; j++) {
     const bc = b.charCodeAt(j - 1);
     let v = prev[j - 1] + subCost(ac, bc);
-    const del = prev[j] + 1;
+    const del = prev[j] + (ac === H && DIGRAPH_START.has(acPrev) ? DIGRAPH_H : 1);
     if (del < v) v = del;
-    const ins = cur[j - 1] + 1;
+    const ins = cur[j - 1] + (bc === H && j > 1 && DIGRAPH_START.has(b.charCodeAt(j - 2)) ? DIGRAPH_H : 1);
     if (ins < v) v = ins;
     if (j > 1 && ac === b.charCodeAt(j - 2) && acPrev === bc) {
       const swap = prevPrev[j - 2] + 1;

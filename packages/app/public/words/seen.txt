@@ -11,6 +11,7 @@ adam
 adams
 addison
 adrian
+afaik
 afghanistan
 africa
 african
@@ -19,6 +20,7 @@ agnes
 ahh
 ahhh
 aii
+airbnb
 ajay
 alberto
 alex
@@ -122,6 +124,7 @@ beverly
 bianca
 bitch
 bitches
+bitcoin
 blair
 blake
 blanche
@@ -138,6 +141,7 @@ bradley
 brady
 brandon
 brazilian
+brb
 breasts
 brenda
 brendan
@@ -156,6 +160,7 @@ bruce
 bruno
 bryan
 bryce
+btw
 buenos
 bugger
 bullshit
@@ -200,6 +205,7 @@ celia
 ceo
 chan
 charles
+chatgpt
 chelsea
 chen
 cheng
@@ -314,6 +320,8 @@ dillon
 disney
 dixon
 dj
+dm
+dms
 dna
 doesn
 doin
@@ -330,6 +338,7 @@ doyle
 dr
 dracula
 dre
+dropbox
 du
 dubai
 duncan
@@ -378,6 +387,7 @@ esther
 etc
 ethan
 ethel
+ethereum
 eugene
 eun
 europe
@@ -433,6 +443,7 @@ fuckers
 fuckin
 fucking
 fucks
+fyi
 ga
 gabe
 gabriel
@@ -460,8 +471,10 @@ gil
 gina
 gino
 giovanni
+github
 gladys
 glenn
+gmail
 goddammit
 goddamn
 goin
@@ -542,27 +555,35 @@ hyun
 hyung
 ian
 ida
+idk
 iet
 ifyou
 igor
 ii
 iii
 iike
+iirc
 ike
 il
 im
+imho
+imo
 indian
 indiana
 indians
 ingrid
+instagram
 iot
 iove
+ipad
+iphone
 ira
 iran
 iraq
 ireland
 irene
 irish
+irl
 isaac
 isabelle
 islam
@@ -611,6 +632,7 @@ jewish
 ji
 jim
 jj
+jk
 joan
 joel
 jon
@@ -705,6 +727,7 @@ lina
 lincoln
 linda
 lindsay
+linkedin
 lisa
 lisbon
 liu
@@ -714,8 +737,10 @@ liz
 liza
 ll
 lloyd
+lmao
 ln
 lois
+lol
 lola
 london
 lookin
@@ -738,6 +763,7 @@ luther
 lydia
 lyle
 lynn
+macbook
 macgyver
 maddie
 maddy
@@ -842,6 +868,7 @@ negro
 neil
 nell
 nero
+netflix
 nevada
 ng
 ni
@@ -863,6 +890,7 @@ nora
 norton
 norway
 nothin
+np
 nsa
 nude
 nypd
@@ -878,7 +906,9 @@ olga
 olivia
 olympic
 omar
+omg
 oooh
+openai
 oppa
 orgasm
 otis
@@ -898,6 +928,7 @@ paula
 paulie
 pauline
 pawn
+paypal
 pd
 penelope
 penis
@@ -915,10 +946,13 @@ phillips
 philly
 phyllis
 pierre
+pinterest
 piss
 pissed
 pissing
 playboy
+pls
+plz
 pm
 poirot
 poland
@@ -958,6 +992,7 @@ ravi
 raymond
 reagan
 rebecca
+reddit
 reese
 reggie
 reid
@@ -1058,7 +1093,10 @@ simpson
 sinclair
 singapore
 singh
+skype
 slut
+smh
+snapchat
 snatch
 sofia
 solomon
@@ -1069,6 +1107,7 @@ sophia
 sophie
 spanish
 spock
+spotify
 ss
 stacey
 stacy
@@ -1107,6 +1146,7 @@ talkin
 tanya
 tardis
 taylor
+tbh
 teresa
 tess
 tessa
@@ -1123,6 +1163,8 @@ thomas
 thompson
 thor
 thursday
+thx
+tiktok
 tim
 timmy
 tito
@@ -1139,6 +1181,7 @@ trish
 tristan
 trudy
 tryin
+ttyl
 tu
 tuesday
 turkish
@@ -1159,6 +1202,7 @@ vatican
 vaughn
 ve
 venice
+venmo
 vernon
 vic
 vicki
@@ -1194,10 +1238,12 @@ weren
 wes
 wesley
 wh
+whatsapp
 whitney
 whoo
 whore
 whores
+wikipedia
 willis
 willy
 wilson

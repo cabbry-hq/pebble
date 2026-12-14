@@ -69,6 +69,21 @@ describe("spelling Marks", () => {
     expect(await marked("teh cat", unsure)).toEqual(["teh"]);
   });
 
+  it("checks grammar in English text too short for the detector to be sure of", async () => {
+    const langs: string[] = [];
+    const grammar = async (_: string, lang: string) => {
+      langs.push(lang);
+      return [];
+    };
+    const check = (text: string) => checkText(text, undefined, { engines: [en], detect: async () => unsure, grammar });
+    expect((await check("Their is a problem.")).lang).toBe("en");
+    expect(langs).toEqual(["en"]);
+    // Not English enough: no grammar.
+    await check("Hola amigo, ¿cómo estás hoy?");
+    await check("teh cat");
+    expect(langs).toEqual(["en"]);
+  });
+
   it("drops a grammar Mark that overlaps a spelling Mark", async () => {
     const { marks } = await checkText("Their was alot.", undefined, {
       engines: [en],

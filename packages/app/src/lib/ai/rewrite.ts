@@ -1,23 +1,12 @@
 import { createOpenAIOAuth } from "@openai-oauth/ai-sdk";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
-import { APICallError, Output, streamText, type JSONValue, type LanguageModel } from "ai";
-import { z } from "zod";
+import type { JSONValue, LanguageModel } from "ai";
 import { MAX_TARGET_CHARS, type RewriteRequest } from "@/lib/messages";
 import { FREE_LIMITS } from "@/lib/pro/plan";
 import * as settings from "@/lib/storage";
 import { chatgptTransport, freshCredentials, NotSignedInError } from "./chatgpt";
 import { aiStatus } from "./status";
-
-/** The most Rewrites a request returns. The model may return fewer. */
-export const MAX_REWRITES = 3;
-
-const schema = z.object({
-  rewrites: z
-    .array(z.string())
-    .min(1)
-    .max(MAX_REWRITES)
-    .describe(`1 to ${MAX_REWRITES} alternatives, each replacing the whole text.`),
-});
+import { friendlyError, MAX_REWRITES, statusOf, streamRewriteOutput } from "./stream";
 
 export class NotConfiguredError extends Error {}
 
@@ -108,43 +97,18 @@ export async function streamRewrites(
 
 Return between 1 and ${MAX_REWRITES} rewrites. Only return more than one when they are genuinely different; a short or simple text usually needs one. Each one replaces the whole text, so never include notes, labels or quotes around it.`;
   try {
-    const result = streamText({
-      model,
-      system,
-      prompt: buildPrompt(req),
-      output: Output.object({ schema }),
-      providerOptions,
-      abortSignal: signal,
-      maxRetries: 1,
-    });
-    for await (const partial of result.partialOutputStream) {
-      const rewrites = (partial?.rewrites ?? []).filter((r): r is string => typeof r === "string" && r.length > 0);
-      if (rewrites.length) onPartial(rewrites);
-    }
-    const final = await result.output;
-    return final.rewrites.filter((r) => r.trim().length > 0).slice(0, MAX_REWRITES);
+    return await streamRewriteOutput({ model, providerOptions, system, prompt: buildPrompt(req), signal, onPartial });
   } catch (error) {
     if (signal.aborted) throw error;
-    // A 401 mid-session: the token was revoked or rotated elsewhere. Refresh once.
-    if (!retried && APICallError.isInstance(error) && error.statusCode === 401 && model) {
-      if ((await settings.provider.getValue()) === "chatgpt") {
+    if (statusOf(error) === 401 && (await settings.provider.getValue()) === "chatgpt") {
+      // The token was revoked or rotated elsewhere. Refresh once (a refused
+      // refresh throws NotSignedInError); refused again, the sign-in is gone.
+      if (!retried) {
         await freshCredentials(true);
         return streamRewrites(req, onPartial, signal, true);
       }
+      throw new NotSignedInError("ChatGPT refused your sign-in. Sign in again.");
     }
     throw friendlyError(error);
   }
-}
-
-function friendlyError(error: unknown): Error {
-  if (error instanceof NotSignedInError || error instanceof NotConfiguredError) return error;
-  if (APICallError.isInstance(error)) {
-    if (error.statusCode === 401 || error.statusCode === 403) return new Error("The model refused the key or sign-in.");
-    if (error.statusCode === 429) return new Error("Rate limited. Try again in a moment.");
-    if (error.statusCode && error.statusCode >= 500) return new Error("The model is having trouble. Try again.");
-    const detail = error.message.split("\n")[0];
-    return new Error(detail.length > 120 ? `${detail.slice(0, 117)}…` : detail);
-  }
-  if (error instanceof TypeError) return new Error("Can't reach the model. Check your connection.");
-  return error instanceof Error ? error : new Error(String(error));
 }

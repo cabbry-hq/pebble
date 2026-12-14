@@ -1,5 +1,6 @@
 import { drawnField } from "@/lib/field/drawn";
 import type { Field, WordAtCaret } from "@/lib/field/field";
+import { langOf } from "@/lib/field/lang";
 import { MAX_TARGET_CHARS } from "@/lib/messages";
 import { SNIPPET_MARK } from "@/lib/snippets";
 import type { ChargeKey } from "@/lib/storage";
@@ -59,7 +60,7 @@ export function snippetAtCaret(f: Field): WordAtCaret | null {
 
 /** The language the Field is written in, as the page marks it ("fr", "pt-BR"). */
 export function fieldLang(el: HTMLElement): string | undefined {
-  return el.closest("[lang]")?.getAttribute("lang") || document.documentElement.lang || undefined;
+  return langOf(el) || document.documentElement.lang || undefined;
 }
 
 /** Fields with their own dropdown of suggestions under them. */

@@ -57,10 +57,17 @@ function tooltip(v: View) {
 async function toggleApp(app: LastApp) {
   const off = await settings.disabledSites.getValue();
   if (off.includes(app.exe)) return settings.disabledSites.setValue(off.filter((exe) => exe !== app.exe));
-  // Settings lists the app by the name people know it by.
-  const names = await settings.appNames.getValue();
-  await settings.appNames.setValue({ ...names, [app.exe]: app.name });
+  await rememberApp(app);
   await settings.disabledSites.setValue([...off, app.exe]);
+}
+
+/**
+ * Settings lists apps by the name people know them by (where Pebble is off,
+ * the Styles per app): each app written in is kept with its name, once.
+ */
+async function rememberApp(app: LastApp) {
+  const names = await settings.appNames.getValue();
+  if (names[app.exe] !== app.name) await settings.appNames.setValue({ ...names, [app.exe]: app.name });
 }
 
 const openSettings = (path?: string) => void invoke("open_page", { page: "settings", path }).catch(() => {});
@@ -122,11 +129,13 @@ async function buildMenu(v: View, redraw: () => void, updates: Updates): Promise
  * Pebble's icon by the clock, the one way to reach it while nothing is on
  * show: switch it off or pause it, turn it off for the app in use, pick the
  * Style, open Settings, say something on Discord, restart into an update, quit. The menu follows the
- * settings as they change.
+ * settings as they change. It also keeps each app's name as the writer types in it, for Settings.
  * Returns a stop.
  */
 export function startTray(store: IslandStore): () => void {
   let app: LastApp | null = null;
+  /** Names are saved one at a time, so two apps in quick succession both stay. */
+  let remembering: Promise<unknown> = Promise.resolve();
   let shown = "";
   let stopped = false;
   // Builds run one at a time, in order: the menu ends on the newest settings.
@@ -176,6 +185,8 @@ export function startTray(store: IslandStore): () => void {
     const f = event.field;
     if (!f || f.app === app?.exe) return;
     app = { exe: f.app, name: f.appName };
+    const seen = app;
+    void (remembering = remembering.then(() => rememberApp(seen)).catch(() => {}));
     refresh();
   });
   return () => {

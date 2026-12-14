@@ -56,6 +56,10 @@ export function desktopController(session: DesktopSession, now: DesktopIslandSta
     },
     styleMenu: (close) => rewrites.styleMenu(close),
     openSettings: () => rewrites.openSettings(),
-    openStyles: () => rewrites.openSettings("/styles"),
+    // Styles open on the app the Composer is in, to give it a Style of its own.
+    openStyles() {
+      const app = rewrites.source()?.app;
+      rewrites.openSettings(app ? `/styles?site=${encodeURIComponent(app)}` : "/styles");
+    },
   };
 }

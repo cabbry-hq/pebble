@@ -1,4 +1,4 @@
-import { IconWorld, IconX } from "@tabler/icons-react";
+import { IconWorld, IconX, type Icon } from "@tabler/icons-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { LockedNote } from "@/components/pro";
 import { Button } from "@/components/ui/button";
@@ -35,7 +35,6 @@ export function SiteStyles({
   const [error, setError] = useState<string | null>(null);
   const inputId = useId();
   const entries = Object.entries(map ?? {});
-  const items = Object.fromEntries(styles.map((s) => [s.id, s.name || "Untitled"]));
 
   const addSite = () => {
     const host = draft
@@ -62,50 +61,20 @@ export function SiteStyles({
       ) : (
         <>
           {entries.map(([host, id]) => (
-            <Row
+            <StyleRow
               key={host}
-              label={
-                <span className="flex min-w-0 items-center gap-2.5 font-normal">
-                  <IconWorld aria-hidden className="size-4 shrink-0 text-muted-foreground" stroke={1.75} />
-                  <span className="truncate">{host}</span>
-                </span>
-              }
+              name={host}
+              icon={IconWorld}
+              styleId={id}
+              styles={styles}
               highlighted={host === focusSite}
-            >
-              <span className="flex items-center gap-1">
-                <Select
-                  value={styles.some((s) => s.id === id) ? id : (fallbackId ?? "")}
-                  onValueChange={(v) => v && setMap({ ...map, [host]: v })}
-                  items={items}
-                >
-                  <SelectTrigger className="w-[180px]" aria-label={`Style on ${host}`}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {styles.map((s) => (
-                      <SelectItem key={s.id} value={s.id}>
-                        <span dir="auto" className="truncate">
-                          {s.name || "Untitled"}
-                        </span>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={`Stop using a Style on ${host}`}
-                  className="text-muted-foreground hover:text-foreground"
-                  onClick={() => {
-                    const next = { ...map };
-                    delete next[host];
-                    setMap(next);
-                  }}
-                >
-                  <IconX />
-                </Button>
-              </span>
-            </Row>
+              onChange={(v) => setMap({ ...map, [host]: v })}
+              onRemove={() => {
+                const next = { ...map };
+                delete next[host];
+                setMap(next);
+              }}
+            />
           ))}
           <form
             className="flex items-center gap-2 px-4 py-2.5"
@@ -138,5 +107,68 @@ export function SiteStyles({
         </>
       )}
     </Group>
+  );
+}
+
+/** A site's or an app's row: its name, the Style used there, and a way to stop using one. */
+export function StyleRow({
+  name,
+  icon: RowIcon,
+  styleId,
+  styles,
+  highlighted,
+  onChange,
+  onRemove,
+}: {
+  name: string;
+  icon: Icon;
+  styleId: string;
+  styles: settings.Style[];
+  highlighted?: boolean;
+  onChange(id: string): void;
+  onRemove(): void;
+}) {
+  const [fallbackId] = useStored(settings.defaultStyleId);
+  const items = Object.fromEntries(styles.map((s) => [s.id, s.name || "Untitled"]));
+  return (
+    <Row
+      label={
+        <span className="flex min-w-0 items-center gap-2.5 font-normal">
+          <RowIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" stroke={1.75} />
+          <span className="truncate">{name}</span>
+        </span>
+      }
+      highlighted={highlighted}
+    >
+      <span className="flex items-center gap-1">
+        <Select
+          value={styles.some((s) => s.id === styleId) ? styleId : (fallbackId ?? "")}
+          onValueChange={(v) => v && onChange(v)}
+          items={items}
+        >
+          <SelectTrigger className="w-[180px]" aria-label={`Style in ${name}`}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {styles.map((s) => (
+              <SelectItem key={s.id} value={s.id}>
+                <span dir="auto" className="truncate">
+                  {s.name || "Untitled"}
+                </span>
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={`Stop using a Style in ${name}`}
+          className="text-muted-foreground hover:text-foreground"
+          onClick={onRemove}
+        >
+          <IconX />
+        </Button>
+      </span>
+    </Row>
   );
 }

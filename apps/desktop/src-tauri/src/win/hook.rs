@@ -13,9 +13,9 @@ use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, GetKeyState, GetKeyboardLayout, HKL, KEYBD_EVENT_FLAGS, KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP,
-    MAPVK_VK_TO_CHAR, MapVirtualKeyExW, ToUnicodeEx, VIRTUAL_KEY, VK_CAPITAL, VK_CONTROL, VK_DOWN, VK_END, VK_ESCAPE,
-    VK_HOME, VK_LCONTROL, VK_LEFT, VK_LMENU, VK_LSHIFT, VK_LWIN, VK_MENU, VK_NEXT, VK_NUMPAD1, VK_NUMPAD9, VK_PRIOR,
-    VK_RCONTROL, VK_RETURN, VK_RIGHT, VK_RMENU, VK_RSHIFT, VK_RWIN, VK_SHIFT, VK_SPACE, VK_TAB, VK_UP,
+    MAPVK_VK_TO_CHAR, MapVirtualKeyExW, ToUnicodeEx, VIRTUAL_KEY, VK_BACK, VK_CAPITAL, VK_CONTROL, VK_DOWN, VK_END,
+    VK_ESCAPE, VK_HOME, VK_LCONTROL, VK_LEFT, VK_LMENU, VK_LSHIFT, VK_LWIN, VK_MENU, VK_NEXT, VK_NUMPAD1, VK_NUMPAD9,
+    VK_PRIOR, VK_RCONTROL, VK_RETURN, VK_RIGHT, VK_RMENU, VK_RSHIFT, VK_RWIN, VK_SHIFT, VK_SPACE, VK_TAB, VK_UP,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     CallNextHookEx, DispatchMessageW, GetForegroundWindow, GetMessageW, GetSystemMetrics, GetWindowThreadProcessId,
@@ -163,6 +163,7 @@ fn pressed(vk: VIRTUAL_KEY) -> Pressed {
         VK_TAB => Pressed::Tab,
         VK_ESCAPE => Pressed::Esc,
         VK_RETURN => Pressed::Enter,
+        VK_BACK => Pressed::Backspace,
         VK_SPACE => Pressed::Space,
         VK_LEFT => Pressed::Left,
         VK_RIGHT => Pressed::Right,
@@ -266,6 +267,12 @@ unsafe extern "system" fn keyboard(code: i32, wparam: WPARAM, lparam: LPARAM) ->
                 let typing = || typed_char(vk, info.scanCode);
                 // Snap Assist or the task switcher in front: its keys (Esc) are its own.
                 let shell = super::uia::passing(unsafe { GetForegroundWindow() });
+                // A Composer opening: the key waits for it.
+                if !is_modifier(vk) && crate::compose::key(&pressed(vk), chord, typing) {
+                    kept[slot] = true;
+                    KEPT.set(kept);
+                    return LRESULT(1);
+                }
                 if !shell && let Some(key) = keys::island_key(pressed(vk), held(VK_SHIFT), chord, level, typing) {
                     kept[slot] = true;
                     KEPT.set(kept);

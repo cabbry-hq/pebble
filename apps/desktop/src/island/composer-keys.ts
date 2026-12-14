@@ -1,0 +1,43 @@
+import { isMac } from "@/lib/keys";
+import { composeCancel, composerReady, focusIsland } from "~/native";
+
+/** How long the Composer's box may take to have focus once the window has the keyboard. */
+const FOCUS_WAIT_MS = 500;
+const FOCUS_POLL_MS = 16;
+
+/** The element with focus, inside shadow roots too (the Island is a web component). */
+function deepActive(): Element | null {
+  let el = document.activeElement;
+  while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
+  return el;
+}
+
+/** Until the Composer's box has the keys this window gets, or a short while has passed. */
+async function boxFocused() {
+  for (let waited = 0; waited < FOCUS_WAIT_MS; waited += FOCUS_POLL_MS) {
+    if (document.hasFocus() && deepActive()?.tagName === "TEXTAREA") return;
+    await new Promise((r) => setTimeout(r, FOCUS_POLL_MS));
+  }
+}
+
+/**
+ * Give the Composer the keyboard. Rust keeps every key from the moment the
+ * Composer starts opening (`composeStart`, or the first letter typed over
+ * Rewrites); once its box has focus, what they typed comes to `typed`, and
+ * keys reach the box from then on. False when the keyboard couldn't be
+ * taken: what was typed goes to the app instead.
+ */
+export async function takeKeyboard(typed: (text: string) => void): Promise<boolean> {
+  try {
+    await focusIsland();
+  } catch {
+    void composeCancel().catch(() => {});
+    return false;
+  }
+  await boxFocused();
+  const text = await composerReady().catch(() => "");
+  if (text) typed(text);
+  return true;
+}
+
+export const NO_KEYBOARD = `${isMac ? "macOS" : "Windows"} didn't let Pebble take the keyboard. Try again.`;

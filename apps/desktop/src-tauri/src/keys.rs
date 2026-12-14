@@ -27,6 +27,8 @@ pub const ESCAPE: u8 = 4;
 /// Candidates show with the first one selected ("Select the first suggestion"):
 /// as `OFFERING`, and Enter takes it.
 pub const SELECTED: u8 = 5;
+/// A Composer is opening: every key is kept for it (see `compose`).
+pub const COMPOSING: u8 = 6;
 
 static LEVEL: AtomicU8 = AtomicU8::new(NONE);
 /// The level the webview last set for the current field, for `same_field` to restore.
@@ -115,10 +117,13 @@ pub fn set_chargeable(yes: bool) {
     CHARGEABLE.store(yes, Ordering::SeqCst);
 }
 
-/// A new field is going to the webview: keys go to the app until it answers for this one.
+/// A new field is going to the webview: keys go to the app until it answers for this one
+/// (unless a Composer is opening, which the keys wait for whatever has focus meanwhile).
 pub fn new_field() -> u64 {
-    LEVEL.store(NONE, Ordering::SeqCst);
-    RAISED.store(NONE, Ordering::SeqCst);
+    if !crate::compose::opening() {
+        LEVEL.store(NONE, Ordering::SeqCst);
+        RAISED.store(NONE, Ordering::SeqCst);
+    }
     FIELD.fetch_add(1, Ordering::SeqCst) + 1
 }
 
@@ -143,6 +148,10 @@ pub fn raise(level: KeyLevel, count: u8, seq: u64) {
         KeyLevel::Escape => ESCAPE,
         KeyLevel::Selected => SELECTED,
     };
+    // A Composer opening keeps its keys until it has the keyboard, whatever the Island shows meanwhile.
+    if n == NONE && crate::compose::opening() {
+        return;
+    }
     if n == NONE || seq == FIELD.load(Ordering::SeqCst) {
         COUNT.store(count, Ordering::SeqCst);
         RAISED.store(n, Ordering::SeqCst);
@@ -152,6 +161,12 @@ pub fn raise(level: KeyLevel, count: u8, seq: u64) {
 
 pub fn level() -> u8 {
     LEVEL.load(Ordering::SeqCst)
+}
+
+/// Set the level from here (`compose`), for the field as it is.
+pub fn set_level(n: u8) {
+    RAISED.store(n, Ordering::SeqCst);
+    LEVEL.store(n, Ordering::SeqCst);
 }
 
 /// A key reached the app: what the Island shows may be out of date until the box is read again.
@@ -164,6 +179,7 @@ pub enum Pressed {
     Tab,
     Esc,
     Enter,
+    Backspace,
     Space,
     Left,
     Right,
@@ -228,8 +244,12 @@ pub fn keep(key: IslandKey, level: u8) {
         IslandKey::Esc if level == PICKING => OFFERING,
         _ => NONE,
     };
-    LEVEL.store(next, Ordering::SeqCst);
-    RAISED.store(next, Ordering::SeqCst);
+    // Typing over Rewrites opens the Composer: the keys that follow are kept for it.
+    if matches!(key, IslandKey::Text { .. }) && level == REWRITES {
+        crate::compose::start();
+    } else {
+        set_level(next);
+    }
     heard(Heard::Key(key));
 }
 

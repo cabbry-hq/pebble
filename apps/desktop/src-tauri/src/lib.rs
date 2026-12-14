@@ -4,6 +4,7 @@
 //! and writes picks back.
 
 mod auth;
+mod compose;
 mod keys;
 #[cfg(target_os = "macos")]
 mod mac;
@@ -75,6 +76,9 @@ pub fn run() {
             native::copy_text,
             native::focus_island,
             native::release_island,
+            native::compose_start,
+            native::composer_ready,
+            native::compose_cancel,
             native::start_at_login,
             native::set_start_at_login,
             auth::catch_redirect,

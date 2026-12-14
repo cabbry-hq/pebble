@@ -225,6 +225,7 @@ fn pressed(code: u16, event: &CGEvent) -> Pressed {
         code::TAB => Pressed::Tab,
         code::ESCAPE => Pressed::Esc,
         code::RETURN | code::KEYPAD_ENTER => Pressed::Enter,
+        code::DELETE => Pressed::Backspace,
         code::SPACE => Pressed::Space,
         code::LEFT => Pressed::Left,
         code::RIGHT => Pressed::Right,
@@ -257,6 +258,12 @@ fn key_down(event: &CGEvent) -> CallbackResult {
     let chord = flags.intersects(
         CGEventFlags::CGEventFlagControl | CGEventFlags::CGEventFlagAlternate | CGEventFlags::CGEventFlagCommand,
     );
+    // A Composer opening: the key waits for it.
+    if crate::compose::key(&pressed(code, event), chord, || typed_text(event)) {
+        kept[slot] = true;
+        KEPT.set(kept);
+        return CallbackResult::Drop;
+    }
     if let Some(key) = keys::island_key(pressed(code, event), shift, chord, level, || typed_text(event)) {
         kept[slot] = true;
         KEPT.set(kept);

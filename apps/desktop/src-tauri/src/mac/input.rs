@@ -12,6 +12,8 @@ pub const PEBBLE_INPUT: i64 = 0x5042_4C45;
 /// Key codes, which name places on the keyboard, not what they type.
 pub mod code {
     pub const RETURN: u16 = 36;
+    /// Delete, which deletes backwards (Backspace).
+    pub const DELETE: u16 = 51;
     pub const TAB: u16 = 48;
     pub const SPACE: u16 = 49;
     pub const ESCAPE: u16 = 53;

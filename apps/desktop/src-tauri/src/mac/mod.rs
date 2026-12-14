@@ -9,7 +9,7 @@ mod clipboard;
 mod covers;
 mod field;
 pub mod focus;
-mod input;
+pub mod input;
 mod markers;
 mod marks;
 pub mod overlay;

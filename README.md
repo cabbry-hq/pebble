@@ -25,8 +25,9 @@ Everything is free. [Pebble Pro](https://cabbry.com/pebble/) is a one-time $4.99
 | Text you ask to rewrite                  | The AI provider you chose (OpenAI or OpenRouter), with the page's title and site name for context |
 | A Pro license key                        | [Polar](https://polar.sh), to check it                                                            |
 | Language word lists                      | Downloaded from `cdn.jsdelivr.net` when you turn a language on                                    |
+| Pro sync, once you turn it on            | Pebble's sync server (`sync.cabbry.com`), encrypted on your device first: the server can't read it |
 
-The full list is in the [privacy policy](https://cabbry.com/pebble/privacy/). In the code, the requests start in [`packages/app/src/lib/ai/`](packages/app/src/lib/ai/) (AI providers), [`lib/pro/polar.ts`](packages/app/src/lib/pro/polar.ts) (Polar) and [`lib/words/packs.ts`](packages/app/src/lib/words/packs.ts) (word lists).
+The full list is in the [privacy policy](https://cabbry.com/pebble/privacy/). In the code, the requests start in [`packages/app/src/lib/ai/`](packages/app/src/lib/ai/) (AI providers), [`lib/pro/polar.ts`](packages/app/src/lib/pro/polar.ts) (Polar) [`lib/words/packs.ts`](packages/app/src/lib/words/packs.ts) (word lists) and [`lib/sync/`](packages/app/src/lib/sync/) (sync; the server is [`apps/sync`](apps/sync/)).
 
 ## Build it
 

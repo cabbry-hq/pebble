@@ -47,3 +47,6 @@ break/
 apps/extension/docs/grammarly-site-quirks.md
 apps/desktop/docs/grammarly-*.md
 docs/underlines.md
+
+# Alchemy's local state and bundles (apps/sync)
+.alchemy

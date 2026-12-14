@@ -1,0 +1,136 @@
+import { PORTABLE_KEYS } from "@/lib/backup";
+import { host } from "@/lib/host";
+import * as settings from "@/lib/storage";
+import { syncState, type SyncState } from "@/lib/sync-state";
+import { deriveKeys, open, seal, type SyncKeys } from "./keys";
+import { merge, type Base, type Contents } from "./merge";
+import { Conflict, SyncError, vault } from "./server";
+
+/**
+ * Pro: words, Styles, Snippets and settings follow the writer to every copy of
+ * Pebble (Chrome, Firefox, the desktop app) that has their Pro key, through
+ * Pebble's sync server (apps/sync), encrypted here first (keys.ts).
+ *
+ * Runs in one long-lived place per app: the extension's background, the
+ * desktop's Island window. Each exchange reads the vault, merges (merge.ts),
+ * stores what's newer elsewhere and writes back what's newer here; a write
+ * that lands on top of another device's reads and merges again.
+ */
+
+/** This device's record, per vault: starts over for another Pro key. */
+const record = settings.storageItem<{ id: string; keys: Record<string, Base> }>("local:syncBase", { id: "", keys: {} });
+
+/** Encrypted settings stay well under the server's cap (apps/sync MAX_DATA). */
+const MAX_JSON = 200_000;
+const PUSH_AFTER_MS = 1500;
+const TRIES = 4;
+
+const portable = new Set<string>(PORTABLE_KEYS);
+let derived: { licence: string; keys: Promise<SyncKeys> } | null = null;
+
+function keysFor(licence: string): Promise<SyncKeys> {
+  if (derived?.licence !== licence) derived = { licence, keys: deriveKeys(licence) };
+  return derived.keys;
+}
+
+/** One exchange at a time here: each reads, then writes, the same record. */
+let queue: Promise<unknown> = Promise.resolve();
+function serial<T>(job: () => Promise<T>): Promise<T> {
+  const run = queue.then(job, job);
+  queue = run.catch(() => {});
+  return run;
+}
+
+/** The Pro key, when sync is on and Pro is live; otherwise null. */
+async function activeKey(): Promise<string | null> {
+  const [on, license] = await Promise.all([settings.syncEnabled.getValue(), settings.license.getValue()]);
+  return on && license.paid && license.key ? license.key : null;
+}
+
+function parse(text: string): Contents {
+  const contents = JSON.parse(text) as Partial<Contents>;
+  if (!contents || typeof contents.keys !== "object" || !contents.keys) throw new Error("not Pebble's");
+  return { v: 1, keys: contents.keys };
+}
+
+async function exchange(keys: SyncKeys): Promise<void> {
+  const remote = vault(keys);
+  for (let attempt = 0; attempt < TRIES; attempt++) {
+    const stored = await remote.read();
+    let contents: Contents | null = null;
+    if (stored) {
+      try {
+        contents = parse(await open(keys, stored.data));
+      } catch {
+        throw new SyncError("The synced copy can't be read with this Pro key.");
+      }
+    }
+    const [local, mine] = await Promise.all([host().storage.get(PORTABLE_KEYS), record.getValue()]);
+    const base = mine.id === keys.id ? mine.keys : {};
+    const result = merge(local, base, contents, host().kind, Date.now());
+    if (Object.keys(result.apply).length) await host().storage.set(result.apply);
+    await record.setValue({ id: keys.id, keys: result.base });
+    if (!result.changed) return;
+    const text = JSON.stringify(result.contents);
+    if (text.length > MAX_JSON) throw new SyncError("Too much to sync. Remove some words or Snippets.");
+    const written = await remote.write(stored?.version ?? 0, await seal(keys, text));
+    if (!(written instanceof Conflict)) return;
+    // Another device wrote first: read what it wrote and merge again.
+  }
+  throw new SyncError("Other devices kept syncing at the same moment. It tries again soon.");
+}
+
+async function run(): Promise<SyncState> {
+  const licence = await activeKey();
+  if (!licence) return syncState.getValue();
+  return serial(async () => {
+    try {
+      await exchange(await keysFor(licence));
+      await syncState.setValue({ at: Date.now() });
+    } catch (error) {
+      console.warn("Pebble: sync:", error);
+      const message = error instanceof SyncError ? error.message : "Sync didn't finish. It tries again soon.";
+      // Keep the last good time: the Backup page shows both.
+      await syncState.setValue({ ...(await syncState.getValue()), error: message });
+    }
+    return syncState.getValue();
+  });
+}
+
+/** "Sync now" in Settings, and every few minutes from the app. */
+export const syncNow = (): Promise<SyncState> => run();
+
+/** Deletes the synced copy and turns sync off here. */
+export async function forgetSynced(): Promise<SyncState> {
+  const license = await settings.license.getValue();
+  if (license.key) await vault(await keysFor(license.key)).forget();
+  await settings.syncEnabled.setValue(false);
+  await record.setValue({ id: "", keys: {} });
+  await syncState.setValue({});
+  return {};
+}
+
+/**
+ * Once, where the app keeps running. A change to a synced setting goes out
+ * shortly after; turning sync on (or Pro arriving) syncs at once. `every` is
+ * how the app wakes it now and then for other devices' changes. Returns a stop.
+ */
+export function startSync(every?: (tick: () => void) => () => void): () => void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const soon = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => void run(), PUSH_AFTER_MS);
+  };
+  const unwatch = host().storage.onChanged((changes) => {
+    const names = Object.keys(changes);
+    if (names.includes("syncEnabled") || names.includes("license")) void run();
+    else if (names.some((n) => portable.has(n))) soon();
+  });
+  const unschedule = every?.(() => void run());
+  void run();
+  return () => {
+    clearTimeout(timer);
+    unwatch();
+    unschedule?.();
+  };
+}

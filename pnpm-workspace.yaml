@@ -4,3 +4,5 @@ packages:
 
 allowBuilds:
   core-js: false
+  # alchemy dev runs the sync Worker in workerd (apps/sync).
+  workerd: true

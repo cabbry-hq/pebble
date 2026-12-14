@@ -227,7 +227,7 @@ export interface License {
 /** The writer's Pebble Pro purchase, as last confirmed. Kept so Pro works offline. */
 export const license = defineItem<License>("local:license", { fallback: { paid: false } });
 
-/** Pro: settings, words, Styles and Snippets follow the writer to every copy of their browser they sign in to. */
+/** Pro: words, Styles, Snippets and settings follow the writer's Pro key to Chrome, Firefox and the desktop app (lib/sync). */
 export const syncEnabled = defineItem<boolean>("local:syncEnabled", { fallback: false });
 
 // ---- Tips -------------------------------------------------------------------------

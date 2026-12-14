@@ -31,6 +31,8 @@ export interface Requests {
   /** Packs in use that aren't downloaded on this device (synced from another). */
   "lang:missing": { args: null; result: string[] };
   "sync:now": { args: null; result: SyncState };
+  /** Deletes the synced copy on Pebble's server and turns sync off here. */
+  "sync:forget": { args: null; result: SyncState };
 }
 
 export type AiStatus =

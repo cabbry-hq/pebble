@@ -5,7 +5,6 @@ import { ProConfetti } from "@/components/pro-confetti";
 import { KeyForm } from "@/components/pro-key";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { browserName } from "@/lib/host";
 import { request } from "@/lib/messages";
 import { FREE_LIMITS, PRICE, type ProFeature, usePro } from "@/lib/pro";
 import { cn } from "@/lib/utils";
@@ -41,13 +40,8 @@ export const PRO_FEATURES: { id: ProFeature; icon: Icon; title: string; body: st
   {
     id: "sync",
     icon: IconCloud,
-    // Named for the browser Pebble is in, which the host knows once it's set.
-    get title() {
-      return `Sync across ${browserName()}`;
-    },
-    get body() {
-      return `Words, Styles and Snippets on every ${browserName()} you sign in to.`;
-    },
+    title: "Sync everywhere",
+    body: "Words, Styles and Snippets the same in Chrome, Firefox and the desktop app.",
   },
 ];
 

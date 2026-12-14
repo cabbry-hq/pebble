@@ -76,7 +76,7 @@ Pebble Pro is one payment of $4.99, not a subscription. It adds:
 - unlimited Styles
 - spelling help in 18 more languages, like Spanish, French and German
 - unlimited Snippets
-- sync of your words, Styles and Snippets to every Chrome you sign in to, through your Google account
+- sync of your words, Styles and Snippets across Chrome, Firefox and the Pebble desktop app, encrypted on your device
 You pay on Polar's checkout page and get a license key by email. Paste it into Pebble to turn Pro on.
 ```
 
@@ -111,7 +111,7 @@ Three services need no host permission (each allows requests from any site), but
 
 Not ticked: **Financial and payment information.** The buyer pays on Polar's own checkout page; Pebble never sees their card or payment details.
 
-Pro sync isn't collection by the developer: Chrome keeps the synced settings in the user's own Google account, and only when they turn sync on. The privacy policy still says so.
+Pro sync, only when the user turns it on: their words, Styles, Snippets and settings are encrypted on the device with a key derived from their Pro license key, then stored on Pebble's sync server (`sync.cabbry.com`, a Cloudflare Worker). The developer holds only the encrypted copy and can't read it; the user can delete it from Settings → Backup & sync. The privacy policy says so.
 
 Then tick all three certifications: no selling or transferring data to third parties outside the approved uses, no use or transfer for purposes unrelated to the single purpose, and no use or transfer to determine creditworthiness or for lending.
 

@@ -163,7 +163,8 @@ export default defineConfig({
           : "Pebble: Spell Checker, Grammar Check & AI Rewrite",
     description:
       "Free spell checker and grammar checker for any text box. Fixes typos as you type, offline and private. Hold Alt for AI rewrites.",
-    permissions: ["storage", "tabs"],
+    // alarms: wakes the background every few minutes to sync (lib/sync).
+    permissions: ["storage", "tabs", "alarms"],
     host_permissions: [
       // ChatGPT sign-in and Codex calls, made from the background worker.
       "https://chatgpt.com/*",
@@ -178,7 +179,7 @@ export default defineConfig({
     ...(browser === "firefox" && {
       browser_specific_settings: {
         gecko: {
-          // Firefox needs an id of the add-on's own for Manifest V3 and for storage.sync.
+          // Firefox needs an id of the add-on's own for Manifest V3.
           id: "pebble@cabbry.com",
           strict_min_version: `${TARGETS.firefox.replace("firefox", "")}.0`,
           // What leaves the browser, shown when the add-on is installed: the text a Rewrite is

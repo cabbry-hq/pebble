@@ -1,6 +1,6 @@
 import * as settings from "@/lib/storage";
 
-/** The browser sync's last exchange, shown on the Backup page (the extension only: desktop has no sync). */
+/** Sync's last exchange (lib/sync/engine.ts), shown on the Backup page. */
 export interface SyncState {
   /** Epoch ms of the last successful exchange. */
   at?: number;

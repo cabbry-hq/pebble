@@ -10,7 +10,7 @@ import type { Detection } from "@/lib/marks/language";
 import type { Handlers, RewriteEvent, RewriteRequest } from "@/lib/messages";
 import { activateKey, openCheckout, openPortal, refreshLicense, removeKey } from "@/lib/pro/license";
 import * as settings from "@/lib/storage";
-import type { SyncState } from "@/lib/sync-state";
+import { forgetSynced, syncNow } from "@/lib/sync/engine";
 import { analyzeAcross, type LanguageEngine } from "@/lib/words/across";
 import { setKeyboardLayout, SortedWordSet, WordEngine } from "@/lib/words/engine";
 import { packForLang } from "@/lib/words/languages";
@@ -25,8 +25,6 @@ export interface ServicePlatform {
   /** The interface language ("en-GB"), the last fallback for which English. */
   uiLanguage(): string;
   detectLanguage(text: string): Promise<Detection>;
-  /** Chrome sync; absent where there's none (desktop). */
-  syncNow?: () => Promise<SyncState>;
 }
 
 /**
@@ -169,10 +167,8 @@ export function createServices(platform: ServicePlatform): Handlers {
       const loaded = await Promise.all(codes.map(async (c) => [c, await loadPack(c)] as const));
       return loaded.filter(([, e]) => !e).map(([c]) => c);
     },
-    "sync:now": () => {
-      if (!platform.syncNow) throw new Error("Sync is part of Pebble’s browser extension.");
-      return platform.syncNow();
-    },
+    "sync:now": () => syncNow(),
+    "sync:forget": () => forgetSynced(),
   };
 }
 

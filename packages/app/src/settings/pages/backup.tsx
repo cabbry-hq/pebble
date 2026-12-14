@@ -1,10 +1,10 @@
-import { IconAlertCircle, IconDownload, IconLoader2, IconRefresh, IconUpload } from "@tabler/icons-react";
+import { IconAlertCircle, IconDownload, IconLoader2, IconRefresh, IconTrash, IconUpload } from "@tabler/icons-react";
 import { useId, useRef, useState } from "react";
 import { LockedNote } from "@/components/pro";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { describeBackup, makeBackup, parseBackup, PORTABLE_KEYS, type BackupFile } from "@/lib/backup";
-import { browserName, host } from "@/lib/host";
+import { host } from "@/lib/host";
 import { request } from "@/lib/messages";
 import { usePro } from "@/lib/pro";
 import * as settings from "@/lib/storage";
@@ -38,32 +38,31 @@ function SyncGroup() {
   const pro = usePro();
   const [enabled, setEnabled] = useStored(settings.syncEnabled);
   const [state] = useStored(syncState);
-  const [syncing, setSyncing] = useState(false);
+  const [busy, setBusy] = useState<"sync" | "forget" | null>(null);
+  const [confirming, setConfirming] = useState(false);
   const switchId = useId();
-  const name = browserName();
   const on = !!pro && !!enabled;
 
-  const status = !on
-    ? "Off"
-    : state?.error
-      ? null
-      : state?.at
-        ? `Synced ${ago(state.at)}`
-        : "Waiting for the first sync";
+  const status = state?.at ? `Synced ${ago(state.at)}` : "Waiting for the first sync";
+  const act = async (kind: "sync" | "forget") => {
+    setBusy(kind);
+    await request(kind === "sync" ? "sync:now" : "sync:forget", null).finally(() => setBusy(null));
+    setConfirming(false);
+  };
 
   return (
     <Group
       title="Sync"
-      description={`Through your ${name} sign-in. No Pebble account, and nothing passes through a Pebble server.`}
+      description="Through your Pro key, with no account to make. Encrypted on this device before it leaves, so Pebble's server can't read it."
     >
       {pro === false ? (
-        <LockedNote feature="sync">Words, Styles and Snippets on every {name} you use.</LockedNote>
+        <LockedNote feature="sync">Words, Styles and Snippets in Chrome, Firefox and the desktop app.</LockedNote>
       ) : (
         <>
           <Row
             htmlFor={switchId}
-            label={`Sync across ${name}`}
-            hint={`Words, Styles and Snippets, the same on every ${name} you sign in to. Needs ${name} sync on for ${name === "Firefox" ? "add-ons" : "extensions"}.`}
+            label="Sync everywhere"
+            hint="Words, Styles, Snippets and settings, the same in Chrome, Firefox and the desktop app wherever this Pro key is in use."
           >
             <Switch id={switchId} checked={on} onCheckedChange={setEnabled} />
           </Row>
@@ -81,22 +80,41 @@ function SyncGroup() {
                 )
               }
             >
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={syncing}
-                onClick={async () => {
-                  setSyncing(true);
-                  await request("sync:now", null).finally(() => setSyncing(false));
-                }}
-              >
-                {syncing ? (
+              <Button size="sm" variant="outline" disabled={!!busy} onClick={() => void act("sync")}>
+                {busy === "sync" ? (
                   <IconLoader2 data-icon="inline-start" className="animate-spin" />
                 ) : (
                   <IconRefresh data-icon="inline-start" />
                 )}
                 Sync now
               </Button>
+            </Row>
+          )}
+          {on && (
+            <Row
+              label="Synced copy"
+              hint={
+                confirming
+                  ? "Deletes it from Pebble's server and turns sync off here. Devices that still sync put theirs back."
+                  : "What Pebble's server holds for this Pro key, encrypted."
+              }
+            >
+              {confirming ? (
+                <div className="flex gap-2">
+                  <Button size="sm" variant="ghost" disabled={!!busy} onClick={() => setConfirming(false)}>
+                    Keep it
+                  </Button>
+                  <Button size="sm" variant="destructive" disabled={!!busy} onClick={() => void act("forget")}>
+                    {busy === "forget" && <IconLoader2 data-icon="inline-start" className="animate-spin" />}
+                    Delete
+                  </Button>
+                </div>
+              ) : (
+                <Button size="sm" variant="outline" disabled={!!busy} onClick={() => setConfirming(true)}>
+                  <IconTrash data-icon="inline-start" />
+                  Delete…
+                </Button>
+              )}
             </Row>
           )}
         </>

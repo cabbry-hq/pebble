@@ -6,6 +6,7 @@ import { isMac } from "@/lib/keys";
 import type { Handlers } from "@/lib/messages";
 import { startLicense } from "@/lib/pro/license";
 import { createServices, runRewrite } from "@/lib/services";
+import { startSync } from "@/lib/sync/engine";
 import { fakeAi } from "./host/fake-ai";
 import { routeFetchThroughRust } from "./host/fetch";
 import { fileStorage } from "./host/storage";
@@ -16,6 +17,8 @@ import { fileStorage } from "./host/storage";
  * file every window shares, and web requests go out through Rust.
  */
 let services: Handlers | null = null;
+/** How often the running app looks for other devices' changes. */
+const SYNC_EVERY_MS = 5 * 60 * 1000;
 /** Settings or setup in its own window, opened once and brought forward after that. */
 const openPage = (page: "settings" | "onboarding", path?: string) => invoke<void>("open_page", { page, path });
 
@@ -58,5 +61,11 @@ export const desktopHost: PebbleHost = {
 
 routeFetchThroughRust();
 setHost(import.meta.env.VITE_PEBBLE_FAKE_AI === "1" ? fakeAi(desktopHost) : desktopHost);
-// The Island's window lives as long as the app: it keeps the licence fresh.
-if (getCurrentWindow().label === "island") startLicense();
+// The Island's window lives as long as the app: it keeps the licence fresh and syncs.
+if (getCurrentWindow().label === "island") {
+  startLicense();
+  startSync((tick) => {
+    const timer = setInterval(tick, SYNC_EVERY_MS);
+    return () => clearInterval(timer);
+  });
+}

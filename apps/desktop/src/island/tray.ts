@@ -107,7 +107,10 @@ async function buildMenu(v: View, redraw: () => void, updates: Updates): Promise
   items.push(
     await item("Settings…", () => openSettings()),
     await item(v.paid ? "Pebble Pro" : "Upgrade to Pro…", () => openSettings("/pro")),
-    await item("Feedback on Discord…", () => void openUrl(DISCORD_URL).catch(() => {})),
+    await item(
+      "Feedback on Discord…",
+      () => void openUrl(DISCORD_URL).catch((error: unknown) => console.error("Pebble: couldn't open Discord:", error)),
+    ),
     await separator(),
   );
   if (v.update) items.push(await item(`Restart to update to ${v.update}`, () => void updates.apply()));

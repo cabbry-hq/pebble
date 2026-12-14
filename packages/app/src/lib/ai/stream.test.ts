@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { failingModel, httpError, stalledModel, streamingModel, textParts } from "@/test/mock-model";
-import { friendlyError, NoRewritesError, streamRewriteOutput } from "./stream";
+import { friendlyError, NoRewritesError, RewriteTimeoutError, streamRewriteOutput, type RewriteLimits } from "./stream";
 
-const run = (model: Parameters<typeof streamRewriteOutput>[0]["model"]) => {
+const run = (model: Parameters<typeof streamRewriteOutput>[0]["model"], limits?: RewriteLimits) => {
   const partials: string[][] = [];
   const done = streamRewriteOutput({
     model,
@@ -10,6 +10,7 @@ const run = (model: Parameters<typeof streamRewriteOutput>[0]["model"]) => {
     prompt: "p",
     signal: new AbortController().signal,
     onPartial: (r) => partials.push(r),
+    limits,
   });
   return { done, partials };
 };
@@ -62,6 +63,23 @@ describe("streamRewriteOutput", () => {
     expect(partials.length).toBeGreaterThan(0);
   });
 
+  it("gives up on a stream that never starts", async () => {
+    const limits = { firstChunkMs: 50, chunkMs: 50, totalMs: 5_000 };
+    await expect(run(stalledModel(), limits).done).rejects.toBeInstanceOf(RewriteTimeoutError);
+  });
+
+  it("gives up on a stream that stops sending", async () => {
+    const limits = { firstChunkMs: 1_000, chunkMs: 50, totalMs: 5_000 };
+    const slow = streamingModel(textParts('{"rewrites":["a"]}'), 100);
+    await expect(run(slow, limits).done).rejects.toBeInstanceOf(RewriteTimeoutError);
+  });
+
+  it("gives up on a stream that runs too long", async () => {
+    const limits = { firstChunkMs: 1_000, chunkMs: 1_000, totalMs: 150 };
+    const slow = streamingModel(textParts('{"rewrites":["a"]}'), 100);
+    await expect(run(slow, limits).done).rejects.toBeInstanceOf(RewriteTimeoutError);
+  });
+
   it("stops quietly when the caller aborts", async () => {
     const stop = new AbortController();
     const done = streamRewriteOutput({
@@ -73,6 +91,6 @@ describe("streamRewriteOutput", () => {
     });
     stop.abort();
     const error = await done.catch((e: unknown) => e);
-    expect(error).toBeDefined();
+    expect(error).not.toBeInstanceOf(RewriteTimeoutError);
   });
 });

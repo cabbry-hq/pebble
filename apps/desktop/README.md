@@ -1,4 +1,4 @@
-# Pebble for Windows
+# Pebble for Windows and macOS
 
 A Tauri v2 app. The plan and its milestones are in [`docs/desktop.md`](../../docs/desktop.md).
 

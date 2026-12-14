@@ -58,5 +58,5 @@ export const desktopHost: PebbleHost = {
 
 routeFetchThroughRust();
 setHost(import.meta.env.VITE_PEBBLE_FAKE_AI === "1" ? fakeAi(desktopHost) : desktopHost);
-// The Island's window lives as long as the app: it keeps the licence fresh.
+// The Island's window lives as long as the app: it keeps the licence fresh, checking it daily.
 if (getCurrentWindow().label === "island") startLicense();

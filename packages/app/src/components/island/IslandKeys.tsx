@@ -27,6 +27,8 @@ export function IslandKeys({ controller }: { controller: IslandController }) {
     real(() => controller.previous()),
     { enabled: candidates, target },
   );
+  // After an Esc closed the Candidates, a second one may offer to learn the
+  // word; one that doesn't (the caret is elsewhere now) leaves the key to the page.
   useHotkey(
     hotkeys["island.dismiss"],
     real(() => controller.dismiss()),
@@ -77,15 +79,21 @@ export function IslandKeys({ controller }: { controller: IslandController }) {
 }
 
 /**
- * Run only for real key presses. A page can dispatch fake keydowns; they must
- * not pick, apply a Rewrite or toggle the site.
+ * Run only for real key presses, and only then take the key from the page
+ * (and its default from the browser), unless `fn` returns false for a key that
+ * did nothing the writer can see. A page can dispatch fake keydowns: they
+ * must not pick, apply a Rewrite or toggle the site, and they reach the
+ * page's own listeners as the page sent them.
  */
-const real = (fn: () => void) => (e: KeyboardEvent) => {
-  if (e.isTrusted) fn();
+const real = (fn: () => boolean | void) => (e: KeyboardEvent) => {
+  if (!e.isTrusted || fn() === false) return;
+  e.preventDefault();
+  e.stopPropagation();
 };
 
 const DIGITS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"] as const;
-const fieldKeys = { ignoreInputs: false, capture: true } as const;
+/** In the writer's Field, before the page's own handlers. `real` decides whether a key is taken. */
+const fieldKeys = { ignoreInputs: false, capture: true, preventDefault: false, stopPropagation: false } as const;
 
 function PickKeys({ controller, count }: { controller: IslandController; count: number }) {
   const keys = { ...fieldKeys, target: controller.keys };
@@ -132,7 +140,7 @@ function RewriteKeys({ controller, count }: { controller: IslandController; coun
   useHotkeys(
     DIGITS.map((digit, i) => ({
       hotkey: digit,
-      callback: real(() => controller.applyRewrite(i)),
+      callback: real(() => void controller.applyRewrite(i)),
       options: { enabled: i < count },
     })),
     keys,

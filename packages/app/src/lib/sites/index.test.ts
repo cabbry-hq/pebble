@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { siteRule } from "./index";
+import { pageHost, setTabHost, siteRule } from "./index";
 
 describe("siteRule", () => {
   it("turns off in Google Slides", () => {
@@ -57,5 +57,16 @@ describe("siteRule", () => {
   });
   it("has no rule for ordinary sites", () => {
     expect(siteRule("https://docs.google.com/")).toBeNull();
+  });
+});
+
+describe("pageHost", () => {
+  it("is the tab's host once a frame is told it, whatever the frame's own address", () => {
+    setTabHost("news.example.com");
+    try {
+      expect(pageHost()).toBe("news.example.com");
+    } finally {
+      setTabHost(null);
+    }
   });
 });

@@ -1,10 +1,12 @@
 import type { CaretRect } from "@/lib/field/caret";
 import { drawnField, onDrawnChange, type DrawnChange } from "@/lib/field/drawn";
 import { focusedEditable, type WordAtCaret } from "@/lib/field/field";
+import { listenFocusIn } from "@/lib/field/focus-in";
 import { pollFocus } from "@/lib/field/focus-poll";
 import { langOf } from "@/lib/field/lang";
 import type { MarkStyle } from "@/lib/storage";
 import { fieldGone } from "./gone";
+import type { MarksHost } from "./host";
 import { MarksLayer, type PlacedMark } from "./layer";
 import { measure } from "./measure";
 import { anchorOf, hitTest } from "./placed";
@@ -13,6 +15,8 @@ import { shiftMarks } from "./shift";
 import { caretOffset, locate, readFieldText, sameTarget, type FieldText } from "./text";
 import type { Mark, MarksResult } from "./types";
 import { checkWindow } from "./window";
+
+export type { MarksHost } from "./host";
 
 /** Typing pauses this long before the text is checked. */
 const CHECK_AFTER_MS = 450;
@@ -33,20 +37,6 @@ const WATCH_MS = 200;
 
 const isTextControl = (el: HTMLElement): el is HTMLInputElement | HTMLTextAreaElement =>
   el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement;
-
-export interface MarksHost {
-  /** Ask the background for Marks. */
-  check(text: string, lang: string | undefined): Promise<MarksResult>;
-  /** Show help for a Mark: the pointer rested on it, or the caret went into it. */
-  /** `field` is the Field the Mark is in, which may no longer have focus. */
-  open(mark: Mark, word: WordAtCaret, anchor: () => CaretRect | null, via: "hover" | "caret", field: HTMLElement): void;
-  /** The pointer or caret left the Mark that was opened. */
-  leave(via: "hover" | "caret"): void;
-  /** The Field Marks held is gone: removed, locked, hidden or fading out. */
-  gone(field: HTMLElement): void;
-  /** Whether a pointer event is over Pebble's own UI (the Island). */
-  overOwnUi(e: PointerEvent): boolean;
-}
 
 /**
  * Marks for the Field being written in: reads its text, checks it after a
@@ -77,7 +67,7 @@ export class MarksController {
   private leaveTimer: number | undefined;
   private hovered: Mark | null = null;
   private overUi = false;
-  private opened: { mark: Mark; via: "hover" | "caret"; word: WordAtCaret } | null = null;
+  private opened: { mark: Mark; via: "hover" | "caret"; word: WordAtCaret; atEnd: boolean } | null = null;
   private readonly spellcheck = new Spellcheck();
   private readonly stops: (() => void)[] = [];
 
@@ -99,7 +89,8 @@ export class MarksController {
       target.addEventListener(type, fn as EventListener, opts);
       this.stops.push(() => target.removeEventListener(type, fn as EventListener, opts));
     };
-    listen(document, "focusin", () => this.follow(), { capture: true });
+    // Between two boxes in one shadow root too, which the document never hears.
+    this.stops.push(listenFocusIn(() => this.follow()));
     listen(document, "input", (e) => this.onInput(e), { capture: true });
     // A key that sends (Enter) often clears the box from script: look right after.
     listen(document, "keyup", () => this.syncValue(), { capture: true });
@@ -338,7 +329,9 @@ export class MarksController {
     const at = caretOffset(el, this.ft);
     const mark = at === null ? undefined : this.marks.find((m) => m.start <= at && at <= m.end);
     // Into a Mark, or a click on the one already open by hover: the keyboard has it now.
-    if (mark && (this.opened?.mark !== mark || this.opened.via === "hover")) this.openMark(mark, "caret");
+    // To or from just after it, too: whether a fix is picked for Enter changes there.
+    const o = this.opened;
+    if (mark && (o?.mark !== mark || o.via === "hover" || o.atEnd !== (at === mark.end))) this.openMark(mark, "caret");
     else if (!mark && this.opened?.via === "caret") {
       this.opened = null;
       this.host.leave("caret");
@@ -380,9 +373,10 @@ export class MarksController {
   private openMark(mark: Mark, via: "hover" | "caret") {
     const word = this.wordOf(mark);
     if (!word || !this.el) return;
-    this.opened = { mark, via, word };
+    const atEnd = via === "caret" && caretOffset(this.el, this.ft) === mark.end;
+    this.opened = { mark, via, word, atEnd };
     this.layer.setActive(mark);
-    this.host.open(mark, word, () => this.anchorOf(mark), via, this.el);
+    this.host.open(mark, word, () => this.anchorOf(mark), via, this.el, atEnd);
   }
 
   private anchorOf(mark: Mark): CaretRect | null {

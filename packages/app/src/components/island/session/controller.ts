@@ -44,10 +44,11 @@ export interface IslandController {
   previous(): void;
   /** Apply a Candidate; `suffix` is typed after it (Space-accept adds " "). */
   pick(index: number, suffix?: string): void;
-  /** Accept the highlighted Candidate; `then` runs after (Space lets the key through). */
-  acceptHighlighted(suffix?: string): void;
+  /** Accept the highlighted Candidate. False when none is, so the key is the page's. */
+  acceptHighlighted(suffix?: string): boolean | void;
   leavePickMode(): void;
-  dismiss(): void;
+  /** Esc. False when there was nothing to do, so the key is the page's. */
+  dismiss(): boolean | void;
   learn(): void;
   submitInstruction(instruction: string): void;
   cancelComposer(): void;

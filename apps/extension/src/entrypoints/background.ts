@@ -8,6 +8,7 @@ import { startSync } from "@/lib/sync/engine";
 import { stayAwake } from "~/lib/awake";
 import { catchRedirectInTab } from "~/lib/chatgpt-tab";
 import { REWRITE_PORT } from "~/lib/chrome-host";
+import { answerTabHost } from "~/lib/here";
 import { handleRequests } from "~/lib/messaging";
 
 /** Other devices' changes arrive every few minutes; an alarm wakes the worker for them. */
@@ -38,6 +39,7 @@ export default defineBackground(() => {
     if (reason === "update") void settings.migrateSystemPrompt();
   });
 
+  answerTabHost();
   handleRequests(
     createServices({
       catchRedirect: catchRedirectInTab,

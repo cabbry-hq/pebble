@@ -103,13 +103,22 @@ export class MarksLayer {
       this.clear();
       this.field = field;
       this.clippers = clippingAncestors(field);
-      // Nothing else says when the Field moves with no scroll (an attachment put above it).
-      this.stopMoves = watchMoves(field, () => {
+      const again = () => {
         this.placeFrame ||= requestAnimationFrame(() => {
           this.placeFrame = 0;
           this.place();
         });
-      });
+      };
+      // Nothing else says when the Field moves with no scroll (an attachment put above it).
+      const stopWatch = watchMoves(field, again);
+      // A box scrolling inside a shadow root (the Field, or a component's own panel) tells
+      // the window nothing: scroll events stay in their root. Those are listened to here.
+      const inShadow = [field, ...this.clippers].filter((el) => el.getRootNode() instanceof ShadowRoot);
+      for (const el of inShadow) el.addEventListener("scroll", again, { passive: true });
+      this.stopMoves = () => {
+        stopWatch();
+        for (const el of inShadow) el.removeEventListener("scroll", again);
+      };
     }
     const keep = new Set(placed.map((p) => p.mark));
     for (const [mark, el] of this.shown) {
@@ -286,13 +295,26 @@ function drawBoxes(el: HTMLDivElement, boxes: FieldBox[]) {
   });
 }
 
-/** Ancestors that clip their content (scroll boxes and overflow: hidden), nearest first. */
+/**
+ * Ancestors that clip their content (scroll boxes and overflow: hidden),
+ * nearest first. Walked as the page is laid out, not as its nodes are held:
+ * from a slotted element into its slot, and out of a shadow root to its host,
+ * so a scrolling panel on the far side of a component's boundary counts.
+ */
 function clippingAncestors(el: HTMLElement): Element[] {
   const out: Element[] = [];
-  for (let n = el.parentElement; n && n !== document.documentElement; n = n.parentElement) {
+  for (let n = layoutParent(el); n && n !== document.documentElement; n = layoutParent(n)) {
     if (n === document.body) break;
     const s = getComputedStyle(n);
     if (s.overflowX !== "visible" || s.overflowY !== "visible") out.push(n);
   }
   return out;
+}
+
+/** The element `el` is laid out in: its slot if it's slotted, its parent, or its shadow root's host. */
+function layoutParent(el: Element): Element | null {
+  if (el.assignedSlot) return el.assignedSlot;
+  if (el.parentElement) return el.parentElement;
+  const root = el.parentNode;
+  return root instanceof ShadowRoot ? root.host : null;
 }

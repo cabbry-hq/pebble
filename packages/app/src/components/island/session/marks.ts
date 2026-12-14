@@ -15,7 +15,7 @@ export function startMarks(s: IslandSession): () => void {
   if (!shadow) return () => {};
   const marks = new MarksController(shadow, {
     check: (text, lang) => request("marks:check", { text, lang }),
-    open(mark, word, anchor, via, el) {
+    open(mark, word, anchor, via, el, atEnd) {
       const st = islandState(s);
       // Help for a Mark never covers a Composer, Rewrites or a Charge.
       if (st.kind !== "hidden" && st.kind !== "candidates" && st.kind !== "learn") return;
@@ -28,7 +28,9 @@ export function startMarks(s: IslandSession): () => void {
         kind: "candidates",
         word,
         candidates: mark.candidates,
-        highlight: restingHighlight(s),
+        // Just after the word, nothing is picked even with "Select the first suggestion":
+        // Enter there ends the line, as the writer meant, rather than taking a fix.
+        highlight: atEnd ? -1 : restingHighlight(s),
         picking: false,
         mark,
         via,

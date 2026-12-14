@@ -26,6 +26,7 @@ for (const group of [
   "marks-moved",
   "marks-steady",
   "marks-review",
+  "marks-enter",
   "modal",
   "wrap",
   "onboarding",
@@ -37,6 +38,10 @@ for (const group of [
   "quirks-frames",
   "quirks-keys",
   "quirks-hosts",
+  "quirks-shadow",
+  "orphaned",
+  "quirks-esc",
+  "quirks-cross-frames",
   "sync",
 ]) {
   await import(`./steps/${group}.mjs`);

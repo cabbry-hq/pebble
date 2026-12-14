@@ -88,10 +88,12 @@ export function islandActions(s: IslandSession) {
       const highlight = st.picking || st.highlight > 0 ? (st.highlight - 1 + n) % n : n - 1;
       setState(s, { ...st, picking: true, step: -1, highlight });
     },
-    /** Accept the highlighted Candidate. */
-    acceptHighlighted(suffix?: string) {
+    /** Accept the highlighted Candidate. False when none is: the key (Enter, Space) is the page's. */
+    acceptHighlighted(suffix?: string): boolean {
       const st = islandState(s);
-      if (st.kind === "candidates" && st.highlight >= 0) pick(st.highlight, suffix);
+      if (st.kind !== "candidates" || st.highlight < 0) return false;
+      pick(st.highlight, suffix);
+      return true;
     },
     leavePickMode() {
       const st = islandState(s);

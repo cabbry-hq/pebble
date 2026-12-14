@@ -99,12 +99,13 @@ export type IslandKey =
 
 /**
  * Which keys the hook keeps from the app, as the extension's Island takes
- * them: none; Tab and Esc while Candidates show; in Pick Mode also the digits
+ * them: none; Tab and Esc while Candidates show, with Enter too when the first
+ * is selected ("Select the first suggestion"); in Pick Mode also the digits
  * up to the number of Candidates, Enter, Space and the arrows; over Rewrites,
  * Tab, the up and down arrows, Enter, Esc and the digits; while a Rewrite is
  * on its way, Esc alone.
  */
-export type KeyLevel = "none" | "offering" | "picking" | "rewrites" | "escape";
+export type KeyLevel = "none" | "offering" | "selected" | "picking" | "rewrites" | "escape";
 
 /** The Charge key went down alone, came up alone, or something else happened while it was down. */
 export type ChargeEvent = "down" | "up" | "cancel";

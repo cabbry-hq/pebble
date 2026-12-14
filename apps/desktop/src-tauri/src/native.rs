@@ -12,6 +12,7 @@ pub enum KeyLevel {
     Picking,
     Rewrites,
     Escape,
+    Selected,
 }
 
 /// The key that Charges (`ChargeKey` in the shared settings).

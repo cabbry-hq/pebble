@@ -270,7 +270,7 @@ unsafe extern "system" fn keyboard(code: i32, wparam: WPARAM, lparam: LPARAM) ->
                     kept[slot] = true;
                     KEPT.set(kept);
                     TAB_PICK.set(match key {
-                        IslandKey::Tab { shift } if level == keys::OFFERING => Some(shift),
+                        IslandKey::Tab { shift } if level == keys::OFFERING || level == keys::SELECTED => Some(shift),
                         _ => None,
                     });
                     HEARD_KEYS.fetch_add(1, Ordering::SeqCst);

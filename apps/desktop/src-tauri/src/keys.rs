@@ -24,6 +24,9 @@ pub const PICKING: u8 = 2;
 pub const REWRITES: u8 = 3;
 /// Only Esc, to stop a Charge or the Rewrites being written.
 pub const ESCAPE: u8 = 4;
+/// Candidates show with the first one selected ("Select the first suggestion"):
+/// as `OFFERING`, and Enter takes it.
+pub const SELECTED: u8 = 5;
 
 static LEVEL: AtomicU8 = AtomicU8::new(NONE);
 /// The level the webview last set for the current field, for `same_field` to restore.
@@ -138,6 +141,7 @@ pub fn raise(level: KeyLevel, count: u8, seq: u64) {
         KeyLevel::Picking => PICKING,
         KeyLevel::Rewrites => REWRITES,
         KeyLevel::Escape => ESCAPE,
+        KeyLevel::Selected => SELECTED,
     };
     if n == NONE || seq == FIELD.load(Ordering::SeqCst) {
         COUNT.store(count, Ordering::SeqCst);
@@ -171,8 +175,9 @@ pub enum Pressed {
 }
 
 /// The Island key `pressed` is at `level`, if the Island wants it. As in the
-/// extension: Tab and Esc while Candidates show; in Pick Mode also the digits
-/// up to the number of Candidates, Enter, Space and the arrows. Over Rewrites:
+/// extension: Tab and Esc while Candidates show, and Enter when the first is
+/// selected; in Pick Mode also the digits up to the number of Candidates,
+/// Enter, Space and the arrows. Over Rewrites:
 /// Tab, the up and down arrows, Enter, Esc and the digits, and any other key
 /// that types a character (`typed`), which starts an Instruction. While a
 /// Rewrite is on its way, Esc alone. Never with Control, Alt (Option),
@@ -205,7 +210,7 @@ pub fn island_key(
         }
         Pressed::Tab => Some(IslandKey::Tab { shift }),
         Pressed::Esc => Some(IslandKey::Esc),
-        Pressed::Enter if picking && !shift => Some(IslandKey::Enter),
+        Pressed::Enter if (picking || level == SELECTED) && !shift => Some(IslandKey::Enter),
         Pressed::Space if level == PICKING && !shift => Some(IslandKey::Space),
         Pressed::Left if picking => Some(IslandKey::Left),
         Pressed::Right if picking => Some(IslandKey::Right),
@@ -269,5 +274,33 @@ pub fn spoil_charge() {
 pub fn forget_lost_release(held: impl FnOnce() -> bool) {
     if HOLD.load(Ordering::SeqCst) != IDLE && !held() {
         HOLD.store(IDLE, Ordering::SeqCst);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn key(pressed: Pressed, level: u8) -> Option<IslandKey> {
+        island_key(pressed, false, false, level, || Some("x".into()))
+    }
+
+    #[test]
+    fn enter_takes_the_selected_first_candidate() {
+        assert!(matches!(key(Pressed::Enter, SELECTED), Some(IslandKey::Enter)));
+        assert!(key(Pressed::Enter, OFFERING).is_none());
+        // Shift+Enter is a new line, whatever is selected.
+        assert!(island_key(Pressed::Enter, true, false, SELECTED, || None).is_none());
+    }
+
+    #[test]
+    fn selected_keeps_what_offering_keeps_and_no_more() {
+        assert!(matches!(key(Pressed::Tab, SELECTED), Some(IslandKey::Tab { shift: false })));
+        assert!(matches!(key(Pressed::Esc, SELECTED), Some(IslandKey::Esc)));
+        // Digits, Space and the arrows still type until Pick Mode starts.
+        assert!(key(Pressed::Digit(1), SELECTED).is_none());
+        assert!(key(Pressed::Space, SELECTED).is_none());
+        assert!(key(Pressed::Left, SELECTED).is_none());
+        assert!(key(Pressed::Other, SELECTED).is_none());
     }
 }

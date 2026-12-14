@@ -21,6 +21,7 @@ import { Switch } from "@/components/ui/switch";
 import { useModels } from "@/components/use-models";
 import { EFFORT_LABELS, effortFor } from "@/lib/ai/effort";
 import { useAiStatus } from "@/lib/ai/use-ai-status";
+import { host } from "@/lib/host";
 import { request } from "@/lib/messages";
 import * as settings from "@/lib/storage";
 import { useStored } from "@/lib/use-stored";
@@ -51,7 +52,8 @@ export function AiPage() {
       <ModelGroup />
       <StyleLink />
       <DisplayGroup />
-      <CloseAfterGroup />
+      {/* The desktop Island takes no clicks over Rewrites, so the row's buttons this is for never show there. */}
+      {host().kind !== "desktop" && <CloseAfterGroup />}
     </>
   );
 }

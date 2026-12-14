@@ -10,7 +10,7 @@ pub mod focus;
 mod home;
 pub mod hook;
 mod ia2;
-mod input;
+pub mod input;
 mod marks;
 mod overlay;
 mod page;

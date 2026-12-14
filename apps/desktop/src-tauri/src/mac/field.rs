@@ -11,6 +11,7 @@ use core_graphics::geometry::CGPoint;
 
 use super::app::{self, App};
 use super::ax::{Element, Range};
+use crate::landing::{self, AtCaret};
 use crate::words::is_word_char;
 
 /// How much text either side of the caret the Island hears.
@@ -234,22 +235,23 @@ impl Reader {
         Ok(true)
     }
 
-    /// Whether the text just before the caret ends as `text` does: a paste of it has landed.
-    /// Apps write line breaks their own way, so only the characters other than spaces and breaks count.
-    pub fn landed(&self, text_sent: &str) -> bool {
-        let plain = |s: &str| s.chars().filter(|c| !c.is_whitespace()).collect::<String>();
-        let tail: String = {
-            let all: Vec<char> = plain(text_sent).chars().collect();
-            all[all.len().saturating_sub(24)..].iter().collect()
-        };
-        if tail.is_empty() {
-            return true;
-        }
-        let Ok((el, _)) = self.focus() else { return false };
-        let Some(caret) = caret(&el) else { return false };
-        // Room for the spaces and breaks among those characters.
-        let back = (tail.encode_utf16().count() as isize * 2 + 16).min(caret);
-        text(&el, Range::new(caret - back, back)).is_some_and(|got| plain(&got).ends_with(&tail))
+    /// Put the caret back where `select_around_caret` found it, `after` characters
+    /// before the selection's end: a pick given up on mustn't leave the word
+    /// selected for the next key to replace.
+    pub fn unselect(&self, after: usize) {
+        let Ok((el, _)) = self.focus() else { return };
+        let Some(selected) = el.range("AXSelectedTextRange") else { return };
+        let at = (selected.location + selected.length - after as isize).max(0);
+        let _ = el.set_range("AXSelectedTextRange", Range::new(at, 0));
+    }
+
+    /// What the box shows at its caret, read far enough back to see a paste of `text` land.
+    pub fn at_caret(&self, text_sent: &str) -> Option<AtCaret> {
+        let (el, _) = self.focus().ok()?;
+        let caret = caret(&el)?;
+        let back = (landing::reach(text_sent) as isize).min(caret);
+        let before = text(&el, Range::new(caret - back, back))?;
+        Some(AtCaret { before, selected: el.string("AXSelectedText").unwrap_or_default() })
     }
 }
 

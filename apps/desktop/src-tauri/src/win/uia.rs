@@ -312,6 +312,28 @@ impl Uia {
         }
         Err("This app didn't let Pebble select the word.".into())
     }
+
+    /// Put the caret back where `select_around_caret` found it, `after` characters
+    /// before the selection's end: a pick given up on mustn't leave the word
+    /// selected for the next key to replace.
+    pub fn unselect(&self, after: usize) {
+        let Ok((source, _)) = self.source() else { return };
+        let pattern = match source {
+            Source::Pattern(pattern) => pattern,
+            Source::Doc(doc) => return doc.unselect(after),
+        };
+        unsafe {
+            let Some(range) = pattern.GetSelection().ok().and_then(|s| s.GetElement(0).ok()) else { return };
+            if range.MoveEndpointByRange(TextPatternRangeEndpoint_Start, &range, TextPatternRangeEndpoint_End).is_err()
+            {
+                return;
+            }
+            if after > 0 && range.Move(TextUnit_Character, -(after as i32)).is_err() {
+                return;
+            }
+            let _ = range.Select();
+        }
+    }
 }
 
 /// The box around the `chars` characters before the caret: its first line's left, top and height.

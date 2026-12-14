@@ -19,6 +19,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{KEYBD_EVENT_FLAGS, KEYEVENTF_K
 use windows::core::w;
 
 use super::input;
+use crate::landing::{AtCaret, landed};
 
 const CF_UNICODETEXT: u32 = 13;
 const CF_ENHMETAFILE: u32 = 14;
@@ -199,8 +200,9 @@ fn give_back(saved: Snapshot) {
 
 /// Paste `text` over the app's selection, then give the clipboard back as it was.
 /// `ready` is asked right before Ctrl+V whether the same box still has focus;
-/// the clipboard goes back once `landed` says the app has pasted, or after `PASTE_WAIT`.
-pub fn paste(text: &str, ready: impl Fn() -> bool, landed: impl Fn() -> bool) -> Result<(), String> {
+/// the clipboard goes back once `look` (what the box shows at its caret) says the
+/// app has pasted, or after `PASTE_WAIT` (never sooner when `look` can't tell).
+pub fn paste(text: &str, ready: impl Fn() -> bool, look: impl Fn() -> Option<AtCaret>) -> Result<(), String> {
     let saved = {
         let open = Open::new()?;
         let saved = save(&open);
@@ -220,6 +222,7 @@ pub fn paste(text: &str, ready: impl Fn() -> bool, landed: impl Fn() -> bool) ->
     if !Open::new().is_ok_and(|open| open.still_ours()) {
         return Err("Another app used the clipboard just then. Try again.".into());
     }
+    let was = look();
     let v = VIRTUAL_KEY(b'V' as u16);
     let none = KEYBD_EVENT_FLAGS(0);
     let sent = input::keys(&[(VK_CONTROL, none), (v, none), (v, KEYEVENTF_KEYUP), (VK_CONTROL, KEYEVENTF_KEYUP)]);
@@ -227,7 +230,8 @@ pub fn paste(text: &str, ready: impl Fn() -> bool, landed: impl Fn() -> bool) ->
         let until = Instant::now() + PASTE_WAIT;
         loop {
             std::thread::sleep(PASTE_POLL);
-            if landed() || Instant::now() > until {
+            let done = was.as_ref().is_some_and(|was| look().is_some_and(|now| landed(was, &now, text)));
+            if done || Instant::now() > until {
                 break;
             }
         }

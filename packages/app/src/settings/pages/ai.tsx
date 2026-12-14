@@ -21,10 +21,12 @@ import { Switch } from "@/components/ui/switch";
 import { useModels } from "@/components/use-models";
 import { EFFORT_LABELS, effortFor } from "@/lib/ai/effort";
 import { useAiStatus } from "@/lib/ai/use-ai-status";
+import { host } from "@/lib/host";
 import { request } from "@/lib/messages";
 import * as settings from "@/lib/storage";
 import { useStored } from "@/lib/use-stored";
 import { cn } from "@/lib/utils";
+import { aPlace, copyLeaves, placeName, signInWaiting, thisPlace } from "@/lib/wording";
 import { Group, PageHeader, PANEL, Row, Stage } from "../layout";
 import { ModeStill, RowButtonsStill } from "../stills";
 
@@ -51,7 +53,8 @@ export function AiPage() {
       <ModelGroup />
       <StyleLink />
       <DisplayGroup />
-      <CloseAfterGroup />
+      {/* The desktop Island takes no clicks over Rewrites, so the row's buttons this is for never show there. */}
+      {host().kind !== "desktop" && <CloseAfterGroup />}
     </>
   );
 }
@@ -137,7 +140,7 @@ function ChatgptRows() {
           ) : credentials ? (
             (credentials.email ?? "Your ChatGPT plan pays for rewrites.")
           ) : signingIn ? (
-            "Finish signing in on the tab that opened. It closes by itself."
+            signInWaiting()
           ) : (
             "Uses your ChatGPT plan through the Codex sign-in. Unofficial: OpenAI can change or block it."
           )
@@ -197,7 +200,7 @@ function OpenRouterRows() {
         label="API key"
         hint={
           <>
-            Stays in this browser.{" "}
+            Stays on {thisPlace()}.{" "}
             <a
               className="inline-flex items-center gap-0.5 text-primary underline-offset-2 hover:underline"
               href="https://openrouter.ai/settings/keys"
@@ -259,7 +262,9 @@ const WRITING_MODES: { value: settings.WritingMode; label: string; hint: string;
   {
     value: "copy",
     label: "Copy",
-    hint: "The rewrite is copied to the clipboard; the page is left alone.",
+    get hint() {
+      return `The rewrite is copied to the clipboard; ${copyLeaves()} is left alone.`;
+    },
     icon: IconCopy,
   },
 ];
@@ -372,8 +377,8 @@ function StyleLink() {
           </span>
           <span className="text-[12.5px] leading-[18px] text-pretty text-muted-foreground">
             {sites > 0
-              ? `${sites === 1 ? "One site has a Style of its own" : `${sites} sites have their own Style`}. Choose and edit Styles.`
-              : "Choose another Style, edit its directions, or give a site its own."}
+              ? `${sites === 1 ? `One ${placeName()} has a Style of its own` : `${sites} ${placeName()}s have their own Style`}. Choose and edit Styles.`
+              : `Choose another Style, edit its directions, or give ${aPlace()} its own.`}
           </span>
         </span>
         <IconChevronRight

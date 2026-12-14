@@ -28,6 +28,11 @@ pub(super) fn replace(
     if uia::passing(window) {
         return moved_on();
     }
+    let late = || Err("The app didn't answer in time.".to_string());
+    // The Island has given up on the pick already: nothing is selected for the next key to replace.
+    if Instant::now() > deadline {
+        return late();
+    }
     uia.select_around_caret(before, after, expect)?;
     std::thread::sleep(Duration::from_millis(10));
     // Checked again right before typing (and before Ctrl+V, after getting the
@@ -37,7 +42,13 @@ pub(super) fn replace(
         return moved_on();
     }
     if Instant::now() > deadline {
-        return Err("The app didn't answer in time.".into());
+        // The word stays as it was, with the caret where it was, not selected for the next key to replace.
+        uia.unselect(after);
+        return late();
     }
-    if paste { clipboard::paste(text, still, || uia.landed(text)) } else { input::type_text(text) }
+    let written = if paste { clipboard::paste(text, still, || uia.at_caret(text)) } else { input::type_text(text) };
+    if written.is_err() && still() {
+        uia.unselect(after);
+    }
+    written
 }

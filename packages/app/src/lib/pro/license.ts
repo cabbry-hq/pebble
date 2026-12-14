@@ -54,9 +54,20 @@ export async function refreshLicense(force = false): Promise<settings.License> {
   return settings.license.getValue();
 }
 
-/** Once, at the top of the background worker. */
-export function startLicense() {
-  void refreshLicense();
+/**
+ * How often a copy that keeps running asks whether the day's check is due.
+ * The extension's worker starts again often enough; the desktop's Island runs
+ * for weeks, and checked once would keep a refunded key's Pro for good.
+ */
+const RECHECK_POLL_MS = 60 * 60 * 1000;
+
+/** At the top of the background worker, or the desktop's Island: checks now, then daily while it runs. Returns a stop. */
+export function startLicense(): () => void {
+  const check = () =>
+    void refreshLicense().catch((error: unknown) => console.warn("Pebble: the licence wasn't checked:", error));
+  check();
+  const timer = setInterval(check, RECHECK_POLL_MS);
+  return () => clearInterval(timer);
 }
 
 const open = async (url: string) => {

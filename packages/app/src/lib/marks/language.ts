@@ -1,3 +1,4 @@
+import type { LanguageEngine } from "@/lib/words/across";
 import { packForLang } from "@/lib/words/languages";
 
 /** What the language detector said about a text. */
@@ -43,4 +44,33 @@ function codeFor(lang: string | undefined, available: string[]): string | undefi
   if (!lang || lang === "und") return undefined;
   if (lang.toLowerCase().split(/[-_]/)[0] === "en") return available.includes("en") ? "en" : undefined;
   return packForLang(lang, available);
+}
+
+/** A word for `wordsDetection`: letters, with apostrophes inside. */
+const WORD = /[\p{L}\p{M}]+(?:['’][\p{L}\p{M}]+)*/gu;
+/** Fewer words than this say nothing about a language. */
+const MIN_WORDS = 2;
+/** The words looked at: a long box's first ones say enough. */
+const MAX_WORDS = 400;
+/** Two languages closer than this (in points of share) are both possible. */
+const MIN_LEAD = 15;
+
+/**
+ * Which language `text` is in, by the share of its words each word list
+ * knows: a detector where the platform has none (the desktop app). It's sure
+ * when the top language knows most of the words and clearly more than the
+ * next one; English text in English alone is sure when most words are real.
+ */
+export function wordsDetection(text: string, engines: LanguageEngine[]): Detection {
+  const words = (text.match(WORD) ?? []).filter((w) => w.length > 1).slice(0, MAX_WORDS);
+  if (words.length < MIN_WORDS || !engines.length) return { isReliable: false, languages: [] };
+  const languages = engines
+    .map(({ code, engine }) => ({
+      language: code,
+      percentage: Math.round((100 * words.filter((w) => engine.isKnown(w)).length) / words.length),
+    }))
+    .sort((a, b) => b.percentage - a.percentage);
+  const [top, next] = languages;
+  const isReliable = top.percentage >= MIN_SHARE && (!next || top.percentage - next.percentage >= MIN_LEAD);
+  return { isReliable, languages };
 }

@@ -6,41 +6,20 @@ import { MAX_TARGET_CHARS, request, type RewriteEvent, type RewriteRequest } fro
 import * as settings from "@/lib/storage";
 import {
   captureTarget,
-  focusIsland,
+  composeCancel,
+  composeStart,
   releaseIsland,
   type ChargeEvent,
   type IslandKey,
   type NativeField,
   type NativeTarget,
 } from "~/native";
+import { NO_KEYBOARD, takeKeyboard } from "./composer-keys";
 import { createKept } from "./kept";
 import { homeStyle } from "./prefs";
 import { rewriteKey } from "./rewrite-keys";
-import type { IslandStore } from "./store";
+import type { Charge, RewritesHost } from "./rewrites-host";
 import { writeBack } from "./write-back";
-
-/** What the Rewrites part needs from the session around it. */
-export interface RewritesHost {
-  store: IslandStore;
-  /** The newest field Rust reported. */
-  field(): NativeField | null;
-  /** Point the Island at the caret, if it's opening now. */
-  anchorAtCaret(): void;
-  hide(): void;
-  message(text: string, tone: "error" | "info"): void;
-}
-
-interface Charge {
-  before: IslandState;
-  /** The box the key went down in. */
-  field: NativeField;
-  target: Promise<NativeTarget | null>;
-  show: ReturnType<typeof setTimeout>;
-  timer: ReturnType<typeof setTimeout>;
-  fired: boolean;
-  /** The pill is up, so a cancel has something to take down. */
-  shown: boolean;
-}
 
 const say = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -154,9 +133,12 @@ export function createRewrites(h: RewritesHost) {
   /** Open the Composer: over Rewrites (`from`) it refines them; `draft` starts its Instruction. */
   function openComposer(from: IslandState, t: NativeTarget, draft = "") {
     if (from.kind !== "rewrites" && t.text.length > MAX_TARGET_CHARS) {
+      void composeCancel().catch(() => {});
       h.anchorAtCaret();
       return h.message(TOO_LONG(t.text.length), "error");
     }
+    // Over Rewrites after the Charge key's hold: keys typed from here wait for the Composer.
+    void composeStart().catch(() => {});
     refineFrom = from.kind === "rewrites" ? from : null;
     store.set({
       styleId: refineFrom ? (lastRequest?.styleId ?? homeStyle(store, source?.app)) : homeStyle(store, source?.app),
@@ -169,11 +151,12 @@ export function createRewrites(h: RewritesHost) {
       writing: !refineFrom && !t.text.trim(),
     });
     composing = true;
-    composerRun++;
-    focusIsland().catch(() => {
-      composing = false;
-      h.message("Windows didn't let Pebble take the keyboard. Try again.", "error");
-    });
+    const run = ++composerRun;
+    const typed = (text: string) => {
+      const now = state();
+      if (run === composerRun && now.kind === "composer") set({ ...now, draft: now.draft + text });
+    };
+    void takeKeyboard(typed).then((ok) => ok || ((composing = false), h.message(NO_KEYBOARD, "error")));
   }
 
   function chargeDown() {
@@ -239,10 +222,15 @@ export function createRewrites(h: RewritesHost) {
     if (!c || c.fired) return;
     clearTimeout(c.timer);
     clearTimeout(c.show);
+    // A tap opens the Composer once the target is read: keys typed meanwhile wait for it.
+    void composeStart().catch(() => {});
     void c.target.then((t) => {
-      if (charge !== c) return;
+      if (charge !== c) return void composeCancel().catch(() => {});
       charge = null;
-      if (!t) return c.shown ? h.hide() : undefined;
+      if (!t) {
+        void composeCancel().catch(() => {});
+        return c.shown ? h.hide() : undefined;
+      }
       take(t, c.field);
       openComposer(c.before, t);
     });

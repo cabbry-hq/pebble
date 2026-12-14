@@ -9,7 +9,7 @@ mod clipboard;
 mod covers;
 mod field;
 pub mod focus;
-mod input;
+pub mod input;
 mod markers;
 mod marks;
 pub mod overlay;
@@ -147,6 +147,11 @@ pub fn set_charge_key(key: Option<ChargeKey>, off: Vec<String>) {
     if let Ok(mut apps) = OFF.lock() {
         *apps = off;
     }
+}
+
+/// Whether the writer has allowed Pebble under Privacy & Security ▸ Accessibility.
+pub fn accessibility_allowed() -> bool {
+    ax::trusted(false)
 }
 
 pub fn copy_text(text: &str) -> Result<(), String> {
@@ -331,6 +336,11 @@ fn replace(
     if keys::current_field() != seq {
         return moved_on();
     }
+    let late = || Err("The app didn't answer in time.".to_string());
+    // The Island has given up on the pick already: nothing is selected for the next key to replace.
+    if Instant::now() > deadline {
+        return late();
+    }
     let app = reader.focused_pid();
     if !reader.select_around_caret(before, after, expect, text)? {
         return Ok(());
@@ -343,7 +353,13 @@ fn replace(
         return moved_on();
     }
     if Instant::now() > deadline {
-        return Err("The app didn't answer in time.".into());
+        // The word stays as it was, with the caret where it was, not selected for the next key to replace.
+        reader.unselect(after);
+        return late();
     }
-    if paste { clipboard::paste(text, still, || reader.landed(text)) } else { input::type_text(text) }
+    let written = if paste { clipboard::paste(text, still, || reader.at_caret(text)) } else { input::type_text(text) };
+    if written.is_err() && still() {
+        reader.unselect(after);
+    }
+    written
 }

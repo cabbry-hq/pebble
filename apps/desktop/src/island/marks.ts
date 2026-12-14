@@ -1,10 +1,10 @@
 import { dismissedKey as keyOf } from "@/lib/marks/dismissed";
 import { MarksLayer, type PlacedMark } from "@/lib/marks/layer";
 import type { Mark } from "@/lib/marks/types";
-import { request } from "@/lib/messages";
 import * as settings from "@/lib/storage";
 import { boxText, markBoxes, markCovers } from "~/native";
 import type { FieldEvent, MarkSpan, NativeField, NativeRect } from "~/native";
+import { checkBox } from "./box-lang";
 import { holdTyping } from "./hold";
 import {
   type Box,
@@ -198,7 +198,7 @@ export function createMarks(store: IslandStore, changed: () => void, drawn: () =
     if (!got || got.app !== box.app) return clear();
     const { text, offset, part } = wholeWords(got.text, got.offset, last?.length ?? null, MAX_CHECK);
     windowed = part;
-    const result = await request("marks:check", { text, lang: undefined }).catch(() => null);
+    const result = await checkBox(box, text).catch(() => null);
     if (mine !== checks || !result) return;
     const caret = last?.offset ?? -1;
     const shown = new Map(fresh ? [] : marks.map((m) => [sameMark(m), m]));

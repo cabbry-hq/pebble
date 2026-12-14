@@ -3,6 +3,7 @@ import { host } from "@/lib/host";
 import { CHARGE_KEY_LABELS, isMac } from "@/lib/keys";
 import * as settings from "@/lib/storage";
 import { useStored } from "@/lib/use-stored";
+import { copyLeaves, trayHint } from "@/lib/wording";
 import { Choices, Heading, type Option } from "./choices";
 import { Practice } from "./Practice";
 
@@ -50,7 +51,11 @@ export function ModeStep({ onCommit }: { onCommit: () => void }) {
           options={[
             { value: "replace", label: "Replace your text", hint: "Most people pick this" },
             { value: "insert", label: "Insert, keep yours", hint: "Goes in at the caret" },
-            { value: "copy", label: "Copy", hint: "The page is left alone" },
+            {
+              value: "copy",
+              label: "Copy",
+              hint: `${copyLeaves().replace(/^./, (c) => c.toUpperCase())} is left alone`,
+            },
           ]}
         />
       )}
@@ -102,10 +107,7 @@ export function TryStep() {
         <Practice placeholder="Start typing…" />
       </div>
       {host().kind === "desktop" ? (
-        <p className="mt-4 text-[13px] leading-5 text-pretty text-muted-foreground">
-          Pebble's icon sits by the clock (under the arrow if it's hidden): it pauses Pebble, turns it off for one app
-          and opens Settings.
-        </p>
+        <p className="mt-4 text-[13px] leading-5 text-pretty text-muted-foreground">{trayHint()}</p>
       ) : (
         <PinHint />
       )}

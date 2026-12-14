@@ -22,6 +22,8 @@ export interface DesktopPrefs {
   markStyle: MarkStyle;
   highlightChanges: boolean;
   writingMode: WritingMode;
+  /** "Select the first suggestion": Candidates show with the first selected, for Enter to take. */
+  autoSelect: boolean;
   /** Apps Pebble is off in, by executable ("notepad.exe"): the extension's site list, shared. */
   offIn: string[];
   /** Each app's Style, by executable (Pro). */
@@ -64,6 +66,7 @@ export const DEFAULT_PREFS: DesktopPrefs = {
   markStyle: "line",
   highlightChanges: true,
   writingMode: "replace",
+  autoSelect: false,
   offIn: [],
   appStyles: {},
   defaultStyleId: undefined,

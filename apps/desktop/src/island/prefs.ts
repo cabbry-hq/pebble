@@ -20,7 +20,7 @@ export function watchPrefs(store: IslandStore, stopped: () => void): () => void 
     const mine = ++latest;
     const [
       [chargeKey, chargeMs, offIn, history, candidates, rewrites, highlightChanges, writingMode],
-      [allStyles, defaultStyleId, appStyles, license, allSnippets, on, paused, marks, markStyle],
+      [allStyles, defaultStyleId, appStyles, license, allSnippets, on, paused, marks, markStyle, autoSelect],
     ] = await Promise.all([
       Promise.all([
         settings.chargeKey.getValue(),
@@ -42,6 +42,7 @@ export function watchPrefs(store: IslandStore, stopped: () => void): () => void 
         pausedUntil.getValue(),
         settings.marksEnabled.getValue(),
         settings.markStyle.getValue(),
+        settings.autoSelectFirst.getValue(),
       ]),
     ]);
     if (mine !== latest) return;
@@ -66,6 +67,7 @@ export function watchPrefs(store: IslandStore, stopped: () => void): () => void 
       markStyle,
       highlightChanges,
       writingMode,
+      autoSelect,
       offIn,
       appStyles: paid ? appStyles : {},
       defaultStyleId,
@@ -97,6 +99,7 @@ export function watchPrefs(store: IslandStore, stopped: () => void): () => void 
     pausedUntil,
     settings.marksEnabled,
     settings.markStyle,
+    settings.autoSelectFirst,
   ] as const;
   const unwatch = items.map((item) => (item as { watch(cb: () => void): () => void }).watch(() => void sync()));
   return () => {

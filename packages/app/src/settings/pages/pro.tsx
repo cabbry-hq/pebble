@@ -1,14 +1,16 @@
-import { IconChevronRight, IconPalette, IconWorld } from "@tabler/icons-react";
+import { IconAppWindow, IconChevronRight, IconPalette, IconWorld } from "@tabler/icons-react";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { BuyButtons, PRO_FEATURES, ProHero } from "@/components/pro";
 import { ProConfetti } from "@/components/pro-confetti";
 import { Button } from "@/components/ui/button";
+import { host } from "@/lib/host";
 import { request } from "@/lib/messages";
 import { PRICE, PRO_PITCH, type ProFeature, usePro } from "@/lib/pro";
 import * as settings from "@/lib/storage";
 import { useStored } from "@/lib/use-stored";
 import { cn } from "@/lib/utils";
+import { thisPlace } from "@/lib/wording";
 import { Group, PANEL, Row } from "../layout";
 
 export function ProPage() {
@@ -51,8 +53,8 @@ export function ProPage() {
             </Button>
           </Row>
           <Row
-            label="Remove from this browser"
-            hint="Frees this browser's place on your key. Paste the key again to undo."
+            label={`Remove from ${thisPlace()}`}
+            hint={`Frees ${thisPlace()}'s place on your key. Paste the key again to undo.`}
           >
             <Button size="sm" variant="outline" onClick={() => void request("pro:remove", null)}>
               Remove
@@ -177,23 +179,31 @@ function OwnedFeature({ feature: f }: { feature: (typeof PRO_FEATURES)[number] }
   );
 }
 
-/** Styles per site, as the hero's picture: each site with the Style its rewrites use. */
+/** Styles per site (per app on desktop), as the hero's picture: each with the Style its rewrites use. */
 function SiteStyles() {
+  const desktop = host().kind === "desktop";
+  const Place = desktop ? IconAppWindow : IconWorld;
   return (
     <div
       aria-hidden
       className="pointer-events-none absolute top-1/2 right-8 hidden -translate-y-1/2 flex-col items-start gap-2 lg:flex"
     >
-      {[
-        ["app.slack.com", "Casual"],
-        ["linkedin.com", "Professional"],
-      ].map(([site, style], i) => (
+      {(desktop
+        ? [
+            ["Slack", "Casual"],
+            ["Outlook", "Professional"],
+          ]
+        : [
+            ["app.slack.com", "Casual"],
+            ["linkedin.com", "Professional"],
+          ]
+      ).map(([site, style], i) => (
         <div
           key={site}
           className="flex h-9 items-center gap-2.5 rounded-full bg-white py-1 pr-1 pl-3 text-[12.5px] text-[#1b2333] shadow-[0_10px_24px_-10px_rgb(8_20_63/0.6),0_1px_2px_rgb(8_20_63/0.2)]"
           style={{ marginLeft: i * 36 }}
         >
-          <IconWorld className="size-3.5 text-[#5b6578]" stroke={1.75} />
+          <Place className="size-3.5 text-[#5b6578]" stroke={1.75} />
           <span className="tabular-nums">{site}</span>
           <span className="flex h-7 items-center gap-1.5 rounded-full bg-[#eef2fb] px-2.5 font-medium text-[#2450BE]">
             <IconPalette className="size-3.5" stroke={1.75} />

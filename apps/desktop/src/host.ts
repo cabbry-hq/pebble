@@ -28,7 +28,6 @@ const handlers = (): Handlers =>
     catchRedirect: (url) => invoke<string>("catch_redirect", { url }),
     openSettings: (path) => openPage("settings", path),
     uiLanguage: () => navigator.language,
-    detectLanguage: () => Promise.resolve({ isReliable: false, languages: [] }),
   }));
 
 export const desktopHost: PebbleHost = {
@@ -47,7 +46,7 @@ export const desktopHost: PebbleHost = {
   },
 
   alive: () => true,
-  // The words and Harper's wasm are bundled with the window's own files.
+  // The words and Harper's wasm (copied in by vite.config.ts) are bundled with the window's own files.
   assetUrl: (path) => path,
   openUrl: (url) => openUrl(url),
   closeWindow: () => getCurrentWindow().close(),
@@ -56,12 +55,19 @@ export const desktopHost: PebbleHost = {
     get: () => invoke<boolean>("start_at_login"),
     set: (on) => invoke<void>("set_start_at_login", { on }),
   },
+  accessibility: isMac
+    ? {
+        allowed: () => invoke<boolean>("accessibility", { open: false }),
+        openSettings: () => invoke<boolean>("accessibility", { open: true }).then(() => {}),
+      }
+    : undefined,
+  saveFile: (name, text) => invoke<boolean>("save_file", { name, contents: text }),
   deviceLabel: () => Promise.resolve(isMac ? "Pebble for Mac" : "Pebble for Windows"),
 };
 
 routeFetchThroughRust();
 setHost(import.meta.env.VITE_PEBBLE_FAKE_AI === "1" ? fakeAi(desktopHost) : desktopHost);
-// The Island's window lives as long as the app: it keeps the licence fresh and syncs.
+// The Island's window lives as long as the app: it keeps the licence fresh (checked hourly) and syncs.
 if (getCurrentWindow().label === "island") {
   startLicense();
   startSync((tick) => {

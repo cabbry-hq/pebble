@@ -4,7 +4,7 @@
 export const PRICE = "$4.99";
 
 /** Pro in one line, the same wherever it's offered. */
-export const PRO_PITCH = "A Style per site, 18 more languages and sync.";
+export const PRO_PITCH = "Unlimited Styles, 18 more languages and sync.";
 
 /** What the free version includes of each counted feature. */
 export const FREE_LIMITS = { styles: 2, snippets: 3 } as const;

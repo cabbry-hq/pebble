@@ -91,7 +91,7 @@ export async function activate(key: string, label: string): Promise<GrantedKey &
     const plain = await check(key, null);
     if (plain && !plain.limit_activations) return { ...granted(plain), activationId: null };
     if (plain)
-      throw new KeyError("This key is in use on as many browsers as it allows. Remove it from one, then try again.");
+      throw new KeyError("This key is in use in as many places as it allows. Remove it from one, then try again.");
     throw new KeyError("This key can't be used any more. It may have been refunded or turned off.");
   }
   throw new KeyError("Polar didn't accept that key. Try again in a moment.");

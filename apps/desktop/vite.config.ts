@@ -1,10 +1,34 @@
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
-import { defineConfig, loadEnv } from "vite";
+import { defineConfig, loadEnv, type Plugin } from "vite";
 
 /** What the desktop app shares with the extension: the Island, Settings, onboarding, the engines. */
 const shared = resolve(import.meta.dirname, "../../packages/app");
+
+/**
+ * Harper's WebAssembly (grammar Marks) at /harper/harper.wasm, as the
+ * extension ships it: copied from the package at build time rather than
+ * committed (20 MB that changes with each Harper release). The package
+ * doesn't export the file, so it's found on disk.
+ */
+function harperWasm(): Plugin {
+  const file = resolve(shared, "node_modules/harper.js/dist/harper_wasm_bg.wasm");
+  const path = "/harper/harper.wasm";
+  return {
+    name: "pebble:harper-wasm",
+    configureServer(server) {
+      server.middlewares.use(path, (_req, res) => {
+        res.setHeader("Content-Type", "application/wasm");
+        res.end(readFileSync(file));
+      });
+    },
+    generateBundle() {
+      this.emitFile({ type: "asset", fileName: path.slice(1), source: readFileSync(file) });
+    },
+  };
+}
 
 /**
  * Pro's build settings (WXT_POLAR_*, see .env.example), as the extension names them: from the
@@ -23,7 +47,7 @@ const polar = (mode: string) => {
 
 export default defineConfig(({ mode }) => ({
   // React Compiler, as in the extension (plugin-react's native port).
-  plugins: [react({ compiler: true }), tailwindcss()],
+  plugins: [react({ compiler: true }), tailwindcss(), harperWasm()],
   // "@" is the shared package, "~" this app's own src/ (as in the extension).
   resolve: {
     alias: { "@": resolve(shared, "src"), "~": resolve(import.meta.dirname, "src") },

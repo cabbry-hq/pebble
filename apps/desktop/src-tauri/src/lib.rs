@@ -4,12 +4,18 @@
 //! and writes picks back.
 
 mod auth;
+mod compose;
 mod keys;
+// Asked only by the Windows and Mac writers.
+#[allow(dead_code)]
+mod landing;
 #[cfg(target_os = "macos")]
 mod mac;
 mod marks;
 mod native;
 mod pages;
+mod save;
+mod settings_file;
 // Asked only by the Windows writer.
 #[allow(dead_code)]
 mod hunks;
@@ -23,7 +29,7 @@ mod stay_out;
 mod win;
 mod words;
 
-use tauri::{WebviewUrl, WebviewWindowBuilder};
+use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
 
 pub fn run() {
     #[cfg_attr(not(target_os = "macos"), allow(unused_mut))]
@@ -35,12 +41,21 @@ pub fn run() {
             let app = app.clone();
             std::thread::spawn(move || pages::open(&app, "settings", None));
         }))
-        .plugin(tauri_plugin_store::Builder::new().build())
+        // Each save keeps a whole copy first, which a file cut short by a crash is read from.
+        .plugin(
+            tauri_plugin_store::Builder::new()
+                .default_serialize_fn(settings_file::serialize)
+                .default_deserialize_fn(settings_file::deserialize)
+                .build(),
+        )
         .plugin(tauri_plugin_http::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .setup(|app| {
+            if let Ok(dir) = app.path().app_data_dir() {
+                settings_file::keep_beside(&dir.join(pages::SETTINGS_FILE));
+            }
             let island = WebviewWindowBuilder::new(app, "island", WebviewUrl::App("island.html".into()))
                 .title("Pebble Island")
                 .transparent(true)
@@ -74,11 +89,16 @@ pub fn run() {
             native::copy_text,
             native::focus_island,
             native::release_island,
+            native::compose_start,
+            native::composer_ready,
+            native::compose_cancel,
+            native::accessibility,
             native::start_at_login,
             native::set_start_at_login,
             auth::catch_redirect,
             pages::open_page,
             pages::quit,
+            save::save_file,
         ])
         .build(tauri::generate_context!())
         .expect("Pebble couldn't start");

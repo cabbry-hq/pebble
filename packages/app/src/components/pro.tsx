@@ -5,6 +5,7 @@ import { ProConfetti } from "@/components/pro-confetti";
 import { KeyForm } from "@/components/pro-key";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { host } from "@/lib/host";
 import { request } from "@/lib/messages";
 import { FREE_LIMITS, PRICE, type ProFeature, usePro } from "@/lib/pro";
 import { cn } from "@/lib/utils";
@@ -14,8 +15,15 @@ export const PRO_FEATURES: { id: ProFeature; icon: Icon; title: string; body: st
   {
     id: "site-styles",
     icon: IconWorld,
-    title: "Styles per site",
-    body: "Pick a Style for any site you write on: casual for chat, polished for email.",
+    // On desktop a Style goes with an app, not a site.
+    get title() {
+      return host().kind === "desktop" ? "Styles per app" : "Styles per site";
+    },
+    get body() {
+      return host().kind === "desktop"
+        ? "Pick a Style for any app you write in: casual for chat, polished for email."
+        : "Pick a Style for any site you write on: casual for chat, polished for email.";
+    },
   },
   {
     id: "styles",

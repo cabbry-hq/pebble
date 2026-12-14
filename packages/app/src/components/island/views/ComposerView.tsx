@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { KeyCaps } from "@/lib/keys";
 import { CAP, FOOTER_BUTTON } from "../look";
 import type { IslandState } from "../state";
@@ -58,6 +58,17 @@ export function ComposerView({
     attempt();
     return () => window.clearTimeout(id);
   }, []);
+
+  // Desktop: keys typed while the Composer was taking the keyboard come as a
+  // longer draft. They go after what it opened with, before anything typed into it since.
+  const opened = useRef(state.draft);
+  useEffect(() => {
+    const was = opened.current;
+    if (state.draft === was || !state.draft.startsWith(was)) return;
+    opened.current = state.draft;
+    const added = state.draft.slice(was.length);
+    setDraft((d) => (d.startsWith(was) ? was + added + d.slice(was.length) : d + added));
+  }, [state.draft]);
 
   // Grow with the text, up to five lines. Measured again a frame later, once
   // the Island is laid out.

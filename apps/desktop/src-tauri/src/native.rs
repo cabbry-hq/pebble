@@ -12,6 +12,7 @@ pub enum KeyLevel {
     Picking,
     Rewrites,
     Escape,
+    Selected,
 }
 
 /// The key that Charges (`ChargeKey` in the shared settings).
@@ -235,13 +236,58 @@ pub fn focus_island(window: tauri::WebviewWindow) -> Result<(), String> {
     }
 }
 
+/// A Composer is opening (the Charge key's tap): keys are kept for it until `composer_ready`.
+#[tauri::command]
+pub fn compose_start() {
+    crate::compose::start();
+}
+
+/// The Composer has the keyboard: the text typed while it opened, for its Instruction.
+#[tauri::command]
+pub fn composer_ready() -> String {
+    crate::compose::finish()
+}
+
+/// The Composer isn't opening after all: what was typed meanwhile goes to the app, as typed.
+#[tauri::command]
+pub fn compose_cancel() {
+    let text = crate::compose::finish();
+    #[cfg(any(windows, target_os = "macos"))]
+    if !text.is_empty() {
+        let _ = os::input::type_text(&text);
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    let _ = text;
+}
+
 /// Give the keyboard back: to the window the Composer came from (`back`), or to whatever has it now.
 #[tauri::command]
 pub fn release_island(window: tauri::WebviewWindow, back: bool) {
+    // Whatever was kept for a Composer that closed before it had the keyboard is let go.
+    crate::compose::finish();
     #[cfg(any(windows, target_os = "macos"))]
     os::focus::give_back(&window, back);
     #[cfg(not(any(windows, target_os = "macos")))]
     let _ = (window, back);
+}
+
+/// Whether macOS lets Pebble read and write other apps' text (Accessibility);
+/// with `open`, System Settings opens where the writer allows it. Always true elsewhere.
+#[tauri::command]
+pub fn accessibility(open: bool) -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        if open {
+            let pane = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility";
+            let _ = std::process::Command::new("open").arg(pane).spawn();
+        }
+        os::accessibility_allowed()
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = open;
+        true
+    }
 }
 
 /// Whether Pebble starts when the writer signs in.

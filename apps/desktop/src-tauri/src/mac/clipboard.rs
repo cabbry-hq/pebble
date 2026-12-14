@@ -13,6 +13,7 @@ use objc2_app_kit::{NSPasteboard, NSPasteboardItem, NSPasteboardTypeString, NSPa
 use objc2_foundation::{NSArray, NSData, NSString};
 
 use super::input;
+use crate::landing::{AtCaret, landed};
 
 /// How long the app gets to paste before the pasteboard is given back regardless.
 const PASTE_WAIT: Duration = Duration::from_secs(2);
@@ -76,8 +77,9 @@ pub fn copy(text: &str) -> Result<(), String> {
 
 /// Paste `text` over the app's selection, then give the pasteboard back as it was.
 /// `ready` is asked right before Command+V whether the same box still has focus;
-/// the pasteboard goes back once `landed` says the app has pasted, or after `PASTE_WAIT`.
-pub fn paste(text: &str, ready: impl Fn() -> bool, landed: impl Fn() -> bool) -> Result<(), String> {
+/// the pasteboard goes back once `look` (what the box shows at its caret) says the
+/// app has pasted, or after `PASTE_WAIT` (never sooner when `look` can't tell).
+pub fn paste(text: &str, ready: impl Fn() -> bool, look: impl Fn() -> Option<AtCaret>) -> Result<(), String> {
     autoreleasepool(|_| {
         let board = NSPasteboard::generalPasteboard();
         let saved = save(&board);
@@ -101,12 +103,14 @@ pub fn paste(text: &str, ready: impl Fn() -> bool, landed: impl Fn() -> bool) ->
         if board.changeCount() != ours {
             return Err("Another app used the clipboard just then. Try again.".into());
         }
+        let was = look();
         let sent = input::key(input::code::V, CGEventFlags::CGEventFlagCommand);
         if sent.is_ok() {
             let until = Instant::now() + PASTE_WAIT;
             loop {
                 std::thread::sleep(PASTE_POLL);
-                if landed() || Instant::now() > until {
+                let done = was.as_ref().is_some_and(|was| look().is_some_and(|now| landed(was, &now, text)));
+                if done || Instant::now() > until {
                     break;
                 }
             }

@@ -7,6 +7,7 @@ import { effortFor } from "@/lib/ai/effort";
 import { request } from "@/lib/messages";
 import * as settings from "@/lib/storage";
 import { useStored } from "@/lib/use-stored";
+import { signInWaiting, thisPlace } from "@/lib/wording";
 import { Choices, Heading } from "./choices";
 
 type AiChoice = settings.Provider | "off";
@@ -85,9 +86,7 @@ function ChatgptPanel() {
     <Panel>
       <div className="flex items-center justify-between gap-3">
         <span className="max-w-[34ch] min-w-0 flex-1 text-muted-foreground">
-          {signingIn
-            ? "Finish signing in on the tab that opened. It closes by itself."
-            : "Sign in with your ChatGPT account."}
+          {signingIn ? signInWaiting() : "Sign in with your ChatGPT account."}
         </span>
         <Button data-finish-setup className="shrink-0" disabled={signingIn} onClick={() => void signIn()}>
           {signingIn ? "Waiting for sign-in…" : "Sign in with ChatGPT"}
@@ -141,7 +140,7 @@ function OpenRouterPanel() {
             setDraft(null);
           }}
         />
-        <span className="text-[12.5px] text-muted-foreground">Stays in this browser.</span>
+        <span className="text-[12.5px] text-muted-foreground">Stays on {thisPlace()}.</span>
       </div>
       {key && (
         <div className="flex flex-col gap-1.5">

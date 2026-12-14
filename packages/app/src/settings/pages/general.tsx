@@ -1,5 +1,6 @@
 import { getRouteApi } from "@tanstack/react-router";
 import { useEffect, useId, useState } from "react";
+import { AccessibilityNote } from "@/components/accessibility-note";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -9,6 +10,7 @@ import { CHARGE_KEY_LABELS } from "@/lib/keys";
 import { ENGLISH_VARIANTS, type EnglishVariant } from "@/lib/marks/dialect";
 import * as settings from "@/lib/storage";
 import { useStored } from "@/lib/use-stored";
+import { automaticEnglish, startAtLoginLabel } from "@/lib/wording";
 import { Group, PageHeader, Row } from "../layout";
 import { MARK_STYLE_LABELS, MarkSample } from "./mark-sample";
 
@@ -49,6 +51,7 @@ export function GeneralPage() {
   return (
     <>
       <PageHeader title="General">Choose what shows up while you write, and where.</PageHeader>
+      <AccessibilityNote className="mb-6" />
 
       <Group title="While you type">
         <Row
@@ -110,10 +113,7 @@ export function GeneralPage() {
         >
           <Switch id={grammarId} checked={grammar ?? true} disabled={marks === false} onCheckedChange={setGrammar} />
         </Row>
-        <Row
-          label="English"
-          hint="Whose grammar rules to follow. Automatic goes by the site's language, then your browser's."
-        >
+        <Row label="English" hint={automaticEnglish()}>
           <Select
             value={variant ?? "auto"}
             onValueChange={(v) => v && setVariant(v)}
@@ -185,6 +185,7 @@ function MoreGroup() {
 function StartAtLoginRow() {
   const startAtLogin = host().startAtLogin;
   const [on, setOn] = useState<boolean | null>(null);
+  const [refused, setRefused] = useState<string | null>(null);
   const id = useId();
   useEffect(() => {
     void startAtLogin?.get().then(setOn, () => setOn(false));
@@ -192,11 +193,22 @@ function StartAtLoginRow() {
   if (!startAtLogin) return null;
   const change = (next: boolean) => {
     setOn(next);
-    // Windows can refuse (a policy): show what it kept.
-    startAtLogin.set(next).catch(() => void startAtLogin.get().then(setOn, () => {}));
+    setRefused(null);
+    // The system can refuse (a policy on Windows; on a Mac, Pebble still on its disk image): show why, and what it kept.
+    startAtLogin.set(next).catch((error: unknown) => {
+      setRefused(error instanceof Error ? error.message : String(error));
+      void startAtLogin.get().then(setOn, () => {});
+    });
   };
+  const hint = refused ? (
+    <span className="text-destructive" aria-live="polite">
+      {refused}
+    </span>
+  ) : (
+    "Pebble opens by itself when you sign in, ready in every app."
+  );
   return (
-    <Row htmlFor={id} label="Start with Windows" hint="Pebble opens by itself when you sign in, ready in every app.">
+    <Row htmlFor={id} label={startAtLoginLabel()} hint={hint}>
       <Switch id={id} checked={on ?? false} disabled={on === null} onCheckedChange={change} />
     </Row>
   );

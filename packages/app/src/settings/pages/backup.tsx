@@ -130,13 +130,23 @@ function SyncGroup() {
   );
 }
 
-function download(file: BackupFile) {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(file, null, 2)], { type: "application/json" }));
+/**
+ * Save the backup: through the host's Save dialog on desktop (a webview's
+ * download goes nowhere on a Mac), else as the browser's download. False when
+ * the writer cancelled.
+ */
+async function download(file: BackupFile): Promise<boolean> {
+  const name = `pebble-backup-${file.exportedAt.slice(0, 10)}.json`;
+  const text = JSON.stringify(file, null, 2);
+  const h = host();
+  if (h.saveFile) return h.saveFile(name, text);
+  const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
   const a = document.createElement("a");
   a.href = url;
-  a.download = `pebble-backup-${file.exportedAt.slice(0, 10)}.json`;
+  a.download = name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return true;
 }
 
 /** Free for everyone: one file out, one file in. */
@@ -144,11 +154,16 @@ function FileGroup() {
   const input = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<BackupFile | null>(null);
   const [message, setMessage] = useState<{ kind: "error" | "done"; text: string } | null>(null);
+  const [exported, setExported] = useState<{ kind: "error" | "done"; text: string } | null>(null);
 
   const exportNow = async () => {
     const stored = await host().storage.get(PORTABLE_KEYS);
-    download(makeBackup(stored));
     setMessage(null);
+    try {
+      setExported((await download(makeBackup(stored))) && host().saveFile ? { kind: "done", text: "Saved." } : null);
+    } catch (e) {
+      setExported({ kind: "error", text: e instanceof Error ? e.message : String(e) });
+    }
   };
   const choose = async (file: File | undefined) => {
     if (!file) return;
@@ -172,7 +187,18 @@ function FileGroup() {
       title="Backup file"
       description="A file with your words, Styles, Snippets and settings. Sign-ins and keys stay out of it."
     >
-      <Row label="Export" hint="Save a copy to your computer.">
+      <Row
+        label="Export"
+        hint={
+          exported ? (
+            <span className={exported.kind === "error" ? "text-destructive" : undefined} aria-live="polite">
+              {exported.text}
+            </span>
+          ) : (
+            "Save a copy to your computer."
+          )
+        }
+      >
         <Button size="sm" variant="outline" onClick={() => void exportNow()}>
           <IconDownload data-icon="inline-start" /> Export
         </Button>

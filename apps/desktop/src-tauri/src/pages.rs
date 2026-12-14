@@ -6,7 +6,7 @@ use std::sync::Mutex;
 use tauri::{AppHandle, Manager, Runtime, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 /// The settings file, which the store plugin keeps in the app's data folder.
-const SETTINGS_FILE: &str = "settings.json";
+pub const SETTINGS_FILE: &str = "settings.json";
 
 /// Open `page` ("settings" or "onboarding") at `path` (a route such as "/styles"), or bring it forward there.
 /// Async: on Windows a window built from a command that isn't would deadlock.

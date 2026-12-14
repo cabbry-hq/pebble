@@ -1,6 +1,9 @@
 import { IconBrandChrome } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
+import { AccessibilityNote } from "@/components/accessibility-note";
 import { host } from "@/lib/host";
+import { isMac } from "@/lib/keys";
+import { startAtLoginLabel } from "@/lib/wording";
 import { Choices, Heading } from "./choices";
 
 /**
@@ -12,7 +15,7 @@ export const CHROME_EXTENSION_URL = "https://chromewebstore.google.com/search/Pe
 
 type Start = "login" | "manual";
 
-/** Desktop only: start with Windows, and the extension for the browser. */
+/** Desktop only: start at login, the Mac's Accessibility permission, and the extension for the browser. */
 export function DesktopStep({ onCommit }: { onCommit: () => void }) {
   const startAtLogin = host().startAtLogin;
   const [start, setStart] = useState<Start | null>(null);
@@ -22,14 +25,21 @@ export function DesktopStep({ onCommit }: { onCommit: () => void }) {
       () => setStart("manual"),
     );
   }, [startAtLogin]);
+  const [refused, setRefused] = useState<string | null>(null);
   const change = (next: Start) => {
     setStart(next);
-    void startAtLogin?.set(next === "login").catch(() => {});
+    setRefused(null);
+    // On a Mac run from its disk image, Pebble won't be there at the next login: say so, and keep what's there.
+    void startAtLogin?.set(next === "login").catch((error: unknown) => {
+      setRefused(error instanceof Error ? error.message : String(error));
+      setStart("manual");
+    });
   };
   return (
     <>
-      <Heading id="desktop-title" title="Start Pebble with Windows?">
-        Pebble waits by the clock and helps in every app. If it starts on its own, it's there whenever you write.
+      <Heading id="desktop-title" title={isMac ? "Open Pebble when you log in?" : "Start Pebble with Windows?"}>
+        Pebble waits {isMac ? "in the menu bar" : "by the clock"} and helps in every app. If it starts on its own, it's
+        there whenever you write.
       </Heading>
       {start && (
         <Choices<Start>
@@ -38,10 +48,16 @@ export function DesktopStep({ onCommit }: { onCommit: () => void }) {
           onChange={change}
           onCommit={onCommit}
           options={[
-            { value: "login", label: "Start with Windows", hint: "Most people pick this" },
+            { value: "login", label: startAtLoginLabel(), hint: "Most people pick this" },
             { value: "manual", label: "Only when I open it" },
           ]}
         />
+      )}
+      <AccessibilityNote className="mt-5" />
+      {refused && (
+        <p className="mt-3 text-[13px] leading-5 text-destructive" aria-live="polite">
+          {refused}
+        </p>
       )}
       <p className="mt-5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[13px] leading-5 text-muted-foreground">
         <IconBrandChrome aria-hidden className="size-4 text-foreground" stroke={1.75} />

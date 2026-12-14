@@ -13,6 +13,7 @@ import {
   type KeyLevel,
   type NativeField,
 } from "~/native";
+import { boxLang } from "./box-lang";
 import { createMarks, type MarkAtCaret } from "./marks";
 import { coveredBelow } from "./placing";
 import { createRewrites } from "./rewrites";
@@ -126,6 +127,9 @@ export function createDesktopSession() {
     message,
   });
 
+  /** Where the highlight rests outside Pick Mode: on the first Candidate with "Select the first suggestion". */
+  const resting = () => (store.get().prefs.autoSelect ? 0 : -1);
+
   const tell = (level: KeyLevel, count: number, seq: number, visible: boolean) =>
     void setIsland({ level, count, seq, visible }).catch(() => {});
 
@@ -136,7 +140,7 @@ export function createDesktopSession() {
     let count = 0;
     let seq = shownSeq;
     if (st.kind === "candidates") {
-      level = st.picking ? "picking" : "offering";
+      level = st.picking ? "picking" : st.highlight >= 0 ? "selected" : "offering";
       count = Math.min(st.candidates.length, 9);
     } else if (!sameApp(latest.field, rewrites.source())) {
       // Elsewhere (another app, or no text box) the keys stay with the app.
@@ -193,7 +197,7 @@ export function createDesktopSession() {
         kind: "candidates",
         word: { word, start: caret - word.length, end: caret },
         candidates,
-        highlight: -1,
+        highlight: resting(),
         picking: false,
       },
       anchor: f.anchor,
@@ -212,7 +216,7 @@ export function createDesktopSession() {
         kind: "candidates",
         word: { word: hit.mark.text, start: 0, end: hit.mark.text.length },
         candidates: hit.mark.candidates,
-        highlight: -1,
+        highlight: resting(),
         picking: same && prev.state.kind === "candidates" ? prev.state.picking : false,
         mark: hit.mark,
         via: "caret",
@@ -281,7 +285,7 @@ export function createDesktopSession() {
     }
     let result;
     try {
-      result = await request("words:analyze", { word: hit.word, lang: undefined, layout: await keyboardRows() });
+      result = await request("words:analyze", { word: hit.word, lang: boxLang(field), layout: await keyboardRows() });
     } catch {
       return;
     }
@@ -329,7 +333,7 @@ export function createDesktopSession() {
 
   function leavePick() {
     const st = store.get().state;
-    if (st.kind === "candidates") store.set({ state: { ...st, picking: false, highlight: -1 } });
+    if (st.kind === "candidates") store.set({ state: { ...st, picking: false, highlight: resting() } });
   }
 
   /** The word on show, as `dismissed` keeps it. */

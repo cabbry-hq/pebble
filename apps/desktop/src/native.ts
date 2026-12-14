@@ -99,12 +99,13 @@ export type IslandKey =
 
 /**
  * Which keys the hook keeps from the app, as the extension's Island takes
- * them: none; Tab and Esc while Candidates show; in Pick Mode also the digits
+ * them: none; Tab and Esc while Candidates show, with Enter too when the first
+ * is selected ("Select the first suggestion"); in Pick Mode also the digits
  * up to the number of Candidates, Enter, Space and the arrows; over Rewrites,
  * Tab, the up and down arrows, Enter, Esc and the digits; while a Rewrite is
  * on its way, Esc alone.
  */
-export type KeyLevel = "none" | "offering" | "picking" | "rewrites" | "escape";
+export type KeyLevel = "none" | "offering" | "selected" | "picking" | "rewrites" | "escape";
 
 /** The Charge key went down alone, came up alone, or something else happened while it was down. */
 export type ChargeEvent = "down" | "up" | "cancel";
@@ -176,6 +177,15 @@ export const copyText = (text: string): Promise<void> => invoke("copy_text", { t
 
 /** Bring the Island forward to take typing (the Composer). */
 export const focusIsland = (): Promise<void> => invoke("focus_island");
+
+/** A Composer is opening (the Charge key's tap): Rust keeps every key for it until `composerReady`. */
+export const composeStart = (): Promise<void> => invoke("compose_start");
+
+/** The Composer has the keyboard: what was typed while it opened, for its Instruction. */
+export const composerReady = (): Promise<string> => invoke("composer_ready");
+
+/** The Composer isn't opening after all: what was typed meanwhile goes to the app. */
+export const composeCancel = (): Promise<void> => invoke("compose_cancel");
 
 /** Give the keyboard back: to the app the Composer came from (`back`), or leave it where it is now. */
 export const releaseIsland = (back: boolean): Promise<void> => invoke("release_island", { back });

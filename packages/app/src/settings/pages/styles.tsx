@@ -3,13 +3,16 @@ import { getRouteApi } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { ProBadge, useUpgrade } from "@/components/pro";
 import { Button } from "@/components/ui/button";
+import { host } from "@/lib/host";
 import { KeyCaps } from "@/lib/keys";
 import { FREE_LIMITS, usePro } from "@/lib/pro";
 import { KIND_VOICE } from "@/lib/site-kinds";
 import * as settings from "@/lib/storage";
 import { updateStored, useStored } from "@/lib/use-stored";
 import { cn } from "@/lib/utils";
+import { aPlace } from "@/lib/wording";
 import { PageHeader } from "../layout";
+import { AppStyles } from "./app-styles";
 import { HOST, SiteStyles } from "./site-styles";
 import { StyleEditor } from "./style-editor";
 
@@ -156,7 +159,7 @@ export function StylesPage() {
         }
       >
         Standing directions for rewrites. Switch Styles with <KeyCaps hotkey="Tab" className="align-middle" /> in the
-        Composer, or give a site its own.
+        Composer, or give {aPlace()} its own.
       </PageHeader>
 
       {/* Which Style: a chip each, then starters to add. The card below edits the chosen one. */}
@@ -239,7 +242,11 @@ export function StylesPage() {
         )}
       </section>
 
-      <SiteStyles styles={all} focusSite={site} prefill={kind ? undefined : site} />
+      {host().kind === "desktop" ? (
+        <AppStyles styles={all} focusApp={site} />
+      ) : (
+        <SiteStyles styles={all} focusSite={site} prefill={kind ? undefined : site} />
+      )}
     </>
   );
 }

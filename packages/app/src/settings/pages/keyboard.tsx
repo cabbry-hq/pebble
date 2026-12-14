@@ -10,6 +10,7 @@ import { useState } from "react";
 import { InlineSlider } from "@/components/motion/range-slider-inline";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { host } from "@/lib/host";
 import { CHARGE_KEY_LABELS, KeyCaps } from "@/lib/keys";
 import * as settings from "@/lib/storage";
 import { useDraft } from "@/lib/use-draft";
@@ -18,15 +19,33 @@ import { cn } from "@/lib/utils";
 import { Group, PageHeader, Row, Shortcut } from "../layout";
 
 export function KeyboardPage() {
+  // On desktop the keys are kept from other apps before they see them, and those are fixed.
+  const desktop = host().kind === "desktop";
   return (
     <>
       <PageHeader title="Keyboard">
-        How you trigger rewrites and pick suggestions. Click a shortcut to record a new one.
+        How you trigger rewrites and pick suggestions.{!desktop && " Click a shortcut to record a new one."}
       </PageHeader>
       <ChargeGroup />
-      <ShortcutsGroup />
+      {desktop ? <DesktopKeysGroup /> : <ShortcutsGroup />}
       <FixedKeysGroup />
     </>
+  );
+}
+
+const DESKTOP_KEYS: { keys: string[][]; name: string }[] = [
+  { keys: [["Tab"]], name: "Pick mode / next suggestion" },
+  { keys: [["Shift+Tab"]], name: "Previous suggestion" },
+  { keys: [["Escape"]], name: "Dismiss the Island" },
+];
+
+function DesktopKeysGroup() {
+  return (
+    <Group title="Shortcuts">
+      {DESKTOP_KEYS.map((row) => (
+        <FixedRow key={row.name} {...row} />
+      ))}
+    </Group>
   );
 }
 

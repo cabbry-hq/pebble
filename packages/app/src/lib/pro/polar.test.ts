@@ -63,7 +63,7 @@ describe("activate", () => {
       validate: { status: 200, body: { ...granted, limit_activations: 3 } },
     });
     const { activate } = await load();
-    await expect(activate(KEY, "x")).rejects.toThrow(/as many browsers as it allows/);
+    await expect(activate(KEY, "x")).rejects.toThrow(/as many places as it allows/);
   });
 
   it("says a refunded key can't be used, when activating it", async () => {

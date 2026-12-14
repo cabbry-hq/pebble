@@ -82,6 +82,8 @@ export class WordEngine {
   /** Both pronunciations of each ranked word, by rank. */
   private soundOf: string[][] = [];
   private personal = new Set<string>();
+  /** Personal words written with capitals, as written, by their lower case. */
+  private personalForm = new Map<string, string>();
 
   /**
    * English gets sound-alike matching (Double Metaphone is English phonetics),
@@ -131,13 +133,26 @@ export class WordEngine {
   /** Words from the Personal Word List: always known, offered like common words. */
   setPersonalWords(words: string[]) {
     this.personal = new Set(words.map((w) => w.toLowerCase()));
+    // A name keeps its capitals ("Pebblify", "McAllister") unless it's also an everyday word.
+    this.personalForm = new Map(
+      words.filter((w) => w !== w.toLowerCase() && !this.isListed(w.toLowerCase())).map((w) => [w.toLowerCase(), w]),
+    );
+  }
+
+  private isListed(lower: string): boolean {
+    return this.rankOf.has(lower) || this.known.has(lower) || !!this.seen?.has(lower);
+  }
+
+  /** A Candidate as it goes into the text: in the writer's casing, or a personal name's own. */
+  private cased(word: string, casing: Casing): string {
+    return this.personalForm.get(word) ?? applyCasing(word, casing);
   }
 
   isKnown(word: string): boolean {
     const lower = word.toLowerCase().replace(/’/g, "'");
     if (this.personal.has(lower)) return true;
     if (this.english && CONTRACTIONS[lower]) return false;
-    if (this.rankOf.has(lower) || this.known.has(lower) || this.seen?.has(lower)) return true;
+    if (this.isListed(lower)) return true;
     if (this.english && CONTRACTION_SPELLINGS.has(lower)) return true;
     // Elision in French, Italian and friends: "l'homme", "qu'il", "dell'anno".
     if (!this.english && /\p{L}'\p{L}/u.test(lower)) {
@@ -205,7 +220,7 @@ export class WordEngine {
       word,
       misspelled: true,
       candidates: words.map(({ w, kind }) => ({
-        word: applyCasing(w, casing),
+        word: this.cased(w, casing),
         kind,
       })),
     };

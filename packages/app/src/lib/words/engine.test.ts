@@ -178,6 +178,15 @@ describe("WordEngine", () => {
     expect(slips.filter((w) => !engine.analyze(w).misspelled)).toEqual([]);
   });
 
+  it("offers a personal name with its own capitals", () => {
+    engine.setPersonalWords(["Pebblify", "McAllister"]);
+    expect(top("pebblfy", 1)).toEqual(["Pebblify"]);
+    expect(top("mcalister", 1)).toEqual(["McAllister"]);
+    engine.setPersonalWords(["paris"]);
+    expect(top("Pariss", 1)).toEqual(["Paris"]);
+    engine.setPersonalWords([]);
+  });
+
   it("is fast enough to run on every keystroke", () => {
     const t0 = performance.now();
     for (const w of ["becuase", "nolij", "recieve", "tommorow", "beautif"]) engine.analyze(w);

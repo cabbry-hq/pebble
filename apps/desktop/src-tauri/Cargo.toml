@@ -67,4 +67,8 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = [
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSArray", "NSData", "NSString"] }
 
 [profile.release]
-strip = "symbols"
+# One codegen unit and whole-program LTO: a smaller, faster app for a slower build (Tauri's own advice).
+# Panics still unwind, so one in a command or a worker thread doesn't take the app down.
+codegen-units = 1
+lto = true
+strip = true

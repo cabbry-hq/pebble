@@ -12,6 +12,8 @@ on:
     branches: [master]
     paths: [apps/desktop/src-tauri/tauri.conf.json]
     tags: ["desktop-v*"]
+  # A trial: builds both apps and keeps them as the run's artifacts, without a tag or a release.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -38,6 +40,11 @@ jobs:
           v="$(node -p 'require("./apps/desktop/src-tauri/tauri.conf.json").version')"
           tag="desktop-v$v"
           echo "version=$v" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            echo "::notice::a trial build of $v: nothing is tagged or published"
+            echo "ship=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "$tag" ]; then
             echo "::error::tag says ${GITHUB_REF_NAME#desktop-v}, tauri.conf.json says $v"; exit 1
           fi
@@ -129,6 +136,10 @@ jobs:
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          # Pro's checkout (vite.config.ts reads WXT_*); without them Pro says it isn't set up.
+          WXT_POLAR_ORG_ID: ${{ secrets.WXT_POLAR_ORG_ID }}
+          WXT_POLAR_CHECKOUT_URL: ${{ secrets.WXT_POLAR_CHECKOUT_URL }}
+          WXT_POLAR_PORTAL_URL: ${{ secrets.WXT_POLAR_PORTAL_URL }}
           # With CI set, Tauri skips the step that has Finder lay out the disk image's window (the
           # background, the two icons), and the window opens plain. GitHub's Mac runners have a
           # desktop whose Finder answers, as tauri-action relies on.
@@ -154,6 +165,7 @@ jobs:
 
   publish:
     needs: [version, build]
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
     permissions:
       contents: write

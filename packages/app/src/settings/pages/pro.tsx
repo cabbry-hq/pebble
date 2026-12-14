@@ -10,6 +10,7 @@ import { PRICE, PRO_PITCH, type ProFeature, usePro } from "@/lib/pro";
 import * as settings from "@/lib/storage";
 import { useStored } from "@/lib/use-stored";
 import { cn } from "@/lib/utils";
+import { thisPlace } from "@/lib/wording";
 import { Group, PANEL, Row } from "../layout";
 
 export function ProPage() {
@@ -52,8 +53,8 @@ export function ProPage() {
             </Button>
           </Row>
           <Row
-            label="Remove from this browser"
-            hint="Frees this browser's place on your key. Paste the key again to undo."
+            label={`Remove from ${thisPlace()}`}
+            hint={`Frees ${thisPlace()}'s place on your key. Paste the key again to undo.`}
           >
             <Button size="sm" variant="outline" onClick={() => void request("pro:remove", null)}>
               Remove

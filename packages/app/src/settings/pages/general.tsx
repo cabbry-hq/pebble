@@ -1,5 +1,6 @@
 import { getRouteApi } from "@tanstack/react-router";
 import { useEffect, useId, useState } from "react";
+import { AccessibilityNote } from "@/components/accessibility-note";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -9,6 +10,7 @@ import { CHARGE_KEY_LABELS } from "@/lib/keys";
 import { ENGLISH_VARIANTS, type EnglishVariant } from "@/lib/marks/dialect";
 import * as settings from "@/lib/storage";
 import { useStored } from "@/lib/use-stored";
+import { automaticEnglish, startAtLoginLabel } from "@/lib/wording";
 import { Group, PageHeader, Row } from "../layout";
 import { MARK_STYLE_LABELS, MarkSample } from "./mark-sample";
 
@@ -49,6 +51,7 @@ export function GeneralPage() {
   return (
     <>
       <PageHeader title="General">Choose what shows up while you write, and where.</PageHeader>
+      <AccessibilityNote className="mb-6" />
 
       <Group title="While you type">
         <Row
@@ -110,10 +113,7 @@ export function GeneralPage() {
         >
           <Switch id={grammarId} checked={grammar ?? true} disabled={marks === false} onCheckedChange={setGrammar} />
         </Row>
-        <Row
-          label="English"
-          hint="Whose grammar rules to follow. Automatic goes by the site's language, then your browser's."
-        >
+        <Row label="English" hint={automaticEnglish()}>
           <Select
             value={variant ?? "auto"}
             onValueChange={(v) => v && setVariant(v)}
@@ -208,7 +208,7 @@ function StartAtLoginRow() {
     "Pebble opens by itself when you sign in, ready in every app."
   );
   return (
-    <Row htmlFor={id} label="Start with Windows" hint={hint}>
+    <Row htmlFor={id} label={startAtLoginLabel()} hint={hint}>
       <Switch id={id} checked={on ?? false} disabled={on === null} onCheckedChange={change} />
     </Row>
   );

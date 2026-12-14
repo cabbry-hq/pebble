@@ -92,6 +92,7 @@ pub fn run() {
             native::compose_start,
             native::composer_ready,
             native::compose_cancel,
+            native::accessibility,
             native::start_at_login,
             native::set_start_at_login,
             auth::catch_redirect,

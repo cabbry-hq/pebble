@@ -149,6 +149,11 @@ pub fn set_charge_key(key: Option<ChargeKey>, off: Vec<String>) {
     }
 }
 
+/// Whether the writer has allowed Pebble under Privacy & Security ▸ Accessibility.
+pub fn accessibility_allowed() -> bool {
+    ax::trusted(false)
+}
+
 pub fn copy_text(text: &str) -> Result<(), String> {
     clipboard::copy(text)
 }

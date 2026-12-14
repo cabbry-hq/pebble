@@ -8,6 +8,7 @@ import { motion, useReducedMotion } from "motion/react";
 import type { ReactNode } from "react";
 import type { WritingMode } from "@/lib/storage";
 import { cn } from "@/lib/utils";
+import { copyLeaves } from "@/lib/wording";
 
 const TYPED = "i relly want to go their tommorow";
 const REWRITES = ["I really want to go there tomorrow.", "I'd really like to go there tomorrow."];
@@ -83,7 +84,9 @@ function Swap({ id, children }: { id: string; children: ReactNode }) {
 const WHERE: Record<WritingMode, string> = {
   replace: "Your text box: the rewrite replaces your text",
   insert: "Your text box: the rewrite goes in at the caret",
-  copy: "Your clipboard: the page is left as it was",
+  get copy() {
+    return `Your clipboard: ${copyLeaves()} is left as it was`;
+  },
 };
 
 /** Picking a rewrite in the Island, and what happens in the text box for this writing mode. */

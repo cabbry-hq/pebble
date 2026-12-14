@@ -49,6 +49,11 @@ export interface PebbleHost {
     get(): Promise<boolean>;
     set(on: boolean): Promise<void>;
   };
+  /** The Mac: whether macOS lets Pebble read other apps' text, and System Settings where the writer allows it. */
+  readonly accessibility?: {
+    allowed(): Promise<boolean>;
+    openSettings(): Promise<void>;
+  };
   /**
    * Desktop: save `text` as a file where the writer chooses (the system's Save
    * dialog, `name` filled in). False when they cancelled. Absent where a

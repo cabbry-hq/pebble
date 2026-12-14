@@ -10,6 +10,7 @@ import { KIND_VOICE } from "@/lib/site-kinds";
 import * as settings from "@/lib/storage";
 import { updateStored, useStored } from "@/lib/use-stored";
 import { cn } from "@/lib/utils";
+import { aPlace } from "@/lib/wording";
 import { PageHeader } from "../layout";
 import { AppStyles } from "./app-styles";
 import { HOST, SiteStyles } from "./site-styles";
@@ -158,7 +159,7 @@ export function StylesPage() {
         }
       >
         Standing directions for rewrites. Switch Styles with <KeyCaps hotkey="Tab" className="align-middle" /> in the
-        Composer, or give a site its own.
+        Composer, or give {aPlace()} its own.
       </PageHeader>
 
       {/* Which Style: a chip each, then starters to add. The card below edits the chosen one. */}

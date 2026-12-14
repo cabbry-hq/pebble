@@ -61,7 +61,7 @@ describe("activate", () => {
       validate: { status: 403, body: { error: "NotPermitted" } },
     });
     const { activate } = await load();
-    await expect(activate(KEY, "x")).rejects.toThrow(/as many browsers as it allows/);
+    await expect(activate(KEY, "x")).rejects.toThrow(/as many places as it allows/);
   });
 
   it("says a mistyped key wasn't found", async () => {

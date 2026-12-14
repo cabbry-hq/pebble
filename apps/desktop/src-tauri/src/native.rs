@@ -271,6 +271,25 @@ pub fn release_island(window: tauri::WebviewWindow, back: bool) {
     let _ = (window, back);
 }
 
+/// Whether macOS lets Pebble read and write other apps' text (Accessibility);
+/// with `open`, System Settings opens where the writer allows it. Always true elsewhere.
+#[tauri::command]
+pub fn accessibility(open: bool) -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        if open {
+            let pane = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility";
+            let _ = std::process::Command::new("open").arg(pane).spawn();
+        }
+        os::accessibility_allowed()
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = open;
+        true
+    }
+}
+
 /// Whether Pebble starts when the writer signs in.
 #[tauri::command]
 pub fn start_at_login() -> bool {

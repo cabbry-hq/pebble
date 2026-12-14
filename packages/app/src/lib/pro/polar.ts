@@ -73,7 +73,7 @@ export async function activate(key: string, label: string): Promise<GrantedKey &
     if (plain) return { ...plain, activationId: null };
     const detail = typeof json.detail === "string" ? json.detail : "";
     if (/limit/i.test(detail))
-      throw new KeyError("This key is in use on as many browsers as it allows. Remove it from one, then try again.");
+      throw new KeyError("This key is in use in as many places as it allows. Remove it from one, then try again.");
     throw new KeyError("This key can't be used any more. It may have been refunded or turned off.");
   }
   throw new KeyError("Polar didn't accept that key. Try again in a moment.");

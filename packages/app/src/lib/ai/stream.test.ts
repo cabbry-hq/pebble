@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { failingModel, httpError, stalledModel, streamingModel, textParts } from "@/test/mock-model";
-import { friendlyError, streamRewriteOutput } from "./stream";
+import { friendlyError, NoRewritesError, streamRewriteOutput } from "./stream";
 
 const run = (model: Parameters<typeof streamRewriteOutput>[0]["model"]) => {
   const partials: string[][] = [];
@@ -28,6 +28,17 @@ describe("streamRewriteOutput", () => {
     const { done, partials } = run(streamingModel(textParts('{"rewrites":["One.","Two."]}')));
     expect(await done).toEqual(["One.", "Two."]);
     expect(partials.at(-1)).toEqual(["One.", "Two."]);
+  });
+
+  it("keeps the first three when the model writes more, partials included", async () => {
+    const { done, partials } = run(streamingModel(textParts('{"rewrites":["a","b","c","d"]}')));
+    expect(await done).toEqual(["a", "b", "c"]);
+    expect(partials.every((p) => p.length <= 3)).toBe(true);
+  });
+
+  it("says so when the model returns none", async () => {
+    await expect(run(streamingModel(textParts('{"rewrites":[]}'))).done).rejects.toBeInstanceOf(NoRewritesError);
+    await expect(run(streamingModel(textParts('{"rewrites":["  "]}'))).done).rejects.toBeInstanceOf(NoRewritesError);
   });
 
   it("throws the provider's error, not the SDK's 'No output generated'", async () => {

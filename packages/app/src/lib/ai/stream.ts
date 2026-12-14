@@ -4,13 +4,22 @@ import { z } from "zod";
 /** The most Rewrites a request returns. The model may return fewer. */
 export const MAX_REWRITES = 3;
 
+/**
+ * Lenient on purpose: the SDK checks the schema only once the stream has
+ * ended, after the partials were shown, so a model that writes a fourth
+ * Rewrite (or none) would fail a request the writer already watched succeed.
+ * The count is enforced here instead: extras are cut, none is an error.
+ */
 const schema = z.object({
-  rewrites: z
-    .array(z.string())
-    .min(1)
-    .max(MAX_REWRITES)
-    .describe(`1 to ${MAX_REWRITES} alternatives, each replacing the whole text.`),
+  rewrites: z.array(z.string()).describe(`1 to ${MAX_REWRITES} alternatives, each replacing the whole text.`),
 });
+
+export class NoRewritesError extends Error {
+  constructor() {
+    super("The model returned no rewrites. Charge again.");
+    this.name = "NoRewritesError";
+  }
+}
 
 export interface RewriteStream {
   model: LanguageModel;
@@ -23,11 +32,12 @@ export interface RewriteStream {
 }
 
 const cleaned = (list: unknown[] | undefined): string[] =>
-  (list ?? []).filter((r): r is string => typeof r === "string" && r.trim().length > 0);
+  (list ?? []).filter((r): r is string => typeof r === "string" && r.trim().length > 0).slice(0, MAX_REWRITES);
 
 /**
  * Streams one request's Rewrites. Throws what actually went wrong: the
- * provider's APICallError, or a TypeError for a network failure. The SDK itself reports any of them
+ * provider's APICallError, a TypeError for a network failure, a
+ * NoRewritesError. The SDK itself reports any of them
  * only as "No output generated", so the first error the stream carried is kept
  * and thrown in its place.
  */
@@ -53,6 +63,7 @@ export async function streamRewriteOutput(opts: RewriteStream): Promise<string[]
     const final = cleaned((await result.output).rewrites);
     // A stream can end "fine" after an error part; what it carried wins.
     if (streamError !== undefined) throw streamError;
+    if (!final.length) throw new NoRewritesError();
     return final;
   } catch (error) {
     if (opts.signal.aborted) throw error;

@@ -8,6 +8,9 @@
 // Pebble.dmg) ever name a file that isn't there yet. Both are reached through
 // releases/latest/download/, which follows GitHub's "latest" release: mark only desktop releases
 // as latest.
+//
+// The release job tags desktop-v<version> on the commit built before this runs (--verify-tag).
+// A draft left by a run that failed here is deleted first; a published release is never touched.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -63,6 +66,14 @@ const latest = {
 fs.writeFileSync(path.join(out, "latest.json"), `${JSON.stringify(latest, null, 2)}\n`);
 
 const gh = (...args) => execFileSync("gh", ["release", ...args, "--repo", repo], { stdio: "inherit" });
+const ours = JSON.parse(
+  execFileSync("gh", ["release", "list", "--repo", repo, "--json", "tagName,isDraft", "--limit", "200"], {
+    encoding: "utf8",
+  }),
+).filter((r) => r.tagName === tag);
+if (ours.some((r) => !r.isDraft)) throw new Error(`${tag} is published already`);
+// Each draft is found by its tag, one at a time.
+for (let i = 0; i < ours.length; i++) gh("delete", tag, "--yes");
 const notes = process.env.RELEASE_NOTES || `Pebble for Windows and Mac, version ${version}.`;
 const assets = fs.readdirSync(out).map((f) => path.join(out, f));
 gh("create", tag, "--draft", "--verify-tag", "--title", `Pebble for desktop ${version}`, "--notes", notes, ...assets);

@@ -136,21 +136,6 @@ async function linterFor(variant: Exclude<EnglishVariant, "auto">): Promise<Loca
   return l;
 }
 
-/**
- * Harper counts in Unicode scalar values (an emoji is one); the page counts
- * UTF-16 code units (an emoji is two). Maps one to the other for `text`.
- */
-function scalarToUtf16(text: string): (scalar: number) => number {
-  const map: number[] = [];
-  let unit = 0;
-  for (const ch of text) {
-    map.push(unit);
-    unit += ch.length;
-  }
-  map.push(unit);
-  return (scalar) => map[Math.min(scalar, map.length - 1)];
-}
-
 function candidatesOf(lint: Lint, original: string): Candidate[] {
   const out: Candidate[] = [];
   for (const s of lint.suggestions()) {
@@ -176,17 +161,17 @@ export async function grammarMarks(text: string, variant: Exclude<EnglishVariant
 }
 
 function toMarks(text: string, organized: Record<string, Lint[]>): Mark[] {
-  const at = scalarToUtf16(text);
   const marks: Mark[] = [];
   for (const [rule, lints] of Object.entries(organized)) {
     for (const lint of lints) {
       if (!KINDS.has(lint.lint_kind()) && !EXTRA_RULES.has(rule)) continue;
-      const span = lint.span();
-      const start = at(span.start);
-      const end = at(span.end);
+      // harper.js counts in UTF-16 code units, as the page does (an emoji is two).
+      const { start, end } = lint.span();
       const original = text.slice(start, end);
+      // A span that doesn't hold what Harper read there would put its fix in the wrong place.
+      if (end <= start || original !== lint.get_problem_text()) continue;
       const candidates = candidatesOf(lint, original);
-      if (end <= start || !candidates.length) continue;
+      if (!candidates.length) continue;
       marks.push({
         start,
         end,

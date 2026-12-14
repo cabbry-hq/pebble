@@ -24,7 +24,7 @@ use foreign_types::ForeignType;
 use super::input::{PEBBLE_INPUT, code};
 use super::{Msg, ax};
 use crate::keys::{self, Heard, Pressed};
-use crate::native::ChargeKey;
+use crate::native::{ChargeKey, IslandKey};
 
 /// The modifiers' own bits in an event's flags, left and right apart.
 const LEFT_CONTROL: u64 = 0x0001;
@@ -48,6 +48,9 @@ static PORT: AtomicPtr<c_void> = AtomicPtr::new(std::ptr::null_mut());
 thread_local! {
     /// Keys whose key-down was kept: their key-up is kept too.
     static KEPT: Cell<[bool; 128]> = const { Cell::new([false; 128]) };
+    /// Pick Mode came from a Tab (Shift held, or not) and no other key has gone to the Island since:
+    /// a key that types next meant the Tab for the app (the next table cell, an indent), so the app gets both.
+    static TAB_PICK: Cell<Option<bool>> = const { Cell::new(None) };
 }
 
 #[link(name = "CoreGraphics", kind = "framework")]
@@ -122,6 +125,7 @@ fn on_event(kind: CGEventType, event: &CGEvent) -> CallbackResult {
         CGEventType::KeyUp => key_up(event),
         CGEventType::LeftMouseDown | CGEventType::RightMouseDown | CGEventType::OtherMouseDown => {
             // A click may move the caret or the focus: the Island waits for a fresh read.
+            TAB_PICK.set(None);
             keys::drop_level();
             if keys::charging() {
                 keys::spoil_charge();
@@ -256,12 +260,22 @@ fn key_down(event: &CGEvent) -> CallbackResult {
     if let Some(key) = keys::island_key(pressed(code, event), shift, chord, level, || typed_text(event)) {
         kept[slot] = true;
         KEPT.set(kept);
+        TAB_PICK.set(match key {
+            IslandKey::Tab { shift } if level == keys::OFFERING || level == keys::SELECTED => Some(shift),
+            _ => None,
+        });
         keys::keep(key, level);
         return CallbackResult::Drop;
     }
     // The app has the key: what the Island shows may be out of date.
     keys::drop_level();
     typed();
+    let tab = TAB_PICK.take().filter(|_| level == keys::PICKING && !chord && typed_text(event).is_some());
+    if let Some(shift) = tab
+        && super::input::tab_then(shift, event).is_ok()
+    {
+        return CallbackResult::Drop;
+    }
     CallbackResult::Keep
 }
 

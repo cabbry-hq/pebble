@@ -2,6 +2,7 @@
 
 use core_graphics::event::{CGEvent, CGEventFlags, CGEventTapLocation, CGKeyCode, EventField};
 use core_graphics::event_source::{CGEventSource, CGEventSourceStateID};
+use foreign_types::ForeignType;
 
 use crate::native::IslandKey;
 
@@ -46,6 +47,27 @@ pub fn key(code: CGKeyCode, flags: CGEventFlags) -> Result<(), String> {
     let up = event(&source, code, false, flags)?;
     down.post(CGEventTapLocation::HID);
     up.post(CGEventTapLocation::HID);
+    Ok(())
+}
+
+#[link(name = "CoreGraphics", kind = "framework")]
+unsafe extern "C" {
+    fn CGEventCreateCopy(event: *mut std::ffi::c_void) -> *mut std::ffi::c_void;
+}
+
+/// Press Tab in the app (with Shift, as it was when the tap kept it), then
+/// the key-down `then` the writer pressed after it, which the tap drops.
+pub fn tab_then(shift: bool, then: &CGEvent) -> Result<(), String> {
+    let flags = if shift { CGEventFlags::CGEventFlagShift } else { CGEventFlags::CGEventFlagNull };
+    key(code::TAB, flags)?;
+    let copy = unsafe { CGEventCreateCopy(then.as_ptr().cast()) };
+    if copy.is_null() {
+        return Err("macOS didn't let Pebble type.".into());
+    }
+    // Owned (a Create function's result): dropped, it's released.
+    let copy = unsafe { CGEvent::from_ptr(copy.cast()) };
+    copy.set_integer_value_field(EventField::EVENT_SOURCE_USER_DATA, PEBBLE_INPUT);
+    copy.post(CGEventTapLocation::HID);
     Ok(())
 }
 

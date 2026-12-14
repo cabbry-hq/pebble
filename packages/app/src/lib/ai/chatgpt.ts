@@ -63,9 +63,23 @@ export async function signIn(catchRedirect: CatchRedirect): Promise<ChatgptCrede
 }
 
 const EXPIRED = "Your ChatGPT sign-in expired. Sign in again.";
+/** The Web Lock every window and worker of this app takes around a refresh. */
+const LOCK = "pebble-chatgpt-refresh";
+
 const expiring = (c: ChatgptCredentials) => c.expiresAt !== undefined && c.expiresAt - Date.now() < REFRESH_EARLY_MS;
 
-/** One refresh at a time: OpenAI rotates refresh tokens, so a second would fail. */
+/**
+ * Runs `job` while no other window or worker of this app refreshes. OpenAI
+ * rotates refresh tokens, so two refreshes with one token fail (and reuse can
+ * revoke the sign-in). Every page of the extension shares one origin, and the
+ * desktop windows share one webview environment, so a Web Lock spans them all.
+ */
+function exclusive<T>(job: () => Promise<T>): Promise<T> {
+  const locks = globalThis.navigator?.locks;
+  return locks ? locks.request(LOCK, job) : job();
+}
+
+/** One refresh at a time in this context too; callers meanwhile share it. */
 let refreshing: Promise<ChatgptCredentials> | null = null;
 
 /** Current credentials, refreshed first when close to expiry (or when `force`d after a 401). */
@@ -73,13 +87,18 @@ export async function freshCredentials(force = false): Promise<ChatgptCredential
   const current = await chatgptCredentials.getValue();
   if (!current) throw new NotSignedInError();
   if (!force && !expiring(current)) return current;
-  refreshing ??= refresh(current, force).finally(() => {
+  refreshing ??= exclusive(() => refresh(current, force)).finally(() => {
     refreshing = null;
   });
   return refreshing;
 }
 
-async function refresh(stored: ChatgptCredentials, force: boolean): Promise<ChatgptCredentials> {
+async function refresh(seen: ChatgptCredentials, force: boolean): Promise<ChatgptCredentials> {
+  // Another window may have refreshed while this one waited for the lock: use its tokens.
+  const stored = await chatgptCredentials.getValue();
+  if (!stored) throw new NotSignedInError();
+  if (stored.refreshToken !== seen.refreshToken || stored.accessToken !== seen.accessToken) return stored;
+  if (!force && !expiring(stored)) return stored;
   if (!stored.refreshToken) throw new NotSignedInError(EXPIRED);
 
   let status: number | undefined;
@@ -96,6 +115,8 @@ async function refresh(stored: ChatgptCredentials, force: boolean): Promise<Chat
   } catch {
     const now = await chatgptCredentials.getValue();
     if (!now) throw new NotSignedInError();
+    // Rotated meanwhile by something that didn't take the lock: its tokens stand.
+    if (now.refreshToken !== stored.refreshToken) return now;
     // OpenAI turned the refresh token down: the sign-in is over.
     if (status === 400 || status === 401 || status === 403) throw new NotSignedInError(EXPIRED);
     // Offline, or OpenAI having trouble: the sign-in stands. A token that hasn't run out yet still works.

@@ -34,6 +34,15 @@ export interface NodeHost extends PebbleHost {
 }
 
 export function useNodeHost(): NodeHost {
+  const h = makeHost();
+  setHost(h);
+  useNodeHost.current = h;
+  return h;
+}
+/** The host the last `useNodeHost()` set, to share with modules loaded again after `vi.resetModules()`. */
+useNodeHost.current = null as NodeHost | null;
+
+function makeHost(): NodeHost {
   readFileUrls();
   const stored = new Map<string, unknown>();
   const listeners = new Set<(changes: Record<string, StorageChange>) => void>();
@@ -82,6 +91,5 @@ export function useNodeHost(): NodeHost {
     openOnboarding: unavailable,
     deviceLabel: () => Promise.resolve("Pebble unit tests"),
   };
-  setHost(h);
   return h;
 }

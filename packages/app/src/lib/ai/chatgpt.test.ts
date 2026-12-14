@@ -59,3 +59,41 @@ describe("refreshing the ChatGPT sign-in", () => {
     expect(await freshCredentials()).toMatchObject({ accessToken: "a1" });
   });
 });
+
+/** The refresh code as a second window loads it: its own module state, the same storage. */
+async function anotherWindow(): Promise<typeof import("./chatgpt")> {
+  const shared = useNodeHost.current!;
+  vi.resetModules();
+  (await import("@/lib/host")).setHost(shared);
+  return import("./chatgpt");
+}
+
+describe("refreshing from two windows at once", () => {
+  /** OpenAI rotates: r1 is good once, then turned down (as a reuse would be). */
+  const rotating = () => {
+    let used = false;
+    answer = async (token) => {
+      await new Promise((r) => setTimeout(r, token === "r1" && !used ? 20 : 40));
+      if (token !== "r1" || used) return json(400, { error: "invalid_grant" });
+      used = true;
+      return tokensFor(2);
+    };
+  };
+
+  it("refreshes once, and both windows get the new tokens", async () => {
+    rotating();
+    const [a, b] = [await anotherWindow(), await anotherWindow()];
+    const got = await Promise.all([a.freshCredentials(true), b.freshCredentials(true)]);
+    expect(got.map((c) => c.accessToken)).toEqual(["a2", "a2"]);
+    expect(calls).toEqual(["r1"]);
+  });
+
+  it("takes the other window's tokens when its own refresh lost the race", async () => {
+    vi.stubGlobal("navigator", {}); // no Web Locks
+    rotating();
+    const [a, b] = [await anotherWindow(), await anotherWindow()];
+    const got = await Promise.all([a.freshCredentials(true), b.freshCredentials(true)]);
+    expect(got.map((c) => c.accessToken)).toEqual(["a2", "a2"]);
+    expect(calls).toEqual(["r1", "r1"]);
+  });
+});

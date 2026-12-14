@@ -9,6 +9,10 @@
 # version with that tag is never sent again. If a store took a version but its mark wasn't
 # pushed, push the mark by hand on the commit that was sent (git push origin <sha>:refs/tags/…).
 #
+# Only master ships. Run by hand (Actions → Extension release → Run workflow), it's a trial that
+# checks and zips the branch chosen and keeps the zips as the run's artifacts, unless "publish" is
+# ticked, which on master sends the version to the stores that don't have it yet.
+#
 # Secrets:
 #   CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL, CHROME_SERVICE_ACCOUNT_PRIVATE_KEY: a Google Cloud service
 #     account added under Account → Service accounts in the Chrome Web Store dashboard;
@@ -22,6 +26,11 @@ on:
     branches: [master]
     paths: [apps/extension/package.json]
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Send the version to the stores that don't have it (master only; unticked, a trial)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -43,12 +52,24 @@ jobs:
 
       - name: What each store still needs
         id: version
+        env:
+          PUBLISH_INPUT: ${{ inputs.publish }}
+          WXT_POLAR_ORG_ID: ${{ secrets.WXT_POLAR_ORG_ID }}
+          WXT_POLAR_CHECKOUT_URL: ${{ secrets.WXT_POLAR_CHECKOUT_URL }}
+          WXT_POLAR_PORTAL_URL: ${{ secrets.WXT_POLAR_PORTAL_URL }}
         run: |
           v="$(node -p 'require("./apps/extension/package.json").version')"
           echo "version=$v" >> "$GITHUB_OUTPUT"
+          trial=false
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && [ "$PUBLISH_INPUT" != true ]; then trial=true; fi
+          if [ "$trial" = false ] && [ "$GITHUB_REF" != refs/heads/master ]; then
+            echo "::error::only master ships; this run is on $GITHUB_REF (untick publish for a trial)"; exit 1
+          fi
           has() { git ls-remote --exit-code --tags origin "refs/tags/$1" > /dev/null; }
           chrome=false firefox=false tag=false
-          if has "extension-v$v"; then
+          if [ "$trial" = true ]; then
+            echo "::notice::a trial of $v: zipped, and sent to no store"
+          elif has "extension-v$v"; then
             echo "::notice::extension-v$v is out already: nothing to ship"
           else
             tag=true
@@ -56,7 +77,17 @@ jobs:
             if has "extension-v$v-firefox"; then echo "::notice::Firefox Add-ons has $v already"; else firefox=true; fi
           fi
           { echo "chrome=$chrome"; echo "firefox=$firefox"; echo "tag=$tag"; } >> "$GITHUB_OUTPUT"
-          if [ "$chrome" = true ] || [ "$firefox" = true ]; then echo "zip=true" >> "$GITHUB_OUTPUT"; fi
+          [ "$trial" = true ] || [ "$chrome" = true ] || [ "$firefox" = true ] || exit 0
+          echo "zip=true" >> "$GITHUB_OUTPUT"
+          # Without Pro's build settings the extension builds fine with Pro turned off: never ship that.
+          missing=""
+          for name in WXT_POLAR_ORG_ID WXT_POLAR_CHECKOUT_URL WXT_POLAR_PORTAL_URL; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            if [ "$trial" = true ]; then echo "::warning::empty secrets:$missing; these zips have Pro off"
+            else echo "::error::empty secrets:$missing; the stores would get Pro off"; exit 1; fi
+          fi
 
       - uses: pnpm/action-setup@v6
         if: steps.version.outputs.zip == 'true'
@@ -78,12 +109,6 @@ jobs:
           WXT_POLAR_CHECKOUT_URL: ${{ secrets.WXT_POLAR_CHECKOUT_URL }}
           WXT_POLAR_PORTAL_URL: ${{ secrets.WXT_POLAR_PORTAL_URL }}
         run: |
-          # Without Pro's build settings the extension builds fine with Pro turned off: never ship that.
-          missing=""
-          for name in WXT_POLAR_ORG_ID WXT_POLAR_CHECKOUT_URL WXT_POLAR_PORTAL_URL; do
-            [ -n "${!name}" ] || missing="$missing $name"
-          done
-          if [ -n "$missing" ]; then echo "::error::empty secrets:$missing; the stores would get Pro off"; exit 1; fi
           # The Firefox sources zip carries .env, so Mozilla's reviewers build the same thing.
           {
             echo "WXT_POLAR_ORG_ID=$WXT_POLAR_ORG_ID"
@@ -104,7 +129,7 @@ jobs:
 
   chrome:
     needs: build
-    if: needs.build.outputs.chrome == 'true'
+    if: needs.build.outputs.chrome == 'true' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -129,7 +154,7 @@ jobs:
 
   firefox:
     needs: build
-    if: needs.build.outputs.firefox == 'true'
+    if: needs.build.outputs.firefox == 'true' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -156,7 +181,8 @@ jobs:
     needs: [build, chrome, firefox]
     # A store skipped here had the version already.
     if: >-
-      !cancelled() && needs.build.result == 'success' && needs.build.outputs.tag == 'true' &&
+      !cancelled() && github.ref == 'refs/heads/master' &&
+      needs.build.result == 'success' && needs.build.outputs.tag == 'true' &&
       (needs.chrome.result == 'success' || needs.chrome.result == 'skipped') &&
       (needs.firefox.result == 'success' || needs.firefox.result == 'skipped')
     runs-on: ubuntu-latest

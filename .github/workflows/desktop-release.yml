@@ -58,6 +58,10 @@ jobs:
           echo "version=$v" >> "$GITHUB_OUTPUT"
           trial=false
           if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && [ "$PUBLISH_INPUT" != true ]; then trial=true; fi
+          # Releases are marked latest and installed apps update to them: only master publishes.
+          if [ "$trial" = false ] && [ "$GITHUB_REF" != refs/heads/master ]; then
+            echo "::error::only master publishes; this run is on $GITHUB_REF (untick publish for a trial)"; exit 1
+          fi
           # Without Pro's build settings the app builds fine with Pro turned off: never release that.
           missing=""
           for name in WXT_POLAR_ORG_ID WXT_POLAR_CHECKOUT_URL WXT_POLAR_PORTAL_URL; do
@@ -80,8 +84,23 @@ jobs:
           fi
           { echo "build=true"; echo "publish=true"; } >> "$GITHUB_OUTPUT"
 
-  build:
+  # What every commit must pass (types, lint, format, unit tests), before building.
+  check:
     needs: version
+    if: needs.version.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+
+  build:
+    needs: [version, check]
     if: needs.version.outputs.build == 'true'
     name: build (${{ matrix.name }})
     strategy:
@@ -166,6 +185,12 @@ jobs:
           TAURI_BUNDLER_DMG_IGNORE_CI: "true"
         run: pnpm tauri build ${{ matrix.args }}
 
+      # The Rust side's unit tests, on each system (after the build, which makes the webview's
+      # files the app embeds).
+      - name: Rust tests
+        working-directory: apps/desktop/src-tauri
+        run: cargo test --lib
+
       - name: The disk image kept its layout
         if: runner.os == 'macOS'
         shell: bash
@@ -184,8 +209,8 @@ jobs:
           if-no-files-found: error
 
   publish:
-    needs: [version, build]
-    if: needs.version.outputs.publish == 'true'
+    needs: [version, check, build]
+    if: needs.version.outputs.publish == 'true' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     permissions:
       contents: write

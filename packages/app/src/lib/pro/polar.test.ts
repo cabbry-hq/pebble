@@ -45,23 +45,34 @@ describe("activate", () => {
   it("only validates a key without a browser limit", async () => {
     polar({
       activate: { status: 403, body: { error: "NotPermitted", detail: "License key does not support activations." } },
-      validate: { status: 200, body: granted },
+      validate: { status: 200, body: { ...granted, limit_activations: null } },
     });
     const { activate } = await load();
     expect((await activate(KEY, "x")).activationId).toBeNull();
     expect(calls.map((c) => c.path)).toEqual(["activate", "validate"]);
+    expect(calls[1].body).toEqual({ key: KEY, organization_id: ORG });
   });
 
-  it("says when every place on the key is taken", async () => {
+  // Polar's validate checks an activation only when one is named, so a full key still validates.
+  it("says when every place on the key is taken, though the key itself validates", async () => {
     polar({
       activate: {
         status: 403,
         body: { error: "NotPermitted", detail: "License key activation limit already reached" },
       },
-      validate: { status: 403, body: { error: "NotPermitted" } },
+      validate: { status: 200, body: { ...granted, limit_activations: 3 } },
     });
     const { activate } = await load();
     await expect(activate(KEY, "x")).rejects.toThrow(/as many browsers as it allows/);
+  });
+
+  it("says a refunded key can't be used, when activating it", async () => {
+    polar({
+      activate: { status: 403, body: { error: "NotPermitted", detail: "License key is no longer active." } },
+      validate: { status: 404, body: { error: "ResourceNotFound" } },
+    });
+    const { activate } = await load();
+    await expect(activate(KEY, "x")).rejects.toThrow(/can't be used any more/);
   });
 
   it("says a mistyped key wasn't found", async () => {
@@ -99,6 +110,13 @@ describe("validate", () => {
     const { validate } = await load();
     expect(await validate(KEY, "act-1")).toEqual({ displayKey: "****-ABCD", expiresAt: null });
     expect(calls[0].body).toEqual({ key: KEY, activation_id: "act-1", organization_id: ORG });
+  });
+
+  it("is null for a key with a limit but no place of this install's on it", async () => {
+    polar({ validate: { status: 200, body: { ...granted, limit_activations: 3 } } });
+    const { validate } = await load();
+    expect(await validate(KEY, null)).toBeNull();
+    expect(await validate(KEY, "act-1")).toEqual({ displayKey: "****-ABCD", expiresAt: null });
   });
 
   it("is null for a revoked key, and throws Offline when Polar is down", async () => {

@@ -1,6 +1,7 @@
 import type { CaretRect } from "@/lib/field/caret";
 import { drawnField, onDrawnChange, type DrawnChange } from "@/lib/field/drawn";
 import { focusedEditable, type WordAtCaret } from "@/lib/field/field";
+import { listenFocusIn } from "@/lib/field/focus-in";
 import { pollFocus } from "@/lib/field/focus-poll";
 import type { MarkStyle } from "@/lib/storage";
 import { fieldGone } from "./gone";
@@ -97,7 +98,8 @@ export class MarksController {
       target.addEventListener(type, fn as EventListener, opts);
       this.stops.push(() => target.removeEventListener(type, fn as EventListener, opts));
     };
-    listen(document, "focusin", () => this.follow(), { capture: true });
+    // Between two boxes in one shadow root too, which the document never hears.
+    this.stops.push(listenFocusIn(() => this.follow()));
     listen(document, "input", (e) => this.onInput(e), { capture: true });
     // A key that sends (Enter) often clears the box from script: look right after.
     listen(document, "keyup", () => this.syncValue(), { capture: true });

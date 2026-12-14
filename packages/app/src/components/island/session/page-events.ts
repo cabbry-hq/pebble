@@ -2,6 +2,7 @@ import { listenKeys } from "@/lib/early-keys";
 import { contextAlive } from "@/lib/extension-context";
 import { drawnField, onDrawnChange } from "@/lib/field/drawn";
 import { fieldFor, focusedEditable, type Field } from "@/lib/field/field";
+import { listenFocusIn } from "@/lib/field/focus-in";
 import { pollFocus } from "@/lib/field/focus-poll";
 import { analyze } from "./analyze";
 import { ALT_SETTLE_MS, cancelCharge, releaseCharge, startCharge } from "./charge";
@@ -40,7 +41,8 @@ export function listenToPage(s: IslandSession): () => void {
     keys?.addEventListener("blur", onBlur);
   };
   const onFocusIn = (e?: FocusEvent) => {
-    if (e && ours(e.target)) return;
+    // Focus moving inside the Island (heard in its own shadow root, or retargeted to it).
+    if (e?.composedPath().includes(s.shadowHost)) return;
     const el = focusedEditable();
     // The same Field (help for a Mark may have set it while focus was elsewhere): its keys are listened for from now.
     if (el && s.field?.el === el) return setField(s.field);
@@ -243,7 +245,8 @@ export function listenToPage(s: IslandSession): () => void {
     s.altOverRewrites = undefined;
   };
 
-  document.addEventListener("focusin", onFocusIn, true);
+  // Focus moving between boxes in one shadow root too, which the document never hears.
+  const stopFocusIn = listenFocusIn(onFocusIn);
   document.addEventListener("focusout", onFocusOut, true);
   document.addEventListener("input", onInput, true);
   document.addEventListener("selectionchange", onSelectionChange);
@@ -264,7 +267,7 @@ export function listenToPage(s: IslandSession): () => void {
     stopPoll();
     setField(null);
     stopDrawn();
-    document.removeEventListener("focusin", onFocusIn, true);
+    stopFocusIn();
     document.removeEventListener("focusout", onFocusOut, true);
     document.removeEventListener("input", onInput, true);
     document.removeEventListener("selectionchange", onSelectionChange);

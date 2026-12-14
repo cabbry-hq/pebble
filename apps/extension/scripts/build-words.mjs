@@ -2,11 +2,13 @@
 // Builds the bundled English word lists the Candidate engine reads.
 //
 //   node scripts/build-words.mjs [path/to/en_50k.txt]
+//   node scripts/build-words.mjs --extras-only   (merge extra-words.mjs into the lists as built)
 //
 // Inputs
 // - Word frequencies: hermitdave/FrequencyWords `en_50k.txt` (OpenSubtitles
 //   2018, CC BY-SA 4.0). Downloaded (at a pinned commit) when no path is given.
 // - Spelling: the `word-list` package (MIT), an English list from atebits/Words.
+// - Everyday words both lack ("emoji", "wifi", "lol"): extra-words.mjs, Pebble's own.
 //
 // Outputs (packages/app/public/words/)
 // - ranked.txt  Common words, most frequent first: Candidates scored by their
@@ -22,6 +24,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { addExtras } from "./extra-words.mjs";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const FREQ_URL =
@@ -33,6 +36,26 @@ const SHORT = 4;
 const SHORT_MAX_RANK = 9000;
 /** Non-dictionary words this common (names, "ok", "tv") are not flagged. */
 const NON_DICT_MAX_RANK = 10000;
+
+const outDir = path.join(root, "../../packages/app/public/words");
+const read = (name) =>
+  fs
+    .readFileSync(path.join(outDir, `${name}.txt`), "utf8")
+    .split("\n")
+    .filter(Boolean);
+const sorted = (set) => [...set].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)).join("\n");
+
+if (process.argv[2] === "--extras-only") {
+  // The lists as last built, plus the extras: what a full build would make of them.
+  const ranked = read("ranked");
+  const known = new Set(read("known"));
+  const seen = new Set(read("seen"));
+  addExtras({ ranked: new Set(ranked), known, seen });
+  fs.writeFileSync(path.join(outDir, "known.txt"), sorted(known));
+  fs.writeFileSync(path.join(outDir, "seen.txt"), sorted(seen));
+  console.log(`known: ${known.size} words, seen: ${seen.size} words`);
+  process.exit(0);
+}
 
 const freqText = process.argv[2] ? fs.readFileSync(process.argv[2], "utf8") : await (await fetch(FREQ_URL)).text();
 
@@ -69,11 +92,10 @@ for (const line of freqText.split("\n")) {
 for (const word of dict) {
   if (word.length > SHORT && !rankedSet.has(word)) known.add(word);
 }
+addExtras({ ranked: rankedSet, known, seen });
 
-const outDir = path.join(root, "../../packages/app/public/words");
 fs.mkdirSync(outDir, { recursive: true });
 fs.writeFileSync(path.join(outDir, "ranked.txt"), ranked.join("\n"));
-const sorted = (set) => [...set].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)).join("\n");
 fs.writeFileSync(path.join(outDir, "known.txt"), sorted(known));
 fs.writeFileSync(path.join(outDir, "seen.txt"), sorted(seen));
 fs.writeFileSync(
@@ -82,6 +104,7 @@ fs.writeFileSync(
     "Word frequencies: FrequencyWords by Hermit Dave (https://github.com/hermitdave/FrequencyWords),",
     "derived from OpenSubtitles 2018, licensed CC BY-SA 4.0. ranked.txt and seen.txt are adaptations of it.",
     "Spelling list: word-list by Sindre Sorhus (MIT), from atebits/Words.",
+    "Everyday words both lack (emoji, wifi, lol) are Pebble's own additions: apps/extension/scripts/extra-words.mjs.",
     "Language packs (Pebble Pro) are downloaded on request from the same FrequencyWords",
     "project, at a pinned commit, and are adaptations of it under CC BY-SA 4.0.",
     "",

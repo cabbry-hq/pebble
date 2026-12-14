@@ -33,6 +33,12 @@ const CERTAIN = 50;
 /** A Personal word's score, before what any slip costs: above most common words. */
 const PERSONAL = -2;
 
+/**
+ * A common word this far down the list may take a plain plural ("apps"); the
+ * words above it are mostly ones that take none ("the", "about", "which").
+ */
+const PLURAL_MIN_RANK = 1000;
+
 type Casing = "lower" | "capital" | "upper";
 
 function casingOf(word: string): Casing {
@@ -137,6 +143,7 @@ export class WordEngine {
     if (!this.english && /\p{L}'\p{L}/u.test(lower)) {
       return lower.split("'").every((part) => part.length <= 4 || this.isKnown(part));
     }
+    if (this.english && this.isPlural(lower)) return true;
     // Possessives and the odd quoted word: "teacher's", "'cause".
     if (lower.endsWith("'s")) return this.isKnown(lower.slice(0, -2));
     if (lower.startsWith("'") || lower.endsWith("'")) {
@@ -144,6 +151,31 @@ export class WordEngine {
       return bare.length > 0 && this.isKnown(bare);
     }
     return false;
+  }
+
+  /**
+   * A plural the lists lack ("apps"): of a common word far enough down the
+   * list to be a noun, or of a personal word. The dictionary lists its own
+   * plurals, so a rare word plus "s" it doesn't list is more often a slip
+   * ("belives", "lawers"), and so is a very common word plus "s" ("thes").
+   */
+  private isPlural(lower: string): boolean {
+    if (lower.length < 4 || !lower.endsWith("s") || lower.endsWith("ss") || lower.endsWith("'s")) return false;
+    // Each singular only with the ending English gives it: "dishes" not
+    // "dishs", "ponies" not "ponys", "quizzes" not "quizes"; none where the
+    // ending is often wrong ("potatos", "themselfs", "aircrafts"), and never a
+    // verb form or a degree ("preferreds", "cheapests").
+    const plain = lower.slice(0, -1);
+    const singulars: string[] = [];
+    if (!/(?:s|x|z|ch|sh|[^aeiou]y|o|lf|af|craft|ed|est|ing|ly)$/.test(plain)) singulars.push(plain);
+    if (/(?:ss|us|as|x|zz|ch|sh)es$/.test(lower)) singulars.push(lower.slice(0, -2));
+    if (/[^aeiou]ies$/.test(lower)) singulars.push(`${lower.slice(0, -3)}y`);
+    return singulars.some((w) => {
+      if (w.length < 3) return false;
+      if (this.personal.has(w)) return true;
+      const rank = this.rankOf.get(w);
+      return rank !== undefined && rank >= PLURAL_MIN_RANK;
+    });
   }
 
   analyze(word: string): Analysis {
@@ -238,9 +270,13 @@ export class WordEngine {
 
     const bare = lower.replace(/'/g, "");
     const maxEdits = bare.length <= 3 ? 1 : 2;
-    // Only the primary pronunciation: the alternate one is often so loose
-    // ("nolij" → "NL") that it matches half the dictionary.
-    const [sound] = this.english ? doubleMetaphone(bare) : [""];
+    // Far sound-alikes go by the primary pronunciation only: the alternate one
+    // is often so loose ("nolij" → "NL") that it matches half the dictionary.
+    // A near spelling may match either: "thier" reads "0" first (as "the"
+    // does) but "TR" second, as "their" does.
+    const sounds = this.english ? doubleMetaphone(bare).filter(Boolean) : [];
+    const [sound] = sounds;
+    const alike = (keys: string[] | undefined) => !!keys && sounds.some((k) => keys.includes(k));
     const firstLetter = (w: string) => (w[0] === bare[0] ? W.firstLetter : 0);
     const score = (w: string, prior: number, d: number, soundsAlike: boolean) =>
       prior - (d - 1) * W.edit + firstLetter(w) + (soundsAlike ? W.sound : 0);
@@ -252,7 +288,7 @@ export class WordEngine {
       const i = this.rankAt[k];
       const w = this.ranked[i];
       if (d < nearest) nearest = d;
-      bump(w, score(w, frequency(i), d, !!sound && (this.soundOf[i]?.includes(sound) ?? false)));
+      bump(w, score(w, frequency(i), d, alike(this.soundOf[i])));
     });
 
     // Rare words ("gamet" → "gamut") take a flat prior below every common
@@ -260,7 +296,7 @@ export class WordEngine {
     if (this.english) {
       this.known.near(bare, Math.min(maxEdits, W.rareEdits), (k, d) => {
         const w = this.known.at(k);
-        bump(w, score(w, W.rare, d, !!sound && doubleMetaphone(w).includes(sound)));
+        bump(w, score(w, W.rare, d, alike(doubleMetaphone(w))));
       });
     }
 

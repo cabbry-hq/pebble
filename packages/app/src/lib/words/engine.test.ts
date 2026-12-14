@@ -153,7 +153,8 @@ describe("WordEngine", () => {
 
   it("still gives a far more common slip first", () => {
     expect(top("teh", 1)).toEqual(["the"]);
-    expect(top("thier", 2)).toContain("their");
+    expect(top("thier", 1)).toEqual(["their"]);
+    expect(top("wich", 1)).toEqual(["which"]);
     expect(top("becaus", 1)).toEqual(["because"]);
   });
 
@@ -161,6 +162,20 @@ describe("WordEngine", () => {
     engine.setPersonalWords(["Injamul"]);
     expect(engine.analyze("Injamul").misspelled).toBe(false);
     engine.setPersonalWords([]);
+  });
+
+  it("knows everyday words the word lists' sources lack", () => {
+    const words =
+      "apps emoji emojis wifi covid meme selfie gif gifs lol btw thx pls signup checkbox dropdown onboarding timezone Instagram Bitcoin";
+    expect(words.split(" ").filter((w) => engine.analyze(w).misspelled)).toEqual([]);
+  });
+
+  it("knows plurals of common nouns and personal words, not slips that look like them", () => {
+    engine.setPersonalWords(["Pebblify", "Zorblax"]);
+    expect(["apps", "Pebblifies", "Zorblaxes"].filter((w) => engine.analyze(w).misspelled)).toEqual([]);
+    engine.setPersonalWords([]);
+    const slips = ["thes", "ands", "whichs", "potatos", "dishs", "ponys", "cheapests", "lawers"];
+    expect(slips.filter((w) => !engine.analyze(w).misspelled)).toEqual([]);
   });
 
   it("is fast enough to run on every keystroke", () => {

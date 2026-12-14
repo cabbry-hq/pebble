@@ -40,3 +40,9 @@ export const automaticEnglish = () =>
   desktop()
     ? "Whose grammar rules to follow. Automatic goes by your computer's language."
     : "Whose grammar rules to follow. Automatic goes by the site's language, then your browser's.";
+
+/** How Pebble knows which language is being written, for the Languages page. */
+export const followsLanguage = () =>
+  desktop()
+    ? "Pebble tells which of your languages you're writing in by the words themselves,"
+    : "Pebble follows the language each site or box says it's in,";

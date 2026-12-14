@@ -16,6 +16,7 @@ import { request } from "@/lib/messages";
 import { usePro } from "@/lib/pro";
 import * as settings from "@/lib/storage";
 import { useStored } from "@/lib/use-stored";
+import { followsLanguage } from "@/lib/wording";
 import { LANGUAGES, languageByCode, type Language } from "@/lib/words/languages";
 import { Group, PageHeader, PANEL, Row } from "../layout";
 
@@ -75,8 +76,8 @@ export function LanguagesPage() {
   return (
     <>
       <PageHeader title="Languages">
-        Spelling help in more languages, next to English. Pebble follows the language each site or box says it's in, and
-        never flags a word that's right in any of yours.
+        Spelling help in more languages, next to English. {followsLanguage()} and never flags a word that's right in any
+        of yours.
       </PageHeader>
 
       <Group title="Your languages">

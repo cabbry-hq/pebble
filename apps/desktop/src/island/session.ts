@@ -13,6 +13,7 @@ import {
   type KeyLevel,
   type NativeField,
 } from "~/native";
+import { boxLang } from "./box-lang";
 import { createMarks, type MarkAtCaret } from "./marks";
 import { coveredBelow } from "./placing";
 import { createRewrites } from "./rewrites";
@@ -284,7 +285,7 @@ export function createDesktopSession() {
     }
     let result;
     try {
-      result = await request("words:analyze", { word: hit.word, lang: undefined, layout: await keyboardRows() });
+      result = await request("words:analyze", { word: hit.word, lang: boxLang(field), layout: await keyboardRows() });
     } catch {
       return;
     }

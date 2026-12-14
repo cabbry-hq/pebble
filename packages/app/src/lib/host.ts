@@ -49,6 +49,16 @@ export interface PebbleHost {
     get(): Promise<boolean>;
     set(on: boolean): Promise<void>;
   };
+  /**
+   * Firefox: Mozilla counts settings sent to Pebble's sync server as data the
+   * writer allows ("technicalAndInteraction", which it only takes as optional).
+   * `ask` must run straight from a click; `allowed` checks it, since the writer
+   * can take it back in Firefox's add-on settings.
+   */
+  readonly dataConsent?: {
+    allowed(): Promise<boolean>;
+    ask(): Promise<boolean>;
+  };
   /** How this install names itself in Polar's list of where a key is used: "Pebble in Chrome on Windows". */
   deviceLabel(): Promise<string>;
 }

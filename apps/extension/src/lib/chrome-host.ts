@@ -9,6 +9,9 @@ export const REWRITE_PORT = "rewrite";
 /** The browser this build is for, as the writer knows it. Chrome's build also runs in Edge and the like. */
 export const BROWSER = import.meta.env.FIREFOX ? "Firefox" : "Chrome";
 
+/** What Pro sync sends, in Mozilla's words: optional in wxt.config.ts, asked for when sync turns on. */
+const SYNC_DATA = ["technicalAndInteraction"];
+
 type Envelope = { [K in keyof Requests]: { type: K; args: Requests[K]["args"] } }[keyof Requests];
 export type Reply = { ok: true; result: unknown } | { ok: false; error: string };
 
@@ -70,6 +73,14 @@ export const chromeHost: PebbleHost = {
     return end;
   },
 
+  // Mozilla's data_collection permission; Chrome declares the same in the Web Store's form instead.
+  dataConsent: import.meta.env.FIREFOX
+    ? {
+        allowed: () => browser.permissions.contains({ data_collection: SYNC_DATA } as never),
+        ask: () => browser.permissions.request({ data_collection: SYNC_DATA } as never),
+      }
+    : undefined,
+
   alive() {
     try {
       return !!browser.runtime?.id;
@@ -95,6 +106,8 @@ export const chromeHost: PebbleHost = {
   },
 
   async deviceLabel() {
+    // Firefox: the OS is device information, which Mozilla takes only as optional data.
+    if (import.meta.env.FIREFOX) return `Pebble in ${BROWSER}`;
     const names: Record<string, string> = { mac: "Mac", win: "Windows", linux: "Linux", cros: "ChromeOS" };
     const { os } = await browser.runtime.getPlatformInfo();
     return `Pebble in ${BROWSER} on ${names[os] ?? os}`;

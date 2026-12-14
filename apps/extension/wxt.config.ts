@@ -204,8 +204,12 @@ export default defineConfig({
           // - personalCommunications: the text a Rewrite is asked for can be an email or a chat.
           // - websiteContent: that text, and the page's title, go to the AI the writer connected.
           // - browsingActivity: with them goes the site's name (pageContext in island/session/text.ts).
+          // - technicalAndInteraction, optional: Pro sync sends settings (encrypted) to sync.cabbry.com,
+          //   asked for when the writer turns sync on (dataConsent in lib/chrome-host.ts). Mozilla
+          //   takes this one only as optional, which is also why the Polar label leaves out the OS.
           data_collection_permissions: {
             required: ["authenticationInfo", "personalCommunications", "websiteContent", "browsingActivity"],
+            optional: ["technicalAndInteraction"],
           },
         },
       },

@@ -43,6 +43,13 @@ function SyncGroup() {
   const switchId = useId();
   const on = !!pro && !!enabled;
 
+  // Firefox asks first, while the click still counts as the writer's.
+  const turn = async (next: boolean) => {
+    const consent = host().dataConsent;
+    if (next && consent && !(await consent.ask())) return;
+    setEnabled(next);
+  };
+
   const status = state?.at ? `Synced ${ago(state.at)}` : "Waiting for the first sync";
   const act = async (kind: "sync" | "forget") => {
     setBusy(kind);
@@ -64,7 +71,7 @@ function SyncGroup() {
             label="Sync everywhere"
             hint="Words, Styles, Snippets and settings, the same in Chrome, Firefox and the desktop app wherever this Pro key is in use."
           >
-            <Switch id={switchId} checked={on} onCheckedChange={setEnabled} />
+            <Switch id={switchId} checked={on} onCheckedChange={turn} />
           </Row>
           {on && (
             <Row

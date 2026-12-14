@@ -83,6 +83,11 @@ async function exchange(keys: SyncKeys): Promise<void> {
 async function run(): Promise<SyncState> {
   const licence = await activeKey();
   if (!licence) return syncState.getValue();
+  if ((await host().dataConsent?.allowed()) === false) {
+    const error = `${host().browserName ?? "The browser"} isn't letting Pebble send settings. Turn sync off and on to allow it.`;
+    await syncState.setValue({ ...(await syncState.getValue()), error });
+    return syncState.getValue();
+  }
   return serial(async () => {
     try {
       await exchange(await keysFor(licence));

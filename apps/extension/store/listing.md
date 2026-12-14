@@ -122,28 +122,33 @@ Then tick all three certifications: no selling or transferring data to third par
 ```
 Pebble privacy policy
 
-Pebble is a browser extension that helps you write in text fields. This policy covers what it does with your data.
+Pebble is a browser extension, and a desktop app for Windows and macOS, that helps you write in text fields. This policy covers what both do with your data.
 
 What stays on your device
 Spelling suggestions and underlines come from a word list inside the extension. Grammar is checked by Harper, a checker that runs inside Pebble on your computer. The words you type for spelling and grammar are never sent anywhere.
 Your settings, personal word list, Styles, Snippets, recent instructions, AI sign-in (ChatGPT tokens and email address, or your OpenRouter key) and Pebble Pro license key are kept in your browser's extension storage on your device. To time its occasional tips, Pebble also keeps a few counts on your device, such as how often you used rewrites on a site. These are counts and site names, never the text you typed.
+The desktop app reads the text field you're typing in through your computer's accessibility features, to check spelling and grammar on your computer. It keeps the same things in a settings file on your computer instead of browser storage.
 
 What is sent, and only when you ask
-When you hold or tap the rewrite key, Pebble sends the text in the field you're typing in (or just your selection), any instruction you typed, and the page's title and site name (for context) to the AI provider you chose: OpenAI (when you sign in with ChatGPT) or OpenRouter. They return rewrites, which Pebble shows you. Their own privacy policies cover what they do with it.
+When you hold or tap the rewrite key, Pebble sends the text in the field you're typing in (or just your selection), any instruction you typed, and the page's title and site name (in the desktop app, the window's title and the app's name) for context, to the AI provider you chose: OpenAI (when you sign in with ChatGPT) or OpenRouter. They return rewrites, which Pebble shows you. Their own privacy policies cover what they do with it.
 When you add a spelling language (Pebble Pro), Pebble downloads that language's word list from jsDelivr (cdn.jsdelivr.net), a public file server. Nothing you typed is sent.
 When Pebble lists the models your ChatGPT account offers, it first looks up the latest version number of OpenAI's Codex app on the npm registry (registry.npmjs.org), because ChatGPT lists models by app version. Nothing about you is sent.
 
 Sync (Pebble Pro, only if you turn it on)
-Your words, Styles, Snippets and settings are stored with your browser's own sync, so they're the same on every browser you sign in to: in Chrome, in your Google account, covered by Google's privacy policy; in Firefox, in your Mozilla account, covered by Mozilla's. You can turn sync off on Pebble's Backup & sync page.
+Sync keeps your words, Styles, Snippets and settings the same in Chrome, Firefox and the desktop app wherever your Pro key is in use. Pebble encrypts them on your device, with a key made from your Pro license key, and sends the encrypted copy to Pebble's sync server (sync.cabbry.com). The server can't read it: it stores the encrypted copy, a number made from your license key that names it, and when it last changed. It doesn't receive your license key, email address or anything you typed in a text field. The server runs on Cloudflare, whose privacy policy covers the connection itself (such as your IP address). In Firefox, Pebble asks your permission before it first sends anything.
+You can turn sync off, or delete the synced copy from the server, on Pebble's Backup & sync page.
+
+Updates (desktop app)
+The desktop app checks for a new version at start and every 6 hours by downloading a small file from GitHub (github.com), where its updates are published; GitHub's privacy statement covers that request. Versions 0.1.0 and 0.1.1 check downloads.cabbry.com, a file server run by the developer, instead. Nothing about you or what you type is sent, beyond what any download sends (your IP address and the app's version).
 
 Paying for Pebble Pro
-Pebble Pro is sold by Polar (polar.sh), which handles the payment as the merchant of record. Polar sees your email address and payment details; Pebble never sees your card. Polar emails you a license key. When you paste it into Pebble, Pebble sends the key to Polar with a name for this browser (such as "Pebble in Chrome on Windows"), so you can see in Polar where the key is used. After that, Pebble checks the key with Polar about once a day, so a refunded key stops working. Removing the key on Pebble's Pro page frees this browser's place on it. Polar's privacy policy covers what it keeps.
+Pebble Pro is sold by Polar (polar.sh), which handles the payment as the merchant of record. Polar sees your email address and payment details; Pebble never sees your card. Polar emails you a license key. When you paste it into Pebble, Pebble sends the key to Polar with a name for this install (such as "Pebble in Chrome on Windows", or "Pebble for Mac" in the desktop app), so you can see in Polar where the key is used. After that, Pebble checks the key with Polar about once a day, so a refunded key stops working. Removing the key on Pebble's Pro page frees this install's place on it. Polar's privacy policy covers what it keeps.
 
 What the developer receives
-Pebble has no server, no analytics and no tracking, and it doesn't sell, share or transfer your data to anyone. If you buy Pebble Pro, Polar shows the developer your email address and purchase, as any store shows a seller their orders.
+Pebble has no analytics and no tracking, and it doesn't sell, share or transfer your data to anyone. Its only servers are the sync server, which holds encrypted copies it can't read, and downloads.cabbry.com, which serves updates to versions 0.1.0 and 0.1.1 of the desktop app. If you buy Pebble Pro, Polar shows the developer your email address and purchase, as any store shows a seller their orders.
 
 Removing your data
-Sign out or clear your OpenRouter key on Pebble's settings page, or remove the extension to delete everything it stored on your device. If you used sync, the synced copy stays in your browser's sync data until you clear it: in your Google Account for Chrome, in your Mozilla account for Firefox.
+Sign out or clear your OpenRouter key on Pebble's settings page, or remove the extension to delete everything it stored on your device. For the desktop app, uninstall it and delete its settings folder (%APPDATA%\com.cabbry.pebble on Windows, ~/Library/Application Support/com.cabbry.pebble on a Mac). If you used sync, delete the synced copy on Pebble's Backup & sync page before you remove Pebble.
 
 Contact
 <your contact email or the repo's issues page>

@@ -3,10 +3,11 @@ import { defineAppHotkeys } from "@tanstack/react-hotkeys";
 /**
  * Rebindable commands. They all fire while focus is in someone else's text
  * field, so they listen in the capture phase (before the page's own handlers)
- * and do not skip inputs. Fixed keys (digits, Enter, Space, arrows) are only
+ * and do not skip inputs. Each takes its key from the page itself, only when
+ * the press is real and does something (see IslandKeys). Fixed keys (digits, Enter, Space, arrows) are only
  * live inside an exclusive Island scope and are not listed here.
  */
-const inField = { ignoreInputs: false, capture: true } as const;
+const inField = { ignoreInputs: false, capture: true, preventDefault: false, stopPropagation: false } as const;
 
 export const appHotkeys = defineAppHotkeys({
   "candidates.next": {

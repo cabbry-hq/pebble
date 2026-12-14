@@ -6,6 +6,7 @@ import { applyRewrite } from "./apply-rewrite";
 import { openComposer, startRequest } from "./requests";
 import {
   chooseStyle,
+  forgetLearnable,
   hide,
   islandState,
   reanchor,
@@ -96,7 +97,8 @@ export function islandActions(s: IslandSession) {
       const st = islandState(s);
       if (st.kind === "candidates") setState(s, { ...st, picking: false, highlight: restingHighlight(s) });
     },
-    dismiss() {
+    /** Esc: false when there was nothing to do (no second Esc on the word just dismissed). */
+    dismiss(): boolean {
       const st = islandState(s);
       const f = s.field;
       if (st.kind === "candidates") {
@@ -106,11 +108,11 @@ export function islandActions(s: IslandSession) {
         s.store.setState({ learnable: true });
         window.clearTimeout(s.learnTimer);
         s.learnTimer = window.setTimeout(() => s.store.setState({ learnable: false }), LEARN_WINDOW_MS);
-        return;
+        return true;
       }
       if (st.kind === "hidden") {
         // Second Esc on the same word: offer to learn it.
-        s.store.setState({ learnable: false });
+        forgetLearnable(s);
         const d = s.dismissed;
         const word = f?.wordAtCaret();
         if (d && word && word.start === d.start && word.word === d.word && performance.now() - d.at < LEARN_WINDOW_MS) {
@@ -118,11 +120,13 @@ export function islandActions(s: IslandSession) {
           s.anchor = () => f!.wordRect(word);
           reanchor(s, f);
           setState(s, { kind: "learn", word: word.word, learned: false });
+          return true;
         }
-        return;
+        return false;
       }
-      if (st.kind === "composer") return cancelComposer();
-      hide(s);
+      if (st.kind === "composer") cancelComposer();
+      else hide(s);
+      return true;
     },
     learn() {
       const st = islandState(s);

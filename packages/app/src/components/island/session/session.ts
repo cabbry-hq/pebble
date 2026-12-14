@@ -128,6 +128,12 @@ export function hide(s: IslandSession): void {
   setState(s, { kind: "hidden" });
 }
 
+/** The second Esc's offer to learn the word just dismissed ends: the writer typed on or left the Field. */
+export function forgetLearnable(s: IslandSession): void {
+  window.clearTimeout(s.learnTimer);
+  if (s.store.getState().learnable) s.store.setState({ learnable: false });
+}
+
 export function showMessage(s: IslandSession, text: string, tone: "error" | "info"): void {
   window.clearTimeout(s.messageTimer);
   setState(s, { kind: "message", text, tone });

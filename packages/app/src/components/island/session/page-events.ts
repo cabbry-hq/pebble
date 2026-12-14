@@ -9,7 +9,7 @@ import { ALT_SETTLE_MS, cancelCharge, releaseCharge, startCharge } from "./charg
 import { placeHost } from "./host";
 import { openComposer } from "./requests";
 import { mayShowIn, stillSeen } from "./seen";
-import { hide, islandState, restingHighlight, setState, type IslandSession } from "./session";
+import { forgetLearnable, hide, islandState, restingHighlight, setState, type IslandSession } from "./session";
 import { isPrintable, matchesChargeKey, onlyChargeKeyHeld } from "./text";
 
 /**
@@ -49,6 +49,7 @@ export function listenToPage(s: IslandSession): () => void {
     if (s.field && islandState(s).kind !== "hidden") hide(s);
     setField(el ? fieldFor(el) : null);
     s.dismissed = null;
+    forgetLearnable(s);
     placeHost(s);
   };
   const onFocusOut = () => {
@@ -72,6 +73,7 @@ export function listenToPage(s: IslandSession): () => void {
   const typed = (input: IslandSession["lastInput"]) => {
     if (!contextAlive()) return;
     s.lastInput = input;
+    forgetLearnable(s);
     window.clearTimeout(settleTimer);
     // Typing ends help for a Mark: the word at the caret takes over, after the usual pause.
     const before = islandState(s);

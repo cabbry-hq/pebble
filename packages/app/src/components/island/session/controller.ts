@@ -47,7 +47,8 @@ export interface IslandController {
   /** Accept the highlighted Candidate; `then` runs after (Space lets the key through). */
   acceptHighlighted(suffix?: string): void;
   leavePickMode(): void;
-  dismiss(): void;
+  /** Esc. False when there was nothing to do, so the key is the page's. */
+  dismiss(): boolean | void;
   learn(): void;
   submitInstruction(instruction: string): void;
   cancelComposer(): void;

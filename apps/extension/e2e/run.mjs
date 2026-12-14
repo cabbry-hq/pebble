@@ -38,6 +38,7 @@ for (const group of [
   "quirks-keys",
   "quirks-hosts",
   "quirks-shadow",
+  "orphaned",
 ]) {
   await import(`./steps/${group}.mjs`);
 }

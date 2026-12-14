@@ -195,9 +195,17 @@ export default defineConfig({
           // Firefox needs an id of the add-on's own for Manifest V3 and for storage.sync.
           id: "pebble@cabbry.com",
           strict_min_version: `${TARGETS.firefox.replace("firefox", "")}.0`,
-          // What leaves the browser, shown when the add-on is installed: the text a Rewrite is
-          // asked for goes to the AI the writer connected.
-          data_collection_permissions: { required: ["websiteContent"] },
+          // What leaves the add-on, shown when it's installed (Mozilla counts anything sent
+          // outside it, whoever receives it). Spelling and grammar send nothing; the rest matches
+          // the Chrome Web Store's privacy answers (store/listing.md):
+          // - authenticationInfo: the ChatGPT sign-in tokens or OpenRouter key, sent to that
+          //   provider; the Pro license key, sent to Polar to check it.
+          // - personalCommunications: the text a Rewrite is asked for can be an email or a chat.
+          // - websiteContent: that text, and the page's title, go to the AI the writer connected.
+          // - browsingActivity: with them goes the site's name (pageContext in island/session/text.ts).
+          data_collection_permissions: {
+            required: ["authenticationInfo", "personalCommunications", "websiteContent", "browsingActivity"],
+          },
         },
       },
     }),

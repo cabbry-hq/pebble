@@ -9,8 +9,8 @@ import { focusedEditable, setSiteIgnore } from "@/lib/field/field";
 import { pollFocus } from "@/lib/field/focus-poll";
 import { setSiteSkip } from "@/lib/field/skip";
 import { setSiteQuiet } from "@/lib/marks/quiet";
-import { siteRule } from "@/lib/sites";
-import { HERE, type HereReply } from "~/lib/here";
+import { setTabHost, siteRule } from "@/lib/sites";
+import { askTabHost, HERE, type HereReply } from "~/lib/here";
 // Both inlined into the bundle: a page never loads a chrome-extension:// URL
 // for the Island, so nothing needs to be web-accessible (sites can't probe for
 // it) and Chrome has no cross-origin load to complain about.
@@ -49,6 +49,10 @@ export default defineContentScript({
     setSiteQuiet(site?.quiet);
     setSiteField(site?.field);
 
+    // A frame's site is the tab's ("Off on this site", the site's Style), which a
+    // frame from another site can't read: the background knows the tab's address.
+    const tabHost = window === window.top ? null : askTabHost();
+
     // Mount lazily: most pages and frames never get a text field focused.
     const firstField = () =>
       new Promise<void>((resolve) => {
@@ -71,6 +75,7 @@ export default defineContentScript({
         ctx.onInvalidated(stop);
       });
     await firstField();
+    if (tabHost) setTabHost(await tabHost);
     if (ctx.isInvalid) return;
 
     loadIslandFont();

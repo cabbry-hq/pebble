@@ -7,6 +7,7 @@ import * as settings from "@/lib/storage";
 import { stayAwake } from "~/lib/awake";
 import { catchRedirectInTab } from "~/lib/chatgpt-tab";
 import { REWRITE_PORT } from "~/lib/chrome-host";
+import { answerTabHost } from "~/lib/here";
 import { handleRequests } from "~/lib/messaging";
 import { startSync, syncNow } from "~/lib/sync";
 
@@ -27,6 +28,7 @@ export default defineBackground(() => {
     if (reason === "update") void settings.migrateSystemPrompt();
   });
 
+  answerTabHost();
   handleRequests(
     createServices({
       catchRedirect: catchRedirectInTab,

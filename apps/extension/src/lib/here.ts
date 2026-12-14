@@ -7,6 +7,37 @@ export interface HereReply {
   off: boolean;
 }
 
+/** A frame's question to the background: the host of the tab it's in. The answer is a host name, or null. */
+export const TAB_HOST = "pebble:tab-host";
+
+/**
+ * The host of the tab this frame is in, from the background (a frame from
+ * another site can't read its parent's address). Null when it can't be had.
+ */
+export async function askTabHost(): Promise<string | null> {
+  try {
+    const host = (await browser.runtime.sendMessage({ type: TAB_HOST })) as unknown;
+    return typeof host === "string" && host ? host : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Background side: answers TAB_HOST with the host of the tab the asking frame is in. */
+export function answerTabHost(): void {
+  browser.runtime.onMessage.addListener((message: unknown, sender, reply) => {
+    if ((message as { type?: string } | null)?.type !== TAB_HOST) return;
+    let host: string | null = null;
+    try {
+      const url = new URL(sender.tab?.url ?? "");
+      if (url.protocol === "http:" || url.protocol === "https:") host = url.hostname;
+    } catch {
+      // No tab, or one with no address: the frame keeps its own.
+    }
+    reply(host);
+  });
+}
+
 /** Where the active tab is, as far as Pebble is concerned. */
 export type Place =
   /** Pebble runs here, and "Off here" is stored under this host. */

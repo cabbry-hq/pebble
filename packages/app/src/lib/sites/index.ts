@@ -29,8 +29,24 @@ export function pageHref(): string {
   }
 }
 
-/** The site's host name, the key "Off on this site" is stored under. */
+let tabHost: string | null = null;
+
+/**
+ * In a frame: the host of the tab's own page, which a frame from another site
+ * can't read. Whoever can (the extension's background, from the tab's
+ * address) sets it before the Island starts.
+ */
+export function setTabHost(host: string | null): void {
+  tabHost = host;
+}
+
+/**
+ * The site's host name, the key "Off on this site" and a site's Style are
+ * stored under. In a frame, it's the tab's: the site the writer sees, and
+ * the one the popup turns off, even in a frame from another site.
+ */
 export function pageHost(): string {
+  if (tabHost) return tabHost;
   try {
     return new URL(pageHref()).hostname;
   } catch {

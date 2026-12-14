@@ -166,7 +166,7 @@ function FileGroup() {
               {describeBackup(pending)}
               {pending.exportedAt &&
                 `, from ${new Date(pending.exportedAt).toLocaleDateString(undefined, { dateStyle: "medium" })}`}
-              . It replaces what's here now.
+              . They replace yours here; whatever the file doesn't hold stays as it is.
             </span>
           </div>
           <div className="flex gap-2">

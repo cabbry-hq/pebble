@@ -1,12 +1,12 @@
 import { load } from "@tauri-apps/plugin-store";
 import type { HostStorage, StorageChange } from "@/lib/host";
+import { sameValue } from "@/lib/stored-item";
 
 /** Settings live in this file, which the Rust side owns and saves (`%APPDATA%\\pebble\\settings.json`). */
 const FILE = "settings.json";
 
-/** `undefined` too (a removed key), which `JSON.stringify` leaves undefined. */
-const json = (value: unknown) => (value === undefined ? "undefined" : JSON.stringify(value));
-const same = (a: unknown, b: unknown) => json(a) === json(b);
+/** Rust hands objects back with their keys sorted, so values are compared whatever their keys' order. */
+const same = sameValue;
 
 /**
  * The shared settings over Tauri's store. Every window loads the same file and
@@ -20,8 +20,9 @@ export function fileStorage(): HostStorage {
   const listeners = new Set<(changes: Record<string, StorageChange>) => void>();
   const cache = new Map<string, unknown>();
   /** This window's writes the store hasn't echoed yet, by key, oldest first. */
-  const pending = new Map<string, string[]>();
-  const wrote = (key: string, value: unknown) => pending.set(key, [...(pending.get(key) ?? []), json(value)]);
+  const pending = new Map<string, unknown[]>();
+  const wrote = (key: string, value: unknown) =>
+    pending.set(key, [...(pending.get(key) ?? []), structuredClone(value)]);
   const tell = (changes: Record<string, StorageChange>) => {
     if (Object.keys(changes).length) for (const listener of listeners) listener(changes);
   };
@@ -30,7 +31,7 @@ export function fileStorage(): HostStorage {
     for (const [key, value] of await store.entries()) cache.set(key, value);
     await store.onChange((key, value) => {
       const mine = pending.get(key) ?? [];
-      const at = mine.indexOf(json(value));
+      const at = mine.findIndex((v) => same(v, value));
       if (at >= 0) {
         // This window's own write coming back; any older ones were overtaken.
         if (at + 1 < mine.length) pending.set(key, mine.slice(at + 1));

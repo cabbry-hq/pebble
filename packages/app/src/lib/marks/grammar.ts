@@ -63,7 +63,10 @@ export const labelFor = (rule: string, kind: string): string => RULE_LABELS[rule
 /**
  * Rules that misfired on correct writing, found by linting ~5,000 sentences
  * of READMEs and everyday messages: "get back to you tomorrow" → "your",
- * "compiles to readable" → "too", "dedent" → "indent", "cloneable" → "clone able".
+ * "compiles to readable" → "too", "dedent" → "indent", "cloneable" → "clone able",
+ * "We were there yesterday" → "was there a yesterday" (and it caught nothing
+ * real: "There is two dogs" passes it). grammar.test.ts lints a corpus of
+ * everyday sentences, to catch the next one.
  */
 const OFF = [
   "PossessiveYour",
@@ -79,7 +82,22 @@ const OFF = [
   "SpellCheck",
   "SentenceCapitalization",
   "OrthographicConsistency",
+  "ThereIsAgreement",
 ];
+
+/** A time after "there" makes it the place, not "their": "I was there yesterday", "there years ago". */
+const TIME_AFTER =
+  /^\s+(?:today|tonight|tomorrow|yesterday|now|(?:mon|tues|wednes|thurs|fri|satur|sun)day|morning|evening|night|afternoon|weekend|(?:\S+\s+)?(?:years|months|weeks|days|hours|minutes)\s+ago)\b/i;
+
+/**
+ * Rules worth keeping that misfire in one common place, told by the text
+ * right after the Mark: "there house" is a slip but "there today" isn't;
+ * "every one of them" is right ("everyone of them" isn't).
+ */
+const MISFIRES: Record<string, (after: string) => boolean> = {
+  ThereToTheir: (after) => TIME_AFTER.test(after),
+  Everyone: (after) => /^\s+of\b/i.test(after),
+};
 
 const DIALECTS: Record<Exclude<EnglishVariant, "auto">, Dialect> = {
   us: Dialect.American,
@@ -170,6 +188,7 @@ function toMarks(text: string, organized: Record<string, Lint[]>): Mark[] {
       const original = text.slice(start, end);
       // A span that doesn't hold what Harper read there would put its fix in the wrong place.
       if (end <= start || original !== lint.get_problem_text()) continue;
+      if (MISFIRES[rule]?.(text.slice(end, end + 40))) continue;
       const candidates = candidatesOf(lint, original);
       if (!candidates.length) continue;
       marks.push({

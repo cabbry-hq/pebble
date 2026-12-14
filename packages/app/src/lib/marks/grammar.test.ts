@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { useNodeHost } from "@/test/node-host";
 import { grammarMarks } from "./grammar";
+import { CORRECT } from "./grammar-corpus";
 
 // Loading Harper's WebAssembly takes a few seconds.
 beforeAll(async () => {
@@ -30,5 +31,22 @@ describe("grammar Marks in text with astral characters", () => {
       expect(marks[0].text).toBe("Their");
       expect(fixed(text, marks[0])).toBe(`${before}There is a problem.`);
     }
+  });
+});
+
+describe("grammar Marks on everyday writing", () => {
+  it("marks nothing in correct sentences", async () => {
+    const flagged: string[] = [];
+    for (const sentence of CORRECT) {
+      for (const m of await grammarMarks(sentence)) flagged.push(`${sentence} → "${m.text}" (${m.label})`);
+    }
+    expect(flagged).toEqual([]);
+  });
+
+  it("still marks the slips those rules are for", async () => {
+    const first = async (text: string) => (await grammarMarks(text))[0]?.candidates[0]?.word;
+    expect(await first("I like there house.")).toBe("their");
+    expect(await first("They forgot there keys.")).toBe("their");
+    expect(await first("Their is a problem.")).toBe("There");
   });
 });

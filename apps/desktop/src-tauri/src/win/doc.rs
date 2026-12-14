@@ -101,6 +101,14 @@ impl Doc {
         if para.select(start, end) { Ok(()) } else { Err("This app didn't let Pebble select the word.".into()) }
     }
 
+    /// The caret back `after` units before where it is now, nothing selected (see `Uia::unselect`).
+    pub(super) fn unselect(&self, after: usize) {
+        if let Some((para, at)) = self.caret {
+            let at = at.saturating_sub(after);
+            self.paras[para].select(at, at);
+        }
+    }
+
     /// The `units` UTF-16 units before the caret; none with the caret out of sight.
     pub(super) fn before_caret(&self, units: usize) -> String {
         let Some(caret) = self.caret_offset() else { return String::new() };

@@ -235,6 +235,16 @@ impl Reader {
         Ok(true)
     }
 
+    /// Put the caret back where `select_around_caret` found it, `after` characters
+    /// before the selection's end: a pick given up on mustn't leave the word
+    /// selected for the next key to replace.
+    pub fn unselect(&self, after: usize) {
+        let Ok((el, _)) = self.focus() else { return };
+        let Some(selected) = el.range("AXSelectedTextRange") else { return };
+        let at = (selected.location + selected.length - after as isize).max(0);
+        let _ = el.set_range("AXSelectedTextRange", Range::new(at, 0));
+    }
+
     /// What the box shows at its caret, read far enough back to see a paste of `text` land.
     pub fn at_caret(&self, text_sent: &str) -> Option<AtCaret> {
         let (el, _) = self.focus().ok()?;

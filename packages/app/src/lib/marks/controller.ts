@@ -2,6 +2,7 @@ import type { CaretRect } from "@/lib/field/caret";
 import { drawnField, onDrawnChange, type DrawnChange } from "@/lib/field/drawn";
 import { focusedEditable, type WordAtCaret } from "@/lib/field/field";
 import { pollFocus } from "@/lib/field/focus-poll";
+import { langOf } from "@/lib/field/lang";
 import type { MarkStyle } from "@/lib/storage";
 import { fieldGone } from "./gone";
 import { MarksLayer, type PlacedMark } from "./layer";
@@ -270,7 +271,7 @@ export class MarksController {
     const { from, text: sent } = checkWindow(full, caret, MAX_CHECK);
     let result: MarksResult;
     try {
-      result = await this.host.check(sent, el.closest("[lang]")?.getAttribute("lang") ?? undefined);
+      result = await this.host.check(sent, langOf(el));
     } catch {
       return; // The extension reloaded; the next pause tries again.
     }

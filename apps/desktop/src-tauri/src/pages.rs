@@ -67,6 +67,8 @@ pub fn open(app: &AppHandle, page: &str, path: Option<&str>) -> tauri::Result<()
         "onboarding" => ("Pebble setup", 820.0, 860.0),
         _ => return Err(tauri::Error::WindowNotFound),
     };
+    #[cfg(target_os = "linux")]
+    let height = fit_height(app, height);
     // Routes are the app's own ("/styles"); anything else opens the first page.
     let hash = path
         .filter(|p| p.starts_with('/') && p.chars().all(|c| c.is_ascii_alphanumeric() || "/-".contains(c)))
@@ -95,6 +97,18 @@ pub fn open(app: &AppHandle, page: &str, path: Option<&str>) -> tauri::Result<()
     let window = builder.build()?;
     forward(&window);
     Ok(())
+}
+
+/// The window's height within the screen. Wayland doesn't tell an app the
+/// part of the screen the top bar leaves, so `prevent_overflow` can't shrink
+/// it there: this leaves room for the top bar and the title bar.
+#[cfg(target_os = "linux")]
+fn fit_height(app: &AppHandle, height: f64) -> f64 {
+    const ROOM: f64 = 100.0;
+    let monitor = app.primary_monitor().ok().flatten().or_else(|| app.available_monitors().ok()?.into_iter().next());
+    let Some(monitor) = monitor else { return height };
+    let screen = monitor.size().to_logical::<f64>(monitor.scale_factor()).height;
+    height.min(screen - ROOM).max(560.0)
 }
 
 fn forward(window: &WebviewWindow) {

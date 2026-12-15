@@ -10,7 +10,6 @@
 //! Pebble's desktop file.
 
 use std::path::PathBuf;
-use std::process::Command;
 
 use super::startup::{exec, program};
 use super::{kde, link};
@@ -70,7 +69,8 @@ fn install() -> Result<(), String> {
 /// A key in `kwinrc`'s `[Wayland]` group, through Plasma 6's tool or Plasma 5's.
 fn read(key: &str) -> Option<String> {
     ["kreadconfig6", "kreadconfig5"].iter().find_map(|tool| {
-        let out = Command::new(tool).args(["--file", "kwinrc", "--group", "Wayland", "--key", key]).output().ok()?;
+        let out =
+            super::host::command(tool).args(["--file", "kwinrc", "--group", "Wayland", "--key", key]).output().ok()?;
         out.status.success().then(|| String::from_utf8_lossy(&out.stdout).trim().to_owned())
     })
 }
@@ -82,7 +82,7 @@ fn write(key: &str, value: &str, notify: bool) -> Result<(), String> {
     }
     args.push(value);
     for tool in ["kwriteconfig6", "kwriteconfig5"] {
-        if let Ok(out) = Command::new(tool).args(&args).output() {
+        if let Ok(out) = super::host::command(tool).args(&args).output() {
             return if out.status.success() { Ok(()) } else { Err(String::from_utf8_lossy(&out.stderr).trim().into()) };
         }
     }

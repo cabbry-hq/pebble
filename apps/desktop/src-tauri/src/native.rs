@@ -309,6 +309,25 @@ pub fn release_island(window: tauri::WebviewWindow, back: bool) {
     let _ = (window, back);
 }
 
+/// Open a web link (a sign-in page, Discord) in the writer's browser. On Linux
+/// the browser starts without an AppImage's libraries (`linux::host`).
+#[tauri::command]
+pub fn open_link(app: tauri::AppHandle, url: String) -> Result<(), String> {
+    if !["https://", "http://", "mailto:"].iter().any(|s| url.starts_with(s)) {
+        return Err("Pebble opens only web links.".into());
+    }
+    #[cfg(target_os = "linux")]
+    {
+        let _ = app;
+        crate::linux::host::open(&url)
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        use tauri_plugin_opener::OpenerExt;
+        app.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())
+    }
+}
+
 /// Whether macOS lets Pebble read and write other apps' text (Accessibility);
 /// with `open`, System Settings opens where the writer allows it. On Linux,
 /// whether Pebble's GNOME extension or KDE input method is on; with `open`,

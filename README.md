@@ -14,7 +14,7 @@ A free spell checker and grammar checker for the box you're already typing in, w
 | Chrome and Edge   | [Chrome Web Store](https://chromewebstore.google.com/detail/pebble/nhikbdafianplcheebdbbjaleflghndd)                                                        |
 | Firefox           | [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/pebble-by-cabbry/)                                                                               |
 | Windows and macOS | [cabbry.com/pebble](https://cabbry.com/pebble/)                                                                                                             |
-| Linux (GNOME 46+, KDE Plasma 6) | [GitHub releases](https://github.com/inj-src/pebble/releases/latest): `Pebble.deb` for Ubuntu and Debian, `Pebble.AppImage` elsewhere (it needs `libfuse2`) |
+| Linux (GNOME 46 to 50, KDE Plasma 6) | [GitHub releases](https://github.com/inj-src/pebble/releases/latest): `Pebble.deb` for Ubuntu and Debian, `Pebble.AppImage` elsewhere (it needs `libfuse2`) |
 
 Everything is free. [Pebble Pro](https://cabbry.com/pebble/) is a one-time $4.99 that adds per-site Styles, more languages, sync and unlimited Styles and Snippets.
 

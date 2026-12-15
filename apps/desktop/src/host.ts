@@ -1,6 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { openUrl } from "@tauri-apps/plugin-opener";
 import { setHost, type PebbleHost } from "@/lib/host";
 import { isKde, isLinux, isMac } from "@/lib/keys";
 import type { Handlers } from "@/lib/messages";
@@ -10,6 +9,7 @@ import { startSync } from "@/lib/sync/engine";
 import { fakeAi } from "./host/fake-ai";
 import { routeFetchThroughRust } from "./host/fetch";
 import { fileStorage } from "./host/storage";
+import { openLink } from "./native";
 
 /**
  * The shared code's host on desktop. The engines run in each window that
@@ -48,7 +48,7 @@ export const desktopHost: PebbleHost = {
   alive: () => true,
   // The words and Harper's wasm (copied in by vite.config.ts) are bundled with the window's own files.
   assetUrl: (path) => path,
-  openUrl: (url) => openUrl(url),
+  openUrl: (url) => openLink(url),
   closeWindow: () => getCurrentWindow().close(),
   openOnboarding: () => openPage("onboarding"),
   startAtLogin: {

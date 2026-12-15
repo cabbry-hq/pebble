@@ -2,11 +2,10 @@ import { defaultWindowIcon } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu } from "@tauri-apps/api/menu";
 import { TrayIcon } from "@tauri-apps/api/tray";
-import { openUrl } from "@tauri-apps/plugin-opener";
 import { DISCORD_URL } from "@/components/discord-link";
 import { isMac } from "@/lib/keys";
 import * as settings from "@/lib/storage";
-import { onField } from "~/native";
+import { onField, openLink } from "~/native";
 import type { IslandStore } from "./store";
 import { desktopOn, PAUSE_MS, pausedUntil } from "./switch";
 import template from "./tray-template.png?url";
@@ -116,7 +115,8 @@ async function buildMenu(v: View, redraw: () => void, updates: Updates): Promise
     await item(v.paid ? "Pebble Pro" : "Upgrade to Pro…", () => openSettings("/pro")),
     await item(
       "Feedback on Discord…",
-      () => void openUrl(DISCORD_URL).catch((error: unknown) => console.error("Pebble: couldn't open Discord:", error)),
+      () =>
+        void openLink(DISCORD_URL).catch((error: unknown) => console.error("Pebble: couldn't open Discord:", error)),
     ),
     await separator(),
   );

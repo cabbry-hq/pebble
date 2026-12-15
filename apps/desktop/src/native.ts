@@ -161,6 +161,9 @@ export const markBoxes = (spans: MarkSpan[]): Promise<MarkBoxes | null> => invok
 export const markCovers = (): Promise<NativeRect[] | null> => invoke("mark_covers");
 
 /** Which key Charges, except in the `off` apps; null turns Charging off. */
+/** Open a web link in the writer's browser (on Linux, without an AppImage's libraries). */
+export const openLink = (url: string): Promise<void> => invoke("open_link", { url });
+
 export const setChargeKey = (key: ChargeKey | null, off: string[]): Promise<void> =>
   invoke("set_charge_key", { key, off });
 

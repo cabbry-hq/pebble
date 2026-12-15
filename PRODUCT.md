@@ -30,7 +30,7 @@ Success means the writer fixes a word or a sentence without leaving the keyboard
 
 ## Operating Context
 
-- **Runs on:** Chrome, Edge and other Chromium browsers (123+) and Firefox 140+, one Manifest V3 extension for both; and the desktop app on Windows, macOS and Linux (GNOME 46+ and KDE Plasma 6, on Wayland).
+- **Runs on:** Chrome, Edge and other Chromium browsers (123+) and Firefox 140+, one Manifest V3 extension for both; and the desktop app on Windows, macOS and Linux (GNOME 46 to 50 and KDE Plasma 6, on Wayland).
 - **Where it shows:** in the extension, inside any site's text input, textarea or contenteditable, mounted in a shadow root; in the desktop app, at the caret of the text box in any app.
 - **Keyboard-first:**
   - Tab enters Pick Mode.

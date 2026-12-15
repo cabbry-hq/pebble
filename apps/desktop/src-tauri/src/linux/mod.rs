@@ -14,6 +14,7 @@
 
 mod atspi;
 pub mod gnome;
+pub mod host;
 pub mod kde;
 mod layer;
 mod link;

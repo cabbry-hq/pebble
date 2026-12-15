@@ -5,7 +5,6 @@
 //! in; an update to it already there takes effect the same way.
 
 use std::path::PathBuf;
-use std::process::Command;
 
 use tauri::{AppHandle, Manager};
 
@@ -16,10 +15,38 @@ pub const UUID: &str = "pebble@cabbry.com";
 /// Whether Pebble can work here: its extension is on and answering. With
 /// `turn_on`, Pebble installs (or updates) the extension and turns it on first.
 pub fn ready(app: &AppHandle, turn_on: bool) -> Result<bool, String> {
+    if !link::linked() {
+        supported(app)?;
+    }
     if turn_on && !link::linked() {
         install(app).map_err(|e| format!("Pebble couldn't turn on its GNOME extension: {e}"))?;
     }
     Ok(link::linked())
+}
+
+/// Whether the extension says it works on this GNOME (`shell-version` in its
+/// `metadata.json`): GNOME won't load it on another, so setup says so plainly.
+fn supported(app: &AppHandle) -> Result<(), String> {
+    static RUNNING: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+    // "GNOME Shell 50.1" gives "50".
+    let running = RUNNING.get_or_init(|| {
+        let out = super::host::command("gnome-shell").arg("--version").output().ok()?;
+        let text = String::from_utf8_lossy(&out.stdout).into_owned();
+        Some(text.split_whitespace().last()?.split('.').next()?.to_owned())
+    });
+    let Some(running) = running else { return Ok(()) };
+    let metadata = app.path().resource_dir().map_err(|e| e.to_string())?.join("gnome-extension/metadata.json");
+    let Ok(metadata) = std::fs::read_to_string(metadata) else { return Ok(()) };
+    let versions: Vec<String> = serde_json::from_str::<serde_json::Value>(&metadata)
+        .ok()
+        .and_then(|m| serde_json::from_value(m["shell-version"].clone()).ok())
+        .unwrap_or_default();
+    match (versions.first(), versions.last()) {
+        (Some(first), Some(last)) if !versions.contains(running) => Err(format!(
+            "Pebble works on GNOME {first} to {last}, and this is GNOME {running}. A Pebble update will add it."
+        )),
+        _ => Ok(()),
+    }
 }
 
 /// Whether this is GNOME (`XDG_CURRENT_DESKTOP` is "GNOME", or "ubuntu:GNOME", and so on).
@@ -80,7 +107,7 @@ fn enable() -> Result<(), String> {
     if let Some(list) = with_pebble(&list) {
         gsettings(&["set", "org.gnome.shell", "enabled-extensions", &list])?;
     }
-    let _ = Command::new("gnome-extensions").args(["enable", UUID]).output();
+    let _ = super::host::command("gnome-extensions").args(["enable", UUID]).output();
     Ok(())
 }
 
@@ -96,7 +123,7 @@ fn with_pebble(list: &str) -> Option<String> {
 }
 
 fn gsettings(args: &[&str]) -> Result<String, String> {
-    let out = Command::new("gsettings").args(args).output().map_err(|e| format!("gsettings: {e}"))?;
+    let out = super::host::command("gsettings").args(args).output().map_err(|e| format!("gsettings: {e}"))?;
     if !out.status.success() {
         return Err(String::from_utf8_lossy(&out.stderr).trim().to_string());
     }

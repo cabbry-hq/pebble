@@ -8,7 +8,6 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use tauri::AppHandle;
-use tauri_plugin_opener::OpenerExt;
 
 const PORT: u16 = 1455;
 const CALLBACK: &str = "/auth/callback";
@@ -41,7 +40,7 @@ pub async fn catch_redirect(app: AppHandle, url: String) -> Result<String, Strin
     if listeners.is_empty() {
         return Err("Port 1455 is busy: another ChatGPT sign-in (the Codex CLI?) is waiting there. Finish or close it, then try again.".into());
     }
-    app.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())?;
+    crate::native::open_link(app, url)?;
     tauri::async_runtime::spawn_blocking(move || wait(&listeners, mine, state.as_deref()))
         .await
         .map_err(|e| e.to_string())?

@@ -1,0 +1,200 @@
+//! The line to Pebble's GNOME Shell extension (`apps/gnome-extension`), over
+//! the session D-Bus. The extension answers at `com.cabbry.Pebble.Shell`;
+//! Pebble says Hello, and from then on the extension tells Pebble (and Pebble
+//! alone) about the focused box, the keys the Island keeps and the Charge key,
+//! by calling the object served here, `/com/cabbry/Pebble/App`.
+//!
+//! Every call to the extension goes through one thread, in order: "a
+//! Composer is opening" must reach it before "the Composer has the keyboard".
+//! The extension goes away when the screen locks and comes back when it
+//! unlocks, and Pebble says Hello again each time it comes.
+
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::{Mutex, OnceLock};
+use std::time::Duration;
+
+use zbus::blocking::{Connection, connection, fdo::DBusProxy};
+use zbus::{interface, proxy};
+
+/// What the extension and Pebble say to each other; raised with it (`PROTOCOL` in `link.js`).
+const PROTOCOL: u32 = 1;
+const SHELL: &str = "com.cabbry.Pebble.Shell";
+/// How long a call waits for the extension.
+const WAIT: Duration = Duration::from_secs(3);
+pub const OFF: &str = "Pebble's GNOME extension isn't on. Open Pebble's settings to turn it on.";
+
+#[proxy(
+    interface = "com.cabbry.Pebble.Shell",
+    default_service = "com.cabbry.Pebble.Shell",
+    default_path = "/com/cabbry/Pebble/Shell"
+)]
+pub trait Shell {
+    fn hello(&self, protocol: u32) -> zbus::Result<u32>;
+    fn set_level(&self, level: &str, count: u8, field: u64) -> zbus::Result<()>;
+    fn set_charge(&self, key: &str, off: &[String]) -> zbus::Result<()>;
+    fn start_compose(&self) -> zbus::Result<()>;
+    fn finish_compose(&self) -> zbus::Result<String>;
+    fn replace(&self, edit: &str) -> zbus::Result<String>;
+    fn capture(&self, limit: i32) -> zbus::Result<String>;
+    fn apply(&self, id: u64, text: &str, insert: bool) -> zbus::Result<String>;
+    #[zbus(name = "Type")]
+    fn type_text(&self, text: &str) -> zbus::Result<String>;
+    fn pass_key(&self, key: &str) -> zbus::Result<()>;
+    fn copy(&self, text: &str) -> zbus::Result<()>;
+    fn focus_island(&self) -> zbus::Result<bool>;
+    fn release_island(&self, back: bool) -> zbus::Result<()>;
+}
+
+/// What the extension tells Pebble; `super` turns it into the Island's events.
+pub trait Heard: Send + Sync + 'static {
+    fn field(&self, json: &str);
+    fn kept(&self, json: &str);
+    fn charge(&self, event: &str);
+}
+
+struct App(Box<dyn Heard>);
+
+#[interface(name = "com.cabbry.Pebble.App")]
+impl App {
+    fn field(&self, json: String) {
+        self.0.field(&json);
+    }
+    fn kept(&self, json: String) {
+        self.0.kept(&json);
+    }
+    fn charge(&self, event: String) {
+        self.0.charge(&event);
+    }
+}
+
+type Job = Box<dyn FnOnce(&ShellProxyBlocking<'static>) + Send>;
+
+enum Msg {
+    Run(Job),
+    /// The extension came (or came back): say Hello.
+    Hello,
+}
+
+static JOBS: OnceLock<Mutex<Sender<Msg>>> = OnceLock::new();
+static LINKED: AtomicBool = AtomicBool::new(false);
+/// Said again after each Hello: the Charge key and the apps it's off in.
+static CHARGE: Mutex<Option<(String, Vec<String>)>> = Mutex::new(None);
+
+/// Whether the extension is on and answering Pebble.
+pub fn linked() -> bool {
+    LINKED.load(Ordering::SeqCst)
+}
+
+/// Serve Pebble's object and start the thread that talks to the extension.
+pub fn start(heard: impl Heard) -> zbus::Result<()> {
+    let bus = connection::Builder::session()?.serve_at("/com/cabbry/Pebble/App", App(Box::new(heard)))?.build()?;
+    let (tx, rx) = channel();
+    let _ = JOBS.set(Mutex::new(tx.clone()));
+    let watching = bus.clone();
+    std::thread::Builder::new()
+        .name("pebble-gnome".into())
+        .spawn(move || run(bus, rx))
+        .map_err(|e| zbus::Error::Failure(e.to_string()))?;
+    // The extension's name changing hands: it came, went or came back.
+    std::thread::Builder::new()
+        .name("pebble-gnome-watch".into())
+        .spawn(move || watch(watching, tx))
+        .map_err(|e| zbus::Error::Failure(e.to_string()))?;
+    Ok(())
+}
+
+fn run(bus: Connection, jobs: Receiver<Msg>) {
+    let Ok(shell) = ShellProxyBlocking::new(&bus) else {
+        eprintln!("Pebble: no line to GNOME Shell");
+        return;
+    };
+    hello(&shell);
+    for msg in jobs {
+        match msg {
+            Msg::Run(job) => job(&shell),
+            Msg::Hello => hello(&shell),
+        }
+    }
+}
+
+fn hello(shell: &ShellProxyBlocking<'static>) {
+    match shell.hello(PROTOCOL) {
+        Ok(theirs) => {
+            if theirs != PROTOCOL {
+                eprintln!("Pebble: the GNOME extension speaks version {theirs}, Pebble {PROTOCOL}");
+            }
+            LINKED.store(true, Ordering::SeqCst);
+            let charge = CHARGE.lock().map(|c| c.clone()).unwrap_or_default();
+            if let Some((key, off)) = charge {
+                let _ = shell.set_charge(&key, &off);
+            }
+        }
+        Err(e) => {
+            LINKED.store(false, Ordering::SeqCst);
+            eprintln!("Pebble: the GNOME extension isn't answering: {e}");
+        }
+    }
+}
+
+fn watch(bus: Connection, jobs: Sender<Msg>) {
+    let Ok(dbus) = DBusProxy::new(&bus) else { return };
+    let Ok(changes) = dbus.receive_name_owner_changed_with_args(&[(0, SHELL)]) else { return };
+    for change in changes {
+        let came = change.args().is_ok_and(|args| args.new_owner().is_some());
+        if came {
+            let _ = jobs.send(Msg::Hello);
+        } else {
+            LINKED.store(false, Ordering::SeqCst);
+        }
+    }
+}
+
+fn send(msg: Msg) -> Result<(), String> {
+    let jobs = JOBS.get().ok_or(OFF)?.lock().map_err(|_| OFF)?;
+    jobs.send(msg).map_err(|_| OFF.to_string())
+}
+
+/// Ask the extension and wait for its answer.
+pub fn ask<T: Send + 'static>(
+    work: impl FnOnce(&ShellProxyBlocking<'static>) -> zbus::Result<T> + Send + 'static,
+) -> Result<T, String> {
+    let (reply, answer) = channel();
+    send(Msg::Run(Box::new(move |shell| {
+        let _ = reply.send(work(shell));
+    })))?;
+    match answer.recv_timeout(WAIT) {
+        Ok(Ok(value)) => Ok(value),
+        Ok(Err(e)) => Err(explain(e)),
+        Err(_) => Err("GNOME Shell didn't answer in time.".into()),
+    }
+}
+
+/// Tell the extension something, in order with everything else; no answer is awaited.
+pub fn tell(work: impl FnOnce(&ShellProxyBlocking<'static>) -> zbus::Result<()> + Send + 'static) {
+    let _ = send(Msg::Run(Box::new(move |shell| {
+        if let Err(e) = work(shell)
+            && linked()
+        {
+            eprintln!("Pebble: the GNOME extension didn't take a call: {e}");
+        }
+    })));
+}
+
+/// The Charge key and the apps it's off in, kept to say again after each Hello.
+pub fn set_charge(key: &str, off: Vec<String>) {
+    if let Ok(mut charge) = CHARGE.lock() {
+        *charge = Some((key.to_string(), off.clone()));
+    }
+    let key = key.to_string();
+    tell(move |shell| shell.set_charge(&key, &off));
+}
+
+/// An error from the extension, as the writer reads it.
+fn explain(e: zbus::Error) -> String {
+    match e {
+        zbus::Error::MethodError(name, Some(message), _) if name.starts_with("com.cabbry.Pebble.Error") => message,
+        _ if !linked() => OFF.into(),
+        e => e.to_string(),
+    }
+}

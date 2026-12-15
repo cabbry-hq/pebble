@@ -1,4 +1,4 @@
-import { isMac } from "@/lib/keys";
+import { isLinux, isMac } from "@/lib/keys";
 import { composeCancel, composerReady, focusIsland } from "~/native";
 
 /** How long the Composer's box may take to have focus once the window has the keyboard. */
@@ -49,4 +49,4 @@ export async function takeKeyboard(typed: (text: string) => void): Promise<boole
   return true;
 }
 
-export const NO_KEYBOARD = `${isMac ? "macOS" : "Windows"} didn't let Pebble take the keyboard. Try again.`;
+export const NO_KEYBOARD = `${isMac ? "macOS" : isLinux ? "GNOME" : "Windows"} didn't let Pebble take the keyboard. Try again.`;

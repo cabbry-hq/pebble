@@ -1,0 +1,8 @@
+{
+  "uuid": "pebble@cabbry.com",
+  "name": "Pebble",
+  "description": "Lets the Pebble app work in your apps on GNOME: it shows Pebble the text box you type in, keeps the keys Pebble's suggestions use, and places Pebble's Island at your cursor. It does nothing until the Pebble app is running, and sends nothing anywhere but to the Pebble app on this computer.",
+  "url": "https://github.com/inj-src/pebble",
+  "shell-version": ["46", "47", "48", "49", "50"],
+  "version-name": "0.1.0"
+}

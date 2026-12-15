@@ -1,10 +1,10 @@
 import { host } from "@/lib/host";
-import { isMac } from "@/lib/keys";
+import { isLinux, isMac } from "@/lib/keys";
 
 /**
  * Words that depend on where Pebble runs: the extension speaks of the
- * browser and its tabs, the desktop app of the computer, and the Mac and
- * Windows each of their own menu bar, clock and login.
+ * browser and its tabs, the desktop app of the computer, and the Mac,
+ * Windows and Linux each of their own menu bar, clock and login.
  */
 const desktop = () => host().kind === "desktop";
 
@@ -12,7 +12,7 @@ const desktop = () => host().kind === "desktop";
 export const thisPlace = () => (desktop() ? "this computer" : "this browser");
 
 /** The desktop's start-at-login choice, as each system names it. */
-export const startAtLoginLabel = () => (isMac ? "Open at login" : "Start with Windows");
+export const startAtLoginLabel = () => (isMac ? "Open at login" : isLinux ? "Start at login" : "Start with Windows");
 
 /** While the ChatGPT sign-in waits on the page it opened. */
 export const signInWaiting = () =>

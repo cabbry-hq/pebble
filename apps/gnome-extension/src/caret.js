@@ -1,0 +1,109 @@
+// Where the caret and the word before it are on screen, as the app's
+// accessibility tree (AT-SPI) says, the way GNOME's Magnifier follows the
+// caret (ui/magnifier.js). Apps also tell the input method where their caret
+// is, but GTK tells it only now and then: typing, it still points at the
+// start of the line. The app answers in its window's pixels; this adds the
+// window's place on the stage.
+
+import Atspi from "gi://Atspi";
+
+const TOPLEVEL = new Set([Atspi.Role.FRAME, Atspi.Role.DIALOG, Atspi.Role.WINDOW]);
+/** A caret moved by keys or a click, and one moved by typing, which GTK tells only as a change. */
+const EVENTS = ["object:text-caret-moved", "object:text-changed"];
+
+export class Caret {
+  /** @param {() => void} onMoved Called when an app's caret moves or its text changes. */
+  constructor(onMoved) {
+    /** The text whose caret moved last, and its window. */
+    this._source = null;
+    this._toplevel = null;
+    if (Atspi.init() === 0) Atspi.set_timeout(250, 250);
+    this._listener = Atspi.EventListener.new((event) => {
+      // Only the app being written in: a terminal elsewhere changes its text all the time.
+      if (!fromFocus(event.source)) return;
+      if (event.source !== this._source) {
+        this._source = event.source;
+        this._toplevel = null;
+      }
+      onMoved();
+    });
+    for (const event of EVENTS) this._listener.register(event);
+  }
+
+  /**
+   * The caret, and the start of the word `word` characters before it, in the
+   * stage's pixels, if the app in `window` says; null when it doesn't.
+   */
+  read(window, word) {
+    const source = this._source;
+    if (!source) return null;
+    try {
+      if (source.get_process_id() !== window.get_pid()) return null;
+      if (!source.get_state_set().contains(Atspi.StateType.FOCUSED)) return null;
+      this._toplevel ??= toplevel(source);
+      // A box can say it has the keyboard while its window doesn't.
+      if (!this._toplevel?.get_state_set().contains(Atspi.StateType.ACTIVE)) return null;
+      const text = source.get_text_iface();
+      if (!text) return null;
+      const offset = text.get_caret_offset();
+      const caret = extents(text, offset);
+      if (!caret) return null;
+      const start = word > 0 ? (extents(text, offset - word) ?? caret) : caret;
+      const area = window.get_client_content_rect();
+      const scale = this._scale(window, area);
+      const place = (r) => ({ x: area.x + scale * r.x, y: area.y + scale * r.y, height: scale * r.height });
+      return { caret: place(caret), word: place(start) };
+    } catch {
+      // The app went, or doesn't answer: the input method's caret stands.
+      return null;
+    }
+  }
+
+  /**
+   * Stage pixels to one of the app's. One where the monitor isn't scaled;
+   * scaled, it depends on whether Mutter lays monitors out in logical pixels,
+   * which GNOME Shell doesn't say, so the window's two sizes tell.
+   */
+  _scale(window, area) {
+    if (global.display.get_monitor_scale(window.get_monitor()) === 1) return 1;
+    const size = this._toplevel?.get_size();
+    if (!size || size.x <= 0) return 1;
+    return Math.round((area.width / size.x) * 4) / 4 || 1;
+  }
+
+  destroy() {
+    for (const event of EVENTS) this._listener.deregister(event);
+    this._listener = null;
+    this._source = null;
+    this._toplevel = null;
+  }
+}
+
+/** Whether an accessible is in the app with the keyboard. */
+function fromFocus(accessible) {
+  try {
+    return accessible.get_process_id() === global.display.focus_window?.get_pid();
+  } catch {
+    return false;
+  }
+}
+
+/** The window an accessible is in. */
+function toplevel(accessible) {
+  for (let at = accessible; at; at = at.get_parent()) {
+    const role = at.get_role();
+    if (TOPLEVEL.has(role)) return at;
+    if (role === Atspi.Role.APPLICATION) return null;
+  }
+  return null;
+}
+
+/** Where the character at `offset` starts; past the last one, where the one before it ends. */
+function extents(text, offset) {
+  const here = text.get_character_extents(offset, Atspi.CoordType.WINDOW);
+  if (here.width > 0 || here.height > 0) return { x: here.x, y: here.y, height: here.height };
+  if (offset === 0) return null;
+  const before = text.get_character_extents(offset - 1, Atspi.CoordType.WINDOW);
+  if (before.width === 0 && before.height === 0) return null;
+  return { x: before.x + before.width, y: before.y, height: before.height };
+}

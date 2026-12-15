@@ -2787,6 +2787,7 @@ dependencies = [
  "tauri-plugin-updater",
  "windows",
  "windows-core",
+ "zbus",
 ]
 
 [[package]]

@@ -59,8 +59,15 @@ export interface PebbleHost {
     allowed(): Promise<boolean>;
     ask(): Promise<boolean>;
   };
-  /** The Mac: whether macOS lets Pebble read other apps' text, and System Settings where the writer allows it. */
+  /**
+   * What Pebble needs from the system before it sees other apps' text: on
+   * the Mac, macOS's Accessibility permission (`openSettings` opens System
+   * Settings where the writer allows it); on Linux, Pebble's GNOME extension
+   * (`openSettings` installs it and turns it on, which takes effect at the
+   * next login).
+   */
   readonly accessibility?: {
+    readonly kind: "mac" | "gnome";
     allowed(): Promise<boolean>;
     openSettings(): Promise<void>;
   };

@@ -1,0 +1,298 @@
+//! Linux, GNOME on Wayland: an app there may neither watch the keyboard nor
+//! place its own windows, so Pebble's GNOME Shell extension
+//! (`apps/gnome-extension`) does what the Windows hook and the macOS tap do. It
+//! reads the focused box through GNOME's input method, keeps the keys the
+//! Island asks for (deciding at once, by the rules in `keys.rs` ported to it),
+//! writes picks and Rewrites back, and puts the Island's window over the
+//! caret's monitor. This side turns what it hears into the Island's events and
+//! passes the Island's requests on (`link`).
+//!
+//! Marks need where each word sits on screen, which the input method doesn't
+//! say: on Linux there are none yet (`marks.rs` answers `None`).
+
+pub mod gnome;
+mod link;
+pub mod startup;
+
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use serde::Deserialize;
+use tauri::{AppHandle, Emitter, LogicalSize, WebviewWindow};
+
+use crate::native::{Anchor, ChargeKey, Field, FieldEvent, IslandKey, KeyLevel, TargetInfo};
+
+/// Characters either side of the caret the Island hears (`NativeField` in `src/native.ts`).
+const BEFORE: usize = 64;
+const AFTER: usize = 16;
+const MOVED_ON: &str = "The text changed. Try again.";
+
+/// The number of the box the Island heard about last: a pick is written only into that one.
+static FIELD: AtomicU64 = AtomicU64::new(0);
+
+pub fn start(app: AppHandle, island: WebviewWindow) -> tauri::Result<()> {
+    let heard = Island { app, window: island, monitor: Mutex::new(None) };
+    if let Err(e) = link::start(heard) {
+        eprintln!("Pebble: no session bus, so nothing to work with: {e}");
+    }
+    Ok(())
+}
+
+/// The box as the extension tells it (`readField` in `field.js`).
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Shown {
+    app: String,
+    app_name: String,
+    title: String,
+    text: String,
+    /// The caret and the selection's other end in `text`, in UTF-16 units.
+    cursor: usize,
+    caret: Option<Caret>,
+    /// Where the word before the caret starts.
+    word: Option<Caret>,
+    monitor: Option<Monitor>,
+}
+
+#[derive(Deserialize, Clone)]
+struct Caret {
+    left: f64,
+    top: f64,
+    height: f64,
+}
+
+#[derive(Deserialize, PartialEq)]
+struct Monitor {
+    width: f64,
+    height: f64,
+}
+
+#[derive(Deserialize)]
+struct Told {
+    seq: u64,
+    field: Option<Shown>,
+}
+
+/// The Island's side of the line: what the extension tells, as the Island's events.
+struct Island {
+    app: AppHandle,
+    window: WebviewWindow,
+    /// The size of the monitor the Island's window covers now.
+    monitor: Mutex<Option<(f64, f64)>>,
+}
+
+impl Island {
+    fn field(&self, told: Shown) -> Field {
+        if let Some(monitor) = &told.monitor {
+            self.cover(monitor);
+        }
+        let (before, after) = split(&told.text, told.cursor);
+        let at = |c: Caret| Anchor { left: c.left, top: c.top, height: c.height };
+        Field {
+            app: told.app,
+            app_name: told.app_name,
+            title: told.title,
+            before,
+            after,
+            anchor: told.word.or(told.caret.clone()).map(at),
+            caret: told.caret.map(at),
+            offset: None,
+            length: None,
+        }
+    }
+
+    /// Size the window to the caret's monitor; the extension moves it there.
+    fn cover(&self, monitor: &Monitor) {
+        let size = (monitor.width, monitor.height);
+        let Ok(mut now) = self.monitor.lock() else { return };
+        if *now != Some(size) {
+            // The webview hears the new size as a `resize` and places the Island again.
+            *now = Some(size);
+            let _ = self.window.set_size(LogicalSize::new(size.0, size.1));
+        }
+    }
+}
+
+impl link::Heard for Island {
+    fn field(&self, json: &str) {
+        let Ok(told) = serde_json::from_str::<Told>(json) else {
+            eprintln!("Pebble: a box the GNOME extension told couldn't be read");
+            return;
+        };
+        FIELD.store(told.seq, Ordering::SeqCst);
+        let field = told.field.map(|f| Island::field(self, f));
+        let _ = self.app.emit_to("island", "field", FieldEvent { seq: told.seq, field });
+    }
+
+    fn kept(&self, json: &str) {
+        if let Ok(key) = serde_json::from_str::<IslandKey>(json) {
+            let _ = self.app.emit_to("island", "island-key", key);
+        }
+    }
+
+    fn charge(&self, event: &str) {
+        if matches!(event, "down" | "up" | "cancel") {
+            let _ = self.app.emit_to("island", "charge", event);
+        }
+    }
+}
+
+/// Up to `BEFORE` characters before `cursor` (UTF-16 units into `text`) and `AFTER` after it.
+fn split(text: &str, cursor: usize) -> (String, String) {
+    let mut units = 0;
+    let at = text
+        .char_indices()
+        .find(|(_, c)| {
+            let reached = units >= cursor;
+            units += c.len_utf16();
+            reached
+        })
+        .map_or(text.len(), |(i, _)| i);
+    let (before, after) = text.split_at(at);
+    let skip = before.chars().count().saturating_sub(BEFORE);
+    (before.chars().skip(skip).collect(), after.chars().take(AFTER).collect())
+}
+
+fn level_name(level: KeyLevel) -> &'static str {
+    match level {
+        KeyLevel::None => "none",
+        KeyLevel::Offering => "offering",
+        KeyLevel::Picking => "picking",
+        KeyLevel::Rewrites => "rewrites",
+        KeyLevel::Escape => "escape",
+        KeyLevel::Selected => "selected",
+    }
+}
+
+/// Show the Island's window, click-through, or hide it. Made click-through
+/// once shown: on Linux the window has nothing to make so before.
+pub fn show(window: &WebviewWindow, visible: bool) {
+    if visible {
+        let _ = window.show();
+        let _ = window.set_ignore_cursor_events(true);
+    } else {
+        let _ = window.hide();
+    }
+}
+
+/// What the Island shows for box `seq`; the extension holds it to that box.
+pub fn set_island(level: KeyLevel, count: u8, seq: u64) {
+    let level = level_name(level);
+    link::tell(move |shell| shell.set_level(level, count, seq));
+}
+
+pub fn pass_key(key: &IslandKey) {
+    if let Ok(json) = serde_json::to_string(key) {
+        link::tell(move |shell| shell.pass_key(&json));
+    }
+}
+
+/// An error string from the extension: empty when the write went through.
+fn written(error: String) -> Result<(), String> {
+    if error.is_empty() { Ok(()) } else { Err(error) }
+}
+
+/// Write `text` over the text around the caret, in box `seq` only. A Snippet
+/// spanning lines is committed whole, as typed text is.
+pub fn replace_before_caret(
+    seq: u64,
+    delete_before: usize,
+    delete_after: usize,
+    expect: String,
+    text: String,
+) -> Result<(), String> {
+    if FIELD.load(Ordering::SeqCst) != seq {
+        return Err(MOVED_ON.into());
+    }
+    let edit = serde_json::json!({ "before": delete_before, "after": delete_after, "expect": expect, "text": text });
+    written(link::ask(move |shell| shell.replace(&edit.to_string()))?)
+}
+
+pub fn set_charge_key(key: Option<ChargeKey>, off: Vec<String>) {
+    let name = match key {
+        None => "",
+        Some(ChargeKey::Alt) => "Alt",
+        Some(ChargeKey::AltRight) => "AltRight",
+        Some(ChargeKey::Control) => "Control",
+    };
+    link::set_charge(name, off);
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Captured {
+    #[serde(default)]
+    error: Option<String>,
+    #[serde(default)]
+    id: u64,
+    #[serde(default)]
+    text: String,
+    #[serde(default)]
+    whole: bool,
+    #[serde(default)]
+    before_caret: String,
+}
+
+pub fn capture_target(limit: i32) -> Result<TargetInfo, String> {
+    let json = link::ask(move |shell| shell.capture(limit))?;
+    let captured: Captured = serde_json::from_str(&json).map_err(|e| e.to_string())?;
+    if let Some(error) = captured.error {
+        return Err(error);
+    }
+    Ok(TargetInfo { id: captured.id, text: captured.text, whole: captured.whole, before_caret: captured.before_caret })
+}
+
+pub fn apply_rewrite(id: u64, text: String, insert: bool) -> Result<(), String> {
+    written(link::ask(move |shell| shell.apply(id, &text, insert))?)
+}
+
+pub fn copy_text(text: &str) -> Result<(), String> {
+    let text = text.to_string();
+    link::ask(move |shell| shell.copy(&text))
+}
+
+pub fn focus_island() -> Result<(), String> {
+    if link::ask(|shell| shell.focus_island())? { Ok(()) } else { Err("The Island's window isn't there.".into()) }
+}
+
+pub fn compose_start() {
+    link::tell(|shell| shell.start_compose());
+}
+
+/// The Composer has the keyboard: the text typed while it opened.
+pub fn composer_ready() -> String {
+    link::ask(|shell| shell.finish_compose()).unwrap_or_default()
+}
+
+/// The Composer isn't opening after all: what was typed meanwhile goes to the app.
+pub fn compose_cancel() {
+    link::tell(|shell| {
+        let text = shell.finish_compose()?;
+        if !text.is_empty() {
+            shell.type_text(&text)?;
+        }
+        Ok(())
+    });
+}
+
+pub fn release_island(back: bool) {
+    link::tell(move |shell| {
+        shell.finish_compose()?;
+        shell.release_island(back)
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn splits_at_the_caret_in_utf16_units() {
+        assert_eq!(split("hello world", 5), ("hello".into(), " world".into()));
+        // The emoji is two UTF-16 units.
+        assert_eq!(split("a😀b", 3), ("a😀".into(), "b".into()));
+        assert_eq!(split("abc", 3), ("abc".into(), "".into()));
+        let long = "x".repeat(100);
+        assert_eq!(split(&long, 100).0.len(), BEFORE);
+    }
+}

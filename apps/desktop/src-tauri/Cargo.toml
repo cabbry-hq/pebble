@@ -70,6 +70,10 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = [
 ] }
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSArray", "NSData", "NSString", "NSURL"] }
 
+# The session D-Bus, to Pebble's GNOME Shell extension (`apps/gnome-extension`); the version Tauri's plugins already bring in.
+[target.'cfg(target_os = "linux")'.dependencies]
+zbus = "5.19.0"
+
 [profile.release]
 # One codegen unit and whole-program LTO: a smaller, faster app for a slower build (Tauri's own advice).
 # Panics still unwind, so one in a command or a worker thread doesn't take the app down.

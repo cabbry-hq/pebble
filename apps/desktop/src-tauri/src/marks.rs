@@ -30,6 +30,8 @@ pub struct BoxText {
 pub struct Span {
     pub start: usize,
     pub end: usize,
+    // Read by the Windows and Mac readers; Linux has no Marks yet.
+    #[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
     pub text: String,
 }
 

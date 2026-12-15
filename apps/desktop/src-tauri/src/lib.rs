@@ -6,6 +6,8 @@
 mod auth;
 mod compose;
 mod keys;
+#[cfg(target_os = "linux")]
+mod linux;
 // Asked only by the Windows and Mac writers.
 #[allow(dead_code)]
 mod landing;

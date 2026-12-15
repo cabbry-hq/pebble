@@ -14,6 +14,8 @@ import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { cn } from "@/lib/utils";
 
 export const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
+/** The desktop app on Linux (GNOME); elsewhere off a Mac is Windows. */
+export const isLinux = !isMac && /Linux/.test(navigator.platform);
 
 /**
  * Keys whose display is a glyph (⇥ ↵ ␣ ⌫ and arrows) are drawn as icons that

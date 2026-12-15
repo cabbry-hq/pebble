@@ -1,6 +1,6 @@
 import { relaunch } from "@tauri-apps/plugin-process";
 import { check, type Update } from "@tauri-apps/plugin-updater";
-import { isMac } from "@/lib/keys";
+import { isLinux, isMac } from "@/lib/keys";
 
 /** How often a running Pebble looks for a new version. */
 const EVERY_MS = 6 * 60 * 60 * 1000;
@@ -21,16 +21,18 @@ export interface Updates {
  * the key whose public half is there. Found at start (at sign-in, before the
  * writer is typing), a new version goes in at once and Pebble restarts. Found
  * later, it waits: `onReady` puts "Restart to update" in the tray. A Mac
- * swaps the app on disk as soon as it's downloaded, so the next start has it
- * either way; Windows runs the installer only on restart, which closes
- * Pebble, updates it with a progress bar and starts it again.
+ * and a Linux AppImage swap the app on disk as soon as it's downloaded, so
+ * the next start has it either way; Windows runs the installer only on
+ * restart, which closes Pebble, updates it with a progress bar and starts it
+ * again.
  */
+const swapsOnDisk = isMac || isLinux;
 export function startUpdates(onReady: () => void): Updates {
   let waiting: Update | null = null;
   let looking = false;
   async function apply() {
     if (!waiting) return;
-    if (isMac) await relaunch();
+    if (swapsOnDisk) await relaunch();
     else await waiting.install();
   }
   async function look(atStart: boolean) {
@@ -40,7 +42,7 @@ export function startUpdates(onReady: () => void): Updates {
       const update = await check();
       if (!update) return;
       await update.download();
-      if (isMac) await update.install();
+      if (swapsOnDisk) await update.install();
       waiting = update;
       if (atStart) await apply();
       else onReady();

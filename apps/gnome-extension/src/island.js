@@ -27,7 +27,8 @@ export class Island {
     /** Where the extension holds the Island: whether it's shown, and the last other window with the keyboard. */
     this.holds = !DOCKS;
     this._shown = false;
-    this._lastFocus = null;
+    /** Started (as the screen unlocks) with a window focused: the one to give the keyboard back to. */
+    this._lastFocus = global.display.focus_window;
     this._composing = false;
     global.display.connectObject(
       "window-created",

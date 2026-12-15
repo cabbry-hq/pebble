@@ -185,7 +185,7 @@ fn watch(bus: Connection, jobs: Sender<Msg>, heard: Arc<dyn Heard>) {
             let _ = jobs.send(Msg::Hello);
         } else if LINKED.swap(false, Ordering::SeqCst) {
             // Gone (the screen locked, or it was turned off): what the Island showed for it goes.
-            HOLDS.store(false, Ordering::SeqCst);
+            // HOLDS stays: a held Island unmapped now would take the keyboard as it maps again.
             heard.field(r#"{"seq":0,"field":null}"#);
         }
     }

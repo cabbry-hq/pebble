@@ -33,12 +33,21 @@ const asksFirst = isLinux && !isAppImage;
 export function startUpdates(onReady: () => void): Updates {
   let waiting: Update | null = null;
   let looking = false;
+  let applying = false;
   async function apply() {
-    if (!waiting) return;
+    if (!waiting || applying) return;
     if (swapsOnDisk) return relaunch();
-    await waiting.install();
-    // Windows' installer restarts Pebble itself; a package doesn't.
-    if (isLinux) await relaunch();
+    applying = true;
+    try {
+      await waiting.install();
+      // Windows' installer restarts Pebble itself; a package doesn't.
+      if (isLinux) await relaunch();
+    } catch (error) {
+      // The password asked for wasn't given: "Restart to update" stays to try again.
+      console.warn("Pebble: the update didn't go in:", error);
+    } finally {
+      applying = false;
+    }
   }
   async function look(atStart: boolean) {
     if (looking || waiting) return;

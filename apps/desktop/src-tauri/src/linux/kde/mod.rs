@@ -89,6 +89,8 @@ impl Bridge {
 /// Run the bridge: never returns while KWin keeps the input method. On a
 /// failure it aborts: KWin starts an input method again only after a crash.
 pub fn run() {
+    // A panic anywhere ends the bridge as a crash, which KWin restarts.
+    std::panic::set_hook(Box::new(|info| fail("a fault", &info.to_string())));
     // First, while this is the only thread: it takes KWin's socket out of the environment.
     let connection = input::connect().unwrap_or_else(|e| fail("no connection to KWin", &e));
     *bridge() = Some(Bridge::default());

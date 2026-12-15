@@ -35,6 +35,8 @@ const sameText = (a: NativeField | null, b: NativeField | null) =>
 
 /** Both in one app: Rewrites and their keys stay with the app they came from. */
 const sameApp = (a: NativeField | null, b: NativeField | null) => !!a && !!b && a.app === b.app;
+/** The box an event is about, its text out of date or not (`stale`). */
+const boxOf = (e: FieldEvent) => e.field ?? e.stale ?? null;
 
 /**
  * `;name` right before the caret: a Snippet's name, which takes digits as the
@@ -117,11 +119,11 @@ export function createDesktopSession() {
   const rewrites = createRewrites({
     store,
     // A box whose text is out of date still takes a Charge.
-    field: () => latest.field ?? latest.stale ?? null,
+    field: () => boxOf(latest),
     anchorAtCaret() {
       const now = store.get();
       if (now.state.kind !== "hidden") return;
-      const f = latest.field ?? latest.stale;
+      const f = boxOf(latest);
       store.set({ anchor: f?.caret ?? f?.anchor ?? now.anchor, anchorTick: now.anchorTick + 1 });
     },
     hide,
@@ -143,7 +145,7 @@ export function createDesktopSession() {
     if (st.kind === "candidates") {
       level = st.picking ? "picking" : st.highlight >= 0 ? "selected" : "offering";
       count = Math.min(st.candidates.length, 9);
-    } else if (!sameApp(latest.field, rewrites.source())) {
+    } else if (!sameApp(boxOf(latest), rewrites.source())) {
       // Elsewhere (another app, or no text box) the keys stay with the app.
     } else if (st.kind === "rewrites" || st.kind === "connect") {
       // Kept for the field as it is now: the Rewrites stay up while it's unchanged.
@@ -230,11 +232,13 @@ export function createDesktopSession() {
 
   async function onField(event: FieldEvent) {
     marks.onField(event);
-    let before = latest.field;
+    let before = boxOf(latest);
     latest = event;
     const mine = ++lookup;
     const field = event.field;
-    const there = sameApp(field, rewrites.source());
+    // Where Rewrites belong, a box whose text is out of date still counts; Candidates and Marks need `field`.
+    const box = boxOf(event);
+    const there = sameApp(box, rewrites.source());
     if (there) {
       if (rewrites.left()) {
         // Back in the app a Rewrite was left in: it shows again, as it stands now.
@@ -242,11 +246,11 @@ export function createDesktopSession() {
         rewrites.back();
         before = home;
       }
-      home = field;
+      home = box;
     }
     const kind = store.get().state.kind;
     const listed = kind === "rewrites" || kind === "connect";
-    if (!there && (listed || (kind === "generating" && field))) {
+    if (!there && (listed || (kind === "generating" && box))) {
       // Rewrites are for the app they came from. Elsewhere they go on off the Island until the
       // writer is back, and this box gets its own Candidates; with no box at all, one on its way stays up.
       rewrites.leave();
@@ -254,7 +258,7 @@ export function createDesktopSession() {
       return sync();
     } else if (listed) {
       // Unchanged, the list stays (and its keys, for this field's new number); typing or a click closes it.
-      if (sameText(field, rewrites.source()) || sameText(field, before)) return sync();
+      if (sameText(box, rewrites.source()) || sameText(box, before)) return sync();
       return hide();
     }
     const mark = field && marks.at(field);

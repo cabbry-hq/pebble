@@ -159,7 +159,7 @@ pub(super) fn apply(id: u64, text: &str, insert: bool) -> String {
     let Some(box_) = writing() else { return NO_BOX.into() };
     if insert {
         // At the caret: whatever is selected stays, and the Rewrite goes after it.
-        if box_.around.cursor != box_.around.anchor {
+        if box_.around.cursor != box_.around.anchor || super::caret::selected().is_some() {
             return "changed".into();
         }
         box_.commit(text);

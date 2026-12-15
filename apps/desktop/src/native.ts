@@ -160,10 +160,10 @@ export const markBoxes = (spans: MarkSpan[]): Promise<MarkBoxes | null> => invok
 /** What covers the box the Marks were last placed in; null when its window left the screen. */
 export const markCovers = (): Promise<NativeRect[] | null> => invoke("mark_covers");
 
-/** Which key Charges, except in the `off` apps; null turns Charging off. */
 /** Open a web link in the writer's browser (on Linux, without an AppImage's libraries). */
 export const openLink = (url: string): Promise<void> => invoke("open_link", { url });
 
+/** Which key Charges, except in the `off` apps; null turns Charging off. */
 export const setChargeKey = (key: ChargeKey | null, off: string[]): Promise<void> =>
   invoke("set_charge_key", { key, off });
 

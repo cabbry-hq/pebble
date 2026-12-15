@@ -313,7 +313,7 @@ pub fn release_island(window: tauri::WebviewWindow, back: bool) {
 /// the browser starts without an AppImage's libraries (`linux::host`).
 #[tauri::command]
 pub fn open_link(app: tauri::AppHandle, url: String) -> Result<(), String> {
-    if !["https://", "http://", "mailto:"].iter().any(|s| url.starts_with(s)) {
+    if !["https://", "mailto:"].iter().any(|s| url.starts_with(s)) || url.chars().any(char::is_control) {
         return Err("Pebble opens only web links.".into());
     }
     #[cfg(target_os = "linux")]

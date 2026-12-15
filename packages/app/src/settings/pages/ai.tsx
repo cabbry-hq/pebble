@@ -12,6 +12,7 @@ import {
 import { Link } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { EffortSelect } from "@/components/effort-select";
+import { ExternalLink } from "@/components/external-link";
 import { ModelPicker } from "@/components/model-picker";
 import { Tabs, TabsList, TabsTrigger } from "@/components/motion/tabs";
 import { Button } from "@/components/ui/button";
@@ -201,14 +202,12 @@ function OpenRouterRows() {
         hint={
           <>
             Stays on {thisPlace()}.{" "}
-            <a
+            <ExternalLink
               className="inline-flex items-center gap-0.5 text-primary underline-offset-2 hover:underline"
               href="https://openrouter.ai/settings/keys"
-              target="_blank"
-              rel="noreferrer"
             >
               Create a key <IconExternalLink className="size-3" />
-            </a>
+            </ExternalLink>
           </>
         }
       >

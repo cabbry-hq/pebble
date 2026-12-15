@@ -41,10 +41,12 @@ fn supported(app: &AppHandle) -> Result<(), String> {
         .ok()
         .and_then(|m| serde_json::from_value(m["shell-version"].clone()).ok())
         .unwrap_or_default();
-    match (versions.first(), versions.last()) {
-        (Some(first), Some(last)) if !versions.contains(running) => Err(format!(
-            "Pebble works on GNOME {first} to {last}, and this is GNOME {running}. A Pebble update will add it."
-        )),
+    let number = |v: &str| v.parse::<u32>().ok();
+    match (versions.first(), versions.last(), number(running)) {
+        (Some(first), Some(last), Some(now)) if !versions.contains(running) => {
+            let later = if number(last).is_some_and(|last| now > last) { " A Pebble update will add it." } else { "" };
+            Err(format!("Pebble works on GNOME {first} to {last}, and this is GNOME {running}.{later}"))
+        }
         _ => Ok(()),
     }
 }

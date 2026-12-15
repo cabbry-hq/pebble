@@ -17,6 +17,10 @@ pub fn command(program: &str) -> Command {
             None => command.env_remove(key),
         };
     }
+    // Set by the AppImage's start, not the writer: a browser would take its theme, or think it's the AppImage.
+    for key in ["APPIMAGE", "ARGV0", "OWD", "GTK_THEME"] {
+        command.env_remove(key);
+    }
     command
 }
 
@@ -29,10 +33,11 @@ fn outside(appdir: &str, vars: impl Iterator<Item = (OsString, OsString)>) -> Ve
     }
     vars.filter_map(|(key, value)| {
         let value = value.to_string_lossy();
-        if !value.contains(appdir) {
+        let inside = |p: &str| p == appdir || p.strip_prefix(appdir).is_some_and(|rest| rest.starts_with('/'));
+        if !value.split(':').any(inside) {
             return None;
         }
-        let kept: Vec<&str> = value.split(':').filter(|p| !p.is_empty() && !p.starts_with(appdir)).collect();
+        let kept: Vec<&str> = value.split(':').filter(|p| !p.is_empty() && !inside(p)).collect();
         Some((key, (!kept.is_empty()).then(|| kept.join(":"))))
     })
     .collect()
@@ -62,6 +67,7 @@ mod tests {
             ("LD_LIBRARY_PATH", "/tmp/.mount_Peb/usr/lib/:/tmp/.mount_Peb/usr/lib/x86_64-linux-gnu/"),
             ("PATH", "/tmp/.mount_Peb/usr/bin/:/usr/local/bin:/usr/bin"),
             ("HOME", "/home/writer"),
+            ("NEARBY", "/tmp/.mount_Pebble2/usr/bin"),
             ("XDG_DATA_DIRS", "/tmp/.mount_Peb/usr/share/:/usr/share:"),
         ]
         .map(|(k, v)| (OsString::from(k), OsString::from(v)));

@@ -1,5 +1,6 @@
 import { IconAlertCircle, IconCircleCheckFilled, IconExternalLink } from "@tabler/icons-react";
 import { useId, useState, type ReactNode } from "react";
+import { ExternalLink } from "@/components/external-link";
 import { ModelPicker } from "@/components/model-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -116,14 +117,12 @@ function OpenRouterPanel() {
           <label htmlFor={id} className="font-medium">
             API key
           </label>
-          <a
+          <ExternalLink
             className="inline-flex items-center gap-0.5 text-[13px] text-primary underline-offset-2 hover:underline"
             href="https://openrouter.ai/settings/keys"
-            target="_blank"
-            rel="noreferrer"
           >
             Create a key <IconExternalLink className="size-3" />
-          </a>
+          </ExternalLink>
         </div>
         <Input
           id={id}

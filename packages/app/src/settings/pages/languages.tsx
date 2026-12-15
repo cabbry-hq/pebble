@@ -9,6 +9,7 @@ import {
 } from "@tabler/icons-react";
 import { getRouteApi } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
+import { ExternalLink } from "@/components/external-link";
 import { LockedNote, useUpgrade } from "@/components/pro";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -176,14 +177,12 @@ export function LanguagesPage() {
         </ul>
         <p className="text-[12px] leading-[1.5] text-muted-foreground">
           Word lists from{" "}
-          <a
+          <ExternalLink
             href="https://github.com/hermitdave/FrequencyWords"
-            target="_blank"
-            rel="noreferrer"
             className="rounded-sm underline underline-offset-2 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
           >
             FrequencyWords
-          </a>{" "}
+          </ExternalLink>{" "}
           by Hermit Dave, CC BY-SA 4.0.
         </p>
       </section>

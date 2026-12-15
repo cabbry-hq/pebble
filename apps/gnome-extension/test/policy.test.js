@@ -136,3 +136,13 @@ test("offsets convert between code points and UTF-16 units", () => {
   assert.equal(points(text, 10), 9);
   assert.equal(utf16(text, 0), 0);
 });
+
+test("stays out of browsers, terminals and code editors by any of their names", async () => {
+  const { stayOut } = await import("../src/stay-out.js");
+  assert.equal(stayOut(["google-chrome", null, "Google-chrome"]), "a browser");
+  assert.equal(stayOut([null, "org.mozilla.firefox", "firefox"]), "a browser");
+  assert.equal(stayOut(["firefox_firefox.desktop"]), "a browser");
+  assert.equal(stayOut(["org.gnome.Ptyxis"]), "a terminal");
+  assert.equal(stayOut(["jetbrains-idea"]), "a code editor");
+  assert.equal(stayOut(["org.gnome.TextEditor", null, "gnome-text-editor"]), null);
+});

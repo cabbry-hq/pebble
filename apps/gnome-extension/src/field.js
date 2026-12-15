@@ -4,6 +4,7 @@
 import Clutter from "gi://Clutter";
 import Mtk from "gi://Mtk";
 import Shell from "gi://Shell";
+import { stayOut } from "./stay-out.js";
 import { utf16 } from "./text.js";
 
 const P = Clutter.InputContentPurpose;
@@ -15,7 +16,8 @@ const SECRET = H.SENSITIVE_DATA | H.HIDDEN_TEXT;
 /**
  * The box with the keyboard, or null where Pebble has nothing to do: none,
  * one in GNOME Shell itself (the overview's search), Pebble's own windows,
- * a secret or a terminal, or an app that doesn't share its text.
+ * a secret or a terminal, an app Pebble stays out of (a browser), or one that
+ * doesn't share its text.
  * @param {import("./input.js").PebbleInput} im
  * @param {(window: object) => boolean} own
  * @param {import("./caret.js").Caret} caret
@@ -27,9 +29,13 @@ export function readField(im, own, caret) {
   const win = global.display.focus_window;
   if (!win || own(win)) return null;
   if (KEPT_OUT.has(im.clutterPurpose) || (im.clutterHints & SECRET) !== 0) return null;
+  const app = Shell.WindowTracker.get_default().get_window_app(win);
+  // Browsers have Pebble's browser extension; the rest hold no prose (`stay-out.js`).
+  if (stayOut([app?.get_id(), win.get_sandboxed_app_id?.(), win.get_wm_class(), win.get_wm_class_instance()])) {
+    return null;
+  }
   const [text, cursor, anchor] = im.getSurroundingText();
   if (text === null || text === undefined || im.hasPreedit()) return null;
-  const app = Shell.WindowTracker.get_default().get_window_app(win);
   const id = (app?.get_id() ?? win.get_wm_class() ?? "").replace(/\.desktop$/, "");
   return {
     app: id,

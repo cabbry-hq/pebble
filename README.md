@@ -1,6 +1,6 @@
 # Pebble
 
-A free spell checker and grammar checker for the box you're already typing in, with AI rewrites when you ask for them. It runs in Chrome, Edge, Firefox, and as a desktop app on Windows and macOS.
+A free spell checker and grammar checker for the box you're already typing in, with AI rewrites when you ask for them. It runs in Chrome, Edge, Firefox, and as a desktop app on Windows, macOS and Linux (GNOME).
 
 - **Spelling as you type.** Suggestions appear under the word you're typing; Tab picks one. It also offers to finish long words.
 - **Grammar underlines.** English grammar mistakes get a line under them, with the fix one key away.
@@ -9,11 +9,12 @@ A free spell checker and grammar checker for the box you're already typing in, w
 
 ## Get it
 
-| Where             | Link                                                                                                 |
-| ----------------- | ---------------------------------------------------------------------------------------------------- |
-| Chrome and Edge   | [Chrome Web Store](https://chromewebstore.google.com/detail/pebble/nhikbdafianplcheebdbbjaleflghndd) |
-| Firefox           | [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/pebble-by-cabbry/)                        |
-| Windows and macOS | [cabbry.com/pebble](https://cabbry.com/pebble/)                                                      |
+| Where             | Link                                                                                                                                                        |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Chrome and Edge   | [Chrome Web Store](https://chromewebstore.google.com/detail/pebble/nhikbdafianplcheebdbbjaleflghndd)                                                        |
+| Firefox           | [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/pebble-by-cabbry/)                                                                               |
+| Windows and macOS | [cabbry.com/pebble](https://cabbry.com/pebble/)                                                                                                             |
+| Linux (GNOME 46+) | [GitHub releases](https://github.com/inj-src/pebble/releases/latest): `Pebble.deb` for Ubuntu and Debian, `Pebble.AppImage` elsewhere (it needs `libfuse2`) |
 
 Everything is free. [Pebble Pro](https://cabbry.com/pebble/) is a one-time $4.99 that adds per-site Styles, more languages, sync and unlimited Styles and Snippets.
 
@@ -27,7 +28,7 @@ Everything is free. [Pebble Pro](https://cabbry.com/pebble/) is a one-time $4.99
 | Language word lists                      | Downloaded from `cdn.jsdelivr.net` when you turn a language on                                     |
 | ChatGPT's model list                     | Asks `registry.npmjs.org` for the Codex CLI's latest version number, which that list needs         |
 | Update checks (desktop app)              | `github.com`, at start and every 6 hours; versions 0.1.0 and 0.1.1 ask `downloads.cabbry.com`      |
-| Pro sync, once you turn it on | Pebble's sync server (`sync.cabbry.com`), encrypted on your device first: the server can't read it |
+| Pro sync, once you turn it on            | Pebble's sync server (`sync.cabbry.com`), encrypted on your device first: the server can't read it |
 
 The full list is in the [privacy policy](https://cabbry.com/pebble/privacy/). In the code, the requests start in [`packages/app/src/lib/ai/`](packages/app/src/lib/ai/) (AI providers, and the Codex version in `models.ts`), [`lib/pro/polar.ts`](packages/app/src/lib/pro/polar.ts) (Polar), [`lib/words/packs.ts`](packages/app/src/lib/words/packs.ts) (word lists), [`lib/sync/`](packages/app/src/lib/sync/) (sync; the server is [`apps/sync`](apps/sync/)) and [`apps/desktop/src/island/update.ts`](apps/desktop/src/island/update.ts) (updates).
 
@@ -51,12 +52,13 @@ The desktop app is a [Tauri](https://tauri.app) app and needs Rust as well; see 
 
 ## The code
 
-| Folder                             | What                                                                                                                                                        |
-| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`packages/app`](packages/app)     | What the extension and desktop app share: the Island (the small bar at your cursor), Settings, onboarding, the word engine, grammar underlines and rewrites |
-| [`apps/extension`](apps/extension) | The browser extension (WXT), with its own [README](apps/extension/README.md), end-to-end tests and benchmark                                                |
-| [`apps/desktop`](apps/desktop)     | The Windows and macOS app (Tauri v2)                                                                                                                        |
-| [`design`](design)                 | The logo and its sources                                                                                                                                    |
+| Folder                                         | What                                                                                                                                                        |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`packages/app`](packages/app)                 | What the extension and desktop app share: the Island (the small bar at your cursor), Settings, onboarding, the word engine, grammar underlines and rewrites |
+| [`apps/extension`](apps/extension)             | The browser extension (WXT), with its own [README](apps/extension/README.md), end-to-end tests and benchmark                                                |
+| [`apps/desktop`](apps/desktop)                 | The Windows, macOS and Linux app (Tauri v2)                                                                                                                 |
+| [`apps/gnome-extension`](apps/gnome-extension) | The GNOME Shell extension the desktop app needs on Linux                                                                                                    |
+| [`design`](design)                             | The logo and its sources                                                                                                                                    |
 
 [PRODUCT.md](PRODUCT.md) says who Pebble is for and how it should feel; [GLOSSARY.md](GLOSSARY.md) names its parts. [AGENTS.md](AGENTS.md) holds the conventions the code follows, for people and coding agents alike.
 

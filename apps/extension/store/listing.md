@@ -123,7 +123,7 @@ Then tick all three certifications: no selling or transferring data to third par
 ```
 Pebble privacy policy
 
-Pebble is a browser extension, and a desktop app for Windows and macOS, that helps you write in text fields. This policy covers what both do with your data.
+Pebble is a browser extension, and a desktop app for Windows, macOS and Linux, that helps you write in text fields. This policy covers what both do with your data.
 
 What stays on your device
 Spelling suggestions and underlines come from a word list inside the extension. Grammar is checked by Harper, a checker that runs inside Pebble on your computer. The words you type for spelling and grammar are never sent anywhere.

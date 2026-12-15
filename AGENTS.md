@@ -6,7 +6,8 @@ A pnpm workspace run by Turborepo. `pnpm check`, `pnpm build`, `pnpm test` and `
 
 - `packages/app/`: what the extension and the desktop app share (the Island, Settings, onboarding, the word engine, Marks, Rewrites, the words and icons in `public/`). It reaches the platform only through the host (`src/lib/host.ts`), set first thing by each app's entrypoints; nothing in it imports `#imports`, `chrome` or Tauri.
 - `apps/extension/`: the browser extension for Chrome and Firefox (WXT), with its own `README.md`, `docs/`, `bench/`, `e2e/` and `store/`. Its own files import as `~/…`; `@/…` is `packages/app/src/` in every app.
-- `apps/desktop/`: the Windows and macOS app (Tauri v2), with its own `README.md`; the plan and its milestones are in `docs/desktop.md`.
+- `apps/desktop/`: the Windows, macOS and Linux app (Tauri v2), with its own `README.md`; the plan and its milestones are in `docs/desktop.md`.
+- `apps/gnome-extension/`: the GNOME Shell extension the desktop app installs on Linux, with its own `README.md`. Plain JavaScript (GJS), checked by oxlint and `node --test`.
 - `apps/sync/`: the Pro sync server (a Cloudflare Worker and D1, deployed with Alchemy), with its own `README.md`. The devices' side is `packages/app/src/lib/sync/`.
 - `apps/`, `packages/`: a new app or a shared package gets its own folder and `package.json`.
 - At the root: what holds for the whole product (`PRODUCT.md`, `GLOSSARY.md`, `design/`).

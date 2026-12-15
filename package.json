@@ -2,7 +2,7 @@
   "name": "pebble",
   "private": true,
   "license": "GPL-3.0-or-later",
-  "description": "Pebble: spelling, grammar and AI rewrites while you type. The browser extension (Chrome and Firefox) and the desktop app (Windows and macOS).",
+  "description": "Pebble: spelling, grammar and AI rewrites while you type. The browser extension (Chrome and Firefox) and the desktop app (Windows, macOS and Linux).",
   "type": "module",
   "packageManager": "pnpm@12.11.2",
   "engines": {

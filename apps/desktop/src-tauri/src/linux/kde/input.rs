@@ -161,6 +161,20 @@ impl Dispatch<ZwpInputMethodContextV1, ()> for State {
     }
 }
 
+impl State {
+    /// Key `code` released, pressed or repeated (`how`: Wayland's 0, 1, 2): decided as
+    /// the Windows hook decides it, and on to the app unless the Island keeps it.
+    fn key(&self, code: u32, how: u32, serial: u32, time: u32) {
+        let Some(context) = current() else { return };
+        if keyboard::decide(&self.keys, code, how != 0, serial, time, &context) {
+            return;
+        }
+        // A repeat goes on as one: the app drops a second press of a key that's down.
+        context.key(serial, time, code, how);
+        flush();
+    }
+}
+
 impl Dispatch<wl_keyboard::WlKeyboard, ()> for State {
     fn event(
         state: &mut Self,
@@ -193,18 +207,14 @@ impl Dispatch<wl_keyboard::WlKeyboard, ()> for State {
                     flush();
                 }
             }
-            wl_keyboard::Event::Key { serial, time, key, state: pressed } => {
-                // A repeat (KWin 6.5 sends them) is the app's own to make: it saw the press.
-                let down = match pressed {
-                    WEnum::Value(wl_keyboard::KeyState::Pressed) => true,
-                    WEnum::Value(wl_keyboard::KeyState::Released) => false,
-                    _ => return,
+            wl_keyboard::Event::Key { serial, time, key, state: how } => {
+                // KWin repeats a held key itself, as `Repeated`.
+                let how = match how {
+                    WEnum::Value(wl_keyboard::KeyState::Released) => 0,
+                    WEnum::Value(wl_keyboard::KeyState::Pressed) => 1,
+                    _ => 2,
                 };
-                let Some(context) = current() else { return };
-                if !keyboard::decide(&state.keys, key, down, serial, time, &context) {
-                    context.key(serial, time, key, down as u32);
-                    flush();
-                }
+                state.key(key, how, serial, time);
             }
             _ => {}
         }

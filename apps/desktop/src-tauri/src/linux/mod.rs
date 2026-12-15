@@ -13,6 +13,7 @@
 pub mod gnome;
 mod link;
 mod marks;
+mod pointer;
 pub mod startup;
 
 use std::sync::Mutex;
@@ -35,6 +36,7 @@ static FIELD: AtomicU64 = AtomicU64::new(0);
 
 pub fn start(app: AppHandle, island: WebviewWindow) -> tauri::Result<()> {
     marks::init(app.clone());
+    pointer::init(&island);
     let held = island.clone();
     link::on_hold(move || show(&held, false));
     let heard = Island { app, window: island, monitor: Mutex::new(None) };
@@ -179,15 +181,13 @@ fn level_name(level: KeyLevel) -> &'static str {
     }
 }
 
-/// Show the Island's window, click-through, or hide it. Made click-through
-/// once shown: on Linux the window has nothing to make so before.
+/// Show the Island's window or hide it. The pointer goes through it (see `pointer`).
 pub fn show(window: &WebviewWindow, visible: bool) {
     if link::holds_island() {
         // Mapped once and kept: the extension hands the keyboard back that once, and from then on
         // shows and hides the window itself, as mapping it again would take the keyboard again.
         if !SHOWN.swap(true, Ordering::Relaxed) {
             let _ = window.show();
-            let _ = window.set_ignore_cursor_events(true);
         }
         link::tell(move |shell| shell.show_island(visible));
         return;
@@ -195,7 +195,6 @@ pub fn show(window: &WebviewWindow, visible: bool) {
     let was = SHOWN.swap(visible, Ordering::Relaxed);
     if visible {
         let _ = window.show();
-        let _ = window.set_ignore_cursor_events(true);
         // Marks placed while the window was hidden were measured against a
         // window of no size and left out: the webview places them again, as
         // after a scroll.
@@ -287,7 +286,13 @@ pub fn copy_text(text: &str) -> Result<(), String> {
 }
 
 pub fn focus_island() -> Result<(), String> {
-    if link::ask(|shell| shell.focus_island())? { Ok(()) } else { Err("The Island's window isn't there.".into()) }
+    pointer::take(true);
+    if link::ask(|shell| shell.focus_island())? {
+        Ok(())
+    } else {
+        pointer::take(false);
+        Err("The Island's window isn't there.".into())
+    }
 }
 
 pub fn compose_start() {
@@ -311,6 +316,7 @@ pub fn compose_cancel() {
 }
 
 pub fn release_island(back: bool) {
+    pointer::take(false);
     link::tell(move |shell| {
         shell.finish_compose()?;
         shell.release_island(back)

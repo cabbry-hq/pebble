@@ -72,6 +72,7 @@ objc2-foundation = { version = "0.3.2", default-features = false, features = ["s
 
 # The session D-Bus, to Pebble's GNOME Shell extension (`apps/gnome-extension`); the version Tauri's plugins already bring in.
 [target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.18.2"
 zbus = "5.19.0"
 
 [profile.release]

@@ -155,7 +155,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libayatana-appindicator3-dev \
-            librsvg2-dev libssl-dev libxdo-dev patchelf file
+            librsvg2-dev libssl-dev libxdo-dev libgtk-layer-shell-dev patchelf file
 
       - name: Apple signing, once its secrets are there
         if: runner.os == 'macOS'

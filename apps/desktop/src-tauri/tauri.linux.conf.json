@@ -3,6 +3,11 @@
   "bundle": {
     "resources": {
       "../../gnome-extension/src/": "gnome-extension/"
+    },
+    "linux": {
+      "deb": {
+        "depends": ["libgtk-layer-shell0"]
+      }
     }
   }
 }

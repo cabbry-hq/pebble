@@ -45,10 +45,14 @@ const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreen
 
 /// The same browser arguments for every window: WebView2 won't open a window
 /// whose arguments differ from the first one's. For testing on the Windows VM,
-/// `PEBBLE_DEVTOOLS_PORT` opens Chromium's debugging port.
+/// `PEBBLE_DEVTOOLS_PORT` opens Chromium's debugging port. On Linux, each
+/// window's pages also hear which desktop this is (`isKde` in `lib/keys.tsx`).
 pub fn browser_args<'a, R: Runtime, M: Manager<R>>(
     builder: WebviewWindowBuilder<'a, R, M>,
 ) -> WebviewWindowBuilder<'a, R, M> {
+    #[cfg(target_os = "linux")]
+    let builder =
+        builder.initialization_script(format!("window.__PEBBLE_DESKTOP__ = \"{}\";", crate::linux::desktop()));
     match std::env::var("PEBBLE_DEVTOOLS_PORT") {
         Ok(port) => builder.additional_browser_args(&format!("{BROWSER_ARGS} --remote-debugging-port={port}")),
         Err(_) => builder.additional_browser_args(BROWSER_ARGS),

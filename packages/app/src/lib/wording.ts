@@ -1,5 +1,5 @@
 import { host } from "@/lib/host";
-import { isLinux, isMac } from "@/lib/keys";
+import { isKde, isLinux, isMac } from "@/lib/keys";
 
 /**
  * Words that depend on where Pebble runs: the extension speaks of the
@@ -30,16 +30,19 @@ export const placeName = () => (desktop() ? "app" : "site");
 export const aPlace = () => (desktop() ? "an app" : "a site");
 
 /** Where the desktop's icon is: "in the menu bar", "in the top bar", "by the clock". */
-export const trayPlace = () => (isMac ? "in the menu bar" : isLinux ? "in the top bar" : "by the clock");
+export const trayPlace = () =>
+  isMac ? "in the menu bar" : isKde ? "in the panel's system tray" : isLinux ? "in the top bar" : "by the clock";
 
 /** Where the desktop's icon is, and what it does. */
 export const trayHint = () =>
   isMac
     ? "Pebble's icon sits in the menu bar at the top of the screen: it pauses Pebble, turns it off for one app and opens Settings."
-    : isLinux
-      ? // GNOME shows it where the system shows app icons (Ubuntu does); opening Pebble again opens Settings anywhere.
-        "Pebble's icon sits in the top bar: it pauses Pebble, turns it off for one app and opens Settings. Opening Pebble again opens Settings too."
-      : "Pebble's icon sits by the clock (under the arrow if it's hidden): it pauses Pebble, turns it off for one app and opens Settings.";
+    : isKde
+      ? "Pebble's icon sits in the panel's system tray (under the arrow if it's hidden): it pauses Pebble, turns it off for one app and opens Settings."
+      : isLinux
+        ? // GNOME shows it where the system shows app icons (Ubuntu does); opening Pebble again opens Settings anywhere.
+          "Pebble's icon sits in the top bar: it pauses Pebble, turns it off for one app and opens Settings. Opening Pebble again opens Settings too."
+        : "Pebble's icon sits by the clock (under the arrow if it's hidden): it pauses Pebble, turns it off for one app and opens Settings.";
 
 /** Which English "Automatic" follows. */
 export const automaticEnglish = () =>

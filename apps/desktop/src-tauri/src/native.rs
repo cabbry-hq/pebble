@@ -306,13 +306,13 @@ pub fn release_island(window: tauri::WebviewWindow, back: bool) {
 
 /// Whether macOS lets Pebble read and write other apps' text (Accessibility);
 /// with `open`, System Settings opens where the writer allows it. On Linux,
-/// whether Pebble's GNOME extension is on; with `open`, Pebble turns it on.
-/// Always true elsewhere.
+/// whether Pebble's GNOME extension or KDE input method is on; with `open`,
+/// Pebble turns it on, or says why it can't. Always true elsewhere.
 #[tauri::command]
-pub fn accessibility(app: tauri::AppHandle, open: bool) -> bool {
+pub fn accessibility(app: tauri::AppHandle, open: bool) -> Result<bool, String> {
     #[cfg(target_os = "linux")]
     {
-        os::gnome::ready(&app, open)
+        os::ready(&app, open)
     }
     #[cfg(not(target_os = "linux"))]
     let _ = app;
@@ -322,12 +322,12 @@ pub fn accessibility(app: tauri::AppHandle, open: bool) -> bool {
             let pane = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility";
             let _ = std::process::Command::new("open").arg(pane).spawn();
         }
-        os::accessibility_allowed()
+        Ok(os::accessibility_allowed())
     }
     #[cfg(not(any(target_os = "macos", target_os = "linux")))]
     {
         let _ = open;
-        true
+        Ok(true)
     }
 }
 

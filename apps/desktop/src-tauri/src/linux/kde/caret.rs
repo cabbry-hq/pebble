@@ -1,0 +1,167 @@
+//! Where the caret and the word before it are, from the box's accessibility
+//! tree (AT-SPI), as on GNOME (`caret.js`): KWin's input method is never told
+//! where the caret is. Apps say which box moved its caret or changed as it
+//! happens; the box in the active window that last said so is the one asked.
+//!
+//! Qt apps (most of KDE's) open their accessibility tree only once something
+//! asks for it, so the bridge turns accessibility on (`IsEnabled`), as a
+//! screen reader does.
+
+use std::collections::HashMap;
+use std::sync::Mutex;
+
+use serde::Serialize;
+use zbus::blocking::{Connection, MessageIterator};
+use zbus::{MatchRule, message};
+
+use super::field;
+use super::window::Active;
+use crate::linux::atspi::{self, Text};
+
+const EVENTS: [(&str, &str); 3] = [
+    ("object:text-caret-moved", "TextCaretMoved"),
+    ("object:text-changed", "TextChanged"),
+    ("object:state-changed:focused", "StateChanged"),
+];
+
+/// The box that last moved its caret or changed: its app's name on the bus, its path and process.
+#[derive(Clone)]
+struct Source {
+    name: String,
+    path: String,
+    pid: u32,
+}
+
+static SOURCE: Mutex<Option<Source>> = Mutex::new(None);
+
+/// A place on screen in KWin's logical pixels.
+#[derive(Serialize, Clone, Copy)]
+pub(super) struct Spot {
+    pub x: f64,
+    pub y: f64,
+    pub height: f64,
+}
+
+/// Where the caret and the word before it are, and the box as Marks ask for it.
+pub(super) struct Found {
+    pub caret: Spot,
+    pub word: Spot,
+    pub pid: u32,
+    pub path: String,
+}
+
+pub(super) fn start() {
+    let _ = std::thread::Builder::new().name("pebble-kde-caret".into()).spawn(|| {
+        if let Err(e) = listen() {
+            eprintln!("Pebble (KDE): no accessibility events, so the caret is unknown: {e}");
+        }
+    });
+}
+
+fn listen() -> Result<(), String> {
+    let session = Connection::session().map_err(|e| e.to_string())?;
+    let on: (&str, &str, zbus::zvariant::Value) = ("org.a11y.Status", "IsEnabled", true.into());
+    let _ =
+        session.call_method(Some("org.a11y.Bus"), "/org/a11y/bus", Some("org.freedesktop.DBus.Properties"), "Set", &on);
+    let bus = atspi::bus()?;
+    for (event, _) in EVENTS {
+        let registered = bus.call_method(
+            Some("org.a11y.atspi.Registry"),
+            "/org/a11y/atspi/registry",
+            Some("org.a11y.atspi.Registry"),
+            "RegisterEvent",
+            // The last, the one app to hear from: none named, every app.
+            &(event, Vec::<String>::new(), ""),
+        );
+        // Older AT-SPI takes the event alone.
+        if registered.is_err() {
+            let _ = bus.call_method(
+                Some("org.a11y.atspi.Registry"),
+                "/org/a11y/atspi/registry",
+                Some("org.a11y.atspi.Registry"),
+                "RegisterEvent",
+                &(event,),
+            );
+        }
+    }
+    let rule = MatchRule::builder()
+        .msg_type(message::Type::Signal)
+        .interface("org.a11y.atspi.Event.Object")
+        .map_err(|e| e.to_string())?
+        .build();
+    let mut pids: HashMap<String, u32> = HashMap::new();
+    for msg in MessageIterator::for_match_rule(rule, &bus, Some(256)).map_err(|e| e.to_string())? {
+        let Ok(msg) = msg else { continue };
+        let header = msg.header();
+        let (Some(member), Some(sender), Some(path)) = (header.member(), header.sender(), header.path()) else {
+            continue;
+        };
+        let Some(&(_, member_name)) = EVENTS.iter().find(|(_, m)| *m == member.as_str()) else { continue };
+        if member_name == "StateChanged" {
+            // Only a box gaining focus: ("focused", 1, ...).
+            let gained = msg.body().deserialize::<(String, i32, i32, zbus::zvariant::OwnedValue)>();
+            if !gained.is_ok_and(|(kind, on, _, _)| kind == "focused" && on == 1) {
+                continue;
+            }
+        }
+        let sender = sender.to_string();
+        let pid = match pids.get(&sender) {
+            Some(&pid) => pid,
+            None => {
+                let pid = zbus::blocking::fdo::DBusProxy::new(&bus)
+                    .ok()
+                    .and_then(|d| d.get_connection_unix_process_id(sender.as_str().try_into().ok()?).ok())
+                    .unwrap_or(0);
+                pids.insert(sender.clone(), pid);
+                pid
+            }
+        };
+        // Only the active window's app: another may be changing text in the background.
+        if super::window::active().is_none_or(|a| a.pid != pid) {
+            continue;
+        }
+        *SOURCE.lock().unwrap_or_else(|e| e.into_inner()) = Some(Source { name: sender, path: path.to_string(), pid });
+        field::read_in(field::SETTLE);
+    }
+    Ok(())
+}
+
+/// Where the character at `offset` starts; past the last one, where the one before it ends.
+fn extents(text: &Text, offset: i32) -> Option<(i32, i32, i32)> {
+    let (x, y, w, h) = text.char_box(offset)?;
+    if w > 0 || h > 0 {
+        return Some((x, y, h));
+    }
+    if offset == 0 {
+        return None;
+    }
+    let (x, y, w, h) = text.char_box(offset - 1)?;
+    (w > 0 || h > 0).then_some((x + w, y, h))
+}
+
+/// The caret and the start of the word `word` characters before it, in `active`, if its box says.
+pub(super) fn read(active: &Active, word: usize) -> Option<Found> {
+    let source = SOURCE.lock().unwrap_or_else(|e| e.into_inner()).clone()?;
+    if source.pid != active.pid {
+        return None;
+    }
+    let text = Text::named(&source.name, &source.path)?;
+    let caret = text.number("CaretOffset")?;
+    let at = |offset: i32| {
+        extents(&text, offset).map(|(x, y, h)| Spot {
+            x: active.client.x + f64::from(x),
+            y: active.client.y + f64::from(y),
+            height: f64::from(h),
+        })
+    };
+    let here = at(caret)?;
+    let start = caret - i32::try_from(word).unwrap_or(0);
+    let word = if start < caret { at(start.max(0)).unwrap_or(here) } else { here };
+    Some(Found { caret: here, word, pid: source.pid, path: source.path })
+}
+
+/// The box with the keyboard in `active`, as Marks ask it: its process and accessibility path.
+pub(super) fn focused(active: &Active) -> Option<(u32, String)> {
+    let source = SOURCE.lock().unwrap_or_else(|e| e.into_inner()).clone()?;
+    (source.pid == active.pid).then_some((source.pid, source.path))
+}

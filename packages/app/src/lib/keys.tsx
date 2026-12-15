@@ -14,8 +14,10 @@ import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { cn } from "@/lib/utils";
 
 export const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
-/** The desktop app on Linux (GNOME); elsewhere off a Mac is Windows. */
+/** The desktop app on Linux (GNOME or KDE Plasma); elsewhere off a Mac is Windows. */
 export const isLinux = !isMac && /Linux/.test(navigator.platform);
+/** The desktop app on KDE Plasma, as the app tells each page (`browser_args` in `pages.rs`). */
+export const isKde = isLinux && (globalThis as { __PEBBLE_DESKTOP__?: string }).__PEBBLE_DESKTOP__ === "kde";
 
 /**
  * Keys whose display is a glyph (⇥ ↵ ␣ ⌫ and arrows) are drawn as icons that

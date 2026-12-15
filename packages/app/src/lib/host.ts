@@ -64,10 +64,11 @@ export interface PebbleHost {
    * the Mac, macOS's Accessibility permission (`openSettings` opens System
    * Settings where the writer allows it); on Linux, Pebble's GNOME extension
    * (`openSettings` installs it and turns it on, which takes effect at the
-   * next login).
+   * next login) or, on KDE Plasma, Pebble as Plasma's input method
+   * (`openSettings` makes it so at once, or rejects with why it can't).
    */
   readonly accessibility?: {
-    readonly kind: "mac" | "gnome";
+    readonly kind: "mac" | "gnome" | "kde";
     allowed(): Promise<boolean>;
     openSettings(): Promise<void>;
   };

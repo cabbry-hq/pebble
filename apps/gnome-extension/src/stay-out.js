@@ -3,6 +3,7 @@
 // (GNOME Web isn't one); terminals and code editors, whose text isn't prose;
 // password managers; and remote desktops, whose keys belong to another computer.
 // Matched by desktop file id, Flatpak or Snap id, or window class, in lower case.
+// Pebble's KDE side reads these lists from this file too (`linux/kde/stay_out.rs`).
 
 const BROWSERS = [
   "google-chrome",
@@ -48,6 +49,8 @@ const TERMINALS = [
   "kgx",
   "org.kde.konsole",
   "konsole",
+  "org.kde.yakuake",
+  "yakuake",
   "kitty",
   "alacritty",
   "org.alacritty.alacritty",
@@ -78,6 +81,7 @@ const CODE_EDITORS = [
   "sublime_text",
   "com.sublimetext.three",
   "org.gnome.builder",
+  "org.kde.kdevelop",
 ];
 
 const PASSWORD_MANAGERS = [
@@ -88,12 +92,21 @@ const PASSWORD_MANAGERS = [
   "org.keepassxc.keepassxc",
   "org.gnome.world.secrets",
   "org.gnome.seahorse.application",
+  "org.kde.kwalletmanager",
+  "org.kde.kwalletmanager5",
   "enpass",
   "nordpass",
   "keeper",
 ];
 
-const REMOTE_DESKTOPS = ["org.remmina.remmina", "org.gnome.connections", "rustdesk", "anydesk", "teamviewer"];
+const REMOTE_DESKTOPS = [
+  "org.remmina.remmina",
+  "org.gnome.connections",
+  "org.kde.krdc",
+  "rustdesk",
+  "anydesk",
+  "teamviewer",
+];
 
 const WHAT = new Map([
   ...BROWSERS.map((id) => [id, "a browser"]),

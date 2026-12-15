@@ -1,18 +1,24 @@
-//! Linux, GNOME on Wayland: an app there may neither watch the keyboard nor
-//! place its own windows, so Pebble's GNOME Shell extension
-//! (`apps/gnome-extension`) does what the Windows hook and the macOS tap do. It
+//! Linux on Wayland: an app there may neither watch the keyboard nor place
+//! its own windows. On GNOME, Pebble's GNOME Shell extension
+//! (`apps/gnome-extension`) does what the Windows hook and the macOS tap do: it
 //! reads the focused box through GNOME's input method, keeps the keys the
 //! Island asks for (deciding at once, by the rules in `keys.rs` ported to it),
 //! writes picks and Rewrites back, and puts the Island's window over the
-//! caret's monitor. This side turns what it hears into the Island's events and
-//! passes the Island's requests on (`link`).
+//! caret's monitor. On KDE Plasma, Pebble's own program does the same as
+//! KWin's input method (`kde`), and the Island's window is a layer over every
+//! window (`layer`). This side turns what either tells into the Island's
+//! events and passes the Island's requests on (`link`), the same for both.
 //!
 //! Marks need the box's whole text and where each word sits on screen, which
 //! the input method doesn't say: `marks` asks the box through accessibility.
 
+mod atspi;
 pub mod gnome;
+pub mod kde;
+mod layer;
 mod link;
 mod marks;
+mod plasma;
 mod pointer;
 pub mod startup;
 
@@ -34,8 +40,20 @@ const MOVED_ON: &str = "The text changed. Try again.";
 /// The number of the box the Island heard about last: a pick is written only into that one.
 static FIELD: AtomicU64 = AtomicU64::new(0);
 
+/// Whether Pebble can work here (its GNOME extension or its KDE input method
+/// is answering); with `turn_on`, Pebble turns it on first.
+pub fn ready(app: &AppHandle, turn_on: bool) -> Result<bool, String> {
+    if layer::kde() { plasma::ready(turn_on) } else { Ok(gnome::ready(app, turn_on)) }
+}
+
+/// Which Linux desktop this is, for the pages' wording: "kde" or "gnome".
+pub fn desktop() -> &'static str {
+    if layer::kde() { "kde" } else { "gnome" }
+}
+
 pub fn start(app: AppHandle, island: WebviewWindow) -> tauri::Result<()> {
     marks::init(app.clone());
+    layer::init(&island);
     pointer::init(&island);
     let held = island.clone();
     link::on_hold(move || show(&held, false));
@@ -79,6 +97,11 @@ struct Access {
 
 #[derive(Deserialize, PartialEq)]
 struct Monitor {
+    /// Where the Island's window starts on the screen (KDE places it by this).
+    #[serde(default)]
+    x: f64,
+    #[serde(default)]
+    y: f64,
     width: f64,
     height: f64,
 }
@@ -119,7 +142,12 @@ impl Island {
     }
 
     /// Size the window to the caret's monitor; the extension moves it there.
+    /// On KDE the window is a layer the compositor sizes to the screen it's put on.
     fn cover(&self, monitor: &Monitor) {
+        if layer::on() {
+            layer::cover(monitor.x, monitor.y);
+            return;
+        }
         let size = (monitor.width, monitor.height);
         let Ok(mut now) = self.monitor.lock() else { return };
         if *now != Some(size) {
@@ -287,6 +315,10 @@ pub fn copy_text(text: &str) -> Result<(), String> {
 
 pub fn focus_island() -> Result<(), String> {
     pointer::take(true);
+    if layer::on() {
+        layer::keyboard(true);
+        return Ok(());
+    }
     if link::ask(|shell| shell.focus_island())? {
         Ok(())
     } else {
@@ -317,6 +349,7 @@ pub fn compose_cancel() {
 
 pub fn release_island(back: bool) {
     pointer::take(false);
+    layer::keyboard(false);
     link::tell(move |shell| {
         shell.finish_compose()?;
         shell.release_island(back)

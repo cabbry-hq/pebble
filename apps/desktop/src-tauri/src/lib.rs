@@ -34,6 +34,12 @@ mod words;
 use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
 
 pub fn run() {
+    // Started by KWin as its input method: the bridge, not the app (`linux::kde`).
+    #[cfg(target_os = "linux")]
+    if std::env::args().any(|a| a == linux::kde::ARG) {
+        linux::kde::run();
+        return;
+    }
     #[cfg_attr(not(target_os = "macos"), allow(unused_mut))]
     let mut app = tauri::Builder::default()
         // First: a second start (from the Start menu, while Pebble already runs

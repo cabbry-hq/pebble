@@ -1,4 +1,4 @@
-import { IconAccessible, IconPuzzle } from "@tabler/icons-react";
+import { IconAccessible, IconKeyboard, IconPuzzle } from "@tabler/icons-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { host } from "@/lib/host";
@@ -10,14 +10,17 @@ const POLL_MS = 1500;
  * The Mac: until the writer allows Pebble under Privacy & Security ▸
  * Accessibility, macOS shows it nothing of what they type, and Pebble does
  * nothing at all. Linux: the same until Pebble's GNOME extension is on, which
- * GNOME starts only at login. This says so, with the way there, and goes once
- * allowed. Nothing elsewhere (the host has no `accessibility`).
+ * GNOME starts only at login, or on KDE Plasma until Pebble is Plasma's input
+ * method, which works at once. This says so, with the way there, and goes
+ * once allowed. Nothing elsewhere (the host has no `accessibility`).
  */
 export function AccessibilityNote({ className }: { className?: string }) {
   const access = host().accessibility;
   const [allowed, setAllowed] = useState<boolean | null>(null);
   /** The GNOME extension is installed and on, waiting for the next login. */
   const [turnedOn, setTurnedOn] = useState(false);
+  /** Why Pebble couldn't turn itself on (KDE: another input method is on). */
+  const [failed, setFailed] = useState<string | null>(null);
   useEffect(() => {
     if (!access) return;
     let stopped = false;
@@ -35,8 +38,13 @@ export function AccessibilityNote({ className }: { className?: string }) {
   }, [access]);
   if (!access || allowed !== false) return null;
   const gnome = access.kind === "gnome";
-  const Icon = gnome ? IconPuzzle : IconAccessible;
-  const turnOn = () => void access.openSettings().then(() => setTurnedOn(gnome));
+  const kde = access.kind === "kde";
+  const Icon = gnome ? IconPuzzle : kde ? IconKeyboard : IconAccessible;
+  const turnOn = () =>
+    void access.openSettings().then(
+      () => setTurnedOn(gnome),
+      (e: unknown) => setFailed(String(e)),
+    );
   return (
     <div role="alert" className={className}>
       <div className="flex items-start gap-3">
@@ -57,16 +65,25 @@ export function AccessibilityNote({ className }: { className?: string }) {
                 </>
               )}
             </p>
+          ) : kde ? (
+            <p className="text-[13.5px] leading-5">
+              {failed ?? (
+                <>
+                  <span className="font-medium">Pebble needs to be Plasma's input method to work.</span> That's how it
+                  sees the text box you're typing in and puts Pebble at your cursor. Turn it on and it works at once.
+                </>
+              )}
+            </p>
           ) : (
             <p className="text-[13.5px] leading-5">
               <span className="font-medium">Pebble needs Accessibility to work.</span> macOS shows it what you type only
               once you turn Pebble on in System Settings, under Privacy & Security ▸ Accessibility.
             </p>
           )}
-          {!turnedOn && (
+          {!turnedOn && !failed && (
             <div>
               <Button size="sm" variant="outline" onClick={turnOn}>
-                {gnome ? "Turn it on" : "Open System Settings"}
+                {gnome || kde ? "Turn it on" : "Open System Settings"}
               </Button>
             </div>
           )}

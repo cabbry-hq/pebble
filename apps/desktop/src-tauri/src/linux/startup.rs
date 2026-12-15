@@ -25,11 +25,7 @@ pub fn set(on: bool) -> Result<(), String> {
             _ => Ok(()),
         };
     }
-    // An AppImage runs from a mount that's gone after sign-out: start the AppImage itself.
-    let exe = match std::env::var_os("APPIMAGE") {
-        Some(image) => PathBuf::from(image),
-        None => std::env::current_exe().map_err(|e| e.to_string())?,
-    };
+    let exe = program()?;
     let text = format!(
         "[Desktop Entry]\nType=Application\nName=Pebble\nComment=Spelling, grammar and AI rewrites at your cursor\nExec={}\nIcon=pebble\nNoDisplay=true\nX-GNOME-Autostart-enabled=true\n",
         exec(&exe.to_string_lossy())
@@ -40,8 +36,17 @@ pub fn set(on: bool) -> Result<(), String> {
     std::fs::write(&path, text).map_err(|e| e.to_string())
 }
 
+/// Pebble's program as a desktop entry starts it. An AppImage runs from a
+/// mount that's gone after sign-out: the AppImage itself.
+pub(super) fn program() -> Result<PathBuf, String> {
+    match std::env::var_os("APPIMAGE") {
+        Some(image) => Ok(PathBuf::from(image)),
+        None => std::env::current_exe().map_err(|e| e.to_string()),
+    }
+}
+
 /// A program path quoted for a desktop entry's `Exec`.
-fn exec(path: &str) -> String {
+pub(super) fn exec(path: &str) -> String {
     let mut out = String::from("\"");
     for c in path.chars() {
         match c {

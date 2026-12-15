@@ -8,7 +8,7 @@ web
 
 ## Users
 
-People writing in text fields on the web: emails, chats, comments, docs and forms. They want spelling and phrasing fixed in place without moving to a separate editor. The first user is the author, who uses it for their own writing and is not dyslexic. Pebble is published on the Chrome Web Store and Firefox Add-ons, and as a desktop app for Windows, macOS and Linux (GNOME), where it sits next to Grammarly-style spelling and AI writing tools.
+People writing in text fields on the web: emails, chats, comments, docs and forms. They want spelling and phrasing fixed in place without moving to a separate editor. The first user is the author, who uses it for their own writing and is not dyslexic. Pebble is published on the Chrome Web Store and Firefox Add-ons, and as a desktop app for Windows, macOS and Linux (GNOME and KDE Plasma), where it sits next to Grammarly-style spelling and AI writing tools.
 
 ## Product Purpose
 
@@ -30,7 +30,7 @@ Success means the writer fixes a word or a sentence without leaving the keyboard
 
 ## Operating Context
 
-- **Runs on:** Chrome, Edge and other Chromium browsers (123+) and Firefox 140+, one Manifest V3 extension for both; and the desktop app on Windows, macOS and Linux (GNOME 46+ on Wayland).
+- **Runs on:** Chrome, Edge and other Chromium browsers (123+) and Firefox 140+, one Manifest V3 extension for both; and the desktop app on Windows, macOS and Linux (GNOME 46+ and KDE Plasma 6, on Wayland).
 - **Where it shows:** in the extension, inside any site's text input, textarea or contenteditable, mounted in a shadow root; in the desktop app, at the caret of the text box in any app.
 - **Keyboard-first:**
   - Tab enters Pick Mode.

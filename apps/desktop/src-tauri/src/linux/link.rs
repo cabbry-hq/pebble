@@ -44,6 +44,13 @@ pub trait Shell {
     fn copy(&self, text: &str) -> zbus::Result<()>;
     fn focus_island(&self) -> zbus::Result<bool>;
     fn release_island(&self, back: bool) -> zbus::Result<()>;
+    /// The box Marks are for (`boxOf` in `marks.js`), as JSON.
+    #[zbus(name = "Box")]
+    fn the_box(&self) -> zbus::Result<String>;
+    fn covers(&self, frame: &str) -> zbus::Result<String>;
+    /// Whether the extension shows and hides the Island's window itself (GNOME 46 to 48).
+    fn holds_island(&self) -> zbus::Result<bool>;
+    fn show_island(&self, shown: bool) -> zbus::Result<()>;
 }
 
 /// What the extension tells Pebble; `super` turns it into the Island's events.
@@ -78,8 +85,22 @@ enum Msg {
 
 static JOBS: OnceLock<Mutex<Sender<Msg>>> = OnceLock::new();
 static LINKED: AtomicBool = AtomicBool::new(false);
+static HOLDS: AtomicBool = AtomicBool::new(false);
+/// Called once the extension says it holds the Island: the window maps then, not as the first
+/// Island shows mid-word, as the keyboard it takes once comes back only a moment later.
+static ON_HOLD: OnceLock<Box<dyn Fn() + Send + Sync>> = OnceLock::new();
+
+pub fn on_hold(then: impl Fn() + Send + Sync + 'static) {
+    let _ = ON_HOLD.set(Box::new(then));
+}
 /// Said again after each Hello: the Charge key and the apps it's off in.
 static CHARGE: Mutex<Option<(String, Vec<String>)>> = Mutex::new(None);
+
+/// Whether the Island's window stays mapped, and the extension shows and hides it:
+/// before GNOME 49 a window can't be kept from taking the keyboard as it maps.
+pub fn holds_island() -> bool {
+    HOLDS.load(Ordering::SeqCst)
+}
 
 /// Whether the extension is on and answering Pebble.
 pub fn linked() -> bool {
@@ -125,6 +146,12 @@ fn hello(shell: &ShellProxyBlocking<'static>) {
                 eprintln!("Pebble: the GNOME extension speaks version {theirs}, Pebble {PROTOCOL}");
             }
             LINKED.store(true, Ordering::SeqCst);
+            // An extension from before this question holds nothing.
+            let holds = shell.holds_island().unwrap_or(false);
+            HOLDS.store(holds, Ordering::SeqCst);
+            if holds && let Some(then) = ON_HOLD.get() {
+                then();
+            }
             let charge = CHARGE.lock().map(|c| c.clone()).unwrap_or_default();
             if let Some((key, off)) = charge {
                 let _ = shell.set_charge(&key, &off);

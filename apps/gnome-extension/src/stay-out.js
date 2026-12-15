@@ -1,7 +1,7 @@
 // Apps Pebble stays out of on Linux, as on Windows and Mac (`stay_out.rs` and
-// the browser lists beside it): browsers, where Pebble's browser extension
-// works; terminals and code editors, whose text isn't prose; password
-// managers; and remote desktops, whose keys belong to another computer.
+// the browser lists beside it): browsers Pebble's browser extension works in
+// (GNOME Web isn't one); terminals and code editors, whose text isn't prose;
+// password managers; and remote desktops, whose keys belong to another computer.
 // Matched by desktop file id, Flatpak or Snap id, or window class, in lower case.
 
 const BROWSERS = [
@@ -38,7 +38,6 @@ const BROWSERS = [
   "mullvad-browser",
   "thorium-browser",
   "yandex-browser",
-  "org.gnome.epiphany",
 ];
 
 const TERMINALS = [

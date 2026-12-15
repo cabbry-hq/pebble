@@ -35,28 +35,51 @@ export class Caret {
    * stage's pixels, if the app in `window` says; null when it doesn't.
    */
   read(window, word) {
-    const source = this._source;
-    if (!source) return null;
     try {
-      if (source.get_process_id() !== window.get_pid()) return null;
-      if (!source.get_state_set().contains(Atspi.StateType.FOCUSED)) return null;
-      this._toplevel ??= toplevel(source);
-      // A box can say it has the keyboard while its window doesn't.
-      if (!this._toplevel?.get_state_set().contains(Atspi.StateType.ACTIVE)) return null;
-      const text = source.get_text_iface();
+      const source = this._focused(window);
+      const text = source?.get_text_iface();
       if (!text) return null;
       const offset = text.get_caret_offset();
       const caret = extents(text, offset);
       if (!caret) return null;
       const start = word > 0 ? (extents(text, offset - word) ?? caret) : caret;
-      const area = window.get_client_content_rect();
+      const area = contentRect(window);
       const scale = this._scale(window, area);
       const place = (r) => ({ x: area.x + scale * r.x, y: area.y + scale * r.y, height: scale * r.height });
-      return { caret: place(caret), word: place(start) };
+      // The app asks the box itself where the caret is in all of its text (`marks.rs`).
+      return { caret: place(caret), word: place(start), access: { pid: window.get_pid(), path: source.path } };
     } catch {
       // The app went, or doesn't answer: the input method's caret stands.
       return null;
     }
+  }
+
+  /**
+   * The box with the keyboard in `window`, for the app to ask itself (Marks):
+   * its accessibility path and the process that answers for it, and how its
+   * window sits on the stage. Null when the app doesn't say.
+   */
+  box(window) {
+    try {
+      const source = this._focused(window);
+      if (!source) return null;
+      const area = contentRect(window);
+      return { pid: window.get_pid(), path: source.path, area, scale: this._scale(window, area) };
+    } catch {
+      return null;
+    }
+  }
+
+  /** The text that last moved its caret or changed, if it has the keyboard in `window`. */
+  _focused(window) {
+    const source = this._source;
+    if (!source) return null;
+    if (source.get_process_id() !== window.get_pid()) return null;
+    if (!source.get_state_set().contains(Atspi.StateType.FOCUSED)) return null;
+    this._toplevel ??= toplevel(source);
+    // A box can say it has the keyboard while its window doesn't.
+    if (!this._toplevel?.get_state_set().contains(Atspi.StateType.ACTIVE)) return null;
+    return source;
   }
 
   /**
@@ -77,6 +100,11 @@ export class Caret {
     this._source = null;
     this._toplevel = null;
   }
+}
+
+/** Where a window's own pixels start on the stage (GNOME 46 has no `get_client_content_rect`). */
+function contentRect(window) {
+  return window.get_client_content_rect?.() ?? window.frame_rect_to_client_rect(window.get_frame_rect());
 }
 
 /** Whether an accessible is in the app with the keyboard. */

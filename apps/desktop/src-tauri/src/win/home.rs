@@ -33,7 +33,6 @@ const BROWSERS: &[&str] = &[
     "vivaldi.exe",
     "arc.exe",
     "chromium.exe",
-    "iexplore.exe",
     "librewolf.exe",
     "waterfox.exe",
     "floorp.exe",

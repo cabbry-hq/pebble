@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { AccessibilityNote } from "@/components/accessibility-note";
 import { host } from "@/lib/host";
 import { isLinux, isMac } from "@/lib/keys";
-import { startAtLoginLabel } from "@/lib/wording";
+import { startAtLoginLabel, trayPlace } from "@/lib/wording";
 import { Choices, Heading } from "./choices";
 
 /**
@@ -47,8 +47,7 @@ export function DesktopStep({ onCommit }: { onCommit: () => void }) {
               : "Start Pebble with Windows?"
         }
       >
-        Pebble waits {isMac ? "in the menu bar" : isLinux ? "in the top bar" : "by the clock"} and helps in every app.
-        If it starts on its own, it's there whenever you write.
+        Pebble waits {trayPlace()} and helps in every app. If it starts on its own, it's there whenever you write.
       </Heading>
       {start && (
         <Choices<Start>

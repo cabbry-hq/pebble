@@ -1,4 +1,4 @@
-# Builds Pebble for Windows and Mac and publishes the release on GitHub Releases, where installed
+# Builds Pebble for Windows, Mac and Linux and publishes the release on GitHub Releases, where installed
 # apps find their update. It runs when apps/desktop/src-tauri/tauri.conf.json's version goes up on
 # master, or by hand (Actions → Desktop release → Run workflow).
 # A version whose release is out already is never built for release again.
@@ -122,6 +122,16 @@ jobs:
               apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
               apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz
               apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz.sig
+          # The oldest Ubuntu GitHub runs, so the AppImage and .deb start on systems as old as its
+          # glibc (2.35) and newer. Its GNOME Shell extension ships inside (tauri.linux.conf.json).
+          - os: ubuntu-22.04
+            name: Linux
+            args: --bundles appimage,deb
+            bundles: |
+              apps/desktop/src-tauri/target/release/bundle/appimage/*.AppImage
+              apps/desktop/src-tauri/target/release/bundle/appimage/*.AppImage.sig
+              apps/desktop/src-tauri/target/release/bundle/deb/*.deb
+              apps/desktop/src-tauri/target/release/bundle/deb/*.deb.sig
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -139,6 +149,13 @@ jobs:
           workspaces: apps/desktop/src-tauri
 
       - run: pnpm install --frozen-lockfile
+
+      - name: Linux build libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libayatana-appindicator3-dev \
+            librsvg2-dev libssl-dev libxdo-dev patchelf file
 
       - name: Apple signing, once its secrets are there
         if: runner.os == 'macOS'
@@ -183,6 +200,8 @@ jobs:
           # background, the two icons), and the window opens plain. GitHub's Mac runners have a
           # desktop whose Finder answers, as tauri-action relies on.
           TAURI_BUNDLER_DMG_IGNORE_CI: "true"
+          # linuxdeploy, which makes the AppImage, is an AppImage itself: unpacked, it needs no FUSE.
+          APPIMAGE_EXTRACT_AND_RUN: "1"
         run: pnpm tauri build ${{ matrix.args }}
 
       # The Rust side's unit tests, on each system (after the build, which makes the webview's

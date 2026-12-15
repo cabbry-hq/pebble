@@ -7,18 +7,21 @@
 //! caret's monitor. This side turns what it hears into the Island's events and
 //! passes the Island's requests on (`link`).
 //!
-//! Marks need where each word sits on screen, which the input method doesn't
-//! say: on Linux there are none yet (`marks.rs` answers `None`).
+//! Marks need the box's whole text and where each word sits on screen, which
+//! the input method doesn't say: `marks` asks the box through accessibility.
 
 pub mod gnome;
 mod link;
+mod marks;
 pub mod startup;
 
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use serde::Deserialize;
 use tauri::{AppHandle, Emitter, LogicalSize, WebviewWindow};
+
+pub use marks::{box_text, mark_boxes, mark_covers};
 
 use crate::native::{Anchor, ChargeKey, Field, FieldEvent, IslandKey, KeyLevel, TargetInfo};
 
@@ -31,6 +34,9 @@ const MOVED_ON: &str = "The text changed. Try again.";
 static FIELD: AtomicU64 = AtomicU64::new(0);
 
 pub fn start(app: AppHandle, island: WebviewWindow) -> tauri::Result<()> {
+    marks::init(app.clone());
+    let held = island.clone();
+    link::on_hold(move || show(&held, false));
     let heard = Island { app, window: island, monitor: Mutex::new(None) };
     if let Err(e) = link::start(heard) {
         eprintln!("Pebble: no session bus, so nothing to work with: {e}");
@@ -51,6 +57,8 @@ struct Shown {
     caret: Option<Caret>,
     /// Where the word before the caret starts.
     word: Option<Caret>,
+    /// The box on the accessibility bus, where the app says.
+    access: Option<Access>,
     monitor: Option<Monitor>,
 }
 
@@ -59,6 +67,12 @@ struct Caret {
     left: f64,
     top: f64,
     height: f64,
+}
+
+#[derive(Deserialize)]
+struct Access {
+    pid: u32,
+    path: String,
 }
 
 #[derive(Deserialize, PartialEq)]
@@ -87,6 +101,7 @@ impl Island {
             self.cover(monitor);
         }
         let (before, after) = split(&told.text, told.cursor);
+        let whole = told.access.as_ref().and_then(|a| marks::caret_in_box(a.pid, &a.path));
         let at = |c: Caret| Anchor { left: c.left, top: c.top, height: c.height };
         Field {
             app: told.app,
@@ -96,8 +111,8 @@ impl Island {
             after,
             anchor: told.word.or(told.caret.clone()).map(at),
             caret: told.caret.map(at),
-            offset: None,
-            length: None,
+            offset: whole.map(|w| w.0),
+            length: whole.map(|w| w.1),
         }
     }
 
@@ -167,13 +182,33 @@ fn level_name(level: KeyLevel) -> &'static str {
 /// Show the Island's window, click-through, or hide it. Made click-through
 /// once shown: on Linux the window has nothing to make so before.
 pub fn show(window: &WebviewWindow, visible: bool) {
+    if link::holds_island() {
+        // Mapped once and kept: the extension hands the keyboard back that once, and from then on
+        // shows and hides the window itself, as mapping it again would take the keyboard again.
+        if !SHOWN.swap(true, Ordering::Relaxed) {
+            let _ = window.show();
+            let _ = window.set_ignore_cursor_events(true);
+        }
+        link::tell(move |shell| shell.show_island(visible));
+        return;
+    }
+    let was = SHOWN.swap(visible, Ordering::Relaxed);
     if visible {
         let _ = window.show();
         let _ = window.set_ignore_cursor_events(true);
+        // Marks placed while the window was hidden were measured against a
+        // window of no size and left out: the webview places them again, as
+        // after a scroll.
+        if !was {
+            let _ = window.emit_to(window.label(), "moving", ());
+        }
     } else {
         let _ = window.hide();
     }
 }
+
+/// Whether the Island's window is mapped.
+static SHOWN: AtomicBool = AtomicBool::new(false);
 
 /// What the Island shows for box `seq`; the extension holds it to that box.
 pub fn set_island(level: KeyLevel, count: u8, seq: u64) {

@@ -5,7 +5,7 @@
 //
 // The release is made as a draft, filled, then published, so neither latest.json (what installed
 // apps read to find an update) nor the fixed names the website links to (Pebble-Setup.exe,
-// Pebble.dmg) ever name a file that isn't there yet. Both are reached through
+// Pebble.dmg, Pebble.AppImage, Pebble.deb) ever name a file that isn't there yet. Both are reached through
 // releases/latest/download/, which follows GitHub's "latest" release: mark only desktop releases
 // as latest.
 //
@@ -31,6 +31,8 @@ const one = (test, what) => {
 const setup = one((f) => f.endsWith("-setup.exe"), "Windows installer");
 const dmg = one((f) => f.endsWith(".dmg"), "disk image");
 const tarball = one((f) => f.endsWith(".app.tar.gz"), "Mac update");
+const appImage = one((f) => f.endsWith(".AppImage"), "AppImage");
+const deb = one((f) => f.endsWith(".deb"), "Debian package");
 const signature = (file) =>
   fs.readFileSync(
     one((f) => f === `${path.basename(file)}.sig`, `${file}.sig`),
@@ -48,11 +50,18 @@ const url = (name) => `https://github.com/${repo}/releases/download/${tag}/${enc
 const setupName = asset(setup, path.basename(setup));
 asset(dmg, path.basename(dmg));
 const tarballName = asset(tarball, "Pebble.app.tar.gz");
+const appImageName = asset(appImage, path.basename(appImage));
+const debName = asset(deb, path.basename(deb));
 asset(setup, "Pebble-Setup.exe");
 asset(dmg, "Pebble.dmg");
+asset(appImage, "Pebble.AppImage");
+asset(deb, "Pebble.deb");
 
 // The universal Mac build serves both kinds of Mac.
 const mac = { signature: signature(tarball), url: url(tarballName) };
+// Linux updates the way Pebble was installed: an AppImage rewrites itself, a .deb installs the new
+// package (asking for the password). The updater looks for linux-x86_64-<installer> first.
+const linuxAppImage = { signature: signature(appImage), url: url(appImageName) };
 const latest = {
   version,
   notes: process.env.RELEASE_NOTES ?? "",
@@ -61,6 +70,9 @@ const latest = {
     "windows-x86_64": { signature: signature(setup), url: url(setupName) },
     "darwin-x86_64": mac,
     "darwin-aarch64": mac,
+    "linux-x86_64": linuxAppImage,
+    "linux-x86_64-appimage": linuxAppImage,
+    "linux-x86_64-deb": { signature: signature(deb), url: url(debName) },
   },
 };
 fs.writeFileSync(path.join(out, "latest.json"), `${JSON.stringify(latest, null, 2)}\n`);
@@ -74,7 +86,7 @@ const ours = JSON.parse(
 if (ours.some((r) => !r.isDraft)) throw new Error(`${tag} is published already`);
 // Each draft is found by its tag, one at a time.
 for (let i = 0; i < ours.length; i++) gh("delete", tag, "--yes");
-const notes = process.env.RELEASE_NOTES || `Pebble for Windows and Mac, version ${version}.`;
+const notes = process.env.RELEASE_NOTES || `Pebble for Windows, Mac and Linux, version ${version}.`;
 const assets = fs.readdirSync(out).map((f) => path.join(out, f));
 gh("create", tag, "--draft", "--verify-tag", "--title", `Pebble for desktop ${version}`, "--notes", notes, ...assets);
 gh("edit", tag, "--draft=false", "--latest");

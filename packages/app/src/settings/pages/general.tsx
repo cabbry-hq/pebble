@@ -10,7 +10,7 @@ import { CHARGE_KEY_LABELS } from "@/lib/keys";
 import { ENGLISH_VARIANTS, type EnglishVariant } from "@/lib/marks/dialect";
 import * as settings from "@/lib/storage";
 import { useStored } from "@/lib/use-stored";
-import { automaticEnglish, startAtLoginLabel } from "@/lib/wording";
+import { automaticEnglish, startAtLoginLabel, trayPlace } from "@/lib/wording";
 import { Group, PageHeader, Row } from "../layout";
 import { MARK_STYLE_LABELS, MarkSample } from "./mark-sample";
 
@@ -219,7 +219,7 @@ function SitesGroup() {
   const [names] = useStored(settings.appNames);
   const title = desktop() ? "Apps where Pebble is off" : "Sites where Pebble is off";
   const description = desktop()
-    ? "Turn Pebble off for an app from its icon by the clock, while you're in that app."
+    ? `Turn Pebble off for an app from its icon ${trayPlace()}, while you're in that app.`
     : "Turn Pebble off for a site from the toolbar popup.";
   // Nothing turned off: one quiet line, not an empty card.
   if (sites && sites.length === 0)

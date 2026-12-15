@@ -30,8 +30,6 @@ pub struct BoxText {
 pub struct Span {
     pub start: usize,
     pub end: usize,
-    // Read by the Windows and Mac readers; Linux has no Marks yet.
-    #[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
     pub text: String,
 }
 
@@ -56,7 +54,7 @@ pub struct Placed {
 
 /// The order to measure `spans` in when there may not be time for all of them:
 /// nearest the caret (`caret`, in UTF-16 units) first, as that's where the writer is.
-#[cfg_attr(not(windows), allow(dead_code))]
+#[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
 pub fn nearest_first(spans: &[Span], caret: usize) -> Vec<usize> {
     let mut order: Vec<usize> = (0..spans.len()).collect();
     order.sort_by_key(|&i| {
@@ -72,16 +70,19 @@ use crate::win as os;
 #[cfg(target_os = "macos")]
 use crate::mac as os;
 
+#[cfg(target_os = "linux")]
+use crate::linux as os;
+
 /// The focused box's text, up to `limit` UTF-16 units around the caret; none
 /// when no box has focus or Pebble stays out of it.
 #[tauri::command]
 pub async fn box_text(limit: usize) -> Result<Option<BoxText>, String> {
-    #[cfg(any(windows, target_os = "macos"))]
+    #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
     {
         let got = crate::native::blocking(move || os::box_text(limit)).await?;
         Ok(got.map(|b| BoxText { text: crate::mail::reply_only(&b.app, b.text), ..b }))
     }
-    #[cfg(not(any(windows, target_os = "macos")))]
+    #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
     {
         let _ = limit;
         Ok(None)
@@ -91,11 +92,11 @@ pub async fn box_text(limit: usize) -> Result<Option<BoxText>, String> {
 /// Where `spans` sit in the focused box; none when no box has focus.
 #[tauri::command]
 pub async fn mark_boxes(spans: Vec<Span>) -> Result<Option<Placed>, String> {
-    #[cfg(any(windows, target_os = "macos"))]
+    #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
     {
         crate::native::blocking(move || os::mark_boxes(spans)).await
     }
-    #[cfg(not(any(windows, target_os = "macos")))]
+    #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
     {
         let _ = spans;
         Ok(None)
@@ -106,11 +107,11 @@ pub async fn mark_boxes(spans: Vec<Span>) -> Result<Option<Placed>, String> {
 /// none when its window is no longer on screen, so no Mark should show.
 #[tauri::command]
 pub async fn mark_covers() -> Result<Option<Vec<Rect>>, String> {
-    #[cfg(any(windows, target_os = "macos"))]
+    #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
     {
         crate::native::blocking(os::mark_covers).await
     }
-    #[cfg(not(any(windows, target_os = "macos")))]
+    #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
     {
         Ok(None)
     }

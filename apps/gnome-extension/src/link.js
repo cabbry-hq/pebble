@@ -35,6 +35,10 @@ const XML = `<node>
     <method name="Copy"><arg type="s" direction="in" name="text"/></method>
     <method name="FocusIsland"><arg type="b" direction="out" name="done"/></method>
     <method name="ReleaseIsland"><arg type="b" direction="in" name="back"/></method>
+    <method name="Box"><arg type="s" direction="out" name="box"/></method>
+    <method name="Covers"><arg type="s" direction="in" name="frame"/><arg type="s" direction="out" name="covers"/></method>
+    <method name="HoldsIsland"><arg type="b" direction="out" name="holds"/></method>
+    <method name="ShowIsland"><arg type="b" direction="in" name="shown"/></method>
   </interface>
 </node>`;
 
@@ -85,20 +89,8 @@ export class Link {
     const methods = {
       HelloAsync: (params, invocation) => this._hello(params, invocation),
     };
-    for (const name of [
-      "SetLevel",
-      "SetCharge",
-      "StartCompose",
-      "FinishCompose",
-      "Replace",
-      "Capture",
-      "Apply",
-      "Type",
-      "PassKey",
-      "Copy",
-      "FocusIsland",
-      "ReleaseIsland",
-    ]) {
+    // Every handler but `linked` answers the method of its name.
+    for (const name of Object.keys(this._handlers).filter((n) => n !== "linked")) {
       methods[`${name}Async`] = (params, invocation) => {
         if (invocation.get_sender() !== this.app) {
           invocation.return_dbus_error("com.cabbry.Pebble.Error.NotLinked", "Say Hello first.");

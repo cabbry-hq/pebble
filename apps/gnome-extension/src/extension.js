@@ -13,6 +13,7 @@ import { readField } from "./field.js";
 import { lend, PebbleInput, readKey } from "./input.js";
 import { Island } from "./island.js";
 import { Link } from "./link.js";
+import { boxOf, coversOf } from "./marks.js";
 import { Keys, LEVELS, NONE } from "./policy.js";
 import { Selection } from "./selection.js";
 
@@ -43,6 +44,7 @@ export default class PebbleExtension extends Extension {
     /** The app's report count when a key last reached it; null once it has said what changed. */
     this._unsaid = null;
     this._island = new Island();
+    this._monitor = null;
     // GTK's word to the input method of where its caret is lags; its accessibility tree's doesn't.
     this._caret = new Caret(() => this._readIn(SETTLE_MS));
     this._charge = { codes: [], mask: 0 };
@@ -115,6 +117,12 @@ export default class PebbleExtension extends Extension {
       Copy: (text) => St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, text),
       FocusIsland: () => this._island.focus(),
       ReleaseIsland: (back) => this._island.release(back),
+      // Only a box Pebble works in: not a browser, a terminal or a password.
+      Box: () => JSON.stringify(this._monitor ? boxOf(this._caret, this._monitor) : null),
+      HoldsIsland: () => this._island.holds,
+      ShowIsland: (shown) => this._island.show(shown),
+      Covers: (frame) =>
+        JSON.stringify(coversOf(JSON.parse(frame), this._monitor, (window) => this._island.own(window))),
     };
   }
 
@@ -207,7 +215,7 @@ export default class PebbleExtension extends Extension {
   /** Read the box and tell the app if it changed; unchanged, what the Island shows still holds. */
   _read() {
     if (!this._link.app) return;
-    const box = readField(this._im, (window) => this._island.own(window), this._caret);
+    const box = readField(this._im, this._island, this._caret);
     // Out of date, the box isn't offered to the app; a Charge can still start there.
     const field = this._stale() ? null : box;
     const sent = JSON.stringify(field);
@@ -220,6 +228,8 @@ export default class PebbleExtension extends Extension {
     this._keys.newField();
     this._keys.setChargeable(this._chargeable(box));
     if (field?.monitor) this._island.cover(field.monitor);
+    // The monitor the Island covers, which Marks are placed relative to; none where Pebble stays out.
+    this._monitor = box ? (box.monitor ?? this._monitor) : null;
     this._link.tell("Field", { seq: this._field, field });
   }
 

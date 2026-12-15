@@ -3,11 +3,19 @@
 // windows, keeps it above the rest and out of Alt+Tab and the overview, moves
 // it onto the monitor with the caret, and hands it the keyboard for the
 // Composer and back again.
+//
+// GNOME 49 and later let it be a dock, which never takes the keyboard as it
+// maps and may cover the top bar. Before that (`holds`) a window takes the
+// keyboard each time it maps: the app maps the Island once, the extension
+// gives the keyboard straight back, and from then on shows and hides it here.
 
 import Meta from "gi://Meta";
 
 /** The Island window's title (`lib.rs`). */
 const TITLE = "Pebble Island";
+
+/** Whether this GNOME can make the Island a dock (49 and later). */
+const DOCKS = typeof Meta.Window.prototype.set_type === "function";
 
 export class Island {
   constructor() {
@@ -16,7 +24,53 @@ export class Island {
     this._window = null;
     /** The window the Composer took the keyboard from. */
     this._before = null;
-    global.display.connectObject("window-created", (_display, window) => this._adopt(window), this);
+    /** Where the extension holds the Island: whether it's shown, and the last other window with the keyboard. */
+    this.holds = !DOCKS;
+    this._shown = false;
+    this._lastFocus = null;
+    this._composing = false;
+    global.display.connectObject(
+      "window-created",
+      (_display, window) => this._adopt(window),
+      "notify::focus-window",
+      () => this._focusMoved(),
+      this,
+    );
+  }
+
+  /**
+   * Where the Island's window sits on monitor `index` (geometry `area`): its
+   * origin, which the Island's pixels count from. A dock covers the monitor;
+   * another window keeps out of the top bar, in the work area.
+   */
+  origin(index, area) {
+    if (DOCKS) return { x: area.x, y: area.y };
+    const work = global.workspace_manager.get_active_workspace().get_work_area_for_monitor(index);
+    return { x: work.x, y: work.y };
+  }
+
+  /** Show or hide the held Island (`holds`). */
+  show(shown) {
+    this._shown = shown;
+    this._applyShown();
+  }
+
+  _applyShown() {
+    const actor = this._window?.get_compositor_private();
+    if (actor && actor.visible !== this._shown) actor.visible = this._shown;
+  }
+
+  _focusMoved() {
+    const now = global.display.focus_window;
+    if (!now) return;
+    if (now !== this._window) {
+      this._lastFocus = now;
+      return;
+    }
+    // A held Island that took the keyboard as it mapped gives it back; the Composer asks for it (`focus`).
+    if (this.holds && !this._composing && this._lastFocus?.get_compositor_private()) {
+      this._lastFocus.activate(global.get_current_time());
+    }
   }
 
   /** The Pebble app now linked (0: none): its windows are its own, and one of them is the Island. */
@@ -49,9 +103,16 @@ export class Island {
     window.hide_from_window_list?.();
     window.make_above();
     window.stick();
+    if (this.holds) {
+      // GNOME shows a window's actor as it maps, and again after its map animation.
+      const actor = window.get_compositor_private();
+      actor?.connectObject("notify::visible", () => this._applyShown(), this);
+      this._applyShown();
+    }
   }
 
   _forget() {
+    this._window?.get_compositor_private()?.disconnectObject(this);
     this._window?.disconnectObject(this);
     this._window = null;
     this._before = null;
@@ -72,6 +133,7 @@ export class Island {
     if (!window) return false;
     const now = global.display.focus_window;
     if (now && now !== window) this._before = now;
+    this._composing = true;
     window.activate(global.get_current_time());
     return true;
   }
@@ -80,12 +142,14 @@ export class Island {
   release(back) {
     const before = this._before;
     this._before = null;
+    this._composing = false;
     if (back && before && before.get_compositor_private() && global.display.focus_window === this._window) {
       before.activate(global.get_current_time());
     }
   }
 
   destroy() {
+    this._window?.get_compositor_private()?.disconnectObject(this);
     global.display.disconnectObject(this);
     for (const actor of global.get_window_actors()) actor.meta_window.disconnectObject(this);
     this._window = null;

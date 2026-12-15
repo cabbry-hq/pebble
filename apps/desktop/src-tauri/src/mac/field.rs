@@ -26,6 +26,7 @@ const SELECT_WAIT: Duration = Duration::from_millis(150);
 const SELECT_POLL: Duration = Duration::from_millis(10);
 
 /// Browsers get the extension, which knows the page; the desktop app stays out of them.
+/// Safari has no Pebble extension, so the desktop app works there.
 const BROWSERS: &[&str] = &[
     "com.google.Chrome",
     "com.google.Chrome.beta",
@@ -43,8 +44,6 @@ const BROWSERS: &[&str] = &[
     "company.thebrowser.Browser",
     "company.thebrowser.dia",
     "org.chromium.Chromium",
-    "com.apple.Safari",
-    "com.apple.SafariTechnologyPreview",
     "app.zen-browser.zen",
     "com.kagi.kagimacOS",
     "ru.yandex.desktop.yandex-browser",

@@ -11,7 +11,7 @@
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use zbus::blocking::{Connection, connection, fdo::DBusProxy};
@@ -22,7 +22,14 @@ const PROTOCOL: u32 = 1;
 const SHELL: &str = "com.cabbry.Pebble.Shell";
 /// How long a call waits for the extension.
 const WAIT: Duration = Duration::from_secs(3);
-pub const OFF: &str = "Pebble's GNOME extension isn't on. Open Pebble's settings to turn it on.";
+/// What a call says when nothing answers at the other end.
+fn off() -> &'static str {
+    if super::layer::kde() {
+        "Pebble isn't Plasma's input method. Open Pebble's settings to turn it on."
+    } else {
+        "Pebble's GNOME extension isn't on. Open Pebble's settings to turn it on."
+    }
+}
 
 #[proxy(
     interface = "com.cabbry.Pebble.Shell",
@@ -60,7 +67,7 @@ pub trait Heard: Send + Sync + 'static {
     fn charge(&self, event: &str);
 }
 
-struct App(Box<dyn Heard>);
+struct App(Arc<dyn Heard>);
 
 #[interface(name = "com.cabbry.Pebble.App")]
 impl App {
@@ -109,7 +116,12 @@ pub fn linked() -> bool {
 
 /// Serve Pebble's object and start the thread that talks to the extension.
 pub fn start(heard: impl Heard) -> zbus::Result<()> {
-    let bus = connection::Builder::session()?.serve_at("/com/cabbry/Pebble/App", App(Box::new(heard)))?.build()?;
+    let heard: Arc<dyn Heard> = Arc::new(heard);
+    // A call the other end never answers gives up, so the calls after it still go.
+    let bus = connection::Builder::session()?
+        .method_timeout(WAIT)
+        .serve_at("/com/cabbry/Pebble/App", App(heard.clone()))?
+        .build()?;
     let (tx, rx) = channel();
     let _ = JOBS.set(Mutex::new(tx.clone()));
     let watching = bus.clone();
@@ -120,7 +132,7 @@ pub fn start(heard: impl Heard) -> zbus::Result<()> {
     // The extension's name changing hands: it came, went or came back.
     std::thread::Builder::new()
         .name("pebble-gnome-watch".into())
-        .spawn(move || watch(watching, tx))
+        .spawn(move || watch(watching, tx, heard))
         .map_err(|e| zbus::Error::Failure(e.to_string()))?;
     Ok(())
 }
@@ -164,22 +176,24 @@ fn hello(shell: &ShellProxyBlocking<'static>) {
     }
 }
 
-fn watch(bus: Connection, jobs: Sender<Msg>) {
+fn watch(bus: Connection, jobs: Sender<Msg>, heard: Arc<dyn Heard>) {
     let Ok(dbus) = DBusProxy::new(&bus) else { return };
     let Ok(changes) = dbus.receive_name_owner_changed_with_args(&[(0, SHELL)]) else { return };
     for change in changes {
         let came = change.args().is_ok_and(|args| args.new_owner().is_some());
         if came {
             let _ = jobs.send(Msg::Hello);
-        } else {
-            LINKED.store(false, Ordering::SeqCst);
+        } else if LINKED.swap(false, Ordering::SeqCst) {
+            // Gone (the screen locked, or it was turned off): what the Island showed for it goes.
+            HOLDS.store(false, Ordering::SeqCst);
+            heard.field(r#"{"seq":0,"field":null}"#);
         }
     }
 }
 
 fn send(msg: Msg) -> Result<(), String> {
-    let jobs = JOBS.get().ok_or(OFF)?.lock().map_err(|_| OFF)?;
-    jobs.send(msg).map_err(|_| OFF.to_string())
+    let jobs = JOBS.get().ok_or(off())?.lock().map_err(|_| off())?;
+    jobs.send(msg).map_err(|_| off().to_string())
 }
 
 /// Ask the extension and wait for its answer.
@@ -193,6 +207,7 @@ pub fn ask<T: Send + 'static>(
     match answer.recv_timeout(WAIT) {
         Ok(Ok(value)) => Ok(value),
         Ok(Err(e)) => Err(explain(e)),
+        Err(_) if super::layer::kde() => Err("Pebble's input method didn't answer in time.".into()),
         Err(_) => Err("GNOME Shell didn't answer in time.".into()),
     }
 }
@@ -221,7 +236,7 @@ pub fn set_charge(key: &str, off: Vec<String>) {
 fn explain(e: zbus::Error) -> String {
     match e {
         zbus::Error::MethodError(name, Some(message), _) if name.starts_with("com.cabbry.Pebble.Error") => message,
-        _ if !linked() => OFF.into(),
+        _ if !linked() => off().into(),
         e => e.to_string(),
     }
 }

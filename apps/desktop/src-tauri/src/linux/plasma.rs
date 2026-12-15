@@ -59,6 +59,10 @@ fn install() -> Result<(), String> {
         ));
     }
     write("VirtualKeyboardEnabled", "true", false)?;
+    // Already Pebble's (one that failed, or a moved AppImage): KWin hears only of a change.
+    if !now.is_empty() {
+        write("InputMethod", "", true)?;
+    }
     // KWin hears this and starts Pebble's input method straight away.
     write("InputMethod", &file.to_string_lossy(), true)
 }

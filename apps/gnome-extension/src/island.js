@@ -149,6 +149,8 @@ export class Island {
   }
 
   destroy() {
+    // Turned off (as the screen locks) with the Island up: nothing would ever hide it.
+    if (this.holds) this.show(false);
     this._window?.get_compositor_private()?.disconnectObject(this);
     global.display.disconnectObject(this);
     for (const actor of global.get_window_actors()) actor.meta_window.disconnectObject(this);

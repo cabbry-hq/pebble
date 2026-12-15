@@ -43,7 +43,13 @@ static FIELD: AtomicU64 = AtomicU64::new(0);
 /// Whether Pebble can work here (its GNOME extension or its KDE input method
 /// is answering); with `turn_on`, Pebble turns it on first.
 pub fn ready(app: &AppHandle, turn_on: bool) -> Result<bool, String> {
-    if layer::kde() { plasma::ready(turn_on) } else { Ok(gnome::ready(app, turn_on)) }
+    if layer::kde() {
+        plasma::ready(turn_on)
+    } else if gnome::here() {
+        gnome::ready(app, turn_on)
+    } else {
+        Err("Pebble on Linux works on GNOME and on KDE Plasma, and this desktop is neither.".into())
+    }
 }
 
 /// Which Linux desktop this is, for the pages' wording: "kde" or "gnome".
@@ -53,6 +59,10 @@ pub fn desktop() -> &'static str {
 
 pub fn start(app: AppHandle, island: WebviewWindow) -> tauri::Result<()> {
     marks::init(app.clone());
+    if !layer::kde() {
+        let app = app.clone();
+        std::thread::spawn(move || gnome::refresh(&app));
+    }
     layer::init(&island);
     pointer::init(&island);
     let held = island.clone();
@@ -110,6 +120,9 @@ struct Monitor {
 struct Told {
     seq: u64,
     field: Option<Shown>,
+    /// The box, while its text is out of date (`FieldEvent::stale`).
+    #[serde(default)]
+    stale: Option<Shown>,
 }
 
 /// The Island's side of the line: what the extension tells, as the Island's events.
@@ -161,12 +174,13 @@ impl Island {
 impl link::Heard for Island {
     fn field(&self, json: &str) {
         let Ok(told) = serde_json::from_str::<Told>(json) else {
-            eprintln!("Pebble: a box the GNOME extension told couldn't be read");
+            eprintln!("Pebble: a box the desktop told couldn't be read");
             return;
         };
         FIELD.store(told.seq, Ordering::SeqCst);
         let field = told.field.map(|f| Island::field(self, f));
-        let _ = self.app.emit_to("island", "field", FieldEvent { seq: told.seq, field });
+        let stale = told.stale.map(|f| Island::field(self, f));
+        let _ = self.app.emit_to("island", "field", FieldEvent { seq: told.seq, field, stale });
     }
 
     fn kept(&self, json: &str) {

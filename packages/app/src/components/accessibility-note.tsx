@@ -12,14 +12,15 @@ const POLL_MS = 1500;
  * nothing at all. Linux: the same until Pebble's GNOME extension is on, which
  * GNOME starts only at login, or on KDE Plasma until Pebble is Plasma's input
  * method, which works at once. This says so, with the way there, and goes
- * once allowed. Nothing elsewhere (the host has no `accessibility`).
+ * once allowed. Where Pebble can't work or couldn't turn itself on, it says
+ * why. Nothing elsewhere (the host has no `accessibility`).
  */
 export function AccessibilityNote({ className }: { className?: string }) {
   const access = host().accessibility;
   const [allowed, setAllowed] = useState<boolean | null>(null);
   /** The GNOME extension is installed and on, waiting for the next login. */
   const [turnedOn, setTurnedOn] = useState(false);
-  /** Why Pebble couldn't turn itself on (KDE: another input method is on). */
+  /** Why Pebble couldn't turn itself on, or can't work here at all. */
   const [failed, setFailed] = useState<string | null>(null);
   useEffect(() => {
     if (!access) return;
@@ -27,7 +28,8 @@ export function AccessibilityNote({ className }: { className?: string }) {
     const ask = () =>
       void access.allowed().then(
         (yes) => stopped || setAllowed(yes),
-        () => {},
+        // Pebble can't work here at all (a Linux desktop it doesn't know): it says why.
+        (e: unknown) => stopped || (setAllowed(false), setFailed(String(e))),
       );
     ask();
     const timer = setInterval(ask, POLL_MS);
@@ -52,18 +54,19 @@ export function AccessibilityNote({ className }: { className?: string }) {
         <div className="flex min-w-0 flex-col gap-2">
           {gnome ? (
             <p className="text-[13.5px] leading-5">
-              {turnedOn ? (
-                <>
-                  <span className="font-medium">Log out and back in to finish.</span> GNOME starts Pebble's extension
-                  when you log in, and Pebble works from then on.
-                </>
-              ) : (
-                <>
-                  <span className="font-medium">Pebble needs its GNOME extension to work.</span> The extension shows
-                  Pebble the text box you're typing in and puts Pebble at your cursor. Turn it on, then log out and back
-                  in once.
-                </>
-              )}
+              {failed ??
+                (turnedOn ? (
+                  <>
+                    <span className="font-medium">Log out and back in to finish.</span> GNOME starts Pebble's extension
+                    when you log in, and Pebble works from then on.
+                  </>
+                ) : (
+                  <>
+                    <span className="font-medium">Pebble needs its GNOME extension to work.</span> The extension shows
+                    Pebble the text box you're typing in and puts Pebble at your cursor. Turn it on, then log out and
+                    back in once.
+                  </>
+                ))}
             </p>
           ) : kde ? (
             <p className="text-[13.5px] leading-5">

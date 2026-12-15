@@ -39,7 +39,7 @@ pub fn opening() -> bool {
 /// from the app). A key that types adds its text, Backspace takes the last
 /// character back, and the rest (Enter, Esc, Tab, the arrows) wait for the
 /// Composer, where they mean something; shortcuts (`chord`) still reach the app.
-/// Linux keeps the Composer's keys in the GNOME extension (`policy.js`).
+/// On Linux, KDE's bridge asks this too; GNOME keeps them in its extension (`policy.js`).
 #[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
 pub fn key(pressed: &Pressed, chord: bool, typed: impl FnOnce() -> Option<String>) -> bool {
     if chord || keys::level() != keys::COMPOSING {

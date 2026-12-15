@@ -80,6 +80,11 @@ pub struct Field {
 pub struct FieldEvent {
     pub seq: u64,
     pub field: Option<Field>,
+    /// Linux: the box, while what it last said of its text is out of date (as
+    /// after Ctrl+A, which GTK doesn't report). No Candidates, but a Charge can
+    /// start there.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stale: Option<Field>,
 }
 
 /// A key kept from the app while the Island offered something (`IslandKey` in `src/native.ts`).

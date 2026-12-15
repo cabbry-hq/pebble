@@ -27,7 +27,12 @@ export class Caret {
       }
       onMoved();
     });
-    for (const event of EVENTS) this._listener.register(event);
+    try {
+      for (const event of EVENTS) this._listener.register(event);
+    } catch (e) {
+      // No accessibility bus: the input method's word on the caret is all there is.
+      console.warn(`Pebble: no accessibility events: ${e}`);
+    }
   }
 
   /**

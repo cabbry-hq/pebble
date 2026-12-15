@@ -116,11 +116,12 @@ export function createDesktopSession() {
 
   const rewrites = createRewrites({
     store,
-    field: () => latest.field,
+    // A box whose text is out of date still takes a Charge.
+    field: () => latest.field ?? latest.stale ?? null,
     anchorAtCaret() {
       const now = store.get();
       if (now.state.kind !== "hidden") return;
-      const f = latest.field;
+      const f = latest.field ?? latest.stale;
       store.set({ anchor: f?.caret ?? f?.anchor ?? now.anchor, anchorTick: now.anchorTick + 1 });
     },
     hide,

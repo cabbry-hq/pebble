@@ -174,7 +174,7 @@ fn watch(app: AppHandle, mut overlay: overlay::Overlay, rx: Receiver<Msg>) {
             keys::same_field();
         } else {
             let seq = keys::new_field();
-            let _ = app.emit_to("island", "field", FieldEvent { seq, field: field.clone() });
+            let _ = app.emit_to("island", "field", FieldEvent { seq, field: field.clone(), stale: None });
             *last = field;
         }
     };

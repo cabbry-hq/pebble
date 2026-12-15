@@ -86,22 +86,24 @@ impl Bridge {
     }
 }
 
-/// Run the bridge: never returns while KWin keeps the input method.
+/// Run the bridge: never returns while KWin keeps the input method. On a
+/// failure it aborts: KWin starts an input method again only after a crash.
 pub fn run() {
+    // First, while this is the only thread: it takes KWin's socket out of the environment.
+    let connection = input::connect().unwrap_or_else(|e| fail("no connection to KWin", &e));
     *bridge() = Some(Bridge::default());
     let (heard, keys) = std::sync::mpsc::channel();
     crate::keys::start(heard);
-    let bus = match shell::start(keys) {
-        Ok(bus) => bus,
-        Err(e) => {
-            eprintln!("Pebble (KDE): no session bus: {e}");
-            return;
-        }
-    };
+    let bus = shell::start(keys).unwrap_or_else(|e| fail("no session bus", &e.to_string()));
     field::start();
     window::start(&bus);
     caret::start();
-    if let Err(e) = input::run() {
-        eprintln!("Pebble (KDE): KWin's input method ended: {e}");
+    if let Err(e) = input::run(connection) {
+        fail("KWin's input method ended", &e);
     }
+}
+
+fn fail(what: &str, e: &str) -> ! {
+    eprintln!("Pebble (KDE): {what}: {e}");
+    std::process::abort()
 }

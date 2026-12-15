@@ -182,9 +182,10 @@ fn read() {
     };
     let chargeable = field.as_ref().is_some_and(|f| !off.contains(&f.app));
     APP.lock().unwrap_or_else(|e| e.into_inner()).clone_from(&field.as_ref().map(|f| f.app.clone()));
-    // Out of date, the box isn't offered to the app; a Charge can still start there.
-    let field = if stale { None } else { field };
-    let sent = serde_json::to_string(&field).unwrap_or_default();
+    // Out of date, the box isn't offered to the app (no Candidates for text it no longer
+    // has), but it's still there: a Charge can start in it, as after Ctrl+A.
+    let (field, stale) = if stale { (None, field) } else { (field, None) };
+    let sent = serde_json::to_string(&(&field, &stale)).unwrap_or_default();
     let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
     if *last == sent {
         keys::same_field();
@@ -194,7 +195,7 @@ fn read() {
     drop(last);
     let seq = keys::new_field();
     keys::set_chargeable(chargeable);
-    shell::tell("Field", json!({ "seq": seq, "field": field }).to_string());
+    shell::tell("Field", json!({ "seq": seq, "field": field, "stale": stale }).to_string());
 }
 
 #[cfg(test)]

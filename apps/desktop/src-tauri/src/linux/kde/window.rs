@@ -133,27 +133,42 @@ pub(super) fn activate_writing() {
 /// Load the script into KWin, replacing one a previous start left.
 pub(super) fn start(bus: &Connection) {
     let _ = BUS.set(bus.clone());
-    let owner = zbus::blocking::fdo::DBusProxy::new(bus)
-        .ok()
-        .and_then(|d| d.get_name_owner(KWIN.try_into().ok()?).ok())
-        .map(|o| o.to_string());
-    *KWIN_OWNER.lock().unwrap_or_else(|e| e.into_inner()) = owner;
-    run(bus, PLUGIN, SCRIPT);
+    let bus = bus.clone();
+    // At login KWin may start its input method before it answers on the bus: tried for a while.
+    let _ = std::thread::Builder::new().name("pebble-kde-script".into()).spawn(move || {
+        for _ in 0..30 {
+            let owner = zbus::blocking::fdo::DBusProxy::new(&bus)
+                .ok()
+                .and_then(|d| d.get_name_owner(KWIN.try_into().ok()?).ok())
+                .map(|o| o.to_string());
+            if owner.is_some() {
+                *KWIN_OWNER.lock().unwrap_or_else(|e| e.into_inner()) = owner;
+                if run(&bus, PLUGIN, SCRIPT) {
+                    return;
+                }
+            }
+            std::thread::sleep(std::time::Duration::from_secs(1));
+        }
+    });
 }
 
-/// Run `source` in KWin as script `name`, in place of one of that name already there.
-fn run(bus: &Connection, name: &str, source: &str) {
-    let Some(dir) = std::env::var_os("XDG_RUNTIME_DIR") else { return };
+/// Run `source` in KWin as script `name`, in place of one of that name already there; whether it runs.
+fn run(bus: &Connection, name: &str, source: &str) -> bool {
+    let Some(dir) = std::env::var_os("XDG_RUNTIME_DIR") else { return false };
     let path = std::path::Path::new(&dir).join(format!("{name}.js"));
     if let Err(e) = std::fs::write(&path, source) {
         eprintln!("Pebble (KDE): couldn't write KWin's script: {e}");
-        return;
+        return false;
     }
     const PATH: &str = "/Scripting";
     const IFACE: Option<&str> = Some("org.kde.kwin.Scripting");
     let _ = bus.call_method(Some(KWIN), PATH, IFACE, "unloadScript", &(name,));
     let loaded = bus.call_method(Some(KWIN), PATH, IFACE, "loadScript", &(path.to_string_lossy().as_ref(), name));
-    if let Err(e) = loaded.and_then(|_| bus.call_method(Some(KWIN), PATH, IFACE, "start", &())) {
-        eprintln!("Pebble (KDE): KWin didn't take Pebble's script: {e}");
+    match loaded.and_then(|_| bus.call_method(Some(KWIN), PATH, IFACE, "start", &())) {
+        Ok(_) => true,
+        Err(e) => {
+            eprintln!("Pebble (KDE): KWin didn't take Pebble's script: {e}");
+            false
+        }
     }
 }

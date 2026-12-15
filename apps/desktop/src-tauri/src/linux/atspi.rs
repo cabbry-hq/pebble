@@ -134,6 +134,12 @@ impl Text {
         self.call(TEXT, "GetText", &(start, end))
     }
 
+    /// The selected text; none when nothing is.
+    pub fn selected(&self) -> Option<String> {
+        let (start, end): (i32, i32) = self.call(TEXT, "GetSelection", &(0,))?;
+        (end > start).then(|| self.text(start, end)).flatten().filter(|t| !t.is_empty())
+    }
+
     pub fn char_box(&self, offset: i32) -> Option<(i32, i32, i32, i32)> {
         self.call(TEXT, "GetCharacterExtents", &(offset, WINDOW))
     }

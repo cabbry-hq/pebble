@@ -49,10 +49,15 @@ export default class PebbleExtension extends Extension {
     this._caret = new Caret(() => this._readIn(SETTLE_MS));
     this._charge = { codes: [], mask: 0 };
     this._off = [];
-    /** The box last told to the app, as sent, and its number. */
+    /** The box last read (null where Pebble stays out), and as sent to the app, and its number. */
+    this._box = null;
     this._last = "null";
     this._field = 0;
     this._timers = new Set();
+    // Turned off and on again (as the screen locks and unlocks): no read is still due.
+    this._due = undefined;
+    this._dueId = 0;
+    this._confirmId = 0;
     /** The kept keys as GNOME read them, so one given back reaches the app as it was. */
     this._raw = new Map();
     this._link = new Link(this._handlers());
@@ -93,6 +98,7 @@ export default class PebbleExtension extends Extension {
         this._island.setApp(pid);
         this._keys.raise(NONE, 0);
         this._keys.finishCompose();
+        this._box = null;
         this._last = "null";
         if (pid) this._readIn(0);
       },
@@ -104,7 +110,7 @@ export default class PebbleExtension extends Extension {
       SetCharge: (key, off) => {
         this._charge = CHARGE[key] ?? { codes: [], mask: 0 };
         this._off = off;
-        this._keys.setCharge(this._charge.codes, this._chargeable(JSON.parse(this._last)));
+        this._keys.setCharge(this._charge.codes, this._chargeable(this._box));
       },
       StartCompose: () => this._keys.startCompose(),
       FinishCompose: () => this._keys.finishCompose(),
@@ -128,7 +134,7 @@ export default class PebbleExtension extends Extension {
 
   /** Pebble's answer for a key on its way to the focused box: true keeps it from the app. */
   _decide(event) {
-    if (!this._link.app || this._last === "null") return false;
+    if (!this._link.app || this._box === null) return false;
     const key = readKey(event, this._charge.mask);
     // While a keyboard for another language is mid-word, its keys are its own.
     if (this._im.hasPreedit() && key.down) return false;
@@ -216,21 +222,23 @@ export default class PebbleExtension extends Extension {
   _read() {
     if (!this._link.app) return;
     const box = readField(this._im, this._island, this._caret);
-    // Out of date, the box isn't offered to the app; a Charge can still start there.
-    const field = this._stale() ? null : box;
-    const sent = JSON.stringify(field);
+    // Out of date, the box isn't offered to the app (no Candidates for text it no longer
+    // has), but it's still there: a Charge can start in it, as after Ctrl+A.
+    const stale = box !== null && this._stale();
+    const sent = JSON.stringify([box, stale]);
     if (sent === this._last) {
       this._keys.sameField();
       return;
     }
+    this._box = box;
     this._last = sent;
     this._field += 1;
     this._keys.newField();
     this._keys.setChargeable(this._chargeable(box));
-    if (field?.monitor) this._island.cover(field.monitor);
+    if (box?.monitor) this._island.cover(box.monitor);
     // The monitor the Island covers, which Marks are placed relative to; none where Pebble stays out.
     this._monitor = box ? (box.monitor ?? this._monitor) : null;
-    this._link.tell("Field", { seq: this._field, field });
+    this._link.tell("Field", { seq: this._field, field: stale ? null : box, stale: stale ? box : null });
   }
 
   _chargeable(field) {

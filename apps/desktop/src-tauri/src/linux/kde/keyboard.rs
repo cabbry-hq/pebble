@@ -44,9 +44,11 @@ fn with<R>(then: impl FnOnce(&mut Held) -> R) -> R {
     then(guard.get_or_insert_with(Held::default))
 }
 
-/// The keyboard went to another box: what was held there is gone.
+/// The keyboard went to another box: what was held there is gone, and keys let go
+/// elsewhere (Alt after Alt+Tab) were never heard going up.
 pub(super) fn forget() {
     with(|held| {
+        held.down.clear();
         held.kept.clear();
         held.tab_pick = None;
     });

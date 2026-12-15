@@ -59,7 +59,8 @@ function caller(connection, sender, done) {
       let program = "";
       try {
         [pid] = bus.call_finish(result).deepUnpack();
-        program = GLib.path_get_basename(GLib.file_read_link(`/proc/${pid}/exe`));
+        // Updated by its package while running, the program on disk is a new one.
+        program = GLib.path_get_basename(GLib.file_read_link(`/proc/${pid}/exe`)).replace(/ \(deleted\)$/, "");
       } catch {
         // A process that's gone, or one the Shell may not look at.
       }

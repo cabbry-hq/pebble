@@ -98,9 +98,9 @@ fn listen() -> Result<(), String> {
         };
         let Some(&(_, member_name)) = EVENTS.iter().find(|(_, m)| *m == member.as_str()) else { continue };
         if member_name == "StateChanged" {
-            // Only a box gaining focus: ("focused", 1, ...).
-            let gained = msg.body().deserialize::<(String, i32, i32, zbus::zvariant::OwnedValue)>();
-            if !gained.is_ok_and(|(kind, on, _, _)| kind == "focused" && on == 1) {
+            // Only a box gaining focus: ("focused", 1, ...), then fields that differ between versions.
+            let gained = msg.body().deserialize_unchecked::<(String, i32)>();
+            if !gained.is_ok_and(|(kind, on)| kind == "focused" && on == 1) {
                 continue;
             }
         }
@@ -120,10 +120,27 @@ fn listen() -> Result<(), String> {
         if super::window::active().is_none_or(|a| a.pid != pid) {
             continue;
         }
-        *SOURCE.lock().unwrap_or_else(|e| e.into_inner()) = Some(Source { name: sender, path: path.to_string(), pid });
+        // Text changing in another part of the window (a chat's log) isn't where the writer is.
+        let path = path.to_string();
+        let known = SOURCE
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_ref()
+            .is_some_and(|s| s.name == sender && s.path == path);
+        if member_name != "StateChanged" && !known && !has_keyboard(&sender, &path) {
+            continue;
+        }
+        *SOURCE.lock().unwrap_or_else(|e| e.into_inner()) = Some(Source { name: sender, path, pid });
         field::read_in(field::SETTLE);
     }
     Ok(())
+}
+
+/// Whether the box at `path` has the keyboard (AT-SPI's state 12, `FOCUSED`).
+fn has_keyboard(name: &str, path: &str) -> bool {
+    let state: Option<Vec<u32>> =
+        Text::named(name, path).and_then(|t| t.call("org.a11y.atspi.Accessible", "GetState", &()));
+    state.and_then(|s| s.first().copied()).is_some_and(|bits| bits & (1 << 12) != 0)
 }
 
 /// Where the character at `offset` starts; past the last one, where the one before it ends.
@@ -164,4 +181,15 @@ pub(super) fn read(active: &Active, word: usize) -> Option<Found> {
 pub(super) fn focused(active: &Active) -> Option<(u32, String)> {
     let source = SOURCE.lock().unwrap_or_else(|e| e.into_inner()).clone()?;
     (source.pid == active.pid).then_some((source.pid, source.path))
+}
+
+/// What's selected in the box with the keyboard, as its accessibility tree says: apps
+/// don't always tell the input method (GTK doesn't after Ctrl+A).
+pub(super) fn selected() -> Option<String> {
+    let active = super::window::active()?;
+    let source = SOURCE.lock().unwrap_or_else(|e| e.into_inner()).clone()?;
+    if source.pid != active.pid {
+        return None;
+    }
+    Text::named(&source.name, &source.path)?.selected()
 }

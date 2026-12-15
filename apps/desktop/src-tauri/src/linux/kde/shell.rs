@@ -115,6 +115,7 @@ fn linked() {
     keys::raise(KeyLevel::None, 0, 0);
     compose::finish();
     field::forget();
+    keyboard::forget();
 }
 
 /// Whether `header` comes from the app that said Hello.
@@ -163,7 +164,9 @@ impl Shell {
             .ok()
             .and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
             .unwrap_or_default();
-        if !PROGRAMS.contains(&program.as_str()) {
+        // Updated by its package while running, the program on disk is a new one.
+        let program = program.strip_suffix(" (deleted)").unwrap_or(&program);
+        if !PROGRAMS.contains(&program) {
             return Err(fdo::Error::AccessDenied(format!("{program} isn't Pebble.")));
         }
         // A newer start of Pebble takes over from the one before.

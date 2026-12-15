@@ -15,14 +15,28 @@ pub const UUID: &str = "pebble@cabbry.com";
 
 /// Whether Pebble can work here: its extension is on and answering. With
 /// `turn_on`, Pebble installs (or updates) the extension and turns it on first.
-pub fn ready(app: &AppHandle, turn_on: bool) -> bool {
-    if turn_on
-        && !link::linked()
-        && let Err(e) = install(app)
-    {
-        eprintln!("Pebble: couldn't turn on the GNOME extension: {e}");
+pub fn ready(app: &AppHandle, turn_on: bool) -> Result<bool, String> {
+    if turn_on && !link::linked() {
+        install(app).map_err(|e| format!("Pebble couldn't turn on its GNOME extension: {e}"))?;
     }
-    link::linked()
+    Ok(link::linked())
+}
+
+/// Whether this is GNOME (`XDG_CURRENT_DESKTOP` is "GNOME", or "ubuntu:GNOME", and so on).
+pub fn here() -> bool {
+    std::env::var("XDG_CURRENT_DESKTOP")
+        .map_or(true, |d| d.is_empty() || d.split(':').any(|d| d.eq_ignore_ascii_case("GNOME")))
+}
+
+/// Bring an installed extension up to the one this Pebble carries, as Pebble
+/// updates; GNOME runs it from the next sign-in. One never installed stays so.
+pub fn refresh(app: &AppHandle) {
+    let Some(to) = folder().filter(|f| f.join("metadata.json").exists()) else { return };
+    match copy(app, &to) {
+        Ok(true) => eprintln!("Pebble: updated its GNOME extension, which runs from the next sign-in"),
+        Ok(false) => {}
+        Err(e) => eprintln!("Pebble: couldn't update its GNOME extension: {e}"),
+    }
 }
 
 /// `~/.local/share/gnome-shell/extensions/pebble@cabbry.com`, or under `XDG_DATA_HOME`.
@@ -35,16 +49,29 @@ fn folder() -> Option<PathBuf> {
 }
 
 fn install(app: &AppHandle) -> Result<(), String> {
-    let from = app.path().resource_dir().map_err(|e| e.to_string())?.join("gnome-extension");
     let to = folder().ok_or("No home folder.")?;
-    std::fs::create_dir_all(&to).map_err(|e| e.to_string())?;
+    copy(app, &to)?;
+    enable()
+}
+
+/// Copy the extension Pebble carries into `to`; whether a file there changed.
+fn copy(app: &AppHandle, to: &std::path::Path) -> Result<bool, String> {
+    let from = app.path().resource_dir().map_err(|e| e.to_string())?.join("gnome-extension");
+    std::fs::create_dir_all(to).map_err(|e| e.to_string())?;
     let files = std::fs::read_dir(&from).map_err(|e| format!("{}: {e}", from.display()))?;
+    let mut changed = false;
     for file in files.flatten() {
-        if file.file_type().is_ok_and(|t| t.is_file()) {
-            std::fs::copy(file.path(), to.join(file.file_name())).map_err(|e| e.to_string())?;
+        if !file.file_type().is_ok_and(|t| t.is_file()) {
+            continue;
+        }
+        let ours = std::fs::read(file.path()).map_err(|e| e.to_string())?;
+        let there = to.join(file.file_name());
+        if std::fs::read(&there).ok().as_ref() != Some(&ours) {
+            std::fs::write(&there, &ours).map_err(|e| e.to_string())?;
+            changed = true;
         }
     }
-    enable()
+    Ok(changed)
 }
 
 /// On from the next sign-in (the list GNOME reads then), and now if GNOME knows it already.

@@ -24,16 +24,21 @@ export interface Updates {
  * and a Linux AppImage swap the app on disk as soon as it's downloaded, so
  * the next start has it either way; Windows runs the installer only on
  * restart, which closes Pebble, updates it with a progress bar and starts it
- * again.
+ * again. A Linux package (.deb) asks for the writer's password to go in, so
+ * it always waits for "Restart to update", never asking unbidden.
  */
-const swapsOnDisk = isMac || isLinux;
+const isAppImage = (globalThis as { __PEBBLE_APPIMAGE__?: boolean }).__PEBBLE_APPIMAGE__ === true;
+const swapsOnDisk = isMac || (isLinux && isAppImage);
+const asksFirst = isLinux && !isAppImage;
 export function startUpdates(onReady: () => void): Updates {
   let waiting: Update | null = null;
   let looking = false;
   async function apply() {
     if (!waiting) return;
-    if (swapsOnDisk) await relaunch();
-    else await waiting.install();
+    if (swapsOnDisk) return relaunch();
+    await waiting.install();
+    // Windows' installer restarts Pebble itself; a package doesn't.
+    if (isLinux) await relaunch();
   }
   async function look(atStart: boolean) {
     if (looking || waiting) return;
@@ -44,7 +49,7 @@ export function startUpdates(onReady: () => void): Updates {
       await update.download();
       if (swapsOnDisk) await update.install();
       waiting = update;
-      if (atStart) await apply();
+      if (atStart && !asksFirst) await apply();
       else onReady();
     } catch (error) {
       console.warn("Pebble: no update:", error);

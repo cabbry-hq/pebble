@@ -111,6 +111,8 @@ struct Captured {
     id: u64,
     whole: bool,
     around: Around,
+    /// Selected text the app didn't tell the input method of, read from its accessibility tree.
+    selected: Option<String>,
 }
 
 static CAPTURED: Mutex<(u64, Option<Captured>)> = Mutex::new((0, None));
@@ -120,14 +122,21 @@ pub(super) fn capture(limit: i32) -> String {
     let error = |e: &str| json!({ "error": e }).to_string();
     let Some(box_) = writing() else { return error(NO_BOX) };
     let Around { text, cursor, anchor } = &box_.around;
-    let whole = cursor == anchor;
-    if box_.stale {
+    // A selection the app told of; else one it didn't, as after Ctrl+A; else the whole box.
+    let said = cursor != anchor && !box_.stale;
+    let selected = if said { None } else { super::caret::selected() };
+    let whole = !said && selected.is_none();
+    if whole && box_.stale {
         return error(LOST);
     }
-    if text.len() >= CUT_BYTES {
+    if whole && text.len() >= CUT_BYTES {
         return error(TOO_LONG);
     }
-    let target = if whole { text.as_str() } else { &text[*cursor.min(anchor)..*cursor.max(anchor)] };
+    let target = match &selected {
+        Some(selected) => selected.as_str(),
+        None if whole => text.as_str(),
+        None => &text[*cursor.min(anchor)..*cursor.max(anchor)],
+    };
     let shown: String = {
         let limit = usize::try_from(limit).unwrap_or(0) + 1;
         let mut units = 0;
@@ -137,7 +146,7 @@ pub(super) fn capture(limit: i32) -> String {
     let mut captured = CAPTURED.lock().unwrap_or_else(|e| e.into_inner());
     captured.0 += 1;
     let id = captured.0;
-    captured.1 = Some(Captured { id, whole, around: box_.around.clone() });
+    captured.1 = Some(Captured { id, whole, around: box_.around.clone(), selected });
     json!({ "id": id, "text": shown, "whole": whole, "beforeCaret": before }).to_string()
 }
 
@@ -151,6 +160,11 @@ pub(super) fn apply(id: u64, text: &str, insert: bool) -> String {
     if insert {
         // At the caret: whatever is selected stays, and the Rewrite goes after it.
         if box_.around.cursor != box_.around.anchor {
+            return "changed".into();
+        }
+        box_.commit(text);
+    } else if let Some(selected) = &target.selected {
+        if super::caret::selected().as_ref() != Some(selected) {
             return "changed".into();
         }
         box_.commit(text);

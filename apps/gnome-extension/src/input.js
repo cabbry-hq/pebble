@@ -60,7 +60,8 @@ export function readKey(event, chargeMask) {
   const text = point >= 0x20 && point !== 0x7f ? unicode : "";
   let name = NAMES.get(sym) ?? (modifierKey(sym) ? "modifier" : "other");
   let digit;
-  if (name === "other" && /^[0-9]$/.test(text)) {
+  // Picks are 1 to 9, as on Windows and macOS: 0 goes on to the app.
+  if (name === "other" && /^[1-9]$/.test(text)) {
     name = "digit";
     digit = Number(text);
   }

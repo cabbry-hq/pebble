@@ -79,7 +79,7 @@ export class Rewrites {
       else if (stale) return { error: LOST };
       else target = { kind: "box", box, text: box.text, whole: true };
     }
-    if (target.box && encoder.encode(box.text).length >= CUT_BYTES) {
+    if (target.whole && encoder.encode(box.text).length >= CUT_BYTES) {
       return { error: "This text is too long to rewrite whole here. Select the part to rewrite." };
     }
     this._captures += 1;

@@ -81,6 +81,8 @@ export interface NativeTarget {
 export interface FieldEvent {
   seq: number;
   field: NativeField | null;
+  /** Linux: the box while its text is out of date (as after Ctrl+A). No Candidates there, but a Charge can start. */
+  stale?: NativeField | null;
 }
 
 /** A key the Rust hook kept from the app because the Island was offering something. */

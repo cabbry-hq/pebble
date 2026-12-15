@@ -42,11 +42,13 @@ pub(super) struct State {
     grab: Option<wl_keyboard::WlKeyboard>,
 }
 
-pub fn run() -> Result<(), String> {
-    let connection = Connection::connect_to_env().map_err(|e| e.to_string())?;
-    // Taken: nothing else in this process may use KWin's private connection.
-    // SAFETY: still one thread here, before any other reads the environment.
-    unsafe { std::env::remove_var("WAYLAND_SOCKET") };
+/// KWin's private connection, taken before any other thread starts: connecting
+/// takes `WAYLAND_SOCKET` out of the environment, so nothing else can use it.
+pub fn connect() -> Result<Connection, String> {
+    Connection::connect_to_env().map_err(|e| e.to_string())
+}
+
+pub fn run(connection: Connection) -> Result<(), String> {
     let _ = CONNECTION.set(connection.clone());
     let mut queue: EventQueue<State> = connection.new_event_queue();
     let qh = queue.handle();
@@ -91,7 +93,9 @@ impl Dispatch<ZwpInputMethodV1, ()> for State {
         match event {
             method::Event::Activate { id } => {
                 // The grab belongs to the context: each new one is grabbed again.
-                state.grab = Some(id.grab_keyboard(qh, ()));
+                if let Some(grab) = state.grab.replace(id.grab_keyboard(qh, ())) {
+                    grab.release();
+                }
                 state.panel.make(qh);
                 if let Some(bridge) = bridge().as_mut() {
                     bridge.context =
@@ -101,15 +105,21 @@ impl Dispatch<ZwpInputMethodV1, ()> for State {
                 field::read_in(field::SETTLE);
             }
             method::Event::Deactivate { context } => {
-                if let Some(bridge) = bridge().as_mut()
-                    && bridge.context.as_ref().is_some_and(|c| c.proxy == context)
-                {
-                    bridge.context = None;
+                let current = bridge().as_mut().is_some_and(|bridge| {
+                    let current = bridge.context.as_ref().is_some_and(|c| c.proxy == context);
+                    if current {
+                        bridge.context = None;
+                    }
+                    current
+                });
+                context.destroy();
+                // One that ended after the next began: the next one's grab stays.
+                if !current {
+                    return;
                 }
                 if let Some(grab) = state.grab.take() {
                     grab.release();
                 }
-                context.destroy();
                 keyboard::forget();
                 field::read_in(field::SETTLE);
             }

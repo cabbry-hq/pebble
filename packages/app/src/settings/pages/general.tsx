@@ -14,7 +14,6 @@ import { useDraft } from "@/lib/use-draft";
 import { useStored } from "@/lib/use-stored";
 import { automaticEnglish, startAtLoginLabel, trayPlace } from "@/lib/wording";
 import { Group, PageHeader, Row } from "../layout";
-import { ElectronAppsGroup } from "./electron-apps";
 import { MARK_STYLE_LABELS, MarkSample } from "./mark-sample";
 
 const route = getRouteApi("/general");
@@ -177,7 +176,6 @@ export function GeneralPage() {
       </Group>
 
       <SitesGroup />
-      <ElectronAppsGroup />
 
       <MoreGroup />
     </>

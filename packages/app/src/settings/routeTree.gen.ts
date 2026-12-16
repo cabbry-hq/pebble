@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AiRouteImport } from './routes/ai'
 import { Route as BackupRouteImport } from './routes/backup'
+import { Route as ElectronAppsRouteImport } from './routes/electron-apps'
 import { Route as GeneralRouteImport } from './routes/general'
 import { Route as KeyboardRouteImport } from './routes/keyboard'
 import { Route as LanguagesRouteImport } from './routes/languages'
@@ -33,6 +34,11 @@ const AiRoute = AiRouteImport.update({
 const BackupRoute = BackupRouteImport.update({
   id: '/backup',
   path: '/backup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ElectronAppsRoute = ElectronAppsRouteImport.update({
+  id: '/electron-apps',
+  path: '/electron-apps',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GeneralRoute = GeneralRouteImport.update({
@@ -75,6 +81,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/ai': typeof AiRoute
   '/backup': typeof BackupRoute
+  '/electron-apps': typeof ElectronAppsRoute
   '/general': typeof GeneralRoute
   '/keyboard': typeof KeyboardRoute
   '/languages': typeof LanguagesRoute
@@ -87,6 +94,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/ai': typeof AiRoute
   '/backup': typeof BackupRoute
+  '/electron-apps': typeof ElectronAppsRoute
   '/general': typeof GeneralRoute
   '/keyboard': typeof KeyboardRoute
   '/languages': typeof LanguagesRoute
@@ -100,6 +108,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/ai': typeof AiRoute
   '/backup': typeof BackupRoute
+  '/electron-apps': typeof ElectronAppsRoute
   '/general': typeof GeneralRoute
   '/keyboard': typeof KeyboardRoute
   '/languages': typeof LanguagesRoute
@@ -114,6 +123,7 @@ export interface FileRouteTypes {
     | '/'
     | '/ai'
     | '/backup'
+    | '/electron-apps'
     | '/general'
     | '/keyboard'
     | '/languages'
@@ -126,6 +136,7 @@ export interface FileRouteTypes {
     | '/'
     | '/ai'
     | '/backup'
+    | '/electron-apps'
     | '/general'
     | '/keyboard'
     | '/languages'
@@ -138,6 +149,7 @@ export interface FileRouteTypes {
     | '/'
     | '/ai'
     | '/backup'
+    | '/electron-apps'
     | '/general'
     | '/keyboard'
     | '/languages'
@@ -151,6 +163,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AiRoute: typeof AiRoute
   BackupRoute: typeof BackupRoute
+  ElectronAppsRoute: typeof ElectronAppsRoute
   GeneralRoute: typeof GeneralRoute
   KeyboardRoute: typeof KeyboardRoute
   LanguagesRoute: typeof LanguagesRoute
@@ -181,6 +194,13 @@ declare module '@tanstack/react-router' {
       path: '/backup'
       fullPath: '/backup'
       preLoaderRoute: typeof BackupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/electron-apps': {
+      id: '/electron-apps'
+      path: '/electron-apps'
+      fullPath: '/electron-apps'
+      preLoaderRoute: typeof ElectronAppsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/general': {
@@ -239,6 +259,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AiRoute: AiRoute,
   BackupRoute: BackupRoute,
+  ElectronAppsRoute: ElectronAppsRoute,
   GeneralRoute: GeneralRoute,
   KeyboardRoute: KeyboardRoute,
   LanguagesRoute: LanguagesRoute,

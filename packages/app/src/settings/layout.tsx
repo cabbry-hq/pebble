@@ -1,5 +1,6 @@
 import {
   IconArrowUpRight,
+  IconAtom,
   IconBook2,
   IconCloud,
   IconDeviceDesktop,
@@ -29,7 +30,7 @@ import * as settings from "@/lib/storage";
 import { useStored } from "@/lib/use-stored";
 import { cn } from "@/lib/utils";
 
-type Page = { to: string; label: string; icon: Icon; pro?: boolean };
+type Page = { to: string; label: string; icon: Icon; pro?: boolean; only?: () => boolean };
 
 /** The nav, in groups split by a hairline: writing, words, keys, account. */
 const SECTIONS: Page[][] = [
@@ -43,9 +44,16 @@ const SECTIONS: Page[][] = [
     { to: "/words", label: "Words", icon: IconBook2 },
     { to: "/languages", label: "Languages", icon: IconLanguage, pro: true },
   ],
-  [{ to: "/keyboard", label: "Keyboard", icon: IconKeyboard }],
+  [
+    { to: "/keyboard", label: "Keyboard", icon: IconKeyboard },
+    // Linux's desktop app: the only host that opens Electron apps up.
+    { to: "/electron-apps", label: "Electron apps", icon: IconAtom, only: () => !!host().electronApps },
+  ],
   [{ to: "/backup", label: "Backup & sync", icon: IconCloud }],
 ];
+
+/** The pages this host has. */
+const shown = (pages: Page[]) => pages.filter((p) => p.only?.() ?? true);
 
 const NAV_LINK = cn(
   "group/nav flex h-8 shrink-0 items-center gap-2.5 rounded-md px-2.5 text-[13px] whitespace-nowrap outline-none",
@@ -69,7 +77,7 @@ export function Shell({ children }: { children: ReactNode }) {
             <nav aria-label="Settings" className="mt-6 flex flex-col">
               {SECTIONS.map((section, i) => (
                 <div key={i} className={cn("flex flex-col gap-px", i > 0 && "mt-2.5 border-t border-border pt-2.5")}>
-                  {section.map((page) => (
+                  {shown(section).map((page) => (
                     <NavLink key={page.to} page={page} />
                   ))}
                 </div>
@@ -90,7 +98,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <header className="flex flex-col gap-3 border-b border-border bg-sidebar px-5 pt-4 pb-2 md:hidden">
             <Brand />
             <nav aria-label="Settings" className="-mx-5 flex [scrollbar-width:none] gap-1 overflow-x-auto px-5">
-              {SECTIONS.flat().map((page) => (
+              {shown(SECTIONS.flat()).map((page) => (
                 <NavLink key={page.to} page={page} />
               ))}
               <NavLink page={{ to: "/pro", label: "Pebble Pro", icon: IconDiamond }} />

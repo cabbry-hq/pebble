@@ -1,9 +1,11 @@
 import {
   IconAlertCircle,
+  IconChevronRight,
   IconCircleCheckFilled,
   IconCopy,
   IconCursorText,
   IconExternalLink,
+  IconPalette,
   IconReplace,
   type Icon,
 } from "@tabler/icons-react";
@@ -24,10 +26,10 @@ import { host } from "@/lib/host";
 import { request } from "@/lib/messages";
 import * as settings from "@/lib/storage";
 import { useStored } from "@/lib/use-stored";
-import { copyLeaves, signInWaiting, thisPlace } from "@/lib/wording";
-import { Group, PageHeader, Row, Stage } from "../layout";
+import { cn } from "@/lib/utils";
+import { aPlace, copyLeaves, placeName, signInWaiting, thisPlace } from "@/lib/wording";
+import { Group, PageHeader, PANEL, Row, Stage } from "../layout";
 import { ModeStill, RowButtonsStill } from "../stills";
-import { StylesSection } from "./styles";
 
 export function AiPage() {
   const [enabled] = useStored(settings.rewritesEnabled);
@@ -50,10 +52,10 @@ export function AiPage() {
         </div>
       )}
       <ModelGroup />
+      <StyleLink />
       <DisplayGroup />
       {/* The desktop Island takes no clicks over Rewrites, so the row's buttons this is for never show there. */}
       {host().kind !== "desktop" && <CloseAfterGroup />}
-      <StylesSection />
     </>
   );
 }
@@ -346,3 +348,44 @@ function CloseAfterGroup() {
 // ---- Style ---------------------------------------------------------------------
 
 /** The Style rewrites follow, as a way to the Styles page where it's chosen and edited. */
+function StyleLink() {
+  const [styles] = useStored(settings.styles);
+  const [defaultId] = useStored(settings.defaultStyleId);
+  const [siteMap] = useStored(settings.siteStyles);
+  if (!styles) return null;
+  const current = styles.find((s) => s.id === (defaultId ?? settings.DEFAULT_STYLE_ID)) ?? styles[0];
+  const sites = Object.keys(siteMap ?? {}).length;
+  return (
+    <section className="flex flex-col gap-3">
+      <h2 className="text-[14px] font-semibold tracking-[-0.01em]">Style</h2>
+      <Link
+        to="/styles"
+        className={cn(
+          PANEL,
+          "group/style flex-row items-center gap-3.5 divide-y-0 px-4 py-3.5 transition-[background-color] duration-150 outline-none",
+          "hover:bg-foreground/[0.02] focus-visible:ring-2 focus-visible:ring-ring",
+        )}
+      >
+        <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-primary/[0.09] text-primary dark:bg-primary/[0.18] dark:text-[oklch(0.8_0.11_256)]">
+          <IconPalette className="size-[18px]" stroke={1.75} />
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="truncate text-[13.5px] font-medium">
+            Rewrites follow{" "}
+            <span className="text-primary dark:text-[oklch(0.8_0.11_256)]">{current?.name || "Untitled"}</span>
+          </span>
+          <span className="text-[12.5px] leading-[18px] text-pretty text-muted-foreground">
+            {sites > 0
+              ? `${sites === 1 ? `One ${placeName()} has a Style of its own` : `${sites} ${placeName()}s have their own Style`}. Choose and edit Styles.`
+              : `Choose another Style, edit its directions, or give ${aPlace()} its own.`}
+          </span>
+        </span>
+        <IconChevronRight
+          aria-hidden
+          className="size-4 shrink-0 text-muted-foreground transition-transform duration-150 group-hover/style:translate-x-0.5 group-hover/style:text-foreground"
+          stroke={2}
+        />
+      </Link>
+    </section>
+  );
+}

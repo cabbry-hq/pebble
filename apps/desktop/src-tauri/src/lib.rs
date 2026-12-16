@@ -18,6 +18,7 @@ mod native;
 mod pages;
 mod save;
 mod settings_file;
+mod tray;
 // Asked only by the Windows writer.
 #[allow(dead_code)]
 mod hunks;
@@ -40,6 +41,8 @@ pub fn run() {
         linux::kde::run();
         return;
     }
+    #[cfg(target_os = "linux")]
+    linux::gpu::choose();
     #[cfg_attr(not(target_os = "macos"), allow(unused_mut))]
     let mut app = tauri::Builder::default()
         // First: a second start (from the Start menu, while Pebble already runs
@@ -108,6 +111,7 @@ pub fn run() {
             pages::open_page,
             pages::quit,
             save::save_file,
+            tray::light_panel,
         ])
         .build(tauri::generate_context!())
         .expect("Pebble couldn't start");

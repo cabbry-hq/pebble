@@ -14,11 +14,13 @@
 
 mod atspi;
 pub mod gnome;
+pub mod gpu;
 pub mod host;
 pub mod kde;
 mod layer;
 mod link;
 mod marks;
+pub mod panel;
 mod plasma;
 mod pointer;
 pub mod startup;

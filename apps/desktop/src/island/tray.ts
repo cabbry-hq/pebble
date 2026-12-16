@@ -3,22 +3,29 @@ import { invoke } from "@tauri-apps/api/core";
 import { CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu } from "@tauri-apps/api/menu";
 import { TrayIcon } from "@tauri-apps/api/tray";
 import { DISCORD_URL } from "@/components/discord-link";
-import { isMac } from "@/lib/keys";
+import { isLinux, isMac } from "@/lib/keys";
 import * as settings from "@/lib/storage";
 import { onField, openLink } from "~/native";
 import type { IslandStore } from "./store";
 import { desktopOn, PAUSE_MS, pausedUntil } from "./switch";
-import template from "./tray-template.png?url";
+import black from "./tray-black.png?url";
+import white from "./tray-white.png?url";
 import { startUpdates, type Updates } from "./update";
 
 const TRAY_ID = "pebble";
 
+const bytes = async (url: string) => new Uint8Array(await (await fetch(url)).arrayBuffer());
+
 /**
- * The menu bar on a Mac takes a template, black on clear, which macOS tints
- * to match it: Pebble's mark with the pebbles cut out. Windows shows the app's icon.
+ * Pebble's mark in one colour, as the icons beside it are: an outlined tile
+ * with the pebble inside. A Mac takes it as a template, black on clear, which
+ * macOS tints to match the menu bar. On Linux it's white on GNOME's dark top
+ * bar, and on Plasma's panel whichever of white or black shows on its colour
+ * scheme. Windows shows the app's icon, as its tray does.
  */
 async function trayIcon() {
-  if (isMac) return { icon: new Uint8Array(await (await fetch(template)).arrayBuffer()), iconAsTemplate: true };
+  if (isMac) return { icon: await bytes(black), iconAsTemplate: true };
+  if (isLinux) return { icon: await bytes((await invoke<boolean>("light_panel")) ? black : white) };
   return { icon: (await defaultWindowIcon()) ?? undefined };
 }
 
@@ -180,6 +187,15 @@ export function startTray(store: IslandStore): () => void {
       .catch((error: unknown) => console.warn("Pebble: the tray menu didn't update:", error));
   }
   const unsubscribe = store.subscribe(refresh);
+  // Plasma's panel turns light or dark with the colour scheme; the icon follows.
+  const scheme = matchMedia("(prefers-color-scheme: dark)");
+  const recolour = () => {
+    if (!isLinux || stopped) return;
+    void tray
+      .then(async (t) => t.setIcon((await trayIcon()).icon ?? null))
+      .catch((error: unknown) => console.warn("Pebble: the tray icon didn't change:", error));
+  };
+  scheme.addEventListener("change", recolour);
   // Pebble's own windows and the taskbar report no field: the app before them stays.
   const unlisten = onField((event) => {
     const f = event.field;
@@ -191,6 +207,7 @@ export function startTray(store: IslandStore): () => void {
   });
   return () => {
     stopped = true;
+    scheme.removeEventListener("change", recolour);
     updates.stop();
     unsubscribe();
     void unlisten.then((stop) => stop());

@@ -30,7 +30,7 @@ export function watchSettings(s: IslandSession): () => void {
         marks,
         markStyle,
       ],
-      [allStyles, defaultStyle, siteStyles, license, allSnippets],
+      [allStyles, defaultStyle, siteStyles, license, allSnippets, suggestDelay],
     ] = await Promise.all([
       Promise.all([
         settings.chargeKey.getValue(),
@@ -52,6 +52,7 @@ export function watchSettings(s: IslandSession): () => void {
         settings.siteStyles.getValue(),
         settings.license.getValue(),
         settings.snippets.getValue(),
+        settings.suggestDelayMs.getValue(),
       ]),
     ]);
     if (mine !== latest) return;
@@ -61,6 +62,7 @@ export function watchSettings(s: IslandSession): () => void {
     const site = paid ? siteStyles[host] : undefined;
     s.homeStyle = (choices.find((c) => c.id === site) ?? choices.find((c) => c.id === defaultStyle) ?? choices[0])?.id;
     s.snippets = paid ? allSnippets : allSnippets.slice(0, FREE_LIMITS.snippets);
+    s.suggestDelay = suggestDelay;
     const enabled = !sites.includes(host);
     const now = s.store.getState();
     // A list read again is a new array: keep the old one when nothing in it
@@ -107,6 +109,7 @@ export function watchSettings(s: IslandSession): () => void {
     settings.siteStyles.watch(sync),
     settings.license.watch(sync),
     settings.snippets.watch(sync),
+    settings.suggestDelayMs.watch(sync),
   ];
   return () => unwatch.forEach((u) => quietly(u));
 }

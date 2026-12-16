@@ -12,13 +12,6 @@ import { mayShowIn, stillSeen } from "./seen";
 import { forgetLearnable, hide, islandState, restingHighlight, setState, type IslandSession } from "./session";
 import { isPrintable, matchesChargeKey, onlyChargeKeyHeld } from "./text";
 
-/**
- * Candidates first appear only once typing pauses this long, so the Island
- * doesn't flash up mid-word for every half-typed prefix. Once it's showing,
- * it updates on every keystroke.
- */
-const SETTLE_MS = 280;
-
 /** Follow the page: focus, typing, the caret, presses outside, scrolling and the Charge key. Returns a stop. */
 export function listenToPage(s: IslandSession): () => void {
   const ours = (node: EventTarget | null) => node === s.shadowHost;
@@ -67,6 +60,14 @@ export function listenToPage(s: IslandSession): () => void {
   const onInput = (e: Event) => {
     if (!s.field || (e as InputEvent).isComposing) return;
     if (!e.composedPath().includes(s.field.el)) return;
+    // Edits no printable key made (paste, Delete, a line break, undo) end
+    // Rewrites and notes as typing does. The Island's own writes are always
+    // `insertText` (execCommand), so they never close what they just opened.
+    const kind = islandState(s).kind;
+    const type = (e as InputEvent).inputType;
+    if (e.isTrusted && type && !type.startsWith("insertText") && type !== "insertCompositionText") {
+      if (kind === "rewrites" || kind === "message" || kind === "connect") hide(s);
+    }
     typed({ trusted: e.isTrusted, data: (e as InputEvent).data ?? null });
   };
   /** The Field's text changed under the writer's hands. */
@@ -81,7 +82,8 @@ export function listenToPage(s: IslandSession): () => void {
     if (islandState(s).kind === "candidates") void analyze(s);
     else {
       s.analyzeSeq++; // drop any lookup still in flight for an older prefix
-      settleTimer = window.setTimeout(() => void analyze(s), SETTLE_MS);
+      // Candidates first appear once typing pauses (the writer's `suggestDelayMs`); showing, they follow every key.
+      settleTimer = window.setTimeout(() => void analyze(s), s.suggestDelay);
     }
   };
   let typedAt = 0;

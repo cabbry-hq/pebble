@@ -88,7 +88,7 @@ export function createRewrites(h: RewritesHost) {
     const fail = (text: string) => kept.show({ kind: "message", text, tone: "error" });
     if (req.targetText.length > MAX_TARGET_CHARS) {
       h.anchorAtCaret();
-      return h.message(TOO_LONG(req.targetText.length), "error");
+      return h.message(TOO_LONG(), "error");
     }
     lastRequest = req;
     h.anchorAtCaret();
@@ -135,7 +135,7 @@ export function createRewrites(h: RewritesHost) {
     if (from.kind !== "rewrites" && t.text.length > MAX_TARGET_CHARS) {
       void composeCancel().catch(() => {});
       h.anchorAtCaret();
-      return h.message(TOO_LONG(t.text.length), "error");
+      return h.message(TOO_LONG(), "error");
     }
     // Over Rewrites after the Charge key's hold: keys typed from here wait for the Composer.
     void composeStart().catch(() => {});
@@ -345,6 +345,12 @@ export function createRewrites(h: RewritesHost) {
     cancelComposer,
     openSettings,
     refine,
+    /** A click beside the Island: the Composer closes, and the Rewrites it was refining go too. */
+    closeComposer() {
+      refineFrom = null;
+      h.hide();
+      leaveComposer(true);
+    },
     styleMenu(close: (() => void) | null) {
       styleMenuClose = close;
     },

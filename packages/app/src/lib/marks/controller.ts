@@ -13,19 +13,16 @@ import { anchorOf, hitTest } from "./placed";
 import { Spellcheck } from "./quiet";
 import { shiftMarks } from "./shift";
 import { caretOffset, locate, readFieldText, sameTarget, type FieldText } from "./text";
+import { CHECK_AFTER_MS, HOLD_MS } from "./timing";
 import type { Mark, MarksResult } from "./types";
 import { checkWindow } from "./window";
 
 export type { MarksHost } from "./host";
 
-/** Typing pauses this long before the text is checked. */
-const CHECK_AFTER_MS = 450;
 /** The pointer rests on a Mark this long before it opens (passing over doesn't). */
 const HOVER_MS = 60;
 /** The pointer may leave a Mark this long, on its way to the Island, before it closes. */
 const LEAVE_MS = 300;
-/** A Mark on the word just typed waits this long after the last key before it shows. */
-const HOLD_MS = 2000;
 /** Text past this is checked only around the caret. */
 const MAX_CHECK = 20_000;
 /**

@@ -1,3 +1,4 @@
+import { keepEdges } from "@/lib/field/edit";
 import type { TargetText } from "@/lib/field/field";
 import type { WritingMode } from "@/lib/storage";
 import { tipSignal } from "../tips";
@@ -65,7 +66,7 @@ export async function applyRewrite(
   let at: TargetText | null;
   if (s.applied && f.targetIntact(s.applied)) {
     // A Rewrite applied a moment ago is still there as written: swap this one in.
-    at = f.replaceTarget(s.applied, rewrite);
+    at = f.replaceTarget(s.applied, keepEdges(s.applied.text, rewrite));
   } else if (mode === "replace" && !f.targetIntact(target)) {
     // The writer typed while it was writing: replacing would lose that, so
     // add the Rewrite at the caret instead and say so.
@@ -75,7 +76,8 @@ export async function applyRewrite(
     showMessage(s, "Your text changed, so the Rewrite went at the caret.", "info");
     return false;
   } else {
-    at = mode === "insert" ? f.insertAtCaret(target, rewrite) : f.replaceTarget(target, rewrite);
+    at =
+      mode === "insert" ? f.insertAtCaret(target, rewrite) : f.replaceTarget(target, keepEdges(target.text, rewrite));
   }
   // Staying open needs to know where the text went; when the editor can't
   // say, close as if the setting were on.

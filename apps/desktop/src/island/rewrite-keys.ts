@@ -14,8 +14,8 @@ export interface RewriteKeyActions {
 /**
  * Act on a key the hook kept while `st` shows, as the extension's Island
  * would: pick or move through Rewrites, start an Instruction by typing over
- * them, open Settings from the Connect note, or stop a Charge or a Rewrite on
- * its way with Esc. False when it means
+ * them, open Settings from the Connect note, or stop a Charge with Esc.
+ * False when it means
  * nothing here, so the key goes back to the app.
  */
 export function rewriteKey(st: IslandState, key: IslandKey, act: RewriteKeyActions): boolean {
@@ -27,7 +27,8 @@ export function rewriteKey(st: IslandState, key: IslandKey, act: RewriteKeyActio
   }
   if (st.kind === "generating" || st.kind === "charging") {
     if (key.key !== "esc") return false;
-    act.hide();
+    // Esc stops a Charge; Rewrites on their way stay, and the app doesn't get the key either.
+    if (st.kind === "charging") act.hide();
     return true;
   }
   if (st.kind !== "rewrites") return false;

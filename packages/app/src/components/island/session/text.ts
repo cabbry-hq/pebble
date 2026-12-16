@@ -20,9 +20,11 @@ export function onlyChargeKeyHeld(e: KeyboardEvent, key: ChargeKey): boolean {
   return !e.ctrlKey && !e.metaKey && !e.shiftKey;
 }
 
-/** Kept short: a note is one line of the Island. */
-export const TOO_LONG = (n: number) =>
-  `${n.toLocaleString()} characters is too long. Select up to ${MAX_TARGET_CHARS.toLocaleString()}.`;
+/** Kept short: a note is one line of the Island. Without `n`, the length isn't known (the desktop reads only past the limit). */
+export const TOO_LONG = (n?: number) =>
+  n === undefined
+    ? `Too long to rewrite. Select up to ${MAX_TARGET_CHARS.toLocaleString()} characters.`
+    : `${n.toLocaleString()} characters is too long. Select up to ${MAX_TARGET_CHARS.toLocaleString()}.`;
 
 /**
  * `;name` right before the caret, read on its own: Snippet names take digits,

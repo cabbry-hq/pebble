@@ -13,6 +13,7 @@ export const Route = createFileRoute("/general")({
   loader: () =>
     preloadStored([
       settings.candidatesEnabled,
+      settings.suggestDelayMs,
       settings.marksEnabled,
       settings.grammarEnabled,
       settings.markStyle,

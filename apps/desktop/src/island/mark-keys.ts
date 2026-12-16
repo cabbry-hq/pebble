@@ -78,6 +78,8 @@ export interface MarkAtCaret {
   before: string;
   after: string;
   anchor: CaretRect;
+  /** The caret is right after the Mark: its help shows with nothing picked, so Enter still ends the line. */
+  atEnd: boolean;
 }
 
 /** The placed Mark the caret of `f` is in, if it still reads as it did when checked. */
@@ -85,7 +87,7 @@ export function markAt(placed: PlacedMark[], frame: NativeRect, f: NativeField):
   if (f.offset === null) return null;
   const caret = f.offset;
   for (const { mark, boxes } of placed) {
-    if (caret < mark.start || caret >= mark.end || !mark.candidates.length) continue;
+    if (caret < mark.start || caret > mark.end || !mark.candidates.length) continue;
     const before = mark.text.slice(0, caret - mark.start);
     const after = mark.text.slice(caret - mark.start);
     // Rust sends a window of text around the caret, which may be shorter than the Mark.
@@ -97,6 +99,7 @@ export function markAt(placed: PlacedMark[], frame: NativeRect, f: NativeField):
       mark,
       before,
       after,
+      atEnd: caret === mark.end,
       anchor: { left: frame.left + first.left, top: frame.top + first.top, height: first.height },
     };
   }

@@ -56,6 +56,8 @@ export interface IslandSession {
   /** The Style a Composer starts on here: this site's, else the default. */
   homeStyle: string | undefined;
   snippets: Snippet[];
+  /** How long typing pauses before Candidates first show (`suggestDelayMs`). */
+  suggestDelay: number;
   /** While the Style menu is open, how to close it: Esc closes the menu first. */
   styleMenuClose: (() => void) | null;
   /** Called once per frame while the page scrolls or resizes. */
@@ -88,6 +90,7 @@ export function createSession(shadowHost: HTMLElement, noKeys: boolean): IslandS
     lastInput: { trusted: false, data: null },
     homeStyle: undefined,
     snippets: [],
+    suggestDelay: 280,
     styleMenuClose: null,
     viewportListeners: new Set(),
     marks: null,

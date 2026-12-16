@@ -67,6 +67,17 @@ export const autoSelectFirst = defineItem<boolean>("local:autoSelectFirst", {
 });
 
 /**
+ * How long typing pauses before Candidates first show for a word, in ms, so
+ * the Island doesn't flash up for every half-typed prefix. Once they show,
+ * they follow every keystroke. 0 shows them at once.
+ */
+export const suggestDelayMs = defineItem<number>("local:suggestDelayMs", {
+  fallback: 280,
+});
+/** The range the slider in Settings offers. */
+export const SUGGEST_DELAY_MAX_MS = 1500;
+
+/**
  * The Writing modes after which the Rewrites close. Any mode not listed keeps
  * the list open, so another Rewrite can be swapped in for the one just applied.
  */

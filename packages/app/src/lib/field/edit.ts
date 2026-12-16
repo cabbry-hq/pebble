@@ -27,3 +27,13 @@ export function wordBefore(text: string, caret: number): { start: number; word: 
 export function gapAfter(before: string | undefined, text: string): string {
   return before && !/\s/.test(before) && !/^\s/.test(text) ? " " : "";
 }
+
+/**
+ * `rewrite` with the spaces and line breaks `text` starts and ends with: a selection that took in a
+ * paragraph's break (a triple click, Shift+End in Word) keeps it, though the Rewrite came back without.
+ */
+export function keepEdges(text: string, rewrite: string): string {
+  const lead = /^\s*/.exec(text)?.[0] ?? "";
+  const trail = text.trim() ? (/\s*$/.exec(text)?.[0] ?? "") : "";
+  return lead + rewrite.trim() + trail;
+}

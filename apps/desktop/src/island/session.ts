@@ -1,5 +1,4 @@
 import type { CaretRect } from "@/lib/field/caret";
-import { wordBefore } from "@/lib/field/edit";
 import { request } from "@/lib/messages";
 import { matchSnippets, SNIPPET_MARK } from "@/lib/snippets";
 import type { Candidate } from "@/lib/words/engine";
@@ -14,6 +13,7 @@ import {
   type NativeField,
 } from "~/native";
 import { boxLang } from "./box-lang";
+import { boxOf, edited, near, sameApp, sameText, wordAt } from "./fields";
 import { createMarks, type MarkAtCaret } from "./marks";
 import { coveredBelow } from "./placing";
 import { createRewrites } from "./rewrites";
@@ -26,27 +26,6 @@ const MESSAGE_MS = 3500;
 
 /** Code points, as most UI Automation providers count characters; the Rust side checks the selection reads what's expected, so a miscount fails safely. */
 const units = (text: string) => Array.from(text).length;
-
-const near = (a: CaretRect, b: CaretRect) => Math.abs(a.left - b.left) < 1 && Math.abs(a.top - b.top) < 1;
-
-/** The same text either side of the caret: nothing was typed and the caret didn't move. */
-const sameText = (a: NativeField | null, b: NativeField | null) =>
-  !!a && !!b && a.app === b.app && a.before === b.before && a.after === b.after;
-
-/** Both in one app: Rewrites and their keys stay with the app they came from. */
-const sameApp = (a: NativeField | null, b: NativeField | null) => !!a && !!b && a.app === b.app;
-/** The box an event is about, its text out of date or not (`stale`). */
-const boxOf = (e: FieldEvent) => e.field ?? e.stale ?? null;
-
-/**
- * `;name` right before the caret: a Snippet's name, which takes digits as the
- * spelling word doesn't. The mark counts only at the start of a word.
- */
-function snippetBefore(f: NativeField): string | null {
-  if (/^[\p{L}\p{N}]/u.test(f.after)) return null; // mid-name
-  const hit = /(?:^|[\s([{"'“‘])(;[\p{L}\p{N}]{1,24})$/u.exec(f.before);
-  return hit ? hit[1] : null;
-}
 
 /**
  * The desktop Island's working state: the native side reports the field after
@@ -107,9 +86,12 @@ export function createDesktopSession() {
     store.set({ state: { kind: "hidden" } });
   };
 
-  /** A note that goes by itself. */
+  /** When the note on show went up: the write that brought one doesn't close it. */
+  let notedAt = 0;
+  /** A note that goes by itself, or when the writer types on. */
   const message = (text: string, tone: "error" | "info") => {
     clearTimeout(messageTimer);
+    notedAt = Date.now();
     store.set({ state: { kind: "message", text, tone } });
     messageTimer = setTimeout(() => {
       if (store.get().state.kind === "message") store.set({ state: { kind: "hidden" } });
@@ -153,7 +135,7 @@ export function createDesktopSession() {
       count = st.kind === "rewrites" ? Math.min(st.rewrites.length, 9) : 0;
       seq = latest.seq;
     } else if (st.kind === "charging" || st.kind === "generating") {
-      // Esc stops it, whatever the box does meanwhile.
+      // Esc stops a Charge, and is kept from the app while Rewrites are on their way.
       level = "escape";
       seq = latest.seq;
     }
@@ -219,7 +201,7 @@ export function createDesktopSession() {
         kind: "candidates",
         word: { word: hit.mark.text, start: 0, end: hit.mark.text.length },
         candidates: hit.mark.candidates,
-        highlight: resting(),
+        highlight: hit.atEnd ? -1 : resting(),
         picking: same && prev.state.kind === "candidates" ? prev.state.picking : false,
         mark: hit.mark,
         via: "caret",
@@ -233,6 +215,7 @@ export function createDesktopSession() {
   async function onField(event: FieldEvent) {
     marks.onField(event);
     let before = boxOf(latest);
+    const last = latest.field;
     latest = event;
     const mine = ++lookup;
     const field = event.field;
@@ -261,36 +244,44 @@ export function createDesktopSession() {
       if (sameText(box, rewrites.source()) || sameText(box, before)) return sync();
       return hide();
     }
+    // Typing on closes a note, as in the browser; the write that brought one arrives within moments.
+    if (kind === "message" && field && edited(last, field) && Date.now() - notedAt > 500) hide();
     const mark = field && marks.at(field);
     if (mark) return showMark(event.seq, mark);
     unmarked = event.seq;
     const { prefs } = store.get();
     if (!field || !prefs.candidates || prefs.offIn.includes(field.app)) return hideCandidates();
-    const snippet = snippetBefore(field);
-    // A name ending in a digit isn't a word to Rust, so it may only know where the caret is.
-    const snippetAt = field.anchor ?? field.caret;
-    if (snippet && snippetAt) {
-      const matches = matchSnippets(snippet.slice(SNIPPET_MARK.length), prefs.snippets);
-      if (!matches.length) return hideCandidates();
-      const list: Candidate[] = matches.map((sn) => ({ word: sn.text, kind: "snippet", trigger: sn.trigger }));
-      return showCandidates(event.seq, { ...field, anchor: snippetAt }, snippet, list);
+    // As in the browser, only typing looks a word up: a caret moved by an arrow or a click keeps
+    // the Candidates on the word they're for and closes them anywhere else.
+    if (!edited(last, field)) {
+      const { state, anchor } = store.get();
+      const stays = state.kind === "candidates" && anchor && field.anchor && near(anchor, field.anchor);
+      return stays ? undefined : hideCandidates();
     }
-    if (!field.anchor) return hideCandidates();
-    const hit = wordBefore(field.before + field.after, field.before.length);
-    if (!hit || hit.word.length < 2) {
+    const word = wordAt(field);
+    if (!word) {
       if (dismissed?.app === field.app && dismissed.title === field.title) dismissed = null;
       return hideCandidates();
     }
-    // `before` is a window that slides as the text grows, so a word is known by where it starts.
-    const start = field.offset === null ? null : field.offset - (field.before.length - hit.start);
     if (dismissed && dismissed.app === field.app && dismissed.title === field.title) {
-      const there = near(dismissed.at, field.anchor) || (start !== null && start === dismissed.start);
-      if (!there || !hit.word.startsWith(dismissed.word)) dismissed = null;
+      const there = near(dismissed.at, word.at) || (word.start !== null && word.start === dismissed.start);
+      if (!there || !word.word.startsWith(dismissed.word)) dismissed = null;
       else return hideCandidates();
+    }
+    // Candidates first show once typing pauses (`suggestDelayMs`); showing, they follow every key.
+    if (store.get().state.kind !== "candidates" && prefs.suggestDelay > 0) {
+      await new Promise((done) => setTimeout(done, prefs.suggestDelay));
+      if (mine !== lookup) return;
+    }
+    if (word.snippet) {
+      const matches = matchSnippets(word.word.slice(SNIPPET_MARK.length), store.get().prefs.snippets);
+      if (!matches.length) return hideCandidates();
+      const list: Candidate[] = matches.map((sn) => ({ word: sn.text, kind: "snippet", trigger: sn.trigger }));
+      return showCandidates(event.seq, { ...field, anchor: word.at }, word.word, list);
     }
     let result;
     try {
-      result = await request("words:analyze", { word: hit.word, lang: boxLang(field), layout: await keyboardRows() });
+      result = await request("words:analyze", { word: word.word, lang: boxLang(field), layout: await keyboardRows() });
     } catch {
       return;
     }
@@ -301,7 +292,7 @@ export function createDesktopSession() {
     const { prefs: current } = store.get();
     if (!current.candidates || current.offIn.includes(field.app)) return hideCandidates();
     if (!result.candidates.length) return hideCandidates();
-    showCandidates(event.seq, field, hit.word, result.candidates);
+    showCandidates(event.seq, field, word.word, result.candidates);
   }
 
   /** Candidates go when the word does; a note or Rewrites stay until their own end. */
@@ -344,8 +335,7 @@ export function createDesktopSession() {
   /** The word on show, as `dismissed` keeps it. */
   function dismissal(at: CaretRect, word: string): NonNullable<typeof dismissed> {
     const f = latest.field;
-    const hit = f && wordBefore(f.before + f.after, f.before.length);
-    const start = f && f.offset !== null && hit ? f.offset - (f.before.length - hit.start) : null;
+    const start = (f && wordAt(f)?.start) ?? null;
     return { app: f?.app ?? "", title: f?.title ?? "", start, at, word };
   }
 

@@ -126,6 +126,8 @@ export function islandActions(s: IslandSession) {
         }
         return false;
       }
+      // Rewrites on their way stay: Esc is kept from the page, and does nothing.
+      if (st.kind === "generating") return true;
       if (st.kind === "composer") cancelComposer();
       else hide(s);
       return true;
@@ -183,9 +185,10 @@ export function islandActions(s: IslandSession) {
       void request("options:open", null);
       hide(s);
     },
-    /** The Style menu's way out: the Styles page, in a new tab. */
+    /** The Style menu's way out: the Styles page, in a new tab, at this site's row. */
     openStyles() {
-      void request("options:open", { path: "/styles" });
+      const host = pageHost();
+      void request("options:open", { path: host ? `/styles?site=${encodeURIComponent(host)}` : "/styles" });
       hide(s);
     },
   };

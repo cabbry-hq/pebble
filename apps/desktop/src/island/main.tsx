@@ -37,7 +37,7 @@ function DesktopIsland() {
     // a click beside the Island closes it, and going to another window does.
     const away = (e: PointerEvent) => {
       if (session.store.get().state.kind !== "composer") return;
-      if (!(e.target instanceof Element && e.target.closest("[popover]"))) session.rewrites.cancelComposer();
+      if (!(e.target instanceof Element && e.target.closest("[popover]"))) session.rewrites.closeComposer();
     };
     // Windows hands the keyboard over with a blur and a focus or two: the
     // Composer closes only if the window is still without focus a moment later.

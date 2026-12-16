@@ -24,6 +24,8 @@ export interface DesktopPrefs {
   writingMode: WritingMode;
   /** "Select the first suggestion": Candidates show with the first selected, for Enter to take. */
   autoSelect: boolean;
+  /** How long typing pauses before Candidates first show for a word (`suggestDelayMs`). */
+  suggestDelay: number;
   /** Apps Pebble is off in, by executable ("notepad.exe"): the extension's site list, shared. */
   offIn: string[];
   /** Each app's Style, by executable (Pro). */
@@ -67,6 +69,7 @@ export const DEFAULT_PREFS: DesktopPrefs = {
   highlightChanges: true,
   writingMode: "replace",
   autoSelect: false,
+  suggestDelay: 280,
   offIn: [],
   appStyles: {},
   defaultStyleId: undefined,

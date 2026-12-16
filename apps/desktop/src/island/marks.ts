@@ -1,5 +1,6 @@
 import { dismissedKey as keyOf } from "@/lib/marks/dismissed";
 import { MarksLayer, type PlacedMark } from "@/lib/marks/layer";
+import { CHECK_AFTER_MS } from "@/lib/marks/timing";
 import type { Mark } from "@/lib/marks/types";
 import * as settings from "@/lib/storage";
 import { boxText, markBoxes, markCovers } from "~/native";
@@ -22,8 +23,7 @@ import { type MarkBoxes, measureFirst, measureRest, placedFrom, regionOf, standA
 import { createShifted } from "./shifted";
 import type { IslandStore } from "./store";
 
-/** Typing pauses this long before the box is checked; back in a box whose Marks were kept, at most this long. */
-const CHECK_AFTER_MS = 200;
+/** Back in a box whose Marks were kept, it's checked again at most this long after (typing: `CHECK_AFTER_MS`). */
 const BACK_CHECK_MS = 3000;
 /** After the caret or the box moved, this long before the Marks are placed again. */
 const PLACE_AFTER_MS = 40;

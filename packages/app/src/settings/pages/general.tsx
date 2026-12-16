@@ -1,6 +1,7 @@
 import { getRouteApi } from "@tanstack/react-router";
 import { useEffect, useId, useState } from "react";
 import { AccessibilityNote } from "@/components/accessibility-note";
+import { InlineSlider } from "@/components/motion/range-slider-inline";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -9,6 +10,7 @@ import { host } from "@/lib/host";
 import { CHARGE_KEY_LABELS } from "@/lib/keys";
 import { ENGLISH_VARIANTS, type EnglishVariant } from "@/lib/marks/dialect";
 import * as settings from "@/lib/storage";
+import { useDraft } from "@/lib/use-draft";
 import { useStored } from "@/lib/use-stored";
 import { automaticEnglish, startAtLoginLabel, trayPlace } from "@/lib/wording";
 import { Group, PageHeader, Row } from "../layout";
@@ -24,6 +26,31 @@ const ENGLISH_LABELS: Record<EnglishVariant, string> = {
   ca: "Canadian",
   in: "Indian",
 };
+
+/** How long typing pauses before the Candidates show. Saved once the slider rests. */
+function SuggestDelayRow({ disabled }: { disabled: boolean }) {
+  const [ms, setMs] = useStored(settings.suggestDelayMs);
+  const { value: shown, set: setShown } = useDraft(ms ?? 280, setMs, { delay: 250 });
+  return (
+    <Row
+      label="Show suggestions after"
+      hint="How long you pause typing before they show for a word. Then they follow every letter."
+      stacked
+    >
+      <InlineSlider
+        label="Pause"
+        min={0}
+        max={settings.SUGGEST_DELAY_MAX_MS / 1000}
+        step={0.05}
+        value={shown / 1000}
+        disabled={disabled}
+        format={(v) => (v === 0 ? "No pause" : `${v.toFixed(2)} s`)}
+        formatValueText={(v) => (v === 0 ? "No pause" : `${v.toFixed(2)} seconds`)}
+        onValueChange={(v) => setShown(Math.round(v * 1000))}
+      />
+    </Row>
+  );
+}
 
 export function GeneralPage() {
   const { focus } = route.useSearch();
@@ -77,6 +104,7 @@ export function GeneralPage() {
             onCheckedChange={setAutoSelect}
           />
         </Row>
+        <SuggestDelayRow disabled={candidates === false} />
         <Row
           htmlFor={marksId}
           label="Underline mistakes"

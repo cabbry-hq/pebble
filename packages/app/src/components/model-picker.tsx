@@ -31,13 +31,8 @@ export function ModelPicker({
     [models, value],
   );
 
-  if (error) {
-    return (
-      <Button variant="outline" size="sm" onClick={retry} title={error}>
-        Couldn't load models. Retry
-      </Button>
-    );
-  }
+  // The box keeps its place and size while the list loads or fails: what's
+  // happening shows inside the list instead (no layout shift).
   return (
     <Combobox
       items={models ?? []}
@@ -46,14 +41,22 @@ export function ModelPicker({
       itemToStringLabel={(m: ModelOption) => m.name}
       isItemEqualToValue={(a: ModelOption, b: ModelOption) => a.id === b.id}
     >
-      <ComboboxInput
-        className={className ?? "w-[240px]"}
-        aria-label="Model"
-        placeholder={models ? "Search models" : "Loading models…"}
-        disabled={!models}
-      />
+      <ComboboxInput className={className ?? "w-[240px]"} aria-label="Model" placeholder="Search models" />
       <ComboboxContent>
-        <ComboboxEmpty>No model matches.</ComboboxEmpty>
+        <ComboboxEmpty>
+          {models ? (
+            "No model matches."
+          ) : error ? (
+            <span className="flex items-center gap-2" title={error}>
+              Couldn't load models.
+              <Button variant="link" size="sm" className="h-auto p-0" onClick={retry}>
+                Retry
+              </Button>
+            </span>
+          ) : (
+            "Loading models…"
+          )}
+        </ComboboxEmpty>
         <ComboboxList>
           {(m: ModelOption) => (
             <ComboboxItem key={m.id} value={m}>

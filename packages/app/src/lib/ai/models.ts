@@ -4,7 +4,8 @@ import { chatgptTransport } from "./chatgpt";
 import { sortEfforts } from "./effort";
 
 const CODEX_FALLBACK_VERSION = "0.144.1";
-const CACHE_MS = 10 * 60_000;
+/** Model lists change rarely; Settings keeps its own copy too (`use-models.ts`). */
+const CACHE_MS = 24 * 60 * 60_000;
 /** In flight or settled; Settings asks twice at once (the model and its efforts). */
 const cache = new Map<Provider, { at: number; models: Promise<ModelOption[]> }>();
 
@@ -86,7 +87,7 @@ export async function listModels(provider: Provider): Promise<ModelOption[]> {
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.models;
   const models = provider === "chatgpt" ? chatgptModels() : openrouterModels();
   cache.set(provider, { at: Date.now(), models });
-  // A failed list is asked again next time, not kept for ten minutes.
+  // A failed list is asked again next time, not kept for a day.
   void models.catch(() => {
     if (cache.get(provider)?.models === models) cache.delete(provider);
   });

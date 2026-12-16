@@ -59,9 +59,7 @@ describe("streamRewriteOutput", () => {
   it("says the writer is offline when the system knows it", async () => {
     vi.stubGlobal("navigator", { onLine: false });
     try {
-      expect(await shown(failingModel(new TypeError("Failed to fetch")))).toBe(
-        "You're offline. Rewrites need the internet.",
-      );
+      expect(await shown(failingModel(new TypeError("Failed to fetch")))).toBe("You're offline.");
     } finally {
       vi.unstubAllGlobals();
     }

@@ -128,7 +128,7 @@ export function statusOf(error: unknown): number | undefined {
 export function unreachable(): Error {
   // Not every place this runs has one (Node, in tests), or says.
   const online = (globalThis.navigator as { onLine?: boolean } | undefined)?.onLine;
-  if (online === false) return new Error("You're offline. Rewrites need the internet.");
+  if (online === false) return new Error("You're offline.");
   return new Error("Can't reach the model. Check your connection.");
 }
 

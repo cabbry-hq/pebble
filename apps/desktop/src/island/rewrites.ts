@@ -356,7 +356,7 @@ export function createRewrites(h: RewritesHost) {
     },
     /** Which Composer is open, for `blurred`. */
     composerRun: () => composerRun,
-    /** The writer went to another window while Composer `run` was open: close it there. */
+    /** Differs from the extension (Windows moves focus away): another window took focus while Composer `run` was open. */
     blurred(run: number) {
       if (!composing || run !== composerRun) return;
       leaveComposer(false);

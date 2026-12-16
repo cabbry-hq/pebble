@@ -78,7 +78,7 @@ export function createMarks(store: IslandStore, changed: () => void, drawn: () =
   let windowed: Part = null;
   /** The rules changed: the next check's Marks replace the ones on show, even where they match. */
   let fresh = false;
-  /** The Marks the writer dismissed, per box: they stay away when the writer comes back to it from another app. */
+  /** Differs from the extension (one Mark by its place, not every like it on the page; each OS its own): the Marks dismissed, per box. */
   const ignoredFor = dismissedPerBox(REMEMBERED_BOXES);
   let ignored = new Set<string>();
   /** The Marks of the boxes the writer left, and how long each box was: back in one unchanged, they show at once. */

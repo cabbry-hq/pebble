@@ -4,6 +4,8 @@ import type { IslandStore } from "./store";
 /**
  * A Rewrite while the writer is somewhere else (another app, or no text box):
  * it goes on off the Island, and comes back when they're in its app again.
+ * Differs from the extension, which ends it when focus leaves the field: an
+ * app switch is quick on a desktop, and the Rewrite is worth coming back to.
  */
 export function createKept(store: IslandStore, message: (text: string, tone: "error" | "info") => void) {
   /** The Rewrite as it stands, off the Island. */

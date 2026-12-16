@@ -135,7 +135,7 @@ export function createDesktopSession() {
       count = st.kind === "rewrites" ? Math.min(st.rewrites.length, 9) : 0;
       seq = latest.seq;
     } else if (st.kind === "charging" || st.kind === "generating") {
-      // Esc stops a Charge, and is kept from the app while Rewrites are on their way.
+      // Esc stops a Charge, and is kept from the app while Rewrites are on their way. Differs from the extension: they go on whatever box has focus (no box identity here).
       level = "escape";
       seq = latest.seq;
     }
@@ -240,7 +240,7 @@ export function createDesktopSession() {
     } else if (rewrites.busy()) {
       return sync();
     } else if (listed) {
-      // Unchanged, the list stays (and its keys, for this field's new number); typing or a click closes it.
+      // Differs from the extension (clicks pass through the overlay, so only a changed box tells): unchanged, the list stays.
       if (sameText(box, rewrites.source()) || sameText(box, before)) return sync();
       return hide();
     }
@@ -295,7 +295,7 @@ export function createDesktopSession() {
     showCandidates(event.seq, field, word.word, result.candidates);
   }
 
-  /** Candidates go when the word does; a note or Rewrites stay until their own end. */
+  /** Candidates go when the word does. Differs from the extension: Esc doesn't close a note (not wired in Rust yet). */
   function hideCandidates() {
     const kind = store.get().state.kind;
     if (kind === "candidates" || kind === "learn") hide();

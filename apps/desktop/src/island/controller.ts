@@ -20,6 +20,7 @@ export function desktopController(session: DesktopSession, now: DesktopIslandSta
     enabled: true,
     highlightChanges: now.prefs.highlightChanges,
     chargeKey: now.prefs.chargeKey,
+    // Differs from the extension: no Learn (Esc twice) yet; Rust would have to keep the second Esc.
     learnable: false,
     noKeys: false,
     preferAbove: now.preferAbove,
@@ -39,6 +40,7 @@ export function desktopController(session: DesktopSession, now: DesktopIslandSta
     backToRewrites: () => rewrites.cancelComposer(),
     refine: () => rewrites.refine(),
     moveRewrite: (delta) => rewrites.move(delta),
+    // Differs from the extension: no "Close the rewrites after" (`linger`); the Island takes clicks only in the Composer.
     applyRewrite: (index, mode) => rewrites.apply(index, mode),
     styles: now.styles,
     styleId: now.styleId,

@@ -12,6 +12,14 @@ A pnpm workspace run by Turborepo. `pnpm check`, `pnpm build`, `pnpm test` and `
 - `apps/`, `packages/`: a new app or a shared package gets its own folder and `package.json`.
 - At the root: what holds for the whole product (`PRODUCT.md`, `GLOSSARY.md`, `design/`).
 
+## Two Islands
+
+The Island is written twice: the extension's in `packages/app/src/components/island/session/` (page events) and the desktop app's in `apps/desktop/src/island/` (field events from Rust, keys in `src-tauri/src/keys.rs`). Both decide the same things: when suggestions show, what a key does, what closes what, how long each wait is. They drifted when a change went to one side only (Marks timing, `keepEdges`, a shared rule only one side used) and when each kept its own copy of a number. Keep them in parity:
+
+- A rule or number both follow lives once, in `packages/app/src/`, and both import it (`lib/marks/timing.ts`, `lib/field/edit.ts`, the `settings` items).
+- A change to what one Island does goes to the other in the same commit, or ships with its difference marked.
+- A deliberate difference carries a comment where it lives, starting `Differs from the extension:` or `Differs from the desktop app:`, with the reason (what the platform can't do, or the product choice). A difference without one is a bug.
+
 ## Icons
 
 Icons come from `@tabler/icons-react` only (`IconChevronLeft`, `IconCheck`, …), in every surface: the Island, the options page and the popup. Shadcn components follow the same rule (`components.json` sets `iconLibrary: "tabler"`); when one arrives with another icon set, swap its icons for the Tabler equivalents before committing.

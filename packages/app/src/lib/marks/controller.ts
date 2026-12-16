@@ -52,6 +52,7 @@ export class MarksController {
   private measureFrame = 0;
   private placeFrame = 0;
   private typedAt = 0;
+  /** Differs from the desktop app, which dismisses one Mark by its place: Esc hides every Mark like it on the page. */
   private readonly ignored = new Set<string>();
   private resize: ResizeObserver;
   /** Rich text: every change to the Field's nodes, input event or not (editors handle cut, paste and Enter themselves). */

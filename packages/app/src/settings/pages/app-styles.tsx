@@ -87,8 +87,8 @@ export function AppStyles({ styles, focusApp }: { styles: settings.Style[]; focu
                 </SelectTrigger>
                 <SelectContent>
                   {choices.map((app) => (
-                    <SelectItem key={app} value={app}>
-                      {nameOf(app)}
+                    <SelectItem key={app} value={app} title={nameOf(app)}>
+                      <span className="truncate">{nameOf(app)}</span>
                     </SelectItem>
                   ))}
                 </SelectContent>

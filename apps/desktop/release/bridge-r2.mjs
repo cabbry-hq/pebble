@@ -9,7 +9,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-const REPO = "inj-src/pebble";
+const REPO = "cabbry-hq/pebble";
 const BUCKET = "pebble-downloads";
 const WRANGLER = "wrangler@4.159.0";
 

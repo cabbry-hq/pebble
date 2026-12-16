@@ -29,7 +29,7 @@ export const SWEEP_SITES = [
   { name: "X", url: "https://x.com/compose/post", sel: "div[data-testid='tweetTextarea_0']", settle: 6000 },
   {
     name: "GitHub",
-    url: "https://github.com/inj-src/pebble/issues/new",
+    url: "https://github.com/cabbry-hq/pebble/issues/new",
     sel: "textarea[aria-label='Markdown value'], textarea[name='issue[body]'], #issue_body",
     settle: 5000,
   },

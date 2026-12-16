@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { failingModel, httpError, stalledModel, streamingModel, textParts } from "@/test/mock-model";
 import { friendlyError, NoRewritesError, RewriteTimeoutError, streamRewriteOutput, type RewriteLimits } from "./stream";
 
@@ -54,6 +54,17 @@ describe("streamRewriteOutput", () => {
     expect(await shown(failingModel(new TypeError("Failed to fetch")))).toBe(
       "Can't reach the model. Check your connection.",
     );
+  });
+
+  it("says the writer is offline when the system knows it", async () => {
+    vi.stubGlobal("navigator", { onLine: false });
+    try {
+      expect(await shown(failingModel(new TypeError("Failed to fetch")))).toBe(
+        "You're offline. Rewrites need the internet.",
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("reports an error the stream carries after it started", async () => {

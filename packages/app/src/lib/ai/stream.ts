@@ -121,6 +121,17 @@ export function statusOf(error: unknown): number | undefined {
   return APICallError.isInstance(error) ? error.statusCode : undefined;
 }
 
+/**
+ * No answer at all. With no network (the system knows), say so plainly; with
+ * one, the model's host or the way to it is down.
+ */
+export function unreachable(): Error {
+  // Not every place this runs has one (Node, in tests), or says.
+  const online = (globalThis.navigator as { onLine?: boolean } | undefined)?.onLine;
+  if (online === false) return new Error("You're offline. Rewrites need the internet.");
+  return new Error("Can't reach the model. Check your connection.");
+}
+
 /** A short reason the writer can act on, for any error a Rewrite can end in. */
 export function friendlyError(error: unknown): Error {
   if (RetryError.isInstance(error)) return friendlyError(error.lastError);
@@ -129,10 +140,10 @@ export function friendlyError(error: unknown): Error {
     if (status === 401 || status === 403) return new Error("The model refused the key or sign-in.");
     if (status === 429) return new Error("Rate limited. Try again in a moment.");
     if (status && status >= 500) return new Error("The model is having trouble. Try again.");
-    if (status === undefined) return new Error("Can't reach the model. Check your connection.");
+    if (status === undefined) return unreachable();
     const detail = error.message.split("\n")[0];
     return new Error(detail.length > 120 ? `${detail.slice(0, 117)}…` : detail);
   }
-  if (error instanceof TypeError) return new Error("Can't reach the model. Check your connection.");
+  if (error instanceof TypeError) return unreachable();
   return error instanceof Error ? error : new Error(String(error));
 }

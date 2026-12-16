@@ -1,23 +1,10 @@
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { useElectronApps } from "@/lib/electron-apps";
-import { host } from "@/lib/host";
-import { Group, PageHeader, Row } from "../layout";
+import { Group, Row } from "../layout";
 
 /** Linux: the Electron apps installed, each one opened up to Pebble or not. */
-export function ElectronAppsPage() {
-  return (
-    <>
-      <PageHeader title="Electron apps">
-        On Linux, apps made with Electron, like Slack, Discord and Obsidian, keep their text from Pebble unless they
-        start with an extra setting. Turn one on and Pebble adds it to the app's launcher.
-      </PageHeader>
-      {host().electronApps ? <AppsGroup /> : <p className="text-[13px] text-muted-foreground">Only on Linux.</p>}
-    </>
-  );
-}
-
-function AppsGroup() {
+export function ElectronAppsGroup() {
   const { apps, error, set, refresh } = useElectronApps();
   const on = apps?.filter((a) => a.on) ?? [];
   const action = (
@@ -43,8 +30,8 @@ function AppsGroup() {
   );
   return (
     <Group
-      title="Apps"
-      description="It works from the app's next start, once you've quit it from its tray icon too. Each app uses a little more memory, and screen readers and other accessibility tools can read its text, as they can in most apps. An AppImage shows here while it's open."
+      title="Apps made with Electron"
+      description="On Linux, apps made with Electron, like Slack, Discord and Obsidian, keep their text from Pebble unless they start with an extra setting. Turn one on and Pebble adds it to the app's launcher. It works from the app's next start, once you've quit it from its tray icon too. Each app uses a little more memory, and screen readers and other accessibility tools can read its text, as they can in most apps. An AppImage shows here while it's open."
       action={action}
     >
       {apps?.length === 0 && !error && (

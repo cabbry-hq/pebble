@@ -11,14 +11,15 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AiRouteImport } from './routes/ai'
+import { Route as AppsRouteImport } from './routes/apps'
 import { Route as BackupRouteImport } from './routes/backup'
-import { Route as ElectronAppsRouteImport } from './routes/electron-apps'
 import { Route as GeneralRouteImport } from './routes/general'
 import { Route as KeyboardRouteImport } from './routes/keyboard'
 import { Route as LanguagesRouteImport } from './routes/languages'
 import { Route as ProRouteImport } from './routes/pro'
 import { Route as SnippetsRouteImport } from './routes/snippets'
 import { Route as StylesRouteImport } from './routes/styles'
+import { Route as WebsitesRouteImport } from './routes/websites'
 import { Route as WordsRouteImport } from './routes/words'
 
 const IndexRoute = IndexRouteImport.update({
@@ -31,14 +32,14 @@ const AiRoute = AiRouteImport.update({
   path: '/ai',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppsRoute = AppsRouteImport.update({
+  id: '/apps',
+  path: '/apps',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BackupRoute = BackupRouteImport.update({
   id: '/backup',
   path: '/backup',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ElectronAppsRoute = ElectronAppsRouteImport.update({
-  id: '/electron-apps',
-  path: '/electron-apps',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GeneralRoute = GeneralRouteImport.update({
@@ -71,6 +72,11 @@ const StylesRoute = StylesRouteImport.update({
   path: '/styles',
   getParentRoute: () => rootRouteImport,
 } as any)
+const WebsitesRoute = WebsitesRouteImport.update({
+  id: '/websites',
+  path: '/websites',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const WordsRoute = WordsRouteImport.update({
   id: '/words',
   path: '/words',
@@ -80,41 +86,44 @@ const WordsRoute = WordsRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/ai': typeof AiRoute
+  '/apps': typeof AppsRoute
   '/backup': typeof BackupRoute
-  '/electron-apps': typeof ElectronAppsRoute
   '/general': typeof GeneralRoute
   '/keyboard': typeof KeyboardRoute
   '/languages': typeof LanguagesRoute
   '/pro': typeof ProRoute
   '/snippets': typeof SnippetsRoute
   '/styles': typeof StylesRoute
+  '/websites': typeof WebsitesRoute
   '/words': typeof WordsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/ai': typeof AiRoute
+  '/apps': typeof AppsRoute
   '/backup': typeof BackupRoute
-  '/electron-apps': typeof ElectronAppsRoute
   '/general': typeof GeneralRoute
   '/keyboard': typeof KeyboardRoute
   '/languages': typeof LanguagesRoute
   '/pro': typeof ProRoute
   '/snippets': typeof SnippetsRoute
   '/styles': typeof StylesRoute
+  '/websites': typeof WebsitesRoute
   '/words': typeof WordsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/ai': typeof AiRoute
+  '/apps': typeof AppsRoute
   '/backup': typeof BackupRoute
-  '/electron-apps': typeof ElectronAppsRoute
   '/general': typeof GeneralRoute
   '/keyboard': typeof KeyboardRoute
   '/languages': typeof LanguagesRoute
   '/pro': typeof ProRoute
   '/snippets': typeof SnippetsRoute
   '/styles': typeof StylesRoute
+  '/websites': typeof WebsitesRoute
   '/words': typeof WordsRoute
 }
 export interface FileRouteTypes {
@@ -122,54 +131,58 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/ai'
+    | '/apps'
     | '/backup'
-    | '/electron-apps'
     | '/general'
     | '/keyboard'
     | '/languages'
     | '/pro'
     | '/snippets'
     | '/styles'
+    | '/websites'
     | '/words'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/ai'
+    | '/apps'
     | '/backup'
-    | '/electron-apps'
     | '/general'
     | '/keyboard'
     | '/languages'
     | '/pro'
     | '/snippets'
     | '/styles'
+    | '/websites'
     | '/words'
   id:
     | '__root__'
     | '/'
     | '/ai'
+    | '/apps'
     | '/backup'
-    | '/electron-apps'
     | '/general'
     | '/keyboard'
     | '/languages'
     | '/pro'
     | '/snippets'
     | '/styles'
+    | '/websites'
     | '/words'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AiRoute: typeof AiRoute
+  AppsRoute: typeof AppsRoute
   BackupRoute: typeof BackupRoute
-  ElectronAppsRoute: typeof ElectronAppsRoute
   GeneralRoute: typeof GeneralRoute
   KeyboardRoute: typeof KeyboardRoute
   LanguagesRoute: typeof LanguagesRoute
   ProRoute: typeof ProRoute
   SnippetsRoute: typeof SnippetsRoute
   StylesRoute: typeof StylesRoute
+  WebsitesRoute: typeof WebsitesRoute
   WordsRoute: typeof WordsRoute
 }
 
@@ -189,18 +202,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AiRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/apps': {
+      id: '/apps'
+      path: '/apps'
+      fullPath: '/apps'
+      preLoaderRoute: typeof AppsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/backup': {
       id: '/backup'
       path: '/backup'
       fullPath: '/backup'
       preLoaderRoute: typeof BackupRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/electron-apps': {
-      id: '/electron-apps'
-      path: '/electron-apps'
-      fullPath: '/electron-apps'
-      preLoaderRoute: typeof ElectronAppsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/general': {
@@ -245,6 +258,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StylesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/websites': {
+      id: '/websites'
+      path: '/websites'
+      fullPath: '/websites'
+      preLoaderRoute: typeof WebsitesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/words': {
       id: '/words'
       path: '/words'
@@ -258,14 +278,15 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AiRoute: AiRoute,
+  AppsRoute: AppsRoute,
   BackupRoute: BackupRoute,
-  ElectronAppsRoute: ElectronAppsRoute,
   GeneralRoute: GeneralRoute,
   KeyboardRoute: KeyboardRoute,
   LanguagesRoute: LanguagesRoute,
   ProRoute: ProRoute,
   SnippetsRoute: SnippetsRoute,
   StylesRoute: StylesRoute,
+  WebsitesRoute: WebsitesRoute,
   WordsRoute: WordsRoute,
 }
 export const routeTree = rootRouteImport

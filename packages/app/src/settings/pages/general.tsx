@@ -12,7 +12,7 @@ import { ENGLISH_VARIANTS, type EnglishVariant } from "@/lib/marks/dialect";
 import * as settings from "@/lib/storage";
 import { useDraft } from "@/lib/use-draft";
 import { useStored } from "@/lib/use-stored";
-import { automaticEnglish, startAtLoginLabel, trayPlace } from "@/lib/wording";
+import { automaticEnglish, startAtLoginLabel } from "@/lib/wording";
 import { Group, PageHeader, Row } from "../layout";
 import { MARK_STYLE_LABELS, MarkSample } from "./mark-sample";
 
@@ -175,8 +175,6 @@ export function GeneralPage() {
         </Row>
       </Group>
 
-      <SitesGroup />
-
       <MoreGroup />
     </>
   );
@@ -239,33 +237,5 @@ function StartAtLoginRow() {
     <Row htmlFor={id} label={startAtLoginLabel()} hint={hint}>
       <Switch id={id} checked={on ?? false} disabled={on === null} onCheckedChange={change} />
     </Row>
-  );
-}
-
-function SitesGroup() {
-  const [sites, setSites] = useStored(settings.disabledSites);
-  const [names] = useStored(settings.appNames);
-  const title = desktop() ? "Apps where Pebble is off" : "Sites where Pebble is off";
-  const description = desktop()
-    ? `Turn Pebble off for an app from its icon ${trayPlace()}, while you're in that app.`
-    : "Turn Pebble off for a site from the toolbar popup.";
-  // Nothing turned off: one quiet line, not an empty card.
-  if (sites && sites.length === 0)
-    return (
-      <section className="flex flex-col gap-0.5">
-        <h2 className="text-[14px] font-semibold tracking-[-0.01em]">{title}</h2>
-        <p className="text-[13px] leading-5 text-pretty text-muted-foreground">None. {description}</p>
-      </section>
-    );
-  return (
-    <Group title={title} description={description}>
-      {(sites ?? []).map((site) => (
-        <Row key={site} label={<span className="font-normal tabular-nums">{names?.[site] ?? site}</span>}>
-          <Button variant="ghost" size="sm" onClick={() => setSites((sites ?? []).filter((s) => s !== site))}>
-            Turn back on
-          </Button>
-        </Row>
-      ))}
-    </Group>
   );
 }

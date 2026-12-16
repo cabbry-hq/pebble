@@ -1,6 +1,6 @@
 import {
   IconArrowUpRight,
-  IconAtom,
+  IconApps,
   IconBook2,
   IconCloud,
   IconDeviceDesktop,
@@ -14,6 +14,7 @@ import {
   IconDiamond,
   IconSun,
   IconWorld,
+  IconWorldWww,
   type Icon,
 } from "@tabler/icons-react";
 import type { Hotkey } from "@tanstack/react-hotkeys";
@@ -46,8 +47,9 @@ const SECTIONS: Page[][] = [
   ],
   [
     { to: "/keyboard", label: "Keyboard", icon: IconKeyboard },
-    // Linux's desktop app: the only host that opens Electron apps up.
-    { to: "/electron-apps", label: "Electron apps", icon: IconAtom, only: () => !!host().electronApps },
+    // Where Pebble is off, and on Linux the Electron apps it can open up.
+    { to: "/apps", label: "Apps", icon: IconApps, only: () => host().kind === "desktop" },
+    { to: "/websites", label: "Websites", icon: IconWorldWww, only: () => host().kind !== "desktop" },
   ],
   [{ to: "/backup", label: "Backup & sync", icon: IconCloud }],
 ];

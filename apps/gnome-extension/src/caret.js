@@ -6,10 +6,17 @@
 // window's place on the stage.
 
 import Atspi from "gi://Atspi";
+import { FocusedBoxes } from "./focused.js";
 
 const TOPLEVEL = new Set([Atspi.Role.FRAME, Atspi.Role.DIALOG, Atspi.Role.WINDOW]);
 /** A caret moved by keys or a click, and one moved by typing, which GTK tells only as a change. */
 const EVENTS = ["object:text-caret-moved", "object:text-changed"];
+/** What takes an app's keyboard, so only that box's changes count. */
+const FOCUS = "object:state-changed:focused";
+/** A block (a paragraph, a list item) in a rich editor, in its parent's text. */
+const OBJECT = "\uFFFC";
+/** How far down a rich editor's blocks go, and up from one to the editor (`doc.rs`). */
+const DEPTH = 4;
 
 export class Caret {
   /** @param {() => void} onMoved Called when an app's caret moves or its text changes. */
@@ -18,16 +25,40 @@ export class Caret {
     this._source = null;
     this._toplevel = null;
     if (Atspi.init() === 0) Atspi.set_timeout(250, 250);
-    this._listener = Atspi.EventListener.new((event) => {
-      // Only the app being written in: a terminal elsewhere changes its text all the time.
-      if (!fromFocus(event.source)) return;
-      if (event.source !== this._source) {
-        this._source = event.source;
+    this._boxes = new FocusedBoxes();
+    const moved = (source) => {
+      if (source !== this._source) {
+        this._source = source;
         this._toplevel = null;
       }
       onMoved();
+    };
+    this._focus = Atspi.EventListener.new((event) => {
+      if (event.detail1 !== 1) return;
+      try {
+        const pid = event.source.get_process_id();
+        this._boxes.focused(pid, event.source.path);
+        // Chromium tells of the caret before the focus, so the box's first
+        // caret was turned away as not yet focused: this is its first word.
+        if (pid === focusedPid()) moved(event.source);
+      } catch {
+        // The app went meanwhile.
+      }
+    });
+    this._listener = Atspi.EventListener.new((event) => {
+      try {
+        // Only the app being written in: a terminal elsewhere changes its text all the time.
+        const pid = event.source.get_process_id();
+        if (pid !== focusedPid()) return;
+        // And only its box with the keyboard: a log or a reply streaming in beside it isn't read.
+        const box = this._boxIn(pid, event);
+        if (box) moved(box);
+      } catch {
+        // The app went meanwhile.
+      }
     });
     try {
+      this._focus.register(FOCUS);
       for (const event of EVENTS) this._listener.register(event);
     } catch (e) {
       // No accessibility bus: the input method's word on the caret is all there is.
@@ -42,9 +73,9 @@ export class Caret {
   read(window, word) {
     try {
       const source = this._focused(window);
-      const text = source?.get_text_iface();
-      if (!text) return null;
-      const offset = text.get_caret_offset();
+      const found = source && caretIn(source);
+      if (!found) return null;
+      const { text, offset } = found;
       const caret = extents(text, offset);
       if (!caret) return null;
       const start = word > 0 ? (extents(text, offset - word) ?? caret) : caret;
@@ -75,6 +106,22 @@ export class Caret {
     }
   }
 
+  /**
+   * The box with app `pid`'s keyboard an event is in, or null when it's
+   * elsewhere. A rich editor's caret moves in its blocks (`doc.rs`), so a
+   * caret move steps up to the editor; other text has to be the box itself.
+   */
+  _boxIn(pid, event) {
+    const focus = this._boxes.of(pid);
+    if (focus === undefined || event.source.path === focus) return event.source;
+    if (event.type !== EVENTS[0]) return null;
+    let at = event.source.get_parent();
+    for (let up = 1; at && up < DEPTH; up++, at = at.get_parent()) {
+      if (at.path === focus) return at;
+    }
+    return null;
+  }
+
   /** The text that last moved its caret or changed, if it has the keyboard in `window`. */
   _focused(window) {
     const source = this._source;
@@ -100,7 +147,13 @@ export class Caret {
   }
 
   destroy() {
-    for (const event of EVENTS) this._listener.deregister(event);
+    try {
+      this._focus?.deregister(FOCUS);
+      for (const event of EVENTS) this._listener?.deregister(event);
+    } catch {
+      // No accessibility bus: nothing was listening.
+    }
+    this._focus = null;
     this._listener = null;
     this._source = null;
     this._toplevel = null;
@@ -112,13 +165,32 @@ function contentRect(window) {
   return window.get_client_content_rect?.() ?? window.frame_rect_to_client_rect(window.get_frame_rect());
 }
 
-/** Whether an accessible is in the app with the keyboard. */
-function fromFocus(accessible) {
-  try {
-    return accessible.get_process_id() === global.display.focus_window?.get_pid();
-  } catch {
-    return false;
+/** The process of the window with the keyboard, if any. */
+function focusedPid() {
+  return global.display.focus_window?.get_pid() ?? null;
+}
+
+/**
+ * The text the caret is in, and where in it. A rich editor (Lexical,
+ * ProseMirror) holds one character per block, U+FFFC, and the caret sits in
+ * the block, so this steps down to it (`doc.rs` reads the same way).
+ */
+function caretIn(source) {
+  let text = source.get_text_iface();
+  if (!text) return null;
+  let offset = text.get_caret_offset();
+  for (let depth = 0; depth < DEPTH && offset >= 0; depth++) {
+    if (text.get_text(offset, offset + 1) !== OBJECT) break;
+    const hyper = source.get_hypertext_iface();
+    const link = hyper?.get_link(hyper.get_link_index(offset));
+    const block = link?.get_object(0);
+    const inner = block?.get_text_iface();
+    if (!inner) break;
+    source = block;
+    text = inner;
+    offset = inner.get_caret_offset();
   }
+  return { text, offset };
 }
 
 /** The window an accessible is in. */

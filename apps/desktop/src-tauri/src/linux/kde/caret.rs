@@ -162,8 +162,8 @@ pub(super) fn read(active: &Active, word: usize) -> Option<Found> {
     if source.pid != active.pid {
         return None;
     }
-    let text = Text::named(&source.name, &source.path)?;
-    let caret = text.number("CaretOffset")?;
+    // In a rich editor the caret is in one of its blocks (`doc.rs`).
+    let (text, caret) = crate::linux::doc::caret_node(Text::named(&source.name, &source.path)?)?;
     let at = |offset: i32| {
         extents(&text, offset).map(|(x, y, h)| Spot {
             x: active.client.x + f64::from(x),

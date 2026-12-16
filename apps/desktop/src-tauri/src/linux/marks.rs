@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter};
 
 use super::atspi::Text;
+use super::doc::{Doc, OBJECT};
 use super::link;
 use crate::marks::{BoxText, Placed, Rect, Span, nearest_first};
 
@@ -108,6 +109,11 @@ pub fn caret_in_box(pid: u32, path: &str) -> Option<(usize, usize)> {
     }
     let caret = usize::try_from(text.number("CaretOffset")?).ok()?;
     let all = text.text(0, count)?;
+    if all.contains(OBJECT) {
+        let doc = Doc::read(text, WHOLE_AT_MOST as usize)?;
+        let offset = doc.chars.iter().take(doc.caret?).map(|c| c.len_utf16()).sum();
+        return Some((offset, doc.chars.iter().map(|c| c.len_utf16()).sum()));
+    }
     let offset = all.chars().take(caret).map(char::len_utf16).sum();
     Some((offset, all.encode_utf16().count()))
 }
@@ -122,8 +128,21 @@ pub fn box_text(limit: usize) -> Result<Option<BoxText>, String> {
     let limit = i32::try_from(limit).unwrap_or(i32::MAX);
     let start = if count <= limit { 0 } else { (caret - limit / 2).clamp(0, count - limit) };
     let Some(part) = text.text(start, (start + limit).min(count)) else { return Ok(None) };
+    if part.contains(OBJECT) {
+        return Ok(joined_text(text, found.app, limit as usize));
+    }
     let offset = if start == 0 { 0 } else { text.text(0, start).map_or(0, |b| b.encode_utf16().count()) };
     Ok(Some(BoxText { app: found.app, text: part, offset }))
+}
+
+/// A rich editor's text, its blocks joined (`doc.rs`), up to `limit` characters around the caret.
+fn joined_text(root: Text, app: String, limit: usize) -> Option<BoxText> {
+    let doc = Doc::read(root, WHOLE_AT_MOST as usize)?;
+    let count = doc.chars.len();
+    let caret = doc.caret.unwrap_or(0);
+    let start = if count <= limit { 0 } else { caret.saturating_sub(limit / 2).min(count - limit) };
+    let offset = doc.chars[..start].iter().map(|c| c.len_utf16()).sum();
+    Some(BoxText { app, text: doc.slice(start, start + limit), offset })
 }
 
 /// Where `spans` (UTF-16 units from the box's start) sit, a box per line.
@@ -139,8 +158,17 @@ pub fn mark_boxes(spans: Vec<Span>) -> Result<Option<Placed>, String> {
     let view = text.view(seen);
     let count = text.number("CharacterCount").unwrap_or(0);
     let reach = spans.iter().map(|s| s.end).max().unwrap_or(0);
-    let chars: Vec<char> =
+    let mut chars: Vec<char> =
         text.text(0, count.min(i32::try_from(reach).unwrap_or(i32::MAX))).unwrap_or_default().chars().collect();
+    // A rich editor's words are in its blocks: each character is measured in the one it's in.
+    let doc = if chars.contains(&OBJECT) { Doc::read(text.clone(), WHOLE_AT_MOST as usize) } else { None };
+    if let Some(doc) = &doc {
+        chars.clone_from(&doc.chars);
+    }
+    let measure = |i: usize| match &doc {
+        Some(doc) => doc.char_box(i),
+        None => text.char_box(i32::try_from(i).ok()?),
+    };
     // Each character's place in UTF-16 units, and one past the last.
     let mut units = Vec::with_capacity(chars.len() + 1);
     let mut at = 0;
@@ -150,7 +178,11 @@ pub fn mark_boxes(spans: Vec<Span>) -> Result<Option<Placed>, String> {
     }
     units.push(at);
     let index = |u: usize| units.binary_search(&u).ok();
-    let caret = text.number("CaretOffset").and_then(|c| units.get(c.max(0) as usize).copied()).unwrap_or(0);
+    let caret = match &doc {
+        Some(doc) => doc.caret.and_then(|c| units.get(c).copied()),
+        None => text.number("CaretOffset").and_then(|c| units.get(c.max(0) as usize).copied()),
+    }
+    .unwrap_or(0);
 
     let started = Instant::now();
     let mut boxes: Vec<Option<Vec<Rect>>> = vec![None; spans.len()];
@@ -165,7 +197,7 @@ pub fn mark_boxes(spans: Vec<Span>) -> Result<Option<Placed>, String> {
         if from >= to || chars[from..to].iter().collect::<String>() != span.text {
             continue;
         }
-        boxes[i] = lines(&text, &found, &chars, from, to).map(|l| l.into_iter().map(rect).collect());
+        boxes[i] = lines(&measure, &found, &chars, from, to).map(|l| l.into_iter().map(rect).collect());
     }
 
     let covers = covers(frame);
@@ -178,10 +210,16 @@ pub fn mark_boxes(spans: Vec<Span>) -> Result<Option<Placed>, String> {
 /// One box per line the characters `from..to` cover, word by word: GTK
 /// measures a range by its first character alone, so each word is measured
 /// from its first character to its last.
-fn lines(text: &Text, found: &Found, chars: &[char], from: usize, to: usize) -> Option<Vec<Area>> {
+fn lines(
+    measure: &dyn Fn(usize) -> Option<(i32, i32, i32, i32)>,
+    found: &Found,
+    chars: &[char],
+    from: usize,
+    to: usize,
+) -> Option<Vec<Area>> {
     let mut out: Vec<Area> = Vec::new();
     let mut add = |a: usize, b: usize| {
-        let (Some(first), Some(last)) = (text.char_box(a as i32), text.char_box(b as i32 - 1)) else { return };
+        let (Some(first), Some(last)) = (measure(a), measure(b - 1)) else { return };
         if first.3 <= 0 || last.3 <= 0 {
             return;
         }

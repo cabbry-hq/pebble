@@ -41,7 +41,7 @@ fn lists() -> &'static Lists {
 }
 
 /// Why Pebble stays out of an app known by any of `names` (its desktop file id, window class), if it does.
-pub(super) fn stay_out<'a>(names: impl IntoIterator<Item = &'a str>) -> Option<String> {
+pub(crate) fn stay_out<'a>(names: impl IntoIterator<Item = &'a str>) -> Option<String> {
     let lists = lists();
     for name in names {
         let id = name.to_lowercase();

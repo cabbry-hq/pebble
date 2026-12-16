@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { setHost, type PebbleHost } from "@/lib/host";
+import { setHost, type ElectronApp, type PebbleHost } from "@/lib/host";
 import { isKde, isLinux, isMac } from "@/lib/keys";
 import type { Handlers } from "@/lib/messages";
 import { startLicense } from "@/lib/pro/license";
@@ -63,6 +63,12 @@ export const desktopHost: PebbleHost = {
           openSettings: () => invoke<boolean>("accessibility", { open: true }).then(() => {}),
         }
       : undefined,
+  electronApps: isLinux
+    ? {
+        list: () => invoke<ElectronApp[]>("electron_apps"),
+        set: (id, on) => invoke<void>("set_electron_app", { id, on }),
+      }
+    : undefined,
   saveFile: (name, text) => invoke<boolean>("save_file", { name, contents: text }),
   deviceLabel: () => Promise.resolve(isMac ? "Pebble for Mac" : isLinux ? "Pebble for Linux" : "Pebble for Windows"),
 };

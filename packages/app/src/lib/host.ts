@@ -21,6 +21,16 @@ export interface HostStorage {
  * extension implements it with `chrome.*`, the desktop app with Tauri; the
  * code in this package reaches neither directly.
  */
+/** An Electron app with a launcher, by the launcher's file name. */
+export interface ElectronApp {
+  id: string;
+  name: string;
+  /** Starts with the switch from now on. */
+  on: boolean;
+  /** Running now the other way: it takes effect once the app is quit and opened again. */
+  restart: boolean;
+}
+
 export interface PebbleHost {
   readonly kind: "extension" | "desktop";
   /** The extension: the browser it's in, as the writer knows it ("Chrome", "Firefox"). */
@@ -71,6 +81,16 @@ export interface PebbleHost {
     readonly kind: "mac" | "gnome" | "kde";
     allowed(): Promise<boolean>;
     openSettings(): Promise<void>;
+  };
+  /**
+   * Linux: the Electron apps installed (Slack, Discord, Obsidian), which show
+   * Pebble their text only when they start with Chromium's accessibility
+   * switch. `set` puts it in the app's launcher, or takes it out, from the
+   * app's next start. Absent elsewhere: the Mac and Windows need nothing.
+   */
+  readonly electronApps?: {
+    list(): Promise<ElectronApp[]>;
+    set(id: string, on: boolean): Promise<void>;
   };
   /**
    * Desktop: save `text` as a file where the writer chooses (the system's Save

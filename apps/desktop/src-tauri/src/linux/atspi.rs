@@ -84,6 +84,7 @@ pub fn name_of(bus: &Connection, pid: u32) -> Option<String> {
 }
 
 /// One box on the accessibility bus.
+#[derive(Clone)]
 pub struct Text {
     bus: Connection,
     pub name: String,

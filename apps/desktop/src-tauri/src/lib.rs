@@ -5,6 +5,7 @@
 
 mod auth;
 mod compose;
+mod electron;
 mod keys;
 #[cfg(target_os = "linux")]
 mod linux;
@@ -82,6 +83,8 @@ pub fn run() {
             let island = island.visible_on_all_workspaces(true);
             let island = pages::browser_args(island).build()?;
             native::start(app.handle().clone(), island)?;
+            #[cfg(target_os = "linux")]
+            std::thread::spawn(linux::electron::keep);
             if pages::first_run(app.handle()) {
                 pages::open(app.handle(), "onboarding", None)?;
             }
@@ -112,6 +115,8 @@ pub fn run() {
             pages::quit,
             save::save_file,
             tray::light_panel,
+            electron::electron_apps,
+            electron::set_electron_app,
         ])
         .build(tauri::generate_context!())
         .expect("Pebble couldn't start");

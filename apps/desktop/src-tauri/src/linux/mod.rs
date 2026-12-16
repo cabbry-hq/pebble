@@ -13,6 +13,8 @@
 //! the input method doesn't say: `marks` asks the box through accessibility.
 
 mod atspi;
+mod doc;
+pub mod electron;
 pub mod gnome;
 pub mod gpu;
 pub mod host;

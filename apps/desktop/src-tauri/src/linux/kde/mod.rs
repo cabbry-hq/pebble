@@ -20,7 +20,7 @@ mod input;
 mod keyboard;
 mod panel;
 mod shell;
-mod stay_out;
+pub(crate) mod stay_out;
 mod window;
 
 use std::sync::{Mutex, MutexGuard};

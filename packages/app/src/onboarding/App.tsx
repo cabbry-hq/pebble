@@ -2,6 +2,7 @@ import { IconChevronLeft } from "@tabler/icons-react";
 import { animate, AnimatePresence, motion, useReducedMotion, type AnimationPlaybackControls } from "motion/react";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { useElectronApps } from "@/lib/electron-apps";
 import { host } from "@/lib/host";
 import { KeyCaps } from "@/lib/keys";
 import * as settings from "@/lib/storage";
@@ -11,11 +12,12 @@ import { AiStep } from "./ai-step";
 import { Heading } from "./choices";
 import { Demo } from "./Demo";
 import { DesktopStep } from "./desktop-step";
+import { ElectronStep } from "./electron-step";
 import { answersEnter, typing } from "./keys";
 import { SkipSignInDialog, useUnfinishedProvider } from "./skip-dialog";
 import { KeyStep, ModeStep, ThemeStep, TryStep } from "./steps";
 
-const STEPS = ["welcome", "ai", "key", "mode", "theme", "desktop", "try"] as const;
+const STEPS = ["welcome", "ai", "key", "mode", "theme", "desktop", "electron", "try"] as const;
 type Step = (typeof STEPS)[number];
 /** Only asked when rewrites are on. */
 const REWRITE_STEPS: readonly Step[] = ["key", "mode"];
@@ -30,8 +32,17 @@ const DESKTOP_STEPS: readonly Step[] = ["desktop"];
 export function App() {
   const [rewrites] = useStored(settings.rewritesEnabled);
   const desktop = host().kind === "desktop";
+  // Linux: asked only when there are Electron apps to open up.
+  const electron = useElectronApps();
+  // Once offered, the step stays: turning apps on reads the list again.
+  const [offerElectron, setOfferElectron] = useState(false);
+  if (!offerElectron && electron.apps?.length) setOfferElectron(true);
+  const [electronOn, setElectronOn] = useState<string[]>([]);
   const steps = STEPS.filter(
-    (s) => (rewrites !== false || !REWRITE_STEPS.includes(s)) && (desktop || !DESKTOP_STEPS.includes(s)),
+    (s) =>
+      (rewrites !== false || !REWRITE_STEPS.includes(s)) &&
+      (desktop || !DESKTOP_STEPS.includes(s)) &&
+      (s !== "electron" || offerElectron),
   );
   const [step, setStep] = useState<Step>("welcome");
   const index = Math.max(0, steps.indexOf(step));
@@ -91,7 +102,11 @@ export function App() {
                 exit={{ opacity: 0, y: -4 }}
                 transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
               >
-                <StepView step={step} onCommit={next} />
+                <StepView
+                  step={step}
+                  onCommit={next}
+                  electron={{ ...electron, turnedOn: electronOn, setTurnedOn: setElectronOn }}
+                />
               </motion.section>
             </AnimatePresence>
           </AutoHeight>
@@ -164,7 +179,15 @@ function Progress({ count, index }: { count: number; index: number }) {
   );
 }
 
-function StepView({ step, onCommit }: { step: Step; onCommit: () => void }) {
+function StepView({
+  step,
+  onCommit,
+  electron,
+}: {
+  step: Step;
+  onCommit: () => void;
+  electron: ReturnType<typeof useElectronApps> & { turnedOn: string[]; setTurnedOn: (ids: string[]) => void };
+}) {
   switch (step) {
     case "welcome":
       return (
@@ -187,6 +210,17 @@ function StepView({ step, onCommit }: { step: Step; onCommit: () => void }) {
       return <ThemeStep onCommit={onCommit} />;
     case "desktop":
       return <DesktopStep onCommit={onCommit} />;
+    case "electron":
+      return electron.apps?.length ? (
+        <ElectronStep
+          apps={electron.apps}
+          set={electron.set}
+          error={electron.error}
+          turnedOn={electron.turnedOn}
+          setTurnedOn={electron.setTurnedOn}
+          onCommit={onCommit}
+        />
+      ) : null;
     case "try":
       return <TryStep />;
   }

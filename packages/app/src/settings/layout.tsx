@@ -7,7 +7,6 @@ import {
   IconKeyboard,
   IconLanguage,
   IconMoon,
-  IconPalette,
   IconSettings2,
   IconSlash,
   IconSparkle2,
@@ -38,7 +37,6 @@ const SECTIONS: Page[][] = [
   [
     { to: "/general", label: "General", icon: IconSettings2 },
     { to: "/ai", label: "AI rewrites", icon: IconSparkle2 },
-    { to: "/styles", label: "Styles", icon: IconPalette },
     { to: "/snippets", label: "Snippets", icon: IconSlash },
   ],
   [

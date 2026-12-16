@@ -11,12 +11,11 @@ import * as settings from "@/lib/storage";
 import { updateStored, useStored } from "@/lib/use-stored";
 import { cn } from "@/lib/utils";
 import { aPlace } from "@/lib/wording";
-import { PageHeader } from "../layout";
 import { AppStyles } from "./app-styles";
 import { HOST, SiteStyles } from "./site-styles";
 import { StyleEditor } from "./style-editor";
 
-const route = getRouteApi("/styles");
+const route = getRouteApi("/ai");
 
 /** Ready-made Styles, one click to add. */
 export const STARTERS: Omit<settings.Style, "id">[] = [
@@ -61,7 +60,8 @@ const unusedName = (name: string, all: settings.Style[]) => {
   return next;
 };
 
-export function StylesPage() {
+/** The bottom of AI rewrites: the Styles rewrites follow, and the apps or sites with their own. */
+export function StylesSection() {
   const { site, kind, prompt: offered } = route.useSearch();
   const [styles] = useStored(settings.styles);
   const [defaultId, setDefaultId] = useStored(settings.defaultStyleId);
@@ -101,7 +101,7 @@ export function StylesPage() {
     }
     took.current = true;
     if (!all.some((s) => s.prompt.trim() === offered.trim())) add({ name: nameFrom(offered), prompt: offered });
-    history.replaceState(null, "", "#/styles");
+    history.replaceState(null, "", "#/ai");
   });
   // A tip sent a site and its kind (?site=&kind=): give the site the Style that
   // suits it, adding that Style from the starters if it isn't there yet. The
@@ -120,7 +120,7 @@ export function StylesPage() {
     )
       return;
     placed.current = true;
-    history.replaceState(null, "", `#/styles?site=${encodeURIComponent(site)}`);
+    history.replaceState(null, "", `#/ai?site=${encodeURIComponent(site)}`);
     if (siteMap[site]) return;
     const wanted = KIND_VOICE[kind].style;
     const have = all.find((s) => s.name === wanted)?.id;
@@ -144,23 +144,29 @@ export function StylesPage() {
       return next;
     });
   };
+  // Sent here for Styles (a tip, the popup, the Island): start at them, below the model.
+  const sent = !!(site || offered);
+  useEffect(() => {
+    if (sent) document.getElementById("styles")?.scrollIntoView({ block: "start" });
+  }, [sent]);
   const unusedStarters = STARTERS.filter((t) => !all.some((s) => s.name === t.name));
 
   return (
     <>
-      <PageHeader
-        title="Styles"
-        action={
-          <Button onClick={() => add()} className="rounded-md">
-            <IconPlus data-icon="inline-start" stroke={2} />
-            New style
-            {atLimit && <ProBadge className="-mr-1 ml-0.5 bg-white/15 text-white ring-white/30 dark:text-white" />}
-          </Button>
-        }
-      >
-        Standing directions for rewrites. Switch Styles with <KeyCaps hotkey="Tab" className="align-middle" /> in the
-        Composer, or give {aPlace()} its own.
-      </PageHeader>
+      <div id="styles" className="flex scroll-mt-8 items-end justify-between gap-4">
+        <div className="flex flex-col gap-0.5">
+          <h2 className="text-[14px] font-semibold tracking-[-0.01em]">Styles</h2>
+          <p className="text-[13px] leading-5 text-pretty text-muted-foreground">
+            Standing directions for rewrites. Switch Styles with <KeyCaps hotkey="Tab" className="align-middle" /> in
+            the Composer, or give {aPlace()} its own.
+          </p>
+        </div>
+        <Button size="sm" variant="outline" onClick={() => add()}>
+          <IconPlus data-icon="inline-start" stroke={2} />
+          New style
+          {atLimit && <ProBadge className="-mr-1 ml-0.5" />}
+        </Button>
+      </div>
 
       {/* Which Style: a chip each, then starters to add. The card below edits the chosen one. */}
       <section className="flex flex-col gap-3">

@@ -1,12 +1,13 @@
 import { createOpenAIOAuth } from "@openai-oauth/ai-sdk";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import type { JSONValue, LanguageModel } from "ai";
-import { MAX_TARGET_CHARS, type RewriteRequest } from "@/lib/messages";
+import type { RewriteRequest } from "@/lib/messages";
 import { FREE_LIMITS } from "@/lib/pro/plan";
 import * as settings from "@/lib/storage";
 import { chatgptTransport, freshCredentials, NotSignedInError } from "./chatgpt";
+import { systemPrompt, userPrompt } from "./prompt";
 import { aiStatus } from "./status";
-import { friendlyError, MAX_REWRITES, statusOf, streamRewriteOutput } from "./stream";
+import { friendlyError, statusOf, streamRewriteOutput } from "./stream";
 
 export class NotConfiguredError extends Error {}
 
@@ -63,24 +64,6 @@ export async function styleFor(req: Pick<RewriteRequest, "styleId" | "host">): P
   );
 }
 
-function buildPrompt(req: RewriteRequest): string {
-  // The Island never sends more; this guards the quota against anything else.
-  const text = req.targetText.slice(0, MAX_TARGET_CHARS);
-  const parts = text.trim()
-    ? [`Text to rewrite:\n<text>\n${text}\n</text>`]
-    : ["The text box is empty. Write new text for it, as the writer's instruction asks, in their voice."];
-  if (req.previous?.length) {
-    parts.push(
-      `Earlier rewrites the writer wants changed:\n${req.previous
-        .map((r, i) => `<rewrite n="${i + 1}">\n${r}\n</rewrite>`)
-        .join("\n")}`,
-    );
-  }
-  if (req.instruction?.trim()) parts.push(`The writer's instruction for this request: ${req.instruction.trim()}`);
-  if (req.context) parts.push(`Where they are writing: ${req.context}`);
-  return parts.join("\n\n");
-}
-
 /**
  * Streams Rewrites for one request. `onPartial` gets the growing list (the
  * last entry may still be mid-sentence). Throws NotConfiguredError,
@@ -93,11 +76,9 @@ export async function streamRewrites(
   retried = false,
 ): Promise<string[]> {
   const { model, providerOptions } = await resolveModel();
-  const system = `${(await styleFor(req)).prompt}
-
-Return between 1 and ${MAX_REWRITES} rewrites. Only return more than one when they are genuinely different; a short or simple text usually needs one. Each one replaces the whole text, so never include notes, labels or quotes around it.`;
+  const system = systemPrompt((await styleFor(req)).prompt, req.instruction);
   try {
-    return await streamRewriteOutput({ model, providerOptions, system, prompt: buildPrompt(req), signal, onPartial });
+    return await streamRewriteOutput({ model, providerOptions, system, prompt: userPrompt(req), signal, onPartial });
   } catch (error) {
     if (signal.aborted) throw error;
     if (statusOf(error) === 401 && (await settings.provider.getValue()) === "chatgpt") {

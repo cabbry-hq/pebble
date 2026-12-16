@@ -7,7 +7,7 @@ export type ReasoningEffort = "low" | "medium" | "high";
 /** The held key that starts a Charge. `AltRight` is the right-hand Alt (AltGr) only. */
 export type ChargeKey = "Alt" | "AltRight" | "Control";
 
-export const DEFAULT_SYSTEM_PROMPT = `Fix grammar mistakes`;
+export const DEFAULT_SYSTEM_PROMPT = `Fix spelling, grammar and punctuation. Keep my wording and tone, and change only what is wrong.`;
 
 /** "page" follows each site's own light or dark look (extension pages follow the system). */
 export type ThemeSetting = "system" | "light" | "dark" | "page";

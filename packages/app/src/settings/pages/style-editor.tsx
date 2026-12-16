@@ -102,7 +102,7 @@ export function StyleEditor({
           <span aria-live="polite" className="text-foreground/70">
             {saving ? "Saving…" : "Saved"}
           </span>
-          <span className="hidden sm:inline"> · An instruction you type in the Composer is added on top.</span>
+          <span className="hidden sm:inline"> · What you type in the Composer comes first where the two differ.</span>
         </span>
         {isOriginal && (
           <Button

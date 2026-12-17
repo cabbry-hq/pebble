@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
+import type { Mark } from "@/lib/marks/types";
 import type { NativeField } from "~/native";
-import { changesLines, scrolledUnder } from "./mark-keys";
+import { changesLines, scrolledUnder, shiftMarks } from "./mark-keys";
 
 vi.mock("@/lib/keys", () => ({ isLinux: true }));
 
@@ -58,5 +59,35 @@ describe("scrolledUnder", () => {
   it("is false when either read has no caret", () => {
     expect(scrolledUnder({ ...at(100), caret: null }, at(60))).toBe(false);
     expect(scrolledUnder(at(100), { ...at(60), caret: null })).toBe(false);
+  });
+});
+
+describe("shiftMarks", () => {
+  const mark = (start: number) => ({ start, end: start + 3, text: "teh", candidates: ["the"] }) as unknown as Mark;
+  const box = (offset: number, length: number) => ({ ...field("", "", length), offset });
+
+  it("moves the Marks after a letter typed, and keeps those before it", () => {
+    const [a, b] = [mark(2), mark(20)];
+    const { kept, moved } = shiftMarks([a, b], new Set(), box(10, 30), box(11, 31));
+    expect(kept).toEqual([a, b]);
+    expect([...moved]).toEqual([b]);
+    expect([a.start, b.start]).toEqual([2, 21]);
+  });
+
+  it("places a letter typed after a caret jump the reads missed at the new caret", () => {
+    // End took the caret from 5 to 30 while the text was out of date; then a key.
+    const [a, b] = [mark(10), mark(20)];
+    const { kept, moved } = shiftMarks([a, b], new Set(), box(5, 30), box(31, 31));
+    expect(kept).toEqual([a, b]);
+    expect(moved.size).toBe(0);
+    expect([a.start, b.start]).toEqual([10, 20]);
+  });
+
+  it("drops the Mark a Backspace touched and moves those after it back", () => {
+    const [a, b] = [mark(8), mark(20)];
+    const { kept, moved } = shiftMarks([a, b], new Set(), box(10, 30), box(9, 29));
+    expect(kept).toEqual([b]);
+    expect([...moved]).toEqual([b]);
+    expect(b.start).toBe(19);
   });
 });

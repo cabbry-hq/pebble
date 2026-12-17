@@ -116,7 +116,9 @@ export function shiftMarks(marks: Mark[], ignored: Set<string>, before: NativeFi
   // A box that doesn't say its length can't say how far the text after the edit moved.
   const known = before && f.length !== null && before.length !== null;
   const delta = known ? f.length! - before.length! : 0;
-  const at = Math.min(before?.offset ?? 0, f.offset ?? 0);
+  // Text typed or pasted ends at the caret, so it starts that far before it: so a caret move the
+  // reads missed (End, then a key, while the box's text was out of date) doesn't misplace it.
+  const at = delta > 0 && f.offset !== null ? f.offset - delta : Math.min(before?.offset ?? 0, f.offset ?? 0);
   // Where the edit ends in the text before it: past what it deleted.
   const cut = at + Math.max(0, -delta);
   // A dismissed Mark moves with its words too, so it stays away wherever the edit was.

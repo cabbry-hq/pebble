@@ -6,6 +6,7 @@
 // window's place on the stage.
 
 import Atspi from "gi://Atspi";
+import Meta from "gi://Meta";
 import { FocusedBoxes } from "./focused.js";
 
 const TOPLEVEL = new Set([Atspi.Role.FRAME, Atspi.Role.DIALOG, Atspi.Role.WINDOW]);
@@ -17,6 +18,8 @@ const FOCUS = "object:state-changed:focused";
 const OBJECT = "\uFFFC";
 /** How far down a rich editor's blocks go, and up from one to the editor (`doc.rs`). */
 const DEPTH = 4;
+/** How far up from a box its app is looked for. */
+const MOST_PARENTS = 64;
 
 export class Caret {
   /** @param {() => void} onMoved Called when an app's caret moves or its text changes. */
@@ -143,14 +146,16 @@ export class Caret {
    * which GNOME Shell doesn't say, so the window's two sizes tell. Chromium
    * (Chrome, every Electron app) gives its window's size in its own pixels
    * but a page's text in the screen's device pixels, so a page's text takes
-   * the monitor's scale off too.
+   * the monitor's scale off too: on Wayland, where that was measured; under
+   * XWayland it answers as it did.
    */
   _scale(window, area) {
     const monitor = global.display.get_monitor_scale(window.get_monitor());
     if (monitor === 1) return 1;
     const size = this._toplevel?.get_size();
     const own = size && size.x > 0 ? Math.round((area.width / size.x) * 4) / 4 || 1 : 1;
-    return this._web ? own / monitor : own;
+    const wayland = window.get_client_type() === Meta.WindowClientType.WAYLAND;
+    return this._web && wayland ? own / monitor : own;
   }
 
   destroy() {
@@ -202,17 +207,35 @@ function caretIn(source) {
 
 /**
  * The window an accessible is in, and whether it's in a web page Chromium
- * shows, whose text answers in device pixels (`_scale`).
+ * shows, whose text answers in device pixels (`_scale`). The window is the
+ * outermost one under the app: a page's own dialog (`role="dialog"`) is in
+ * the page, which is in the window.
  */
 function toplevel(accessible) {
   let page = false;
-  for (let at = accessible; at; at = at.get_parent()) {
+  let window = null;
+  let at = accessible;
+  for (let up = 0; at && up < MOST_PARENTS; up++, at = at.get_parent()) {
     const role = at.get_role();
-    if (TOPLEVEL.has(role)) return { window: at, web: page && at.get_toolkit_name() === "Chromium" };
     if (role === Atspi.Role.APPLICATION) break;
-    if (role === Atspi.Role.DOCUMENT_WEB) page = true;
+    if (TOPLEVEL.has(role)) window = at;
+    else if (role === Atspi.Role.DOCUMENT_WEB) page = true;
   }
-  return { window: null, web: false };
+  if (roleOf(at) !== Atspi.Role.APPLICATION) return { window, web: false };
+  return { window, web: page && toolkit(at) === "Chromium" };
+}
+
+function roleOf(accessible) {
+  return accessible?.get_role() ?? null;
+}
+
+/** The app's toolkit ("Chromium", "GTK"); none when it doesn't say. */
+function toolkit(app) {
+  try {
+    return app.get_toolkit_name();
+  } catch {
+    return null;
+  }
 }
 
 /** Where the character at `offset` starts; past the last one, where the one before it ends. */

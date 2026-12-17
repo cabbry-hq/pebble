@@ -196,14 +196,17 @@ pub(super) fn focused(active: &Active) -> Option<(u32, String, f64)> {
 /// too, but a page in Chromium answers in device pixels (`in_chromium_page`).
 fn scale(active: &Active, box_: &Text) -> f64 {
     let Some(output) = active.output.filter(|o| o.scale > 0.0 && o.scale != 1.0) else { return 1.0 };
-    let mut last = WEB.lock().unwrap_or_else(|e| e.into_inner());
-    let web = match last.as_ref() {
-        Some((name, path, web)) if *name == box_.name && *path == box_.path => *web,
-        _ => {
-            let web = box_.in_chromium_page();
-            *last = Some((box_.name.clone(), box_.path.clone(), web));
-            web
-        }
+    let known = WEB.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let web = match known {
+        Some((name, path, web)) if name == box_.name && path == box_.path => web,
+        // Asked with the lock let go: the app may take a while. Only an answer is kept.
+        _ => match box_.in_chromium_page() {
+            Some(web) => {
+                *WEB.lock().unwrap_or_else(|e| e.into_inner()) = Some((box_.name.clone(), box_.path.clone(), web));
+                web
+            }
+            None => false,
+        },
     };
     if web { 1.0 / output.scale } else { 1.0 }
 }

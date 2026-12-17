@@ -26,7 +26,7 @@ function describe(w) {
   const screen = output ? rect(output.geometry) : null;
   if (screen) {
     screen.index = workspace.screens.indexOf(output);
-    screen.scale = output.devicePixelRatio;
+    screen.scale = output.devicePixelRatio || 1;
   }
   return {
     id: String(w.internalId),

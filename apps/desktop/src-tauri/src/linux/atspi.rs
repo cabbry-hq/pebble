@@ -5,7 +5,7 @@
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Mutex;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -19,8 +19,11 @@ const CALL: Duration = Duration::from_millis(500);
 pub const TEXT: &str = "org.a11y.atspi.Text";
 const ACCESSIBLE: &str = "org.a11y.atspi.Accessible";
 const PROPERTIES: &str = "org.freedesktop.DBus.Properties";
-/// How far up from a box its window is looked for.
+/// How far up from a box its window is looked for, and for how long.
 const MOST_PARENTS: usize = 64;
+const LOOK_UP: Duration = Duration::from_millis(300);
+/// The path of no object, as a root's parent.
+const NULL: &str = "/org/a11y/atspi/null";
 
 static BUS: Mutex<Option<Connection>> = Mutex::new(None);
 /// Each app's name on the accessibility bus, by process.
@@ -156,39 +159,51 @@ impl Text {
 
     /// Whether the box is in a web page Chromium shows (Chrome, every Electron
     /// app), which gives its window's size in its own pixels but the page's
-    /// places in the screen's device pixels.
-    pub fn in_chromium_page(&self) -> bool {
+    /// places in the screen's device pixels. None when the app didn't answer
+    /// in time, to be asked again. A page's own dialog (`role="dialog"`) is in
+    /// the page, so the way up goes past dialogs to the page or the window.
+    pub fn in_chromium_page(&self) -> Option<bool> {
+        let started = Instant::now();
         let root = Text { path: "/org/a11y/atspi/accessible/root".into(), ..self.clone() };
-        let toolkit: Option<OwnedValue> = root.call(PROPERTIES, "Get", &("org.a11y.atspi.Application", "ToolkitName"));
-        if toolkit.and_then(|t| String::try_from(t).ok()).as_deref() != Some("Chromium") {
-            return false;
+        let toolkit: OwnedValue = root.call(PROPERTIES, "Get", &("org.a11y.atspi.Application", "ToolkitName"))?;
+        if String::try_from(toolkit).ok().as_deref() != Some("Chromium") {
+            return Some(false);
         }
         let mut at = self.clone();
         for _ in 0..MOST_PARENTS {
-            let role: String = at.call(ACCESSIBLE, "GetRoleName", &()).unwrap_or_default();
+            if started.elapsed() > LOOK_UP {
+                return None;
+            }
+            let role: String = at.call(ACCESSIBLE, "GetRoleName", &())?;
             match role.as_str() {
-                "document web" => return true,
-                "" | "frame" | "dialog" | "window" | "application" => return false,
+                "document web" => return Some(true),
+                "frame" | "window" | "application" => return Some(false),
                 _ => {}
             }
-            let parent: Option<OwnedValue> = at.call(PROPERTIES, "Get", &(ACCESSIBLE, "Parent"));
-            let parent = parent
-                .and_then(|p| Structure::try_from(p).ok())
-                .and_then(|p| <(String, OwnedObjectPath)>::try_from(p).ok());
-            let Some((name, path)) = parent else { return false };
+            let parent: OwnedValue = at.call(PROPERTIES, "Get", &(ACCESSIBLE, "Parent"))?;
+            let (name, path) =
+                Structure::try_from(parent).ok().and_then(|p| <(String, OwnedObjectPath)>::try_from(p).ok())?;
+            if path.as_str() == NULL {
+                return Some(false);
+            }
             at = Text { name: if name.is_empty() { at.name.clone() } else { name }, path: path.to_string(), ..at };
         }
-        false
+        Some(false)
     }
 
     /// Where the text sits: a number that changes when it scrolls or moves.
     /// The box's first character is measured even when scrolled out of sight
     /// (GTK 4 doesn't answer `GetOffsetAtPoint`), so where it is says how far
-    /// the text scrolled. Only where it starts counts: in a rich editor it's
-    /// the first block's object character (`doc.rs`), which widens as it's typed in.
+    /// the text scrolled, and its size says when it was zoomed. In a rich
+    /// editor it's the first block's object character (`doc.rs`), which widens
+    /// as it's typed in: there only where it starts counts.
     pub fn view(&self, frame: (i32, i32, i32, i32)) -> u64 {
+        let mut first = self.char_box(0);
+        if self.text(0, 1).is_some_and(|c| c.starts_with(super::doc::OBJECT)) {
+            first = first.map(|(x, y, _, _)| (x, y, 0, 0));
+        }
         let mut hash = DefaultHasher::new();
-        (frame, self.char_box(0).map(|(x, y, _, _)| (x, y))).hash(&mut hash);
+        (frame, first).hash(&mut hash);
         hash.finish()
     }
 }

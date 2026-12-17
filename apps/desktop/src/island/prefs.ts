@@ -117,3 +117,15 @@ export function homeStyle(store: IslandStore, app: string | undefined): string |
   const own = app ? prefs.appStyles[app] : undefined;
   return (styles.find((s) => s.id === own) ?? styles.find((s) => s.id === prefs.defaultStyleId) ?? styles[0])?.id;
 }
+
+/** Call `recheck` whenever what counts as a mistake changes. Returns a stop. */
+export function watchMarkRules(recheck: () => void): () => void {
+  const stops = [
+    settings.grammarEnabled.watch(recheck),
+    settings.englishVariant.watch(recheck),
+    settings.languages.watch(recheck),
+    settings.license.watch(recheck),
+    settings.personalWords.watch(recheck),
+  ];
+  return () => stops.forEach((stop) => stop());
+}

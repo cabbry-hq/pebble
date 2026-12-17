@@ -10,7 +10,8 @@
     "build": "vite build",
     "tauri": "tauri",
     "app": "tauri build --no-bundle",
-    "check": "tsc --noEmit && oxlint --deny-warnings && oxfmt --check",
+    "check": "tsc --noEmit && oxlint --deny-warnings && oxfmt --check && vitest run",
+    "test": "vitest run",
     "fmt": "oxfmt"
   },
   "dependencies": {
@@ -39,6 +40,7 @@
     "oxlint-tsgolint": "^7.0.2006",
     "tailwindcss": "^4.3.4",
     "typescript": "^7.0.2",
-    "vite": "^8.3.5"
+    "vite": "^8.3.5",
+    "vitest": "^5.1.0"
   }
 }

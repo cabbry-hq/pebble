@@ -133,3 +133,19 @@ export function shiftMarks(marks: Mark[], ignored: Set<string>, before: NativeFi
   }
   return { kept, moved };
 }
+
+/** The most text `NativeField.before` and `after` hold: an edit longer than that may hold anything. */
+const SEEN = 16;
+
+/**
+ * Whether an edit between two reads added or took a line break (Enter, a paste, a Backspace
+ * joining two lines), so every line below it moved. A long edit is taken to have.
+ */
+export function changesLines(before: NativeField | null, f: NativeField): boolean {
+  if (!before || f.length === null || before.length === null) return true;
+  const delta = f.length - before.length;
+  if (delta === 0) return false;
+  if (Math.abs(delta) > SEEN) return true;
+  const text = delta > 0 ? f.before.slice(-delta) : before.before.slice(delta) + before.after.slice(0, -delta);
+  return /[\n\r\u2028\u2029]/.test(text);
+}

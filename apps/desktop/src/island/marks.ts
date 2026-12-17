@@ -2,13 +2,14 @@ import { dismissedKey as keyOf } from "@/lib/marks/dismissed";
 import { MarksLayer, type PlacedMark } from "@/lib/marks/layer";
 import { CHECK_AFTER_MS } from "@/lib/marks/timing";
 import type { Mark } from "@/lib/marks/types";
-import * as settings from "@/lib/storage";
 import { boxText, markBoxes, markCovers } from "~/native";
 import type { FieldEvent, MarkSpan, NativeField, NativeRect } from "~/native";
 import { checkBox } from "./box-lang";
+import { watchCovers } from "./covers";
 import { holdTyping } from "./hold";
 import {
   type Box,
+  changesLines,
   dismissedPerBox,
   type MarkAtCaret,
   markAt,
@@ -20,6 +21,7 @@ import {
   wholeWords,
 } from "./mark-keys";
 import { type MarkBoxes, measureFirst, measureRest, placedFrom, regionOf, standAt } from "./placing";
+import { watchMarkRules } from "./prefs";
 import { createShifted } from "./shifted";
 import type { IslandStore } from "./store";
 
@@ -31,8 +33,6 @@ const PLACE_AFTER_MS = 40;
 const SETTLE_MS = 250;
 /** Text past this is checked only around the caret. */
 const MAX_CHECK = 20_000;
-/** While Marks show, how often to ask which windows are in front of the box. */
-const COVERS_EVERY_MS = 250;
 /** How far past the box a Mark may draw (an underline below the last line). */
 const SPILL = 8;
 const NO_COVERS: NativeRect[] = [];
@@ -67,8 +67,6 @@ export function createMarks(store: IslandStore, changed: () => void, drawn: () =
   let frame: NativeRect | null = null;
   /** The parts of the box other windows cover, or null when its window left the screen. */
   let covers: NativeRect[] | null = [];
-  let coversTimer: ReturnType<typeof setInterval> | undefined;
-  let asking = false;
   let visible = false;
   let active: Mark | null = null;
   let typedAt = 0;
@@ -86,7 +84,13 @@ export function createMarks(store: IslandStore, changed: () => void, drawn: () =
   /** Tries at placing Marks the box couldn't be measured for, and at reading a box whose app didn't answer in time. */
   let lostTries = 0;
   let readTries = 0;
-  const shifted = createShifted();
+  // The Marks an edit moved that weren't measured again in time hide.
+  const shifted = createShifted(() => {
+    const next = shifted.expire(placed);
+    if (next === placed) return;
+    placed = next;
+    if (view !== -1) show();
+  });
   // Each check and each placing has a number: an answer for an older one is dropped.
   let checks = 0;
   let placings = 0;
@@ -111,8 +115,8 @@ export function createMarks(store: IslandStore, changed: () => void, drawn: () =
     layer.setHidden(false);
     cut();
     const now = placed.length > 0;
-    if (now) watchCovers();
-    else stopCovers();
+    if (now) coversWatch.start();
+    else coversWatch.stop();
     if (now !== visible) {
       visible = now;
       changed();
@@ -126,32 +130,21 @@ export function createMarks(store: IslandStore, changed: () => void, drawn: () =
     if ((covers ?? NO_COVERS) !== store.get().covers) store.set({ covers: covers ?? NO_COVERS });
   }
 
-  // Windows move, open and come forward without a key or a click in the box: ask now and then.
-  function watchCovers() {
-    coversTimer ??= setInterval(() => void askCovers(), COVERS_EVERY_MS);
-  }
-
-  function stopCovers() {
-    clearInterval(coversTimer);
-    coversTimer = undefined;
-  }
-
-  async function askCovers() {
-    if (asking) return;
-    asking = true;
-    const mine = placings;
-    const got = await markCovers().catch(() => covers);
-    asking = false;
-    // A placing since brought its own.
-    if (mine !== placings || !placed.length) return;
-    if (JSON.stringify(got) === JSON.stringify(covers)) return;
-    covers = got;
-    cut();
-  }
+  const coversWatch = watchCovers(
+    () => markCovers().catch(() => covers),
+    (got, asked) => {
+      // A placing since brought its own.
+      if (asked !== placings || !placed.length || JSON.stringify(got) === JSON.stringify(covers)) return;
+      covers = got;
+      cut();
+    },
+    () => placings,
+  );
 
   function clear() {
     clearTimeout(checkTimer);
     clearTimeout(placeTimer);
+    shifted.clear();
     checks++;
     placings++;
     checkPlaced = false;
@@ -159,7 +152,7 @@ export function createMarks(store: IslandStore, changed: () => void, drawn: () =
     marks = [];
     placed = [];
     active = null;
-    stopCovers();
+    coversWatch.stop();
     layer.clear();
     if (visible) {
       visible = false;
@@ -230,7 +223,9 @@ export function createMarks(store: IslandStore, changed: () => void, drawn: () =
       return show();
     }
     const spans = list.map(({ start, end, text }) => ({ start, end, text }));
-    const near = await measureFirst(list, view === -1 ? placed : [], last?.offset ?? null, typedAt, measure);
+    // A scroll is judged by Marks measured where they are now, not ones an edit moved and that aren't measured again.
+    const scrolled = view === -1 ? placed.filter((p) => !shifted.holds(p.mark)) : [];
+    const near = await measureFirst(list, scrolled, last?.offset ?? null, typedAt, measure);
     if (mine !== placings || list !== marks) return;
     if (near) draw(list, near);
     const got = await measure(spans);
@@ -255,7 +250,7 @@ export function createMarks(store: IslandStore, changed: () => void, drawn: () =
     frame = got.frame;
     covers = got.covers;
     const measured = new Set(list.filter((_, i) => got.boxes[i]?.length));
-    placed = shifted.restore(measured, placedFrom(list, got, keep), got.view);
+    placed = shifted.restore(measured, placedFrom(list, got, keep), got.view, Date.now());
     show();
     drawn();
   }
@@ -319,14 +314,20 @@ export function createMarks(store: IslandStore, changed: () => void, drawn: () =
     if (marks.length) schedulePlace(PLACE_AFTER_MS);
   }
 
-  /** An edit between two reads: the Marks it moved stay on show and are placed again at once (Rust checks each still holds its words). */
+  /**
+   * An edit between two reads: the Marks it moved are placed again at once (Rust checks each still
+   * holds its words). Meanwhile they stay on show where they were (`shifted`), unless the edit
+   * added or took a line, which moves every line below it: then they hide until measured.
+   */
   function shiftForEdit(before: NativeField | null, f: NativeField) {
     const { kept, moved } = shiftMarks(marks, ignored, before, f);
     if (kept.length === marks.length && !moved.size) return;
     marks = kept;
-    shifted.hold(placed, moved, view);
-    placed = placed.filter((p) => kept.includes(p.mark));
-    show();
+    const lines = changesLines(before, f);
+    if (!lines) shifted.hold(placed, moved, view);
+    placed = placed.filter((p) => kept.includes(p.mark) && !(lines && moved.has(p.mark)));
+    // A scroll is settling: the Marks stay hidden until it's placed them.
+    if (view !== -1) show();
     if (moved.size) schedulePlace(PLACE_AFTER_MS);
   }
 
@@ -346,9 +347,14 @@ export function createMarks(store: IslandStore, changed: () => void, drawn: () =
     schedulePlace(SETTLE_MS);
   }
 
-  /** The Mark the caret is in, if it still reads as it did when checked. */
+  /** The Mark the caret is in, if it still reads as it did when checked and is measured where it is now. */
   function at(f: NativeField): MarkAtCaret | null {
-    return frame && sameBox(box, f) ? markAt(placed, frame, f) : null;
+    if (!frame || !sameBox(box, f)) return null;
+    return markAt(
+      placed.filter((p) => !shifted.holds(p.mark)),
+      frame,
+      f,
+    );
   }
 
   /** Light up the Mark the Island is open for, or none. */
@@ -383,16 +389,7 @@ export function createMarks(store: IslandStore, changed: () => void, drawn: () =
   });
 
   /** Check again when the rules change. Returns a stop. */
-  function watch(): () => void {
-    const stops = [
-      settings.grammarEnabled.watch(recheck),
-      settings.englishVariant.watch(recheck),
-      settings.languages.watch(recheck),
-      settings.license.watch(recheck),
-      settings.personalWords.watch(recheck),
-    ];
-    return () => stops.forEach((stop) => stop());
-  }
+  const watch = () => watchMarkRules(recheck);
 
   return { onField, moving, at, setActive, ignore, watch, visible: () => visible };
 }

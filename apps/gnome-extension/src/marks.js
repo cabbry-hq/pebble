@@ -19,13 +19,16 @@ export function boxOf(caret, monitor) {
   if (!window || !monitor) return null;
   const found = caret.box(window);
   if (!found) return null;
-  const { area } = found;
+  const { area, origin } = found;
   return {
     app: appId(window),
     pid: found.pid,
     path: found.path,
     scale: found.scale,
     window: { left: area.x - monitor.x, top: area.y - monitor.y, width: area.width, height: area.height },
+    // Where the app's places count from, and whether a character's count from its page (`caret.js`).
+    origin: { left: origin.x - monitor.x, top: origin.y - monitor.y },
+    page: found.page,
   };
 }
 

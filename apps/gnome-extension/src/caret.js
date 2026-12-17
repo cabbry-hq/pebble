@@ -29,6 +29,8 @@ export class Caret {
     this._toplevel = null;
     /** Whether the text is a web page's in Chromium, which answers in device pixels (`_scale`). */
     this._web = false;
+    /** That page's document: Chromium counts a character's place from its corner (`_pageCorner`). */
+    this._page = null;
     if (Atspi.init() === 0) Atspi.set_timeout(250, 250);
     this._boxes = new FocusedBoxes();
     const moved = (source) => {
@@ -36,6 +38,7 @@ export class Caret {
         this._source = source;
         this._toplevel = null;
         this._web = false;
+        this._page = null;
       }
       onMoved();
     };
@@ -87,7 +90,13 @@ export class Caret {
       const start = word > 0 ? (extents(text, offset - word) ?? caret) : caret;
       const area = contentRect(window);
       const scale = this._scale(window, area);
-      const place = (r) => ({ x: area.x + scale * r.x, y: area.y + scale * r.y, height: scale * r.height });
+      const origin = this._origin(window, area);
+      const page = this._surface(window) ? this._pageCorner() : { x: 0, y: 0 };
+      const place = (r) => ({
+        x: origin.x + scale * (page.x + r.x),
+        y: origin.y + scale * (page.y + r.y),
+        height: scale * r.height,
+      });
       // The app asks the box itself where the caret is in all of its text (`marks.rs`).
       return { caret: place(caret), word: place(start), access: { pid: window.get_pid(), path: source.path } };
     } catch {
@@ -106,7 +115,15 @@ export class Caret {
       const source = this._focused(window);
       if (!source) return null;
       const area = contentRect(window);
-      return { pid: window.get_pid(), path: source.path, area, scale: this._scale(window, area) };
+      const origin = this._origin(window, area);
+      return {
+        pid: window.get_pid(),
+        path: source.path,
+        area,
+        origin,
+        page: this._surface(window),
+        scale: this._scale(window, area),
+      };
     } catch {
       return null;
     }
@@ -134,7 +151,7 @@ export class Caret {
     if (!source) return null;
     if (source.get_process_id() !== window.get_pid()) return null;
     if (!source.get_state_set().contains(Atspi.StateType.FOCUSED)) return null;
-    if (!this._toplevel) ({ window: this._toplevel, web: this._web } = toplevel(source));
+    if (!this._toplevel) ({ window: this._toplevel, web: this._web, page: this._page } = toplevel(source));
     // A box can say it has the keyboard while its window doesn't.
     if (!this._toplevel?.get_state_set().contains(Atspi.StateType.ACTIVE)) return null;
     return source;
@@ -158,6 +175,30 @@ export class Caret {
     return this._web && wayland ? own / monitor : own;
   }
 
+  /**
+   * Whether the text is a page in Chromium on Wayland, which counts from its
+   * window's whole surface, shadow and all, rather than the window's corner;
+   * and a character's place from the page's corner, below its title bar and
+   * any infobar, in device pixels. Measured on GNOME 50 at 1 and 1.25, framed,
+   * maximized and full screen; frameless, the three corners are the same.
+   */
+  _surface(window) {
+    return this._web && window.get_client_type() === Meta.WindowClientType.WAYLAND;
+  }
+
+  /** Where the app's own pixels count from on the stage (`_surface`). */
+  _origin(window, area) {
+    if (!this._surface(window)) return { x: area.x, y: area.y };
+    const buffer = window.get_buffer_rect();
+    return { x: buffer.x, y: buffer.y };
+  }
+
+  /** The page's corner in its window, in the app's pixels; none when it doesn't say. */
+  _pageCorner() {
+    const corner = this._page?.get_extents(Atspi.CoordType.WINDOW);
+    return corner ? { x: corner.x, y: corner.y } : { x: 0, y: 0 };
+  }
+
   destroy() {
     try {
       this._focus?.deregister(FOCUS);
@@ -169,6 +210,7 @@ export class Caret {
     this._listener = null;
     this._source = null;
     this._toplevel = null;
+    this._page = null;
   }
 }
 
@@ -206,23 +248,24 @@ function caretIn(source) {
 }
 
 /**
- * The window an accessible is in, and whether it's in a web page Chromium
- * shows, whose text answers in device pixels (`_scale`). The window is the
+ * The window an accessible is in, and the web page Chromium shows it in, if
+ * it is in one, whose text answers in device pixels (`_scale`). The window is the
  * outermost one under the app: a page's own dialog (`role="dialog"`) is in
  * the page, which is in the window.
  */
 function toplevel(accessible) {
-  let page = false;
+  let page = null;
   let window = null;
   let at = accessible;
   for (let up = 0; at && up < MOST_PARENTS; up++, at = at.get_parent()) {
     const role = at.get_role();
     if (role === Atspi.Role.APPLICATION) break;
     if (TOPLEVEL.has(role)) window = at;
-    else if (role === Atspi.Role.DOCUMENT_WEB) page = true;
+    else if (role === Atspi.Role.DOCUMENT_WEB) page ??= at;
   }
-  if (roleOf(at) !== Atspi.Role.APPLICATION) return { window, web: false };
-  return { window, web: page && toolkit(at) === "Chromium" };
+  if (roleOf(at) !== Atspi.Role.APPLICATION || !page || toolkit(at) !== "Chromium")
+    return { window, web: false, page: null };
+  return { window, web: true, page };
 }
 
 function roleOf(accessible) {

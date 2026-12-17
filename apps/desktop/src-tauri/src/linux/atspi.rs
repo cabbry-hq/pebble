@@ -163,11 +163,18 @@ impl Text {
     /// in time, to be asked again. A page's own dialog (`role="dialog"`) is in
     /// the page, so the way up goes past dialogs to the page or the window.
     pub fn in_chromium_page(&self) -> Option<bool> {
+        self.chromium_page().map(|page| page.is_some())
+    }
+
+    /// The page in Chromium the box is in (`in_chromium_page`): its document,
+    /// which a character's place counts from. None when the app didn't answer
+    /// in time; Some(None) when the box isn't in one.
+    pub fn chromium_page(&self) -> Option<Option<Text>> {
         let started = Instant::now();
         let root = Text { path: "/org/a11y/atspi/accessible/root".into(), ..self.clone() };
         let toolkit: OwnedValue = root.call(PROPERTIES, "Get", &("org.a11y.atspi.Application", "ToolkitName"))?;
         if String::try_from(toolkit).ok().as_deref() != Some("Chromium") {
-            return Some(false);
+            return Some(None);
         }
         let mut at = self.clone();
         for _ in 0..MOST_PARENTS {
@@ -176,19 +183,19 @@ impl Text {
             }
             let role: String = at.call(ACCESSIBLE, "GetRoleName", &())?;
             match role.as_str() {
-                "document web" => return Some(true),
-                "frame" | "window" | "application" => return Some(false),
+                "document web" => return Some(Some(at)),
+                "frame" | "window" | "application" => return Some(None),
                 _ => {}
             }
             let parent: OwnedValue = at.call(PROPERTIES, "Get", &(ACCESSIBLE, "Parent"))?;
             let (name, path) =
                 Structure::try_from(parent).ok().and_then(|p| <(String, OwnedObjectPath)>::try_from(p).ok())?;
             if path.as_str() == NULL {
-                return Some(false);
+                return Some(None);
             }
             at = Text { name: if name.is_empty() { at.name.clone() } else { name }, path: path.to_string(), ..at };
         }
-        Some(false)
+        Some(None)
     }
 
     /// Where the text sits: a number that changes when it scrolls or moves.

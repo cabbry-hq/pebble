@@ -29,6 +29,21 @@ struct Found {
     path: String,
     scale: f64,
     window: Area,
+    /// Where the app's places count from, when not the window's corner: a
+    /// page in Chromium on Wayland counts from its window's whole surface,
+    /// shadow and all (`_surface` in the extension's `caret.js`).
+    #[serde(default)]
+    origin: Option<Corner>,
+    /// A page in Chromium on Wayland, which counts a character's place from
+    /// the page's corner, below the title bar and any infobar (`page_corner`).
+    #[serde(default)]
+    page: bool,
+}
+
+#[derive(Deserialize, Clone, Copy, PartialEq)]
+struct Corner {
+    left: f64,
+    top: f64,
 }
 
 #[derive(Deserialize, Serialize, Clone, Copy, PartialEq)]
@@ -48,6 +63,9 @@ struct Last {
 
 static APP: OnceLock<AppHandle> = OnceLock::new();
 static LAST: Mutex<Option<Last>> = Mutex::new(None);
+/// The page the box was last found in, by its app's name and its path: the
+/// page stays while the box does, though its corner moves (an infobar).
+static PAGE: Mutex<Option<(String, String, Option<Text>)>> = Mutex::new(None);
 
 pub fn init(app: AppHandle) {
     let _ = APP.set(app);
@@ -67,12 +85,8 @@ fn found() -> Option<Found> {
 /// The app's window pixels, on the Island's monitor, cut to the window.
 fn place(found: &Found, (x, y, w, h): (i32, i32, i32, i32)) -> Area {
     let s = found.scale;
-    Area {
-        left: found.window.left + s * x as f64,
-        top: found.window.top + s * y as f64,
-        width: s * w as f64,
-        height: s * h as f64,
-    }
+    let origin = found.origin.unwrap_or(Corner { left: found.window.left, top: found.window.top });
+    Area { left: origin.left + s * x as f64, top: origin.top + s * y as f64, width: s * w as f64, height: s * h as f64 }
 }
 
 fn meet(a: Area, b: Area) -> Area {
@@ -145,6 +159,25 @@ fn joined_text(root: Text, app: String, limit: usize) -> Option<BoxText> {
     Some(BoxText { app, text: doc.slice(start, start + limit), offset })
 }
 
+/// The corner of the page `text` is in, in its window, where Chromium counts
+/// a character's place from; none when it isn't in one or didn't answer.
+fn page_corner(text: &Text) -> (i32, i32) {
+    let known = PAGE.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let page = match known {
+        Some((name, path, page)) if name == text.name && path == text.path => page,
+        // Asked with the lock let go: the app may take a while. Only an answer is kept.
+        _ => match text.chromium_page() {
+            Some(page) => {
+                *PAGE.lock().unwrap_or_else(|e| e.into_inner()) =
+                    Some((text.name.clone(), text.path.clone(), page.clone()));
+                page
+            }
+            None => None,
+        },
+    };
+    page.and_then(|page| page.frame()).map_or((0, 0), |(x, y, _, _)| (x, y))
+}
+
 /// Where `spans` (UTF-16 units from the box's start) sit, a box per line.
 pub fn mark_boxes(spans: Vec<Span>) -> Result<Option<Placed>, String> {
     let Some(found) = found() else { return Ok(None) };
@@ -165,9 +198,13 @@ pub fn mark_boxes(spans: Vec<Span>) -> Result<Option<Placed>, String> {
     if let Some(doc) = &doc {
         chars.clone_from(&doc.chars);
     }
-    let measure = |i: usize| match &doc {
-        Some(doc) => doc.char_box(i),
-        None => text.char_box(i32::try_from(i).ok()?),
+    let (dx, dy) = if found.page { page_corner(&text) } else { (0, 0) };
+    let measure = |i: usize| {
+        let (x, y, w, h) = match &doc {
+            Some(doc) => doc.char_box(i),
+            None => text.char_box(i32::try_from(i).ok()?),
+        }?;
+        Some((x + dx, y + dy, w, h))
     };
     // Each character's place in UTF-16 units, and one past the last.
     let mut units = Vec::with_capacity(chars.len() + 1);

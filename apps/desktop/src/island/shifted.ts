@@ -2,45 +2,41 @@ import type { PlacedMark } from "@/lib/marks/layer";
 import type { Mark } from "@/lib/marks/types";
 
 /**
- * The Marks an edit moved in the text hide until they are measured again,
- * since a line the edit wrapped moves every line below it. They are held here
- * with where they were: once the Mark furthest on that has been measured
- * again sits where it was, the text from there on didn't move, and the held
- * Marks past it show again at once, rather than waiting for a screenful of
- * measuring (seconds in a long document).
+ * The Marks an edit moved in the text stay on show where they were until
+ * they are measured again, a few milliseconds behind the text: hidden, they
+ * would blink on every key. Differs from the extension, which measures the
+ * page at once. A measuring cut short (seconds in a long document) leaves
+ * some unmeasured: if the Mark furthest on it reached moved (a line the edit
+ * wrapped moves every line below it), those past it hide until measured.
  */
 export function createShifted() {
   let held = new Map<Mark, PlacedMark>();
-  // Places held across a placing that drew would mix two layouts: a hold after one starts afresh.
-  let draws = 0;
-  let heldAt = -1;
   /** Where the text sat when the held Marks were measured, as Rust numbers it: once it moves, no held place holds. */
   let heldView = -1;
 
-  /** An edit moved these Marks: those on show are held as they were. */
+  /** An edit moved these Marks: those on show are held as they are. */
   function hold(placed: PlacedMark[], moved: Set<Mark>, view: number) {
-    if (heldAt !== draws || heldView !== view) held = new Map();
-    heldAt = draws;
+    if (heldView !== view) held = new Map();
     heldView = view;
     for (const p of placed) if (moved.has(p.mark)) held.set(p.mark, p);
   }
 
-  /** What a measuring placed, with the held Marks the text past the edit kept where they were. */
-  function restore(list: Mark[], placed: PlacedMark[], view: number): PlacedMark[] {
-    draws++;
+  /** What a measuring placed (`measured`, and the rest kept where they were), less held places it showed are stale. */
+  function restore(measured: Set<Mark>, placed: PlacedMark[], view: number): PlacedMark[] {
     if (view !== heldView) held = new Map();
     if (!held.size) return placed;
-    const probe = placed.filter((p) => held.has(p.mark)).sort((a, b) => b.mark.start - a.mark.start)[0];
-    const still = probe && sameBoxes(probe, held.get(probe.mark)!);
-    for (const p of placed) held.delete(p.mark);
-    if (!still) return placed;
-    const shown = new Set(placed.map((p) => p.mark));
-    const back = list.flatMap((m) => {
-      const p = held.get(m);
-      return p && m.start > probe.mark.start && !shown.has(m) ? [p] : [];
-    });
-    for (const p of back) held.delete(p.mark);
-    return [...placed, ...back];
+    const probe = placed
+      .filter((p) => measured.has(p.mark) && held.has(p.mark))
+      .sort((a, b) => b.mark.start - a.mark.start)[0];
+    const was = probe && held.get(probe.mark);
+    for (const mark of measured) held.delete(mark);
+    if (!probe || !was || sameBoxes(probe, was)) {
+      if (probe) held = new Map();
+      return placed;
+    }
+    const stale = new Set([...held.keys()].filter((m) => m.start > probe.mark.start));
+    for (const mark of stale) held.delete(mark);
+    return placed.filter((p) => !stale.has(p.mark));
   }
 
   return { hold, restore };

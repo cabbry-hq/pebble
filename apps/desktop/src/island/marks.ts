@@ -254,7 +254,8 @@ export function createMarks(store: IslandStore, changed: () => void, drawn: () =
     view = got.view;
     frame = got.frame;
     covers = got.covers;
-    placed = shifted.restore(list, placedFrom(list, got, keep), got.view);
+    const measured = new Set(list.filter((_, i) => got.boxes[i]?.length));
+    placed = shifted.restore(measured, placedFrom(list, got, keep), got.view);
     show();
     drawn();
   }
@@ -318,13 +319,13 @@ export function createMarks(store: IslandStore, changed: () => void, drawn: () =
     if (marks.length) schedulePlace(PLACE_AFTER_MS);
   }
 
-  /** An edit between two reads: the Marks it moved are placed again at once (Rust checks each still holds its words). */
+  /** An edit between two reads: the Marks it moved stay on show and are placed again at once (Rust checks each still holds its words). */
   function shiftForEdit(before: NativeField | null, f: NativeField) {
     const { kept, moved } = shiftMarks(marks, ignored, before, f);
     if (kept.length === marks.length && !moved.size) return;
     marks = kept;
     shifted.hold(placed, moved, view);
-    placed = placed.filter((p) => kept.includes(p.mark) && !moved.has(p.mark));
+    placed = placed.filter((p) => kept.includes(p.mark));
     show();
     if (moved.size) schedulePlace(PLACE_AFTER_MS);
   }

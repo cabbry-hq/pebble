@@ -184,10 +184,11 @@ impl Text {
     /// Where the text sits: a number that changes when it scrolls or moves.
     /// The box's first character is measured even when scrolled out of sight
     /// (GTK 4 doesn't answer `GetOffsetAtPoint`), so where it is says how far
-    /// the text scrolled.
+    /// the text scrolled. Only where it starts counts: in a rich editor it's
+    /// the first block's object character (`doc.rs`), which widens as it's typed in.
     pub fn view(&self, frame: (i32, i32, i32, i32)) -> u64 {
         let mut hash = DefaultHasher::new();
-        (frame, self.char_box(0)).hash(&mut hash);
+        (frame, self.char_box(0).map(|(x, y, _, _)| (x, y))).hash(&mut hash);
         hash.finish()
     }
 }

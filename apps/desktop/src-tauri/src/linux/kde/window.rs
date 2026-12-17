@@ -31,6 +31,13 @@ pub(super) struct Output {
     pub y: f64,
     pub width: f64,
     pub height: f64,
+    /// Device pixels to a logical one (1.25 at 125%).
+    #[serde(default = "one")]
+    pub scale: f64,
+}
+
+fn one() -> f64 {
+    1.0
 }
 
 #[derive(Deserialize, Clone, PartialEq, Debug)]

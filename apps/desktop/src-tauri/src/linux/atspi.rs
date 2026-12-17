@@ -10,13 +10,17 @@ use std::time::Duration;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use zbus::blocking::{Connection, connection};
-use zbus::zvariant::{OwnedValue, Type};
+use zbus::zvariant::{OwnedObjectPath, OwnedValue, Structure, Type};
 
 /// AT-SPI's coordinates relative to the app's window.
 pub const WINDOW: u32 = 1;
 /// How long one app may take to answer one call.
 const CALL: Duration = Duration::from_millis(500);
 pub const TEXT: &str = "org.a11y.atspi.Text";
+const ACCESSIBLE: &str = "org.a11y.atspi.Accessible";
+const PROPERTIES: &str = "org.freedesktop.DBus.Properties";
+/// How far up from a box its window is looked for.
+const MOST_PARENTS: usize = 64;
 
 static BUS: Mutex<Option<Connection>> = Mutex::new(None);
 /// Each app's name on the accessibility bus, by process.
@@ -148,6 +152,33 @@ impl Text {
     /// Where the box is in its window; for a text view, the part of it in sight.
     pub fn frame(&self) -> Option<(i32, i32, i32, i32)> {
         self.call("org.a11y.atspi.Component", "GetExtents", &(WINDOW,))
+    }
+
+    /// Whether the box is in a web page Chromium shows (Chrome, every Electron
+    /// app), which gives its window's size in its own pixels but the page's
+    /// places in the screen's device pixels.
+    pub fn in_chromium_page(&self) -> bool {
+        let root = Text { path: "/org/a11y/atspi/accessible/root".into(), ..self.clone() };
+        let toolkit: Option<OwnedValue> = root.call(PROPERTIES, "Get", &("org.a11y.atspi.Application", "ToolkitName"));
+        if toolkit.and_then(|t| String::try_from(t).ok()).as_deref() != Some("Chromium") {
+            return false;
+        }
+        let mut at = self.clone();
+        for _ in 0..MOST_PARENTS {
+            let role: String = at.call(ACCESSIBLE, "GetRoleName", &()).unwrap_or_default();
+            match role.as_str() {
+                "document web" => return true,
+                "" | "frame" | "dialog" | "window" | "application" => return false,
+                _ => {}
+            }
+            let parent: Option<OwnedValue> = at.call(PROPERTIES, "Get", &(ACCESSIBLE, "Parent"));
+            let parent = parent
+                .and_then(|p| Structure::try_from(p).ok())
+                .and_then(|p| <(String, OwnedObjectPath)>::try_from(p).ok());
+            let Some((name, path)) = parent else { return false };
+            at = Text { name: if name.is_empty() { at.name.clone() } else { name }, path: path.to_string(), ..at };
+        }
+        false
     }
 
     /// Where the text sits: a number that changes when it scrolls or moves.

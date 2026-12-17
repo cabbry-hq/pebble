@@ -33,6 +33,8 @@ struct Source {
 }
 
 static SOURCE: Mutex<Option<Source>> = Mutex::new(None);
+/// The last box asked whether it's in a Chromium page (its bus name and path), and the answer.
+static WEB: Mutex<Option<(String, String, bool)>> = Mutex::new(None);
 
 /// A place on screen in KWin's logical pixels.
 #[derive(Serialize, Clone, Copy)]
@@ -162,13 +164,15 @@ pub(super) fn read(active: &Active, word: usize) -> Option<Found> {
     if source.pid != active.pid {
         return None;
     }
+    let root = Text::named(&source.name, &source.path)?;
+    let scale = scale(active, &root);
     // In a rich editor the caret is in one of its blocks (`doc.rs`).
-    let (text, caret) = crate::linux::doc::caret_node(Text::named(&source.name, &source.path)?)?;
+    let (text, caret) = crate::linux::doc::caret_node(root)?;
     let at = |offset: i32| {
         extents(&text, offset).map(|(x, y, h)| Spot {
-            x: active.client.x + f64::from(x),
-            y: active.client.y + f64::from(y),
-            height: f64::from(h),
+            x: active.client.x + scale * f64::from(x),
+            y: active.client.y + scale * f64::from(y),
+            height: scale * f64::from(h),
         })
     };
     let here = at(caret)?;
@@ -177,10 +181,31 @@ pub(super) fn read(active: &Active, word: usize) -> Option<Found> {
     Some(Found { caret: here, word, pid: source.pid, path: source.path })
 }
 
-/// The box with the keyboard in `active`, as Marks ask it: its process and accessibility path.
-pub(super) fn focused(active: &Active) -> Option<(u32, String)> {
+/// The box with the keyboard in `active`, as Marks ask it: its process, its
+/// accessibility path, and KWin's pixels to one of the box's (`scale`).
+pub(super) fn focused(active: &Active) -> Option<(u32, String, f64)> {
     let source = SOURCE.lock().unwrap_or_else(|e| e.into_inner()).clone()?;
-    (source.pid == active.pid).then_some((source.pid, source.path))
+    if source.pid != active.pid {
+        return None;
+    }
+    let scale = Text::named(&source.name, &source.path).map_or(1.0, |box_| scale(active, &box_));
+    Some((source.pid, source.path, scale))
+}
+
+/// KWin's logical pixels to one of the box's. Apps answer in logical pixels
+/// too, but a page in Chromium answers in device pixels (`in_chromium_page`).
+fn scale(active: &Active, box_: &Text) -> f64 {
+    let Some(output) = active.output.filter(|o| o.scale > 0.0 && o.scale != 1.0) else { return 1.0 };
+    let mut last = WEB.lock().unwrap_or_else(|e| e.into_inner());
+    let web = match last.as_ref() {
+        Some((name, path, web)) if *name == box_.name && *path == box_.path => *web,
+        _ => {
+            let web = box_.in_chromium_page();
+            *last = Some((box_.name.clone(), box_.path.clone(), web));
+            web
+        }
+    };
+    if web { 1.0 / output.scale } else { 1.0 }
 }
 
 /// What's selected in the box with the keyboard, as its accessibility tree says: apps

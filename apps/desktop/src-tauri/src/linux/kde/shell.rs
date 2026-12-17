@@ -285,12 +285,12 @@ impl Shell {
         from_app(&header)?;
         let found = window::active().filter(|a| !a.minimized).and_then(|active| {
             let output = active.output?;
-            let (pid, path) = caret::focused(&active)?;
+            let (pid, path, scale) = caret::focused(&active)?;
             Some(serde_json::json!({
                 "app": active.app(),
                 "pid": pid,
                 "path": path,
-                "scale": 1.0,
+                "scale": scale,
                 "window": area(active.client, (output.x, output.y)),
             }))
         });

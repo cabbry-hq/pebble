@@ -24,7 +24,10 @@ function describe(w) {
   const panel = workspace.windowList().find((o) => o.inputMethod && !o.deleted);
   // KWin's JavaScript has no object spread.
   const screen = output ? rect(output.geometry) : null;
-  if (screen) screen.index = workspace.screens.indexOf(output);
+  if (screen) {
+    screen.index = workspace.screens.indexOf(output);
+    screen.scale = output.devicePixelRatio;
+  }
   return {
     id: String(w.internalId),
     pid: w.pid,

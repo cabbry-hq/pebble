@@ -14,6 +14,7 @@ export const HOLD_MS = 300;
  * measuring cut short (seconds in a long document) leaves some unmeasured:
  * if the Mark furthest on it reached moved to another line (a line the edit
  * wrapped moves every line below it), those past it hide until measured.
+ * `expired` is called when held Marks are due to hide (`expire`).
  */
 export function createShifted(expired: () => void) {
   let held = new Map<Mark, { place: PlacedMark; since: number }>();

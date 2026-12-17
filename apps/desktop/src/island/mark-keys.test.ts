@@ -1,6 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { NativeField } from "~/native";
-import { changesLines } from "./mark-keys";
+import { changesLines, scrolledUnder } from "./mark-keys";
+
+vi.mock("@/lib/keys", () => ({ isLinux: true }));
 
 const field = (before: string, after: string, length: number): NativeField => ({
   app: "app",
@@ -35,5 +37,26 @@ describe("changesLines", () => {
   });
   it("is true when the box doesn't say its length", () => {
     expect(changesLines(field("a", "", 1), { ...field("ab", "", 2), length: null })).toBe(true);
+  });
+});
+
+describe("scrolledUnder", () => {
+  const at = (top: number, offset: number | null = 4) => ({
+    ...field("abcd", "", 10),
+    offset,
+    caret: { left: 40, top, height: 18 },
+  });
+  it("is true when the caret stayed in the text but moved on screen", () => {
+    expect(scrolledUnder(at(100), at(60))).toBe(true);
+  });
+  it("is false when the caret moved in the text", () => {
+    expect(scrolledUnder(at(100), at(60, 5))).toBe(false);
+  });
+  it("is false when the caret stayed put", () => {
+    expect(scrolledUnder(at(100), at(100.4))).toBe(false);
+  });
+  it("is false when either read has no caret", () => {
+    expect(scrolledUnder({ ...at(100), caret: null }, at(60))).toBe(false);
+    expect(scrolledUnder(at(100), { ...at(60), caret: null })).toBe(false);
   });
 });

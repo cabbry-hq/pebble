@@ -15,6 +15,7 @@ import {
   markAt,
   type Part,
   perBox,
+  scrolledUnder,
   sameBox,
   sameMark,
   shiftMarks,
@@ -84,7 +85,6 @@ export function createMarks(store: IslandStore, changed: () => void, drawn: () =
   /** Tries at placing Marks the box couldn't be measured for, and at reading a box whose app didn't answer in time. */
   let lostTries = 0;
   let readTries = 0;
-  // The Marks an edit moved that weren't measured again in time hide.
   const shifted = createShifted(() => {
     const next = shifted.expire(placed);
     if (next === placed) return;
@@ -270,6 +270,8 @@ export function createMarks(store: IslandStore, changed: () => void, drawn: () =
 
   /** The field Rust read after a key, a click or a scroll. */
   function onField(event: FieldEvent) {
+    // Linux: just after a key the box's text is out of date for a moment, but it's the same box.
+    if (!event.field && event.stale && sameBox(box, event.stale)) return;
     const before = last;
     const f = event.field;
     last = f;
@@ -310,7 +312,8 @@ export function createMarks(store: IslandStore, changed: () => void, drawn: () =
     if (windowed && f.offset !== null && (f.offset < windowed.from || f.offset > windowed.to)) {
       return scheduleCheck(PLACE_AFTER_MS);
     }
-    // The caret moved, or the box did: the Marks follow the text on screen.
+    // The caret moved, or the box did: the Marks follow the text on screen, once a scroll settles.
+    if (scrolledUnder(before, f)) return moving();
     if (marks.length) schedulePlace(PLACE_AFTER_MS);
   }
 

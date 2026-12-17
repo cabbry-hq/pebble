@@ -1,4 +1,5 @@
 import type { CaretRect } from "@/lib/field/caret";
+import { isLinux } from "@/lib/keys";
 import { shiftDismissed } from "@/lib/marks/dismissed";
 import type { PlacedMark } from "@/lib/marks/layer";
 import type { Mark } from "@/lib/marks/types";
@@ -148,4 +149,15 @@ export function changesLines(before: NativeField | null, f: NativeField): boolea
   if (Math.abs(delta) > SEEN) return true;
   const text = delta > 0 ? f.before.slice(-delta) : before.before.slice(delta) + before.after.slice(0, -delta);
   return /[\n\r\u2028\u2029]/.test(text);
+}
+
+/**
+ * Linux: the text scrolled under a caret that stayed where it was in it (the app tells of the
+ * caret moving on screen before Pebble's own look notices the scroll), so the Marks hide until
+ * it settles rather than be placed mid-scroll. Windows and macOS have their own watch for that.
+ */
+export function scrolledUnder(before: NativeField | null, f: NativeField): boolean {
+  const [was, now] = [before?.caret, f.caret];
+  if (!isLinux || !before || !was || !now || f.offset === null || f.offset !== before.offset) return false;
+  return Math.abs(now.top - was.top) >= 1 || Math.abs(now.left - was.left) >= 1;
 }

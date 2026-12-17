@@ -24,12 +24,15 @@ export class Caret {
     /** The text whose caret moved last, and its window. */
     this._source = null;
     this._toplevel = null;
+    /** Whether the text is a web page's in Chromium, which answers in device pixels (`_scale`). */
+    this._web = false;
     if (Atspi.init() === 0) Atspi.set_timeout(250, 250);
     this._boxes = new FocusedBoxes();
     const moved = (source) => {
       if (source !== this._source) {
         this._source = source;
         this._toplevel = null;
+        this._web = false;
       }
       onMoved();
     };
@@ -128,7 +131,7 @@ export class Caret {
     if (!source) return null;
     if (source.get_process_id() !== window.get_pid()) return null;
     if (!source.get_state_set().contains(Atspi.StateType.FOCUSED)) return null;
-    this._toplevel ??= toplevel(source);
+    if (!this._toplevel) ({ window: this._toplevel, web: this._web } = toplevel(source));
     // A box can say it has the keyboard while its window doesn't.
     if (!this._toplevel?.get_state_set().contains(Atspi.StateType.ACTIVE)) return null;
     return source;
@@ -137,13 +140,17 @@ export class Caret {
   /**
    * Stage pixels to one of the app's. One where the monitor isn't scaled;
    * scaled, it depends on whether Mutter lays monitors out in logical pixels,
-   * which GNOME Shell doesn't say, so the window's two sizes tell.
+   * which GNOME Shell doesn't say, so the window's two sizes tell. Chromium
+   * (Chrome, every Electron app) gives its window's size in its own pixels
+   * but a page's text in the screen's device pixels, so a page's text takes
+   * the monitor's scale off too.
    */
   _scale(window, area) {
-    if (global.display.get_monitor_scale(window.get_monitor()) === 1) return 1;
+    const monitor = global.display.get_monitor_scale(window.get_monitor());
+    if (monitor === 1) return 1;
     const size = this._toplevel?.get_size();
-    if (!size || size.x <= 0) return 1;
-    return Math.round((area.width / size.x) * 4) / 4 || 1;
+    const own = size && size.x > 0 ? Math.round((area.width / size.x) * 4) / 4 || 1 : 1;
+    return this._web ? own / monitor : own;
   }
 
   destroy() {
@@ -193,14 +200,19 @@ function caretIn(source) {
   return { text, offset };
 }
 
-/** The window an accessible is in. */
+/**
+ * The window an accessible is in, and whether it's in a web page Chromium
+ * shows, whose text answers in device pixels (`_scale`).
+ */
 function toplevel(accessible) {
+  let page = false;
   for (let at = accessible; at; at = at.get_parent()) {
     const role = at.get_role();
-    if (TOPLEVEL.has(role)) return at;
-    if (role === Atspi.Role.APPLICATION) return null;
+    if (TOPLEVEL.has(role)) return { window: at, web: page && at.get_toolkit_name() === "Chromium" };
+    if (role === Atspi.Role.APPLICATION) break;
+    if (role === Atspi.Role.DOCUMENT_WEB) page = true;
   }
-  return null;
+  return { window: null, web: false };
 }
 
 /** Where the character at `offset` starts; past the last one, where the one before it ends. */

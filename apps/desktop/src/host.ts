@@ -8,6 +8,7 @@ import { createServices, runRewrite } from "@/lib/services";
 import { startSync } from "@/lib/sync/engine";
 import { fakeAi } from "./host/fake-ai";
 import { routeFetchThroughRust } from "./host/fetch";
+import { answerForIsland, IN_ISLAND, inIsland } from "./host/relay";
 import { fileStorage } from "./host/storage";
 import { openLink } from "./native";
 
@@ -30,13 +31,20 @@ const handlers = (): Handlers =>
     uiLanguage: () => navigator.language,
   }));
 
+const inIslandWindow = getCurrentWindow().label === "island";
+
+async function run(type: keyof Handlers, args: unknown): Promise<unknown> {
+  const handler = handlers()[type] as (a: unknown) => unknown;
+  return handler(args);
+}
+
 export const desktopHost: PebbleHost = {
   kind: "desktop",
   storage: fileStorage(),
 
   async request(type, args) {
-    const handler = handlers()[type] as (a: typeof args) => unknown;
-    return (await handler(args)) as never;
+    if (IN_ISLAND.has(type) && !inIslandWindow) return (await inIsland(type, args)) as never;
+    return (await run(type, args)) as never;
   },
 
   rewrite(req, onEvent) {
@@ -76,7 +84,8 @@ export const desktopHost: PebbleHost = {
 routeFetchThroughRust();
 setHost(import.meta.env.VITE_PEBBLE_FAKE_AI === "1" ? fakeAi(desktopHost) : desktopHost);
 // The Island's window lives as long as the app: it keeps the licence fresh (checked hourly) and syncs.
-if (getCurrentWindow().label === "island") {
+if (inIslandWindow) {
+  answerForIsland(run);
   startLicense();
   startSync((tick) => {
     const timer = setInterval(tick, SYNC_EVERY_MS);

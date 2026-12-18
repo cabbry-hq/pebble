@@ -309,7 +309,11 @@ export function createMarks(store: IslandStore, changed: () => void, drawn: () =
     schedulePlace(SETTLE_MS);
   }
 
-  /** The Mark the caret is in, if it still reads as it did when checked and is measured where it is now. */
+  /**
+   * The Mark the caret is in, if it still reads as it did when checked and is measured where it is now.
+   * Differs from the extension: a Mark opens only by the caret, never by hover, as the pointer passes
+   * through the Island's window; so nothing on a timer can open one dismissed (`ignore`).
+   */
   function at(f: NativeField): MarkAtCaret | null {
     const frame = marksView.frame();
     if (!frame || !sameBox(box, f)) return null;

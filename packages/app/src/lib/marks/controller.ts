@@ -139,6 +139,11 @@ export class MarksController {
     this.ignored.add(keyOf(mark));
     this.marks = this.marks.filter((m) => keyOf(m) !== keyOf(mark));
     if (this.opened?.mark === mark) this.opened = null;
+    // The pointer resting on it would open it again.
+    if (this.hovered && keyOf(this.hovered) === keyOf(mark)) {
+      window.clearTimeout(this.hoverTimer);
+      this.hovered = null;
+    }
     this.remeasure();
   }
 
@@ -369,8 +374,9 @@ export class MarksController {
     return locate(this.ft, mark.start, mark.end, mark.text);
   }
 
+  /** Help for a Mark still on show (a timer may fire for one dismissed or gone since). */
   private openMark(mark: Mark, via: "hover" | "caret") {
-    const word = this.wordOf(mark);
+    const word = this.marks.includes(mark) ? this.wordOf(mark) : null;
     if (!word || !this.el) return;
     const atEnd = via === "caret" && caretOffset(this.el, this.ft) === mark.end;
     this.opened = { mark, via, word, atEnd };

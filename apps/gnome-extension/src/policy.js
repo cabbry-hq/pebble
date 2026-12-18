@@ -206,12 +206,11 @@ export class Keys {
       return false;
     }
     this.spoilCharge();
-    if (this._kept.has(key.code)) {
-      // Auto-repeat of a key the Island took: the whole press is the Island's, up to its release
-      // (as win/hook.rs and mac/tap.rs). A fresh press means its release went unseen: decided afresh.
-      if (key.repeat) return true;
-      this._kept.delete(key.code);
-    }
+    // Auto-repeat of a key the Island took: the whole press is the Island's, up to its release
+    // (as win/hook.rs and mac/tap.rs). Differs from the desktop app on Windows, macOS and KDE: their
+    // hooks take every press of a kept key as its repeat, so one whose release went unseen keeps the
+    // key until the next release; Clutter marks repeats (FLAG_REPEATED), so here a fresh press is decided afresh.
+    if (this.finishKept(key)) return true;
     const kept = this._press(key);
     if (kept) this._kept.add(key.code);
     else if (!isModifier(key) && this.level !== COMPOSING) this.level = NONE;
@@ -225,12 +224,20 @@ export class Keys {
       if (was === ALONE) this._out.onCharge("up");
       return false;
     }
-    return this.releaseKept(key.code);
+    return this.finishKept(key);
   }
 
-  /** The release of hardware key `code`: true, keeping it from the app, when its press was kept. */
-  releaseKept(code) {
-    return this._kept.delete(code);
+  /**
+   * A repeat or release of a key the Island took: true, keeping it from the app, while its press was kept.
+   * A fresh press of a kept key means its release went unseen: it's forgotten, and the press is for
+   * the caller to decide (`decide`), or the app's, release and all, where there's no box.
+   */
+  finishKept(key) {
+    if (!key.down) return this._kept.delete(key.code);
+    if (!this._kept.has(key.code)) return false;
+    if (key.repeat) return true;
+    this._kept.delete(key.code);
+    return false;
   }
 
   _press(key) {

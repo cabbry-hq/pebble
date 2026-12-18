@@ -151,11 +151,22 @@ test("a kept press whose release went unseen doesn't keep the key's next release
   // Its release went elsewhere. The next press, at level none, is the app's, and so is its release.
   assert.equal(k.decide(key("enter")), false);
   assert.equal(k.decide(key("enter", { down: false })), false);
-  // With no box to work in, extension.js still hands it a kept press's release.
+  // With no box to work in, extension.js still hands it a kept press's repeats and release.
   k.raise(PICKING, 3);
   k.decide(key("enter"));
-  assert.equal(k.releaseKept(23), true);
-  assert.equal(k.releaseKept(23), false);
+  assert.equal(k.finishKept(key("enter", { repeat: true })), true);
+  assert.equal(k.finishKept(key("enter", { down: false })), true);
+  assert.equal(k.finishKept(key("enter", { down: false })), false);
+});
+
+test("with no box, a fresh press of a key whose kept release went unseen is the app's, release and all", () => {
+  const { k } = keys();
+  k.raise(PICKING, 3);
+  assert.equal(k.decide(key("enter")), true);
+  // Its release went elsewhere; now in a browser or a terminal, it's pressed again.
+  assert.equal(k.finishKept(key("enter")), false);
+  // Kept, the release would leave the app repeating the key.
+  assert.equal(k.finishKept(key("enter", { down: false })), false);
 });
 
 test("the Charge key alone Charges; with anything else, or elsewhere, it doesn't", () => {

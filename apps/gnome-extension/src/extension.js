@@ -135,8 +135,8 @@ export default class PebbleExtension extends Extension {
   /** Pebble's answer for a key on its way to the focused box: true keeps it from the app. */
   _decide(event) {
     const key = readKey(event, this._charge.mask);
-    // No box to work in: keys are the app's, but the release of a press kept before the box went is kept too.
-    if (!this._link.app || this._box === null) return !key.down && this._keys.releaseKept(key.code);
+    // No box to work in: keys are the app's, but the repeats and release of a press kept before the box went are kept too.
+    if (!this._link.app || this._box === null) return this._keys.finishKept(key);
     // While a keyboard for another language is mid-word, its keys are its own.
     if (this._im.hasPreedit() && key.down) return false;
     // As pressed, for `_kept` to keep should the Island give it back.

@@ -51,11 +51,21 @@ function SyncGroup() {
   };
 
   const status = state?.at ? `Synced ${ago(state.at)}` : "Waiting for the first sync";
+  /** What went wrong with the last button, when it went wrong before sync could say so itself. */
+  const [failed, setFailed] = useState<string | null>(null);
   const act = async (kind: "sync" | "forget") => {
     setBusy(kind);
-    await request(kind === "sync" ? "sync:now" : "sync:forget", null).finally(() => setBusy(null));
-    setConfirming(false);
+    setFailed(null);
+    try {
+      await request(kind === "sync" ? "sync:now" : "sync:forget", null);
+    } catch (error) {
+      setFailed(error instanceof Error && error.message ? error.message : "That didn't work. Try again.");
+    } finally {
+      setBusy(null);
+      setConfirming(false);
+    }
   };
+  const error = failed ?? state?.error;
 
   return (
     <Group
@@ -76,9 +86,9 @@ function SyncGroup() {
           {on && (
             <Row
               label={
-                state?.error ? (
+                error ? (
                   <span className="flex items-center gap-1.5 text-destructive">
-                    <IconAlertCircle className="size-4" stroke={1.75} /> {state.error}
+                    <IconAlertCircle className="size-4" stroke={1.75} /> {error}
                   </span>
                 ) : (
                   <span className="font-normal text-muted-foreground" aria-live="polite">

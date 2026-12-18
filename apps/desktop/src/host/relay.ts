@@ -30,6 +30,8 @@ export async function inIsland(type: RequestType, args: unknown): Promise<unknow
   const id = crypto.randomUUID();
   let settle!: { resolve: (value: unknown) => void; reject: (error: Error) => void };
   const answered = new Promise<unknown>((resolve, reject) => (settle = { resolve, reject }));
+  // An answer that fails before it's awaited is still awaited below: not an unhandled rejection.
+  answered.catch(() => {});
   // Listening before asking, so the answer can't come first.
   const unlisten = await listen<Answer>(ANSWER, ({ payload }) => {
     if (payload.id !== id) return;
@@ -56,6 +58,7 @@ export function answerForIsland(run: (type: RequestType, args: unknown) => Promi
     } catch (error) {
       answer = { id, ok: false, error: error instanceof Error ? error.message : String(error) };
     }
-    await emitTo(from, ANSWER, answer);
-  });
+    // Settings may have closed meanwhile.
+    await emitTo(from, ANSWER, answer).catch(() => {});
+  }).catch((error: unknown) => console.warn("Pebble: no answering for the other windows:", error));
 }

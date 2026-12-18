@@ -23,10 +23,33 @@ const bytes = async (url: string) => new Uint8Array(await (await fetch(url)).arr
  * bar, and on Plasma's panel whichever of white or black shows on its colour
  * scheme. Windows shows the app's icon, as its tray does.
  */
-async function trayIcon() {
-  if (isMac) return { icon: await bytes(black), iconAsTemplate: true };
-  if (isLinux) return { icon: await bytes((await invoke<boolean>("light_panel")) ? black : white) };
+async function trayIcon(off: boolean) {
+  // A fade that fails leaves the plain icon: better than none.
+  const shade = (url: string) => (off ? faded(url).catch(() => bytes(url)) : bytes(url));
+  if (isMac) return { icon: await shade(black), iconAsTemplate: true };
+  if (isLinux) return { icon: await shade((await invoke<boolean>("light_panel")) ? black : white) };
   return { icon: (await defaultWindowIcon()) ?? undefined };
+}
+
+/** How much of the icon shows while Pebble is off. */
+const OFF_OPACITY = 0.35;
+
+/**
+ * The icon faded, for while Pebble is off: GNOME's top bar shows no tooltip,
+ * so the icon is the one sign of it there. Windows keeps the app's icon and
+ * its tooltip.
+ */
+async function faded(url: string) {
+  const image = await createImageBitmap(await (await fetch(url)).blob());
+  const canvas = document.createElement("canvas");
+  canvas.width = image.width;
+  canvas.height = image.height;
+  const context = canvas.getContext("2d");
+  if (!context) return bytes(url);
+  context.globalAlpha = OFF_OPACITY;
+  context.drawImage(image, 0, 0);
+  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/png"));
+  return blob ? new Uint8Array(await blob.arrayBuffer()) : bytes(url);
 }
 
 /** The app the writer was last in, which the menu can turn Pebble off for. */
@@ -144,6 +167,8 @@ export function startTray(store: IslandStore): () => void {
   /** Names are saved one at a time, so two apps in quick succession both stay. */
   let remembering: Promise<unknown> = Promise.resolve();
   let shown = "";
+  /** Whether the icon on show is the faded one. */
+  let off = false;
   let stopped = false;
   // Builds run one at a time, in order: the menu ends on the newest settings.
   // The menu on show; the one before it is closed once replaced (each holds Windows menu handles).
@@ -158,10 +183,11 @@ export function startTray(store: IslandStore): () => void {
     await TrayIcon.removeById(TRAY_ID).catch(() => {});
     const v = describe(store, app, updates.ready());
     shown = JSON.stringify(v);
+    off = !v.on;
     built = await buildMenu(v, redraw, updates);
     return TrayIcon.new({
       id: TRAY_ID,
-      ...(await trayIcon()),
+      ...(await trayIcon(!v.on)),
       tooltip: tooltip(v),
       menu: built.menu,
       showMenuOnLeftClick: true,
@@ -182,6 +208,10 @@ export function startTray(store: IslandStore): () => void {
         built = fresh;
         await t.setMenu(fresh.menu);
         await t.setTooltip(tooltip(v));
+        if (off !== !v.on) {
+          off = !v.on;
+          if (isLinux || isMac) await t.setIcon((await trayIcon(off)).icon ?? null);
+        }
         await Promise.all((old?.parts ?? []).map((part) => part.close().catch(() => {})));
       })
       .catch((error: unknown) => console.warn("Pebble: the tray menu didn't update:", error));
@@ -192,7 +222,7 @@ export function startTray(store: IslandStore): () => void {
   const recolour = () => {
     if (!isLinux || stopped) return;
     void tray
-      .then(async (t) => t.setIcon((await trayIcon()).icon ?? null))
+      .then(async (t) => t.setIcon((await trayIcon(off)).icon ?? null))
       .catch((error: unknown) => console.warn("Pebble: the tray icon didn't change:", error));
   };
   scheme.addEventListener("change", recolour);

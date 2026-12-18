@@ -121,9 +121,13 @@ export class Keys {
     this._hold = IDLE;
   }
 
-  /** The app's level for the box it heard about last (`raise`); lowering always holds. */
+  /**
+   * The app's level for the box it heard about last (`raise`); lowering always holds. While a Composer
+   * opens, none does: what the Island showed before it comes late, and the keys are the Composer's.
+   */
   raise(level, count) {
-    if (level === NONE && this.composing()) return;
+    if (this.composing()) return;
+
     this._count = count;
     this._raised = level;
     this.level = level;

@@ -139,6 +139,7 @@ pub fn same_field() {
 }
 
 /// The webview's level for field `seq`. Lowering always holds; raising only for the current field.
+/// While a Composer opens, none does: what the Island showed before it comes late, and the keys are the Composer's.
 pub fn raise(level: KeyLevel, count: u8, seq: u64) {
     let n = match level {
         KeyLevel::None => NONE,
@@ -149,7 +150,7 @@ pub fn raise(level: KeyLevel, count: u8, seq: u64) {
         KeyLevel::Selected => SELECTED,
     };
     // A Composer opening keeps its keys until it has the keyboard, whatever the Island shows meanwhile.
-    if n == NONE && crate::compose::opening() {
+    if crate::compose::opening() {
         return;
     }
     if n == NONE || seq == FIELD.load(Ordering::SeqCst) {
@@ -304,6 +305,24 @@ pub(crate) static TEST_TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn turn() -> std::sync::MutexGuard<'static, ()> {
+        TEST_TURN.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    #[test]
+    fn a_level_set_while_a_composer_opens_does_not_end_the_keeping() {
+        let _turn = turn();
+        crate::compose::start();
+        for late in [KeyLevel::Offering, KeyLevel::Selected, KeyLevel::Picking, KeyLevel::Rewrites, KeyLevel::Escape] {
+            raise(late, 3, current_field());
+            assert_eq!(level(), COMPOSING);
+        }
+        raise(KeyLevel::None, 0, current_field());
+        assert_eq!(level(), COMPOSING);
+        crate::compose::finish();
+        assert_eq!(level(), NONE);
+    }
 
     fn key(pressed: Pressed, level: u8) -> Option<IslandKey> {
         island_key(pressed, false, false, level, || Some("x".into()))

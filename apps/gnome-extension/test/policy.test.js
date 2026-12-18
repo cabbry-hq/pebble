@@ -5,6 +5,7 @@ import { test } from "node:test";
 import {
   COMPOSE_AT_MOST_MS,
   COMPOSING,
+  ESCAPE,
   Keys,
   NONE,
   OFFERING,
@@ -107,6 +108,18 @@ test("a Composer started after one that never opened starts afresh", () => {
   k.startCompose();
   assert.equal(k.decide(letter("n")), true);
   assert.equal(k.finishCompose(), "n");
+});
+
+test("a level the app sets while a Composer opens doesn't end the keeping", () => {
+  const { k } = keys();
+  k.startCompose();
+  for (const level of [OFFERING, SELECTED, PICKING, REWRITES, ESCAPE, NONE]) {
+    k.raise(level, 3);
+    assert.equal(k.level, COMPOSING);
+    assert.equal(k.decide(letter("a")), true);
+  }
+  k.finishCompose();
+  assert.equal(k.level, NONE);
 });
 
 test("the Charge key alone Charges; with anything else, or elsewhere, it doesn't", () => {

@@ -63,6 +63,7 @@ function noteEdits(storage: HostStorage, changes: Record<string, StorageChange>)
     .catch(() => {});
 }
 
+/** The Pro key, when sync is on and Pro is live; otherwise null. */
 async function activeKey(): Promise<string | null> {
   const [on, license] = await Promise.all([settings.syncEnabled.getValue(), settings.license.getValue()]);
   return on && license.paid && license.key ? license.key : null;
@@ -74,8 +75,14 @@ function parse(text: string): Contents {
   return { v: 1, keys: contents.keys };
 }
 
-async function exchange(keys: SyncKeys): Promise<void> {
+/**
+ * One exchange. `live` says whether sync is still on for the same Pro key: it's
+ * asked after each wait before anything is written, and the exchange stops
+ * there when it isn't (sync turned off, or forgotten). False when it stopped.
+ */
+async function exchange(keys: SyncKeys, live: () => Promise<boolean>): Promise<boolean> {
   const remote = vault(keys);
+  const kind = host().kind;
   for (let attempt = 0; attempt < TRIES; attempt++) {
     const stored = await remote.read();
     let contents: Contents | null = null;
@@ -93,22 +100,26 @@ async function exchange(keys: SyncKeys): Promise<void> {
       edits.getValue(),
     ]);
     const base = mine.id === keys.id ? mine.keys : {};
-    let result = merge(local, base, contents, host().kind, Date.now(), changes);
+    let result = merge(local, base, contents, kind, Date.now(), changes);
+    if (!(await live())) return false;
     // A setting changed here since the read (in Settings, say) isn't stored over: the next exchange has it.
     const names = Object.keys(result.apply) as PortableKey[];
     const now = await host().storage.get(names);
     const moved = names.filter((k) => k in now !== k in local || hash(now[k]) !== hash(local[k]));
-    if (moved.length) result = leaveOut(result, moved, base, contents, host().kind);
+    if (moved.length) result = leaveOut(result, moved, base, contents, kind);
+    if (!(await live())) return false;
     if (Object.keys(result.apply).length) await host().storage.set(result.apply);
     // Until the write lands, the record holds the vault as read, not what this device sends.
     await record.setValue({ id: keys.id, keys: result.changed ? result.read : result.base });
-    if (!result.changed) return;
+    if (!result.changed) return true;
     const text = JSON.stringify(result.contents);
     if (text.length > MAX_JSON) throw new SyncError("Too much to sync. Remove some words or Snippets.");
-    const written = await remote.write(stored?.version ?? 0, await seal(keys, text));
+    const sealed = await seal(keys, text);
+    if (!(await live())) return false;
+    const written = await remote.write(stored?.version ?? 0, sealed);
     if (!(written instanceof Conflict)) {
       await record.setValue({ id: keys.id, keys: result.base });
-      return;
+      return true;
     }
     // Another device wrote first: read what it wrote and merge again.
   }
@@ -116,22 +127,25 @@ async function exchange(keys: SyncKeys): Promise<void> {
 }
 
 async function run(): Promise<SyncState> {
-  const licence = await activeKey();
-  if (!licence) return syncState.getValue();
+  if (!(await activeKey())) return syncState.getValue();
   if ((await host().dataConsent?.allowed()) === false) {
     const error = `${host().browserName ?? "The browser"} isn't letting Pebble send settings. Turn sync off and on to allow it.`;
     await syncState.setValue({ ...(await syncState.getValue()), error });
     return syncState.getValue();
   }
   return serial(async () => {
+    // Again in turn: an exchange or "Forget" before this one may have turned sync off.
+    const licence = await activeKey();
+    if (!licence) return syncState.getValue();
+    const live = async () => (await activeKey()) === licence;
     try {
-      await exchange(await keysFor(licence));
-      await syncState.setValue({ at: Date.now() });
+      if ((await exchange(await keysFor(licence), live)) && (await live()))
+        await syncState.setValue({ at: Date.now() });
     } catch (error) {
       console.warn("Pebble: sync:", error);
       const message = error instanceof SyncError ? error.message : "Sync didn't finish. It tries again soon.";
       // Keep the last good time: the Backup page shows both.
-      await syncState.setValue({ ...(await syncState.getValue()), error: message });
+      if (await live()) await syncState.setValue({ ...(await syncState.getValue()), error: message });
     }
     return syncState.getValue();
   });
@@ -140,14 +154,26 @@ async function run(): Promise<SyncState> {
 /** "Sync now" in Settings, and every few minutes from the app. */
 export const syncNow = (): Promise<SyncState> => run();
 
-/** Deletes the synced copy and turns sync off here. */
+/**
+ * Turns sync off here, then deletes the synced copy once any exchange under
+ * way has finished, so none writes it again after. When the server can't be
+ * told, sync is as it was, so Settings still offers to try again.
+ */
 export async function forgetSynced(): Promise<SyncState> {
-  const license = await settings.license.getValue();
-  if (license.key) await vault(await keysFor(license.key)).forget();
+  const was = await settings.syncEnabled.getValue();
   await settings.syncEnabled.setValue(false);
-  await record.setValue({ id: "", keys: {} });
-  await syncState.setValue({});
-  return {};
+  return serial(async () => {
+    const license = await settings.license.getValue();
+    try {
+      if (license.key) await vault(await keysFor(license.key)).forget();
+    } catch (error) {
+      await settings.syncEnabled.setValue(was);
+      throw error;
+    }
+    await record.setValue({ id: "", keys: {} });
+    await syncState.setValue({});
+    return {};
+  });
 }
 
 /**

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PORTABLE_KEYS } from "@/lib/backup";
 import { setHost } from "@/lib/host";
-import { syncNow } from "./engine";
+import { forgetSynced, syncNow } from "./engine";
 import { device, fakeServer, pro, read } from "./fakes";
 
 /** Exchanges that fail halfway, overlap, or meet a change. */
@@ -96,5 +96,42 @@ describe("sync exchanges", () => {
     await syncNow();
     expect(await read(a, "theme")).toBe("page");
     vi.useRealTimers();
+  });
+
+  it("forgets after a running exchange, which then writes nothing (S6)", async () => {
+    const d = device("extension", { ...pro, theme: "dark" });
+    setHost(d);
+    await syncNow();
+    await d.storage.set({ theme: "light" });
+
+    // The next exchange's read waits until we let it go.
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    server.fetch.mockImplementation(async (input, init) => {
+      if (init?.method === "GET") await held;
+      return plain(input, init);
+    });
+    const syncing = syncNow();
+    await vi.waitFor(() => expect(server.fetch.mock.calls.at(-1)?.[1]?.method).toBe("GET"));
+    const forgetting = forgetSynced();
+    for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
+    release();
+    await Promise.all([syncing, forgetting]);
+
+    expect(server.vaults.size).toBe(0);
+    expect(await read(d, "syncEnabled")).toBe(false);
+    expect(await read(d, "syncBase")).toEqual({ id: "", keys: {} });
+    expect(await read(d, "syncState")).toEqual({});
+    expect(await read(d, "theme")).toBe("light");
+  });
+
+  it("keeps sync on when the synced copy couldn't be deleted, so it can be tried again", async () => {
+    const d = device("desktop", { ...pro, theme: "dark" });
+    setHost(d);
+    await syncNow();
+    server.fetch.mockRejectedValueOnce(new TypeError("offline"));
+    await expect(forgetSynced()).rejects.toThrow(/Couldn't reach/);
+    expect(server.vaults.size).toBe(1);
+    expect(await read(d, "syncEnabled")).toBe(true);
   });
 });

@@ -90,4 +90,16 @@ describe("shiftMarks", () => {
     expect([...moved]).toEqual([b]);
     expect(b.start).toBe(19);
   });
+
+  it("takes a Delete after a caret move the reads missed to start at the caret", () => {
+    // "ab ab ab ab": the caret was read at 2, moved to 6 unread, and Delete took the "a" there.
+    const ab = (start: number) => ({ start, end: start + 2, text: "ab", candidates: ["a"] }) as unknown as Mark;
+    const [a, b] = [ab(0), ab(9)];
+    const ignored = new Set(["6:ab", "9:ab"]);
+    const { kept, moved } = shiftMarks([a, b], ignored, box(2, 11), box(6, 10));
+    expect(kept).toEqual([a, b]);
+    expect([...moved]).toEqual([b]);
+    expect([a.start, b.start]).toEqual([0, 8]);
+    expect([...ignored]).toEqual(["8:ab"]);
+  });
 });

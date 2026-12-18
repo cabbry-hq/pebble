@@ -1,8 +1,7 @@
 import { ALT_SETTLE_MS } from "@/components/island/session/charge";
 import { TOO_LONG } from "@/components/island/session/text";
 import type { IslandState } from "@/components/island/state";
-import { host } from "@/lib/host";
-import { MAX_TARGET_CHARS, request, type RewriteEvent, type RewriteRequest } from "@/lib/messages";
+import { MAX_TARGET_CHARS, request, type RewriteRequest } from "@/lib/messages";
 import * as settings from "@/lib/storage";
 import {
   captureTarget,
@@ -18,10 +17,9 @@ import { NO_KEYBOARD, takeKeyboard } from "./composer-keys";
 import { createKept } from "./kept";
 import { homeStyle } from "./prefs";
 import { rewriteKey } from "./rewrite-keys";
+import { createStream, say } from "./rewrite-stream";
 import type { Charge, RewritesHost } from "./rewrites-host";
 import { writeBack } from "./write-back";
-
-const say = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /**
  * Charges, the Composer and Rewrites on desktop, as the extension has them:
@@ -37,9 +35,7 @@ export function createRewrites(h: RewritesHost) {
   /** What the Rewrites replace, and the app and field they came from. */
   let target: NativeTarget | null = null;
   let source: NativeField | null = null;
-  let lastRequest: RewriteRequest | null = null;
   let refineFrom: Extract<IslandState, { kind: "rewrites" }> | null = null;
-  let stopStream: (() => void) | null = null;
   let styleMenuClose: (() => void) | null = null;
   /** The Island has the keyboard (the Composer is open). */
   let composing = false;
@@ -49,12 +45,7 @@ export function createRewrites(h: RewritesHost) {
   let refineTimer: ReturnType<typeof setTimeout> | undefined;
   /** A Rewrite the writer left for another app. */
   const kept = createKept(store, h.message);
-
-  const stop = () => {
-    const s = stopStream;
-    stopStream = null;
-    s?.();
-  };
+  const { start, stop, lastRequest } = createStream(h, kept);
 
   /** A Charge came to something: `t` in `f` is what's rewritten now, and a kept Rewrite is let go. */
   function take(t: NativeTarget, f: NativeField) {
@@ -82,54 +73,6 @@ export function createRewrites(h: RewritesHost) {
     };
   }
 
-  async function start(req: RewriteRequest) {
-    stop();
-    kept.drop();
-    const fail = (text: string) => kept.show({ kind: "message", text, tone: "error" });
-    if (req.targetText.length > MAX_TARGET_CHARS) {
-      h.anchorAtCaret();
-      return h.message(TOO_LONG(), "error");
-    }
-    lastRequest = req;
-    h.anchorAtCaret();
-    set({ kind: "generating", rewrites: [], original: req.targetText });
-    let status;
-    try {
-      status = await request("ai:status", null);
-    } catch (error) {
-      return fail(say(error));
-    }
-    if (lastRequest !== req || kept.state().kind !== "generating") return;
-    if (!status.ready) return kept.show({ kind: "connect", reason: status.reason });
-    let ended = false;
-    const mine = () => !ended && lastRequest === req;
-    const onEvent = (event: RewriteEvent) => {
-      if (!mine()) return;
-      if (event.type === "partial")
-        return kept.show({ kind: "generating", rewrites: event.rewrites, original: req.targetText });
-      ended = true;
-      stopStream = null;
-      if (event.type === "done") {
-        if (!event.rewrites.length) fail("The model returned nothing. Charge again.");
-        else kept.show({ kind: "rewrites", rewrites: event.rewrites, original: req.targetText, highlight: 0 });
-      } else if (event.code === "not-configured" || event.code === "auth") {
-        kept.show({ kind: "connect", reason: event.message });
-      } else if (event.code !== "stopped") {
-        fail(event.message);
-      }
-    };
-    try {
-      const hostStop = host().rewrite(req, onEvent);
-      stopStream = () => {
-        ended = true;
-        hostStop();
-      };
-      if (ended) stopStream = null;
-    } catch (error) {
-      fail(say(error));
-    }
-  }
-
   /** Open the Composer: over Rewrites (`from`) it refines them; `draft` starts its Instruction. */
   function openComposer(from: IslandState, t: NativeTarget, draft = "") {
     if (from.kind !== "rewrites" && t.text.length > MAX_TARGET_CHARS) {
@@ -141,7 +84,7 @@ export function createRewrites(h: RewritesHost) {
     void composeStart().catch(() => {});
     refineFrom = from.kind === "rewrites" ? from : null;
     store.set({
-      styleId: refineFrom ? (lastRequest?.styleId ?? homeStyle(store, source?.app)) : homeStyle(store, source?.app),
+      styleId: refineFrom ? (lastRequest()?.styleId ?? homeStyle(store, source?.app)) : homeStyle(store, source?.app),
     });
     h.anchorAtCaret();
     set({
@@ -152,11 +95,17 @@ export function createRewrites(h: RewritesHost) {
     });
     composing = true;
     const run = ++composerRun;
+    // Until this Composer closes, or a newer one opens: a late failure then is no one's to show.
+    const live = () => run === composerRun && composing;
     const typed = (text: string) => {
       const now = state();
-      if (run === composerRun && now.kind === "composer") set({ ...now, draft: now.draft + text });
+      if (live() && now.kind === "composer") set({ ...now, draft: now.draft + text });
     };
-    void takeKeyboard(typed).then((ok) => ok || ((composing = false), h.message(NO_KEYBOARD, "error")));
+    void takeKeyboard(typed, live).then((ok) => {
+      if (ok || !live()) return;
+      composing = false;
+      h.message(NO_KEYBOARD, "error");
+    });
   }
 
   function chargeDown() {
@@ -184,6 +133,7 @@ export function createRewrites(h: RewritesHost) {
         return null;
       }),
       fired: false,
+      tapped: false,
       shown: false,
       // The total hold is unchanged: the fill covers what's left after the settle.
       show: setTimeout(() => {
@@ -223,9 +173,11 @@ export function createRewrites(h: RewritesHost) {
     clearTimeout(c.timer);
     clearTimeout(c.show);
     // A tap opens the Composer once the target is read: keys typed meanwhile wait for it.
+    c.tapped = true;
     void composeStart().catch(() => {});
     void c.target.then((t) => {
-      if (charge !== c) return void composeCancel().catch(() => {});
+      // Cancelled meanwhile, which let its keys go: the capture now may be a newer tap's.
+      if (charge !== c) return;
       charge = null;
       if (!t) {
         void composeCancel().catch(() => {});
@@ -244,6 +196,7 @@ export function createRewrites(h: RewritesHost) {
     clearTimeout(c.timer);
     clearTimeout(c.show);
     charge = null;
+    if (c.tapped) void composeCancel().catch(() => {});
     if (!c.shown) return;
     set(c.before.kind === "candidates" ? c.before : { kind: "hidden" });
   }
@@ -262,14 +215,15 @@ export function createRewrites(h: RewritesHost) {
     if (rewrite === undefined) return false;
     const how = mode ?? store.get().prefs.writingMode;
     const t = target;
+    // Done with now: a Composer opened while it writes has a target of its own.
+    target = null;
     h.hide();
     try {
       const note = await writeBack(t, rewrite, how);
-      if (note) h.message(note, "info");
-      target = null;
+      if (note && idle()) h.message(note, "info");
       return true;
     } catch (error) {
-      h.message(say(error), "error");
+      if (idle()) h.message(say(error), "error");
       return false;
     }
   }
@@ -280,6 +234,11 @@ export function createRewrites(h: RewritesHost) {
     const n = st.rewrites.length;
     set({ ...st, highlight: (st.highlight + delta + n) % n });
   }
+
+  /** While these are up, the field's changes don't bring Candidates. */
+  const busy = () => composing || charge !== null || ["charging", "composer", "generating"].includes(state().kind);
+  /** Nothing newer of the Rewrites is up or on its way, so a late note doesn't cover it. */
+  const idle = () => !busy() && !["rewrites", "connect"].includes(state().kind);
 
   /** Act on a key the hook kept; false when it means nothing now. */
   const use = (key: IslandKey) =>
@@ -381,12 +340,12 @@ export function createRewrites(h: RewritesHost) {
       if (charge) {
         clearTimeout(charge.timer);
         clearTimeout(charge.show);
+        if (charge.tapped) void composeCancel().catch(() => {});
         charge = null;
       }
       leaveComposer(true);
     },
-    /** While these are up, the field's changes don't bring Candidates. */
-    busy: () => composing || charge !== null || ["charging", "composer", "generating"].includes(state().kind),
+    busy,
     /** The field the Rewrites on show came from, to tell when the writer moved on. */
     source: () => source,
   };

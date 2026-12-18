@@ -21,8 +21,8 @@ const FOCUS_AGAIN_MS = 96;
  * keyboard to another of its windows (Settings, left open), so the Island asks
  * again while it doesn't have it.
  */
-async function boxFocused() {
-  for (let waited = 0; waited < FOCUS_WAIT_MS; waited += FOCUS_POLL_MS) {
+async function boxFocused(live: () => boolean) {
+  for (let waited = 0; waited < FOCUS_WAIT_MS && live(); waited += FOCUS_POLL_MS) {
     if (document.hasFocus() && deepActive()?.tagName === "TEXTAREA") return;
     if (waited > 0 && waited % FOCUS_AGAIN_MS === 0 && !document.hasFocus()) await focusIsland().catch(() => {});
     await new Promise((r) => setTimeout(r, FOCUS_POLL_MS));
@@ -34,16 +34,19 @@ async function boxFocused() {
  * Composer starts opening (`composeStart`, or the first letter typed over
  * Rewrites); once its box has focus, what they typed comes to `typed`, and
  * keys reach the box from then on. False when the keyboard couldn't be
- * taken: what was typed goes to the app instead.
+ * taken: what was typed goes to the app instead. It stops once `live` says
+ * the Composer closed (or a newer one opened), and leaves what Rust keeps
+ * alone from then on: that is the newer Composer's, or was let go already.
  */
-export async function takeKeyboard(typed: (text: string) => void): Promise<boolean> {
+export async function takeKeyboard(typed: (text: string) => void, live: () => boolean): Promise<boolean> {
   try {
     await focusIsland();
   } catch {
-    void composeCancel().catch(() => {});
+    if (live()) void composeCancel().catch(() => {});
     return false;
   }
-  await boxFocused();
+  await boxFocused(live);
+  if (!live()) return false;
   const text = await composerReady().catch(() => "");
   if (text) typed(text);
   return true;

@@ -21,6 +21,8 @@ export interface Charge {
   show: ReturnType<typeof setTimeout>;
   timer: ReturnType<typeof setTimeout>;
   fired: boolean;
+  /** The key came up first: a Composer is opening, and Rust keeps the keys typed meanwhile for it. */
+  tapped: boolean;
   /** The pill is up, so a cancel has something to take down. */
   shown: boolean;
 }

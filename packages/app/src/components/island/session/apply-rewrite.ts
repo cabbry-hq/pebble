@@ -44,14 +44,22 @@ export async function applyRewrite(
     if (now.kind === "rewrites" && now.rewrites === st.rewrites)
       setState(s, { ...now, applied: index, highlight: index });
   };
+  // The writer may have closed the list (and opened a Composer, with its own
+  // target) while the clipboard was busy: then the Island is no longer this one's.
+  const movedOn = () => {
+    const now = islandState(s);
+    return now.kind !== "rewrites" || now.rewrites !== st.rewrites;
+  };
   if (mode === "copy") {
     try {
       await navigator.clipboard.writeText(rewrite);
     } catch {
+      if (movedOn()) return false;
       s.target = null;
       showMessage(s, "The page blocked copying. Try Replace or Insert.", "error");
       return false;
     }
+    if (movedOn()) return used();
     if (stay) return (mark(), used());
     s.target = null;
     // The keys have no check to show, so they say it in words.

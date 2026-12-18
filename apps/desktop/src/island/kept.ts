@@ -40,3 +40,5 @@ export function createKept(store: IslandStore, message: (text: string, tone: "er
     },
   };
 }
+
+export type Kept = ReturnType<typeof createKept>;

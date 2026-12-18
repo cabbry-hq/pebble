@@ -178,7 +178,7 @@ export class Keys {
     this.level = n;
   }
 
-  /** Focus left the box, or a click may have: a Charge held now isn't one. */
+  /** Focus left the box, a click may have, or its release went unseen: a Charge held now isn't one. */
   spoilCharge() {
     if (this._hold === ALONE) this._out.onCharge("cancel");
     if (this._hold !== IDLE) this._hold = SPOILED;
@@ -190,7 +190,11 @@ export class Keys {
    */
   decide(key) {
     // A release the keyboard says happened while Pebble wasn't told (focus moved mid-hold).
-    if (this._hold !== IDLE && !key.chargeHeld && !this._chargeCodes.includes(key.code)) this._hold = IDLE;
+    // The app still thinks the key is down, so it hears the Charge called off.
+    if (this._hold !== IDLE && !key.chargeHeld && !this._chargeCodes.includes(key.code)) {
+      this.spoilCharge();
+      this._hold = IDLE;
+    }
     if (!key.down) return this._release(key);
     if (this._chargeCodes.includes(key.code)) {
       // Held, the key repeats: the Charge started with the first press. It always reaches the app.

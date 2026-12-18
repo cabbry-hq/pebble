@@ -291,10 +291,11 @@ pub fn spoil_charge() {
 /// A release the platform never reported (focus handed over while the key is
 /// down, as when the Composer opens over Rewrites) would leave the key down
 /// here for good, and the next Charge spoiled. Before each key, the keyboard's
-/// own word (`held`) settles it: if the key is up, so is the hold.
+/// own word (`held`) settles it: if the key is up, so is the hold. The
+/// Island still thinks the key is down, so it hears the Charge called off.
 pub fn forget_lost_release(held: impl FnOnce() -> bool) {
-    if HOLD.load(Ordering::SeqCst) != IDLE && !held() {
-        HOLD.store(IDLE, Ordering::SeqCst);
+    if HOLD.load(Ordering::SeqCst) != IDLE && !held() && HOLD.swap(IDLE, Ordering::SeqCst) == ALONE {
+        heard(Heard::Charge(ChargeEvent::Cancel));
     }
 }
 
@@ -304,10 +305,25 @@ pub(crate) static TEST_TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Mutex;
+    use std::sync::mpsc::{Receiver, channel};
+
     use super::*;
 
     fn turn() -> std::sync::MutexGuard<'static, ()> {
         TEST_TURN.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// The Charge events the Island heard since last asked.
+    fn charges() -> Vec<ChargeEvent> {
+        static HEARD_HERE: OnceLock<Mutex<Receiver<Heard>>> = OnceLock::new();
+        let rx = HEARD_HERE.get_or_init(|| {
+            let (tx, rx) = channel();
+            start(tx);
+            Mutex::new(rx)
+        });
+        let rx = rx.lock().unwrap_or_else(|e| e.into_inner());
+        rx.try_iter().filter_map(|h| if let Heard::Charge(c) = h { Some(c) } else { None }).collect()
     }
 
     #[test]
@@ -322,6 +338,22 @@ mod tests {
         assert_eq!(level(), COMPOSING);
         crate::compose::finish();
         assert_eq!(level(), NONE);
+    }
+
+    #[test]
+    fn a_lost_release_of_the_charge_key_calls_the_charge_off() {
+        let _turn = turn();
+        charges();
+        set_chargeable(true);
+        charge_down(true);
+        // The next key says the Charge key is up: the Island hears the Charge end, so its wait doesn't Rewrite.
+        forget_lost_release(|| false);
+        assert!(!charging());
+        // And the next Charge isn't spoiled.
+        charge_down(true);
+        assert!(charge_up());
+        set_chargeable(false);
+        assert_eq!(charges(), [ChargeEvent::Down, ChargeEvent::Cancel, ChargeEvent::Down, ChargeEvent::Up]);
     }
 
     fn key(pressed: Pressed, level: u8) -> Option<IslandKey> {

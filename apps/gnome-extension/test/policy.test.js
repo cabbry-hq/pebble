@@ -122,6 +122,15 @@ test("a level the app sets while a Composer opens doesn't end the keeping", () =
   assert.equal(k.level, NONE);
 });
 
+test("a lost release of the Charge key calls the Charge off", () => {
+  const { k, heard } = keys();
+  k.setCharge([64], true);
+  k.decide(key("modifier", { code: 64 }));
+  // The next key says Alt is up: the app hears the Charge end, so its own wait doesn't start a Rewrite.
+  k.decide(letter("a"));
+  assert.deepEqual(heard.charge, ["down", "cancel"]);
+});
+
 test("the Charge key alone Charges; with anything else, or elsewhere, it doesn't", () => {
   const { k, heard } = keys();
   const alt = (down, more = {}) => key("modifier", { code: 64, down, chargeHeld: !down, ...more });
@@ -152,7 +161,7 @@ test("a lost release of the Charge key doesn't spoil the next Charge", () => {
   k.decide(letter("a"));
   k.decide(key("modifier", { code: 64 }));
   k.decide(key("modifier", { code: 64, down: false }));
-  assert.deepEqual(heard.charge, ["down", "down", "up"]);
+  assert.deepEqual(heard.charge, ["down", "cancel", "down", "up"]);
 });
 
 test("offsets convert between code points and UTF-16 units", () => {

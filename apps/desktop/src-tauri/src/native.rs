@@ -24,7 +24,7 @@ pub enum ChargeKey {
 }
 
 /// The Charge key went down alone, came up alone, or something else happened meanwhile.
-#[derive(Debug, Clone, Copy, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ChargeEvent {
     Down,

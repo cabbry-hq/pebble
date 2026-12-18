@@ -140,8 +140,10 @@ export function islandActions(s: IslandSession) {
         const now = islandState(s);
         if (now.kind !== "learn" || now.word !== st.word) return;
         setState(s, { kind: "learn", word: st.word, learned: true });
+        // Only this word's prompt, learned: a newer one (another word) stays up.
         window.setTimeout(() => {
-          if (islandState(s).kind === "learn") hide(s);
+          const shown = islandState(s);
+          if (shown.kind === "learn" && shown.word === st.word && shown.learned) hide(s);
         }, 900);
       });
     },

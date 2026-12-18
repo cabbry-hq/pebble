@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PORTABLE_KEYS } from "@/lib/backup";
 import { setHost } from "@/lib/host";
 import { syncNow } from "./engine";
 import { device, fakeServer, pro, read } from "./fakes";
@@ -55,5 +56,45 @@ describe("sync exchanges", () => {
     setHost(a);
     expect((await syncNow()).error).toBeUndefined();
     expect(await read(a, "personalWords")).toEqual(["y", "x"]);
+  });
+
+  it("leaves a setting changed during an exchange for the next one (S5)", async () => {
+    // Each step a second apart, so no two changes share a time.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    let t = 1000;
+    const tick = () => vi.setSystemTime((t += 1000));
+    tick();
+    const a = device("extension", { ...pro, theme: "dark" });
+    const b = device("extension", { ...pro, theme: "light" });
+    setHost(a);
+    await syncNow();
+    setHost(b);
+    await syncNow(); // b takes dark
+    tick();
+    setHost(a);
+    await a.storage.set({ theme: "system" });
+    await syncNow();
+
+    // While B's exchange runs, the writer picks "page" in B's Settings.
+    const get = b.storage.get;
+    let once = false;
+    b.storage.get = async (keys) => {
+      const got = await get(keys);
+      if (!once && keys?.length === PORTABLE_KEYS.length) {
+        once = true;
+        await b.storage.set({ theme: "page" });
+      }
+      return got;
+    };
+    tick();
+    setHost(b);
+    await syncNow();
+    expect(await read(b, "theme")).toBe("page");
+    tick();
+    await syncNow();
+    setHost(a);
+    await syncNow();
+    expect(await read(a, "theme")).toBe("page");
+    vi.useRealTimers();
   });
 });

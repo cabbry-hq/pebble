@@ -177,3 +177,32 @@ export function merge(
   }
   return { apply, base: next, read, contents: { v: 1, keys }, changed: differs(keys, vault) };
 }
+
+/**
+ * `merged` without `skip`: those stay as they were here, in the vault and in
+ * the record, for the next exchange. For settings that changed on this device
+ * while the exchange ran.
+ */
+export function leaveOut(
+  merged: Merged,
+  skip: readonly PortableKey[],
+  base: Record<string, Base>,
+  vault: Contents | null,
+  kind: "extension" | "desktop",
+): Merged {
+  const out = new Set(skip.map((key) => vaultKey(key, kind)));
+  const restore = <T>(now: Record<string, T>, was: Record<string, T>) =>
+    Object.fromEntries([
+      ...Object.entries(now).filter(([k]) => !out.has(k)),
+      ...Object.entries(was).filter(([k]) => out.has(k)),
+    ]);
+  const apply = Object.fromEntries(Object.entries(merged.apply).filter(([k]) => !skip.includes(k as PortableKey)));
+  const keys = restore(merged.contents.keys, vault?.keys ?? {});
+  return {
+    apply,
+    base: restore(merged.base, base),
+    read: restore(merged.read, base),
+    contents: { v: 1, keys },
+    changed: differs(keys, vault),
+  };
+}

@@ -1,9 +1,9 @@
-import { PORTABLE_KEYS } from "@/lib/backup";
+import { PORTABLE_KEYS, type PortableKey } from "@/lib/backup";
 import { host, type HostStorage, type StorageChange } from "@/lib/host";
 import * as settings from "@/lib/storage";
 import { syncState, type SyncState } from "@/lib/sync-state";
 import { deriveKeys, open, seal, type SyncKeys } from "./keys";
-import { hash, merge, type Base, type Contents, type Edit } from "./merge";
+import { hash, leaveOut, merge, type Base, type Contents, type Edit } from "./merge";
 import { Conflict, SyncError, vault } from "./server";
 
 /**
@@ -93,7 +93,12 @@ async function exchange(keys: SyncKeys): Promise<void> {
       edits.getValue(),
     ]);
     const base = mine.id === keys.id ? mine.keys : {};
-    const result = merge(local, base, contents, host().kind, Date.now(), changes);
+    let result = merge(local, base, contents, host().kind, Date.now(), changes);
+    // A setting changed here since the read (in Settings, say) isn't stored over: the next exchange has it.
+    const names = Object.keys(result.apply) as PortableKey[];
+    const now = await host().storage.get(names);
+    const moved = names.filter((k) => k in now !== k in local || hash(now[k]) !== hash(local[k]));
+    if (moved.length) result = leaveOut(result, moved, base, contents, host().kind);
     if (Object.keys(result.apply).length) await host().storage.set(result.apply);
     // Until the write lands, the record holds the vault as read, not what this device sends.
     await record.setValue({ id: keys.id, keys: result.changed ? result.read : result.base });

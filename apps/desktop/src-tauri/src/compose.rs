@@ -21,10 +21,11 @@ fn pending() -> std::sync::MutexGuard<'static, Option<(String, Instant)>> {
     PENDING.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// A Composer is opening: keys are kept from now on (once begun, it goes on).
+/// A Composer is opening: keys are kept from now on (once begun, it goes on;
+/// one that never opened is over, and what it kept with it).
 pub fn start() {
     let mut pending = pending();
-    if pending.is_none() {
+    if !pending.as_ref().is_some_and(|(_, since)| since.elapsed() < AT_MOST) {
         *pending = Some((String::new(), Instant::now()));
     }
     keys::set_level(keys::COMPOSING);
@@ -86,6 +87,7 @@ mod tests {
 
     #[test]
     fn keeps_typing_until_the_composer_takes_it() {
+        let _turn = keys::TEST_TURN.lock().unwrap_or_else(|e| e.into_inner());
         start();
         assert!(opening());
         for c in ["h", "o", "r", "x"] {
@@ -102,5 +104,16 @@ mod tests {
         // Done: keys go to whoever has the keyboard.
         assert!(!key(&Pressed::Other, false, || Some("t".into())));
         assert_eq!(finish(), "");
+    }
+
+    #[test]
+    fn a_composer_started_after_one_that_never_opened_starts_afresh() {
+        let _turn = keys::TEST_TURN.lock().unwrap_or_else(|e| e.into_inner());
+        // One began long ago and nothing finished it (focus moved on before it opened).
+        let long_ago = Instant::now().checked_sub(AT_MOST + Duration::from_millis(1)).unwrap();
+        *pending() = Some(("o".into(), long_ago));
+        start();
+        assert!(key(&Pressed::Other, false, || Some("n".into())));
+        assert_eq!(finish(), "n");
     }
 }

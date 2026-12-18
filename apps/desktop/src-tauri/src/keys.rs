@@ -297,6 +297,10 @@ pub fn forget_lost_release(held: impl FnOnce() -> bool) {
     }
 }
 
+/// The level, the hold and the Composer opening are one set of statics: tests that touch them take turns.
+#[cfg(test)]
+pub(crate) static TEST_TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 #[cfg(test)]
 mod tests {
     use super::*;

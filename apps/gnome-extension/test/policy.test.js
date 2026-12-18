@@ -97,6 +97,18 @@ test("a Composer that never opens gives the keys back", () => {
   assert.equal(k.level, NONE);
 });
 
+test("a Composer started after one that never opened starts afresh", () => {
+  let now = 0;
+  const { k } = keys(() => now);
+  k.startCompose();
+  k.decide(letter("o"));
+  // It never opened (focus moved on), and nothing finished it.
+  now = COMPOSE_AT_MOST_MS + 1;
+  k.startCompose();
+  assert.equal(k.decide(letter("n")), true);
+  assert.equal(k.finishCompose(), "n");
+});
+
 test("the Charge key alone Charges; with anything else, or elsewhere, it doesn't", () => {
   const { k, heard } = keys();
   const alt = (down, more = {}) => key("modifier", { code: 64, down, chargeHeld: !down, ...more });

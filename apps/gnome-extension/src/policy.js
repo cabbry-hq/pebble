@@ -151,9 +151,9 @@ export class Keys {
     this._chargeable = yes;
   }
 
-  /** A Composer is opening: keys are kept from now on. */
+  /** A Composer is opening: keys are kept from now on (once begun, it goes on; one that never opened is over). */
   startCompose() {
-    this._compose ??= { text: "", since: this._now() };
+    if (!this.composing()) this._compose = { text: "", since: this._now() };
     this._setLevel(COMPOSING);
   }
 

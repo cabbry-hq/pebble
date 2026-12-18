@@ -3,6 +3,7 @@ import { PORTABLE_KEYS } from "@/lib/backup";
 import { setHost } from "@/lib/host";
 import { forgetSynced, syncNow } from "./engine";
 import { device, fakeServer, pro, read } from "./fakes";
+import { hash } from "./merge";
 
 /** Exchanges that fail halfway, overlap, or meet a change. */
 describe("sync exchanges", () => {
@@ -38,6 +39,22 @@ describe("sync exchanges", () => {
     setHost(b);
     await syncNow();
     expect(await read(b, "personalWords")).toEqual(["y", "x"]);
+  });
+
+  it("keeps a change an older Pebble's write never sent, once updated", async () => {
+    const a = device("extension", { ...pro, personalWords: ["x"] });
+    setHost(a);
+    await syncNow();
+    // As 1.3.2 left it: the record saved before a write that never landed, with no mark.
+    const mine = (await read(a, "syncBase")) as { id: string; keys: Record<string, { h: string; at: number }> };
+    const at = mine.keys.personalWords.at + 1000;
+    await a.storage.set({
+      personalWords: ["x", "y"],
+      syncBase: { id: mine.id, keys: { ...mine.keys, personalWords: { h: hash(["x", "y"]), at } } },
+    });
+    await syncNow();
+    expect(await read(a, "personalWords")).toEqual(["x", "y"]);
+    expect(await read(a, "syncBase")).toMatchObject({ asRead: true });
   });
 
   it("still joins when another first sync created the vault in between (S3)", async () => {

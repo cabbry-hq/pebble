@@ -154,9 +154,13 @@ export function merge(
       continue;
     }
     // An older Pebble's record matching this device but not a vault no newer than it: that
-    // write never landed (cut off, or over the size cap). Changed here, not taken back.
-    const unsent = legacy && ok !== undefined && ok.at <= known.at;
-    if (h === known.h && !unsent) {
+    // write never landed (cut off, or over the size cap). It's written now, whole and at its
+    // own time, as that Pebble's next try would have: a list's removals stay removed.
+    if (legacy && h === known.h && ok && ok.at <= known.at) {
+      put(value, after(known.at));
+      continue;
+    }
+    if (h === known.h) {
       // Unchanged here: whatever the vault holds now came later. A value this
       // Pebble can't read (from a newer one) stays as it is.
       if (ok) take(ok);

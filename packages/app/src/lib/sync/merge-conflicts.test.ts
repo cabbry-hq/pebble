@@ -167,6 +167,13 @@ describe("sync merge: a record an older Pebble kept", () => {
     expect(mine.apply).toEqual({ theme: "dark", personalWords: ["a"] });
   });
 
+  it("keeps a removal whose write never landed", () => {
+    const vault = vaultOf({ personalWords: { v: ["a", "b"], at: 5 } });
+    const r = merge({ personalWords: ["a"] }, { personalWords: old(["a"], 9) }, vault, "extension", 20, {}, true);
+    expect(r.apply).toEqual({});
+    expect(r.contents.keys.personalWords).toEqual({ v: ["a"], at: 9 });
+  });
+
   it("still takes what another device wrote after it", () => {
     const vault = vaultOf({ theme: { v: "dark", at: 12 } });
     const r = merge({ theme: "light" }, { theme: old("light", 9) }, vault, "extension", 20, {}, true);
@@ -184,5 +191,22 @@ describe("sync merge: Snippets edited on two devices", () => {
     const vault = vaultOf({ snippets: { v: [snip("1", "a"), snip("2", "c")], at: 8 } });
     const r = merge({ snippets: [snip("1", "c"), snip("2", "b")] }, { snippets: knew(base, 5) }, vault, "extension", 9);
     expect(r.contents.keys.snippets.v).toEqual([snip("1", "a"), snip("2", "c")]);
+  });
+
+  it("keeps a rename to a trigger freed here", () => {
+    const base = [snip("1", "a"), snip("2", "b"), snip("3", "x")];
+    // Here 2 became /z, then 1 took /b; there, only 3's text changed.
+    const there = [snip("1", "a"), snip("2", "b"), { ...snip("3", "x"), text: "changed" }];
+    const vault = vaultOf({ snippets: { v: there, at: 8 } });
+    const mine = [snip("1", "b"), snip("2", "z"), snip("3", "x")];
+    const r = merge({ snippets: mine }, { snippets: knew(base, 5) }, vault, "extension", 9);
+    expect(r.contents.keys.snippets.v).toEqual([snip("1", "b"), snip("2", "z"), there[2]]);
+  });
+
+  it("keeps two triggers swapped here", () => {
+    const base = [snip("1", "a"), snip("2", "b")];
+    const vault = vaultOf({ snippets: { v: [...base, snip("3", "c")], at: 8 } });
+    const r = merge({ snippets: [snip("1", "b"), snip("2", "a")] }, { snippets: knew(base, 5) }, vault, "extension", 9);
+    expect(r.contents.keys.snippets.v).toEqual([snip("1", "b"), snip("2", "a"), snip("3", "c")]);
   });
 });

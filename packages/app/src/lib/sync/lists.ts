@@ -45,27 +45,38 @@ const build = (key: PortableKey, list: Item[]): unknown =>
  * one (undefined), nothing is removed and the two are joined. Where both
  * sides edited one item, theirs stands; an edit beats a removal. A Snippet
  * this device added whose trigger is taken stays out, and one it edited to a
- * trigger another has there stays as it is there.
+ * trigger another has in the result stays as it is there.
  */
 export function mergeList(key: PortableKey, base: unknown, mine: unknown, theirs: unknown): unknown {
   const before = new Map(items(key, base));
   const here = new Map(items(key, mine));
   const same = (a: unknown, b: unknown) => hash(a) === hash(b);
   const trigger = (s: unknown) => (s as { trigger?: unknown } | null)?.trigger;
-  const listed = items(key, theirs);
-  /** Which of theirs has each trigger: a Snippet edited here to one of them stays as it is there. */
-  const owner = new Map(key === "snippets" ? listed.map(([id, s]) => [trigger(s), id]) : []);
-  const free = (id: string, s: unknown) => !owner.has(trigger(s)) || owner.get(trigger(s)) === id;
   const out: Item[] = [];
-  for (const [id, there] of listed) {
+  /** Items edited here, with theirs to fall back on. */
+  const edited = new Map<string, unknown>();
+  for (const [id, there] of items(key, theirs)) {
     const was = before.get(id);
     if (!here.has(id)) {
       // Removed here, unless it changed there since.
       if (!before.has(id) || !same(there, was)) out.push([id, there]);
     } else {
       const mineNow = here.get(id);
-      const edited = before.has(id) && same(there, was) && !same(mineNow, was) && free(id, mineNow);
-      out.push([id, edited ? mineNow : there]);
+      const edit = before.has(id) && same(there, was) && !same(mineNow, was);
+      if (edit) edited.set(id, there);
+      out.push([id, edit ? mineNow : there]);
+    }
+  }
+  // A Snippet edited here to a trigger another has in the result stays as it is there, until none clash.
+  for (let clash = key === "snippets"; clash;) {
+    const count = new Map<unknown, number>();
+    for (const [, s] of out) count.set(trigger(s), (count.get(trigger(s)) ?? 0) + 1);
+    clash = false;
+    for (const item of out) {
+      if (!edited.has(item[0]) || count.get(trigger(item[1]))! < 2) continue;
+      item[1] = edited.get(item[0]);
+      edited.delete(item[0]);
+      clash = true;
     }
   }
   const taken = new Set(out.map(([id]) => id));

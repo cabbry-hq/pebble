@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const native = vi.hoisted(() => ({ calls: [] as string[] }));
+const native = vi.hoisted(() => ({ calls: [] as string[], passed: Promise.resolve() }));
 
 vi.mock("~/native", async (actual) => ({
   ...(await actual<typeof import("~/native")>()),
   setIsland: () => Promise.resolve(),
-  passKey: (key: { key: string }) => (native.calls.push(`pass ${key.key}`), Promise.resolve()),
+  passKey: (key: { key: string }) => (native.calls.push(`pass ${key.key}`), native.passed),
   composeCancel: () => (native.calls.push("cancel"), Promise.resolve()),
 }));
 
@@ -19,6 +19,7 @@ const { createDesktopSession } = await import("./session");
 describe("a key the Island kept but can't use", () => {
   beforeEach(() => {
     native.calls = [];
+    native.passed = Promise.resolve();
   });
 
   it("ends the keeping a letter started, after the letter goes back", async () => {
@@ -41,6 +42,18 @@ describe("a key the Island kept but can't use", () => {
     const session = createDesktopSession();
     session.store.set({ state: { kind: "composer", refining: null, draft: "", writing: false } });
     session.onKey({ key: "text", text: "h" });
+    await new Promise((r) => setTimeout(r, 10));
+    expect(native.calls).toEqual(["pass text"]);
+  });
+
+  it("leaves a Composer that opened while the letter went back its keys", async () => {
+    let passed!: () => void;
+    native.passed = new Promise((r) => (passed = r));
+    const session = createDesktopSession();
+    session.store.set({ state: { kind: "connect", reason: "Connect a model" } });
+    session.onKey({ key: "text", text: "h" });
+    session.store.set({ state: { kind: "composer", refining: null, draft: "", writing: false } });
+    passed();
     await new Promise((r) => setTimeout(r, 10));
     expect(native.calls).toEqual(["pass text"]);
   });

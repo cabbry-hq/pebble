@@ -138,7 +138,8 @@ export function createRewrites(h: RewritesHost) {
       // The total hold is unchanged: the fill covers what's left after the settle.
       show: setTimeout(() => {
         void c.target.then((t) => {
-          if (charge !== c || c.fired) return;
+          // A tap since the settle: its own wait on the read opens the Composer, or lets the keys go.
+          if (charge !== c || c.fired || c.tapped) return;
           if (!t) return void (charge = null);
           if (!t.text.trim()) {
             // Nothing to rewrite: straight to the Composer, to ask for new text.
@@ -286,9 +287,10 @@ export function createRewrites(h: RewritesHost) {
     }
     const back = refineFrom;
     refineFrom = null;
+    // The keyboard goes back first: the Rewrites' own keys are asked for once the capture has ended, not dropped by it.
+    leaveComposer(true);
     if (back) set(back);
     else h.hide();
-    leaveComposer(true);
   }
 
   function openSettings(path?: string) {
@@ -346,6 +348,8 @@ export function createRewrites(h: RewritesHost) {
       leaveComposer(true);
     },
     busy,
+    /** A Charge was tapped and its Composer waits on the target: the keys typed meanwhile are kept for it. */
+    tapped: () => charge?.tapped === true,
     /** The field the Rewrites on show came from, to tell when the writer moved on. */
     source: () => source,
   };

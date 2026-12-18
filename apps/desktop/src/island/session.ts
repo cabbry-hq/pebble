@@ -390,7 +390,7 @@ export function createDesktopSession() {
 
   /** A key the Island can't use any more (it hid meanwhile) goes back to the app. */
   function onKey(key: IslandKey) {
-    if (!use(key)) void giveBack(key, store.get().state.kind === "composer");
+    if (!use(key)) void giveBack(key, () => store.get().state.kind === "composer" || rewrites.tapped());
   }
 
   return { store, rewrites, marks, onField, onKey, pick, step, leavePick, dismiss, hide };

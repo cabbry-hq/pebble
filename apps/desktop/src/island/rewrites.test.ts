@@ -8,6 +8,8 @@ import { createStore, DEFAULT_PREFS, type IslandStore } from "./store";
 const mocks = vi.hoisted(() => ({
   /** composeStart and composeCancel, in the order they were called. */
   capture: [] as string[],
+  /** Keyboard hand-backs and Island states, in the order the Rust side would hear of them. */
+  order: [] as string[],
   captureTarget: vi.fn<(limit: number) => Promise<NativeTarget | null>>(),
   takeKeyboard: vi.fn<(typed: (text: string) => void, live: () => boolean) => Promise<boolean>>(),
   writeBack: vi.fn<(t: NativeTarget, rewrite: string, how: string) => Promise<string | null>>(),
@@ -19,7 +21,7 @@ vi.mock("~/native", () => ({
   captureTarget: mocks.captureTarget,
   composeStart: async () => void mocks.capture.push("start"),
   composeCancel: async () => void mocks.capture.push("cancel"),
-  releaseIsland: async () => {},
+  releaseIsland: async () => void mocks.order.push("release"),
 }));
 vi.mock("./composer-keys", () => ({ NO_KEYBOARD: "No keyboard", takeKeyboard: mocks.takeKeyboard }));
 vi.mock("./write-back", () => ({ writeBack: mocks.writeBack }));
@@ -63,6 +65,7 @@ describe("createRewrites", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     mocks.capture.length = 0;
+    mocks.order.length = 0;
     for (const m of [mocks.captureTarget, mocks.takeKeyboard, mocks.writeBack, mocks.request, mocks.rewrite])
       m.mockReset();
     mocks.takeKeyboard.mockResolvedValue(true);
@@ -160,6 +163,16 @@ describe("createRewrites", () => {
     });
   });
 
+  describe("a refining Composer closed", () => {
+    it("gives the keyboard back before the Rewrites show again, so their keys are asked for after", async () => {
+      await charged();
+      expect(rewrites.refine("a")).toBe(true);
+      store.subscribe(() => mocks.order.push(state().kind));
+      rewrites.cancelComposer();
+      expect(mocks.order).toEqual(["release", "rewrites"]);
+    });
+  });
+
   describe("a Composer's keyboard failing after a newer one opened (R2)", () => {
     it("doesn't close the newer Composer", async () => {
       const keys = deferred<boolean>();
@@ -216,6 +229,32 @@ describe("createRewrites", () => {
       await tap(new Promise(() => {}));
       rewrites.reset();
       expect(mocks.capture).toEqual(["start", "cancel"]);
+    });
+
+    it("lets the keys go when a tap's slow read finds nothing after the fill began", async () => {
+      const read = deferred<NativeTarget | null>();
+      mocks.captureTarget.mockReturnValueOnce(read.promise);
+      rewrites.onCharge("down");
+      // The settle passes, so the fill waits on the read too, then the key comes up.
+      await vi.advanceTimersByTimeAsync(150);
+      rewrites.onCharge("up");
+      read.resolve(null);
+      await flush();
+      expect(mocks.capture).toEqual(["start", "cancel"]);
+    });
+
+    it("goes straight to the Composer when a tap's slow read comes after the fill began", async () => {
+      const read = deferred<NativeTarget | null>();
+      mocks.captureTarget.mockReturnValueOnce(read.promise);
+      rewrites.onCharge("down");
+      await vi.advanceTimersByTimeAsync(150);
+      rewrites.onCharge("up");
+      const seen: string[] = [];
+      store.subscribe(() => seen.push(state().kind));
+      read.resolve(target("hello"));
+      await flush();
+      expect(seen).not.toContain("charging");
+      expect(state().kind).toBe("composer");
     });
 
     it("doesn't touch the capture for a held Charge cancelled", async () => {

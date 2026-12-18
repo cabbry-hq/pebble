@@ -16,11 +16,12 @@ export interface RewriteKeyActions {
  * the Connect note shows). A letter kept at the Rewrites level also started
  * keeping keys for a Composer (`keep` in keys.rs, `_press` in policy.js); with
  * none opening, that ends here, and what was kept since follows the letter.
- * A Composer that is opening keeps its keys.
+ * A Composer that is opening keeps its keys, asked once the letter is back:
+ * one may have opened (or a Charge been tapped) meanwhile.
  */
-export async function giveBack(key: IslandKey, composerOpening: boolean) {
+export async function giveBack(key: IslandKey, composerOpening: () => boolean) {
   await passKey(key).catch(() => {});
-  if (key.key === "text" && !composerOpening) await composeCancel().catch(() => {});
+  if (key.key === "text" && !composerOpening()) await composeCancel().catch(() => {});
 }
 
 /**

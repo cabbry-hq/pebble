@@ -1,4 +1,5 @@
 import type { CaretRect } from "@/lib/field/caret";
+import { markTakesSpace } from "@/lib/field/edit";
 import { request } from "@/lib/messages";
 import { matchSnippets, SNIPPET_MARK } from "@/lib/snippets";
 import type { Candidate } from "@/lib/words/engine";
@@ -194,6 +195,7 @@ export function createDesktopSession() {
   function showMark(seq: number, hit: MarkAtCaret) {
     const prev = store.get();
     const same = prev.state.kind === "candidates" && prev.state.mark === hit.mark;
+    const picking = same && prev.state.kind === "candidates" && prev.state.picking;
     shownSeq = seq;
     shownMark = hit;
     store.set({
@@ -201,8 +203,9 @@ export function createDesktopSession() {
         kind: "candidates",
         word: { word: hit.mark.text, start: 0, end: hit.mark.text.length },
         candidates: hit.mark.candidates,
-        highlight: hit.atEnd ? -1 : resting(),
-        picking: same && prev.state.kind === "candidates" ? prev.state.picking : false,
+        // Read again mid-pick, the Mark keeps the Candidate Tab or an arrow moved to.
+        highlight: picking && prev.state.kind === "candidates" ? prev.state.highlight : hit.atEnd ? -1 : resting(),
+        picking,
         mark: hit.mark,
         via: "caret",
       },
@@ -314,7 +317,14 @@ export function createDesktopSession() {
     const shown = st.mark && shownMark?.mark === st.mark ? shownMark : null;
     const done = shown
       ? // A Mark's fix replaces its span, which the caret is somewhere in.
-        replaceBeforeCaret(shownSeq, units(shown.before), shown.mark.text, c.word, false, units(shown.after))
+        replaceBeforeCaret(
+          shownSeq,
+          units(shown.before),
+          shown.mark.text,
+          c.word + (markTakesSpace(shown.atEnd, latest.field?.after ?? "") ? suffix : ""),
+          false,
+          units(shown.after),
+        )
       : replaceBeforeCaret(shownSeq, units(st.word.word), st.word.word, c.word + suffix, snippet);
     void done.catch((error: unknown) => message(error instanceof Error ? error.message : String(error), "error"));
   }

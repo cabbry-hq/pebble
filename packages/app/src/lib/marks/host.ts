@@ -11,6 +11,7 @@ export interface MarksHost {
    * `field` is the Field the Mark is in, which may no longer have focus.
    * `atEnd`: the caret sits just after the Mark, where the writer may be
    * about to go on typing (Enter for a new line) rather than fix it.
+   * `space`: Space taking a fix types its space too (`markTakesSpace`).
    */
   open(
     mark: Mark,
@@ -19,6 +20,7 @@ export interface MarksHost {
     via: "hover" | "caret",
     field: HTMLElement,
     atEnd: boolean,
+    space: boolean,
   ): void;
   /** The pointer or caret left the Mark that was opened. */
   leave(via: "hover" | "caret"): void;

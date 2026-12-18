@@ -1,5 +1,6 @@
 import type { CaretRect } from "@/lib/field/caret";
 import { drawnField, onDrawnChange, type DrawnChange } from "@/lib/field/drawn";
+import { markTakesSpace } from "@/lib/field/edit";
 import { focusedEditable, type WordAtCaret } from "@/lib/field/field";
 import { listenFocusIn } from "@/lib/field/focus-in";
 import { pollFocus } from "@/lib/field/focus-poll";
@@ -374,7 +375,8 @@ export class MarksController {
     const atEnd = via === "caret" && caretOffset(this.el, this.ft) === mark.end;
     this.opened = { mark, via, word, atEnd };
     this.layer.setActive(mark);
-    this.host.open(mark, word, () => this.anchorOf(mark), via, this.el, atEnd);
+    const space = markTakesSpace(atEnd, this.ft.text.slice(mark.end));
+    this.host.open(mark, word, () => this.anchorOf(mark), via, this.el, atEnd, space);
   }
 
   private anchorOf(mark: Mark): CaretRect | null {

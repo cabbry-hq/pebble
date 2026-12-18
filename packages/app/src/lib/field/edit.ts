@@ -37,3 +37,13 @@ export function keepEdges(text: string, rewrite: string): string {
   const trail = text.trim() ? (/\s*$/.exec(text)?.[0] ?? "") : "";
   return lead + rewrite.trim() + trail;
 }
+
+/**
+ * Whether Space taking a Mark's fix types its space too. It does where Space was the writer's next
+ * keystroke on the word they're writing: the caret just after the Mark (`atEnd`) and at the end of
+ * its line (`next`, the text after the caret, is empty or starts a new line). A Mark gone back to
+ * mid-text already has its space, or a comma, after it.
+ */
+export function markTakesSpace(atEnd: boolean, next: string): boolean {
+  return atEnd && (next === "" || /^[\n\r\u2028\u2029]/u.test(next));
+}

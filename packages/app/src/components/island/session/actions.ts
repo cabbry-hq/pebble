@@ -28,8 +28,8 @@ export function islandActions(s: IslandSession) {
     if (st.kind !== "candidates") return;
     const c = st.candidates[index];
     if (!c || !s.field) return;
-    // A Mark sits mid-text: Space-accept takes the word without typing a space after it.
-    s.field.replaceWord(st.word, c.word + (st.mark ? "" : suffix));
+    // A Mark mid-text has its space: Space-accept types one only after the word being written.
+    s.field.replaceWord(st.word, c.word + (st.mark && !st.space ? "" : suffix));
     hide(s);
   };
 

@@ -1,12 +1,16 @@
 import { log, sw, wait, want } from "../harness.mjs";
 import { expect, sitePage } from "../site.mjs";
 
-// Steps: mark-enter.
+// Steps: mark-enter, mark-space.
 //
 // With "Select the first suggestion" on, the caret just after a flagged word
 // opens its fixes with the first one picked. Enter there is the writer ending
 // the line, not asking for the fix: it types the new line. Inside the word,
 // Enter still takes the fix.
+//
+// Tab then Space on the word being written takes the fix and types the space,
+// so the next word doesn't run on; on a Mark gone back to mid-text, whose
+// space is already there, it takes the fix alone.
 
 if (want("mark-enter")) {
   await sw.evaluate(() => chrome.storage.local.set({ autoSelectFirst: true }));
@@ -54,5 +58,41 @@ if (want("mark-enter")) {
   expect(fixed === "We got the", "mark-enter", `Enter inside the word should take the fix (got ${fixed})`);
 
   await sw.evaluate(() => chrome.storage.local.set({ autoSelectFirst: false }));
+  await site.close();
+}
+
+if (want("mark-space")) {
+  const site = await sitePage("https://space.pebble.test/", `<textarea id="box"></textarea>`, "mark-space");
+  const { page } = site;
+  const value = () => page.inputValue("#box");
+  const fixes = () => site.until(async () => (await site.island())?.includes("the"), 3000);
+
+  await page.click("#box");
+  await page.keyboard.type("We got teh", { delay: 20 });
+  // A Mark on the word just typed at waits two seconds after the last key.
+  await site.until(async () => (await site.marks()).length > 0, 5000);
+  expect(!!(await fixes()), "mark-space", "the caret just after a flagged word should open its fixes");
+  // Fast, as a writer going on: Tab to the fix, Space, the next word.
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Space");
+  await page.keyboard.type("book", { delay: 20 });
+  await wait(300);
+  const written = await value();
+  log("mark-space: Tab, Space, book after the word →", JSON.stringify(written));
+  expect(written === "We got the book", "mark-space", `Space should take the fix and type its space (got ${written})`);
+
+  // Back on a Mark mid-text, with its space after it: one space stays.
+  await page.fill("#box", "");
+  await page.keyboard.type("We got teh book", { delay: 20 });
+  await site.until(async () => (await site.marks()).length > 0, 5000);
+  for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowLeft");
+  expect(!!(await fixes()), "mark-space", "the caret back at a flagged word should open its fixes");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Space");
+  await wait(300);
+  const mid = await value();
+  log("mark-space: Tab, Space on a Mark mid-text →", JSON.stringify(mid));
+  expect(mid === "We got the book", "mark-space", `Space mid-text should take the fix alone (got ${mid})`);
+
   await site.close();
 }

@@ -15,7 +15,7 @@ export function startMarks(s: IslandSession): () => void {
   if (!shadow) return () => {};
   const marks = new MarksController(shadow, {
     check: (text, lang) => request("marks:check", { text, lang }),
-    open(mark, word, anchor, via, el, atEnd) {
+    open(mark, word, anchor, via, el, atEnd, space) {
       const st = islandState(s);
       // Help for a Mark never covers a Composer, Rewrites or a Charge.
       if (st.kind !== "hidden" && st.kind !== "candidates" && st.kind !== "learn") return;
@@ -34,6 +34,7 @@ export function startMarks(s: IslandSession): () => void {
         picking: false,
         mark,
         via,
+        space,
       });
     },
     leave(via) {

@@ -17,6 +17,8 @@ export type IslandState =
       /** Opened for a Mark in the text (the pointer rested on it, or the caret went in), not for the word being typed. */
       mark?: Mark;
       via?: "hover" | "caret";
+      /** For a Mark: Space taking a fix types its space too (`markTakesSpace`). */
+      space?: boolean;
     }
   | { kind: "learn"; word: string; learned: boolean }
   | { kind: "charging"; ms: number }

@@ -107,6 +107,9 @@ export function createMarks(store: IslandStore, changed: () => void, drawn: () =
     checks++;
     placings++;
     checkPlaced = false;
+    // A box gets its own tries.
+    lostTries = 0;
+    readTries = 0;
     windowed = null;
     marks = [];
     placed = [];
@@ -238,7 +241,6 @@ export function createMarks(store: IslandStore, changed: () => void, drawn: () =
     }
     if (!sameBox(box, f)) {
       clear();
-      lostTries = 0;
       ignored = ignoredFor(f);
       box = { app: f.app, title: f.title };
       // A long document takes seconds to read and check again: its Marks are placed first, if its length says it's as it was.

@@ -25,6 +25,7 @@ const key = (name, more = {}) => ({
   chord: false,
   alone: true,
   chargeHeld: false,
+  repeat: false,
   ...more,
 });
 const letter = (text, code = 30) => key("other", { text, code });
@@ -129,6 +130,32 @@ test("a lost release of the Charge key calls the Charge off", () => {
   // The next key says Alt is up: the app hears the Charge end, so its own wait doesn't start a Rewrite.
   k.decide(letter("a"));
   assert.deepEqual(heard.charge, ["down", "cancel"]);
+});
+
+test("a kept key's auto-repeat is kept too, up to its release", () => {
+  const { k } = keys();
+  k.raise(PICKING, 3);
+  assert.equal(k.decide(key("enter")), true);
+  assert.equal(k.level, NONE);
+  assert.equal(k.decide(key("enter", { repeat: true })), true);
+  assert.equal(k.decide(key("enter", { down: false })), true);
+  // Pressed again afresh, at level none, it's the app's.
+  assert.equal(k.decide(key("enter")), false);
+  assert.equal(k.decide(key("enter", { down: false })), false);
+});
+
+test("a kept press whose release went unseen doesn't keep the key's next release", () => {
+  const { k } = keys();
+  k.raise(PICKING, 3);
+  assert.equal(k.decide(key("enter")), true);
+  // Its release went elsewhere. The next press, at level none, is the app's, and so is its release.
+  assert.equal(k.decide(key("enter")), false);
+  assert.equal(k.decide(key("enter", { down: false })), false);
+  // With no box to work in, extension.js still hands it a kept press's release.
+  k.raise(PICKING, 3);
+  k.decide(key("enter"));
+  assert.equal(k.releaseKept(23), true);
+  assert.equal(k.releaseKept(23), false);
 });
 
 test("the Charge key alone Charges; with anything else, or elsewhere, it doesn't", () => {

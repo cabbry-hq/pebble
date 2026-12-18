@@ -75,6 +75,7 @@ export function readKey(event, chargeMask) {
     chord: (state & CHORD) !== 0,
     alone: (state & MODIFIERS) === 0,
     chargeHeld: (state & chargeMask) !== 0,
+    repeat: (event.get_flags() & Clutter.EventFlags.FLAG_REPEATED) !== 0,
   };
 }
 

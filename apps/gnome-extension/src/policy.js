@@ -43,6 +43,7 @@ export const COMPOSE_AT_MOST_MS = 3000;
  * @property {boolean} chord Control, Alt, Super or Meta held: a shortcut, which is the app's.
  * @property {boolean} alone No modifier at all was held as it went down (for the Charge key).
  * @property {boolean} chargeHeld The Charge key's modifier is held, as the keyboard says.
+ * @property {boolean} repeat An auto-repeat of a key held down, not a fresh press.
  */
 
 /**
@@ -127,7 +128,6 @@ export class Keys {
    */
   raise(level, count) {
     if (this.composing()) return;
-
     this._count = count;
     this._raised = level;
     this.level = level;
@@ -206,6 +206,12 @@ export class Keys {
       return false;
     }
     this.spoilCharge();
+    if (this._kept.has(key.code)) {
+      // Auto-repeat of a key the Island took: the whole press is the Island's, up to its release
+      // (as win/hook.rs and mac/tap.rs). A fresh press means its release went unseen: decided afresh.
+      if (key.repeat) return true;
+      this._kept.delete(key.code);
+    }
     const kept = this._press(key);
     if (kept) this._kept.add(key.code);
     else if (!isModifier(key) && this.level !== COMPOSING) this.level = NONE;
@@ -219,7 +225,12 @@ export class Keys {
       if (was === ALONE) this._out.onCharge("up");
       return false;
     }
-    return this._kept.delete(key.code);
+    return this.releaseKept(key.code);
+  }
+
+  /** The release of hardware key `code`: true, keeping it from the app, when its press was kept. */
+  releaseKept(code) {
+    return this._kept.delete(code);
   }
 
   _press(key) {

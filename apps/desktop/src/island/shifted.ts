@@ -45,8 +45,11 @@ export function createShifted(expired: () => void) {
     timer = setTimeout(
       () => {
         dueAt = Infinity;
+        const at = Date.now();
+        // Woke before the clock the Marks are timed by says so (or that clock stepped back): the rest of the wait.
+        if (at < due) return arm(-Infinity, at);
         expired();
-        arm(due, Date.now());
+        arm(due, at);
       },
       Math.max(0, due - now),
     );

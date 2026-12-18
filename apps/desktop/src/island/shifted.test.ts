@@ -108,4 +108,15 @@ describe("createShifted", () => {
     vi.advanceTimersByTime(HOLD_MS);
     expect(expired).not.toHaveBeenCalled();
   });
+
+  it("waits out the rest when its timer wakes before the clock says the time is up", () => {
+    // The timer runs on its own clock: here it wakes 1 ms short of the one Marks are timed by.
+    const said: number[] = [];
+    expired.mockImplementation(() => void said.push(Date.now()));
+    vi.setSystemTime(-1);
+    vi.advanceTimersByTime(HOLD_MS);
+    expect(said).toEqual([]);
+    vi.advanceTimersByTime(1);
+    expect(said).toEqual([HOLD_MS]);
+  });
 });

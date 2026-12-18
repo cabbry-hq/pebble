@@ -18,7 +18,7 @@ So the server holds ciphertext it can't read, and it can't work out the Pro key 
 
 Every request carries `Authorization: Bearer <token>`. `data` is base64, at most 400 KB. A vault takes 60 requests a minute (Cloudflare's rate limiter). Answers allow any origin, so the extension calls it without a host permission. `src/handler.ts` is the logic, tested in `src/handler.test.ts` against an in-memory store; `src/worker.ts` binds it to D1.
 
-The device's side (`packages/app/src/lib/sync/`) reads the vault, merges setting by setting (newest wins; a device's first sync joins its words, Styles and Snippets with the vault's), and writes back with the version it read. A `409` means another device got there first: it reads again and merges.
+The device's side (`packages/app/src/lib/sync/`) reads the vault, merges setting by setting (what changed on one side wins; when both changed, words, Styles, Snippets and the per-site lists merge item by item and other settings go to the later change; a device's first sync joins its words, Styles and Snippets with the vault's), and writes back with the version it read. A `409` means another device got there first: it reads again and merges.
 
 ## Deploy
 

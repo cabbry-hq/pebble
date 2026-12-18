@@ -1,16 +1,28 @@
 import { clean, PORTABLE_KEYS, type PortableKey } from "@/lib/backup";
-import type { Snippet, Style } from "@/lib/storage";
+import { hash } from "./hash";
+import { join, LISTS, mergeList } from "./lists";
+
+export { hash, stable } from "./hash";
 
 /**
  * How one device's settings and the vault's come together. Pure: the engine
  * (engine.ts) reads and writes; this decides.
  *
  * Every setting in the vault carries the time it last changed. A device keeps,
- * per setting, the time and a hash of the value it last synced or changed
- * (`Base`). The newer side wins, one setting at a time. A setting this device
- * has never synced (just installed, or sync just turned on) is older than
- * anything in the vault, except for words, Styles and Snippets: those join the
- * vault's, so turning sync on never loses what a device already had.
+ * per setting, what it last agreed with the vault (`Base`), so it can tell
+ * which side changed since:
+ * - only the vault: the vault's is taken, whatever its time;
+ * - only here: this device's is written, stamped when it changed (`Edit`);
+ * - both: words, Styles, Snippets and the per-site lists merge item by item
+ *   (lists.ts); any other setting goes to the later change, and a tie to the
+ *   greater hash, the same choice on every device.
+ * A value written never carries a time at or below the one it replaces, so
+ * every device, this Pebble or an older one, sees it as newer.
+ *
+ * A setting this device has never synced (just installed, or sync just turned
+ * on) is older than anything in the vault, except for words, Styles and
+ * Snippets: those join the vault's, so turning sync on never loses what a
+ * device already had.
  */
 
 /** One setting in the vault. */
@@ -25,8 +37,20 @@ export interface Contents {
   keys: Record<string, Entry>;
 }
 
-/** What this device last synced or changed, per vault key. */
+/**
+ * What this device last agreed with the vault, per vault key: the value's
+ * hash and time, and for a list setting the value itself, the base its next
+ * merge needs. Records an older Pebble wrote have no `v` (its two lists are
+ * then joined); an older Pebble reading this one ignores it.
+ */
 export interface Base {
+  h: string;
+  at: number;
+  v?: unknown;
+}
+
+/** When this device last changed a setting, and to what (its hash). Noted as it happens (engine.ts). */
+export interface Edit {
   h: string;
   at: number;
 }
@@ -37,65 +61,35 @@ const PER_KIND: ReadonlySet<PortableKey> = new Set(["siteStyles", "disabledSites
 export const vaultKey = (key: PortableKey, kind: "extension" | "desktop") =>
   PER_KIND.has(key) ? `${key}@${kind}` : key;
 
-/** JSON with object keys sorted, so the same value always reads the same. */
-export function stable(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(stable).join(",")}]`;
-  if (value && typeof value === "object")
-    return `{${Object.keys(value)
-      .sort()
-      .map((k) => `${JSON.stringify(k)}:${stable((value as Record<string, unknown>)[k])}`)
-      .join(",")}}`;
-  return JSON.stringify(value) ?? "null";
-}
-
-/** A short hash of a value (cyrb53): enough to notice a change. */
-export function hash(value: unknown): string {
-  const text = stable(value);
-  let h1 = 0xdeadbeef;
-  let h2 = 0x41c6ce57;
-  for (let i = 0; i < text.length; i++) {
-    const c = text.charCodeAt(i);
-    h1 = Math.imul(h1 ^ c, 2654435761);
-    h2 = Math.imul(h2 ^ c, 1597334677);
-  }
-  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
-}
-
-/** The vault's list with this device's additions after it. */
-function join(key: PortableKey, theirs: unknown, mine: unknown): unknown {
-  if (!Array.isArray(theirs) || !Array.isArray(mine)) return theirs;
-  if (key === "personalWords") {
-    const seen = new Set((theirs as string[]).map((w) => w.toLowerCase()));
-    return [...theirs, ...(mine as string[]).filter((w) => !seen.has(w.toLowerCase()))];
-  }
-  if (key === "styles") {
-    const ids = new Set((theirs as Style[]).map((s) => s.id));
-    return [...theirs, ...(mine as Style[]).filter((s) => !ids.has(s.id))];
-  }
-  if (key === "snippets") {
-    const ids = new Set((theirs as Snippet[]).map((s) => s.id));
-    const triggers = new Set((theirs as Snippet[]).map((s) => s.trigger));
-    return [...theirs, ...(mine as Snippet[]).filter((s) => !ids.has(s.id) && !triggers.has(s.trigger))];
-  }
-  return theirs;
-}
-
 export interface Merged {
   /** Settings to store on this device. */
   apply: Partial<Record<PortableKey, unknown>>;
-  /** This device's record after the exchange. */
+  /** This device's record once the vault holds `contents`. */
   base: Record<string, Base>;
+  /**
+   * Its record until then, and for good if the write never lands: the vault
+   * as it was read. A setting the vault didn't have stays unknown, so a first
+   * sync whose write fails still joins the next time.
+   */
+  read: Record<string, Base>;
   /** What the vault should hold. */
   contents: Contents;
   /** Whether the vault needs writing. */
   changed: boolean;
 }
 
+const valid = (key: PortableKey, value: unknown) => key in clean({ [key]: value });
+
+/** Whether `keys` differs from the vault's: a new vault always does. */
+const differs = (keys: Record<string, Entry>, vault: Contents | null) =>
+  !vault ||
+  Object.keys(keys).some((k) => keys[k] !== vault.keys[k]) ||
+  Object.keys(vault.keys).some((k) => !(k in keys));
+
 /**
  * `local` is this device's stored settings, `base` its record from the last
- * exchange, `vault` what the server holds (null: nothing yet).
+ * exchange, `vault` what the server holds (null: nothing yet), `edits` when
+ * each setting last changed here.
  */
 export function merge(
   local: Partial<Record<PortableKey, unknown>>,
@@ -103,47 +97,83 @@ export function merge(
   vault: Contents | null,
   kind: "extension" | "desktop",
   now: number,
+  edits: Partial<Record<string, Edit>> = {},
 ): Merged {
   const next: Record<string, Base> = { ...base };
+  const read: Record<string, Base> = { ...base };
   const keys: Record<string, Entry> = { ...vault?.keys };
   const apply: Merged["apply"] = {};
-  let changed = !vault;
 
   for (const key of PORTABLE_KEYS) {
     const vk = vaultKey(key, kind);
     const has = key in local;
     const value = local[key];
+    const h = hash(value);
     const theirs = vault?.keys[vk];
     // Another device's value is checked like a backup file before it's used.
-    const usable = theirs && typeof theirs.at === "number" && key in clean({ [key]: theirs.v });
-    const known = next[vk];
+    const ok = theirs && typeof theirs.at === "number" && valid(key, theirs.v) ? theirs : undefined;
+    const known = base[vk];
+    const record = (v: unknown, at: number): Base => (LISTS.has(key) ? { h: hash(v), at, v } : { h: hash(v), at });
+    if (ok) read[vk] = record(ok.v, ok.at);
 
-    if (has && known && known.h !== hash(value)) next[vk] = { h: hash(value), at: now }; // changed here
-    const mine = has ? next[vk] : undefined;
+    /** Stores the vault's here. */
+    const take = (there: Entry) => {
+      if (!has || hash(there.v) !== h) apply[key] = there.v;
+      next[vk] = record(there.v, there.at);
+    };
+    /** Writes `v` to the vault (and stores it here if it isn't this device's value). */
+    const put = (v: unknown, at: number) => {
+      if (hash(v) !== h) apply[key] = v;
+      next[vk] = record(v, at);
+      keys[vk] = { v, at };
+    };
 
-    if (usable && !mine) {
-      // Never synced here: the vault's, with this device's words, Styles and Snippets joined in.
-      const joined = has ? join(key, theirs.v, value) : theirs.v;
-      const grew = hash(joined) !== hash(theirs.v);
-      if (!has || hash(joined) !== hash(value)) apply[key] = joined;
-      next[vk] = { h: hash(joined), at: grew ? now : theirs.at };
-      if (grew) {
-        keys[vk] = { v: joined, at: now };
-        changed = true;
+    if (!has) {
+      if (ok) take(ok);
+      continue;
+    }
+    if (ok && hash(ok.v) === h) {
+      next[vk] = record(value, ok.at); // the same on both sides
+      continue;
+    }
+    /** A time past the vault's, so whatever replaces it reads as newer everywhere. */
+    const after = (at: number) => (theirs && typeof theirs.at === "number" ? Math.max(at, theirs.at + 1) : at);
+    const stamped = edits[key]?.h === h ? edits[key].at : now;
+
+    if (!known) {
+      // Never synced here.
+      if (!theirs) put(value, stamped);
+      else if (ok) {
+        const joined = join(key, ok.v, value);
+        if (hash(joined) === hash(ok.v)) take(ok);
+        else put(joined, Math.max(now, ok.at + 1));
       }
-    } else if (usable && mine && theirs.at > mine.at) {
-      // Newer elsewhere.
-      if (hash(theirs.v) !== hash(value)) apply[key] = theirs.v;
-      next[vk] = { h: hash(theirs.v), at: theirs.at };
-    } else if (has) {
-      // Newer here, or only here.
-      const at = mine?.at ?? now;
-      next[vk] = { h: hash(value), at };
-      if (!theirs || theirs.at !== at || hash(theirs.v) !== hash(value)) {
-        keys[vk] = { v: value, at };
-        changed = true;
+      continue;
+    }
+    if (h === known.h) {
+      // Unchanged here: whatever the vault holds now came later. A value this
+      // Pebble can't read (from a newer one) stays as it is.
+      if (ok) take(ok);
+      else if (!theirs) put(value, known.at); // the vault was made again without it
+      continue;
+    }
+    const at = Math.max(stamped, known.at + 1);
+    if (!ok || hash(ok.v) === known.h) {
+      put(value, after(at)); // changed here only
+      continue;
+    }
+    // Changed on both sides.
+    if (LISTS.has(key)) {
+      const prior = known.v !== undefined && hash(known.v) === known.h ? known.v : undefined;
+      const merged = mergeList(key, prior, value, ok.v);
+      if (valid(key, merged)) {
+        if (hash(merged) === hash(ok.v)) take(ok);
+        else put(merged, after(at));
+        continue;
       }
     }
+    if (ok.at > at || (ok.at === at && hash(ok.v) > h)) take(ok);
+    else put(value, after(at));
   }
-  return { apply, base: next, contents: { v: 1, keys }, changed };
+  return { apply, base: next, read, contents: { v: 1, keys }, changed: differs(keys, vault) };
 }

@@ -1,61 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { setHost, type HostStorage, type PebbleHost, type StorageChange } from "@/lib/host";
-import { forgetSynced, syncNow } from "./engine";
-
-/** A device: its own stored settings, as the host gives them. */
-function device(kind: "extension" | "desktop", initial: Record<string, unknown>): PebbleHost {
-  const data = new Map(Object.entries(structuredClone(initial)));
-  const listeners = new Set<(changes: Record<string, StorageChange>) => void>();
-  const storage: HostStorage = {
-    get: async (keys) =>
-      Object.fromEntries(
-        (keys ?? [...data.keys()]).filter((k) => data.has(k)).map((k) => [k, structuredClone(data.get(k))]),
-      ),
-    async set(items) {
-      const changes: Record<string, StorageChange> = {};
-      for (const [k, v] of Object.entries(items)) {
-        changes[k] = { oldValue: data.get(k), newValue: v };
-        data.set(k, structuredClone(v));
-      }
-      for (const l of listeners) l(changes);
-    },
-    async remove(keys) {
-      for (const k of keys) data.delete(k);
-    },
-    onChanged(listener) {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-  };
-  return { kind, storage } as unknown as PebbleHost;
-}
-
-/** Pebble's sync server, in memory: the same rules as apps/sync. */
-function fakeServer() {
-  const vaults = new Map<string, { version: number; data: string }>();
-  const fetch = vi.fn<typeof globalThis.fetch>(async (input, init) => {
-    const id = (input as string).split("/").pop()!;
-    const vault = vaults.get(id);
-    const reply = (status: number, body?: unknown) =>
-      new Response(body === undefined ? null : JSON.stringify(body), { status });
-    if (init?.method === "GET") return vault ? reply(200, vault) : reply(404, { error: "none" });
-    if (init?.method === "DELETE") {
-      vaults.delete(id);
-      return reply(204);
-    }
-    const { base, data } = JSON.parse(init?.body as string) as { base: number; data: string };
-    if ((vault?.version ?? 0) !== base) return vault ? reply(409, vault) : reply(409, { error: "gone" });
-    vaults.set(id, { version: base + 1, data });
-    return reply(200, { version: base + 1 });
-  });
-  return { vaults, fetch };
-}
-
-const pro = { syncEnabled: true, license: { paid: true, key: "ABCD-1234" } };
-const read = async (d: PebbleHost, key: string) => {
-  setHost(d);
-  return (await d.storage.get([key]))[key];
-};
+import { setHost } from "@/lib/host";
+import { forgetSynced, startSync, syncNow } from "./engine";
+import { device, fakeServer, pro, read } from "./fakes";
 
 describe("sync between devices", () => {
   let server: ReturnType<typeof fakeServer>;
@@ -142,5 +88,60 @@ describe("sync between devices", () => {
     const failed = await syncNow();
     expect(failed.error).toMatch(/Couldn't reach/);
     expect(failed.at).toBe(ok.at);
+  });
+
+  it("keeps words added on two devices before either heard of the other's (S1)", async () => {
+    const a = device("extension", { ...pro, personalWords: ["w"] });
+    const b = device("desktop", { ...pro, personalWords: ["w"] });
+    for (const d of [a, b]) {
+      setHost(d);
+      await syncNow();
+    }
+    await a.storage.set({ personalWords: ["w", "x"] });
+    setHost(a);
+    await syncNow();
+    await b.storage.set({ personalWords: ["w", "y"] });
+    setHost(b);
+    await syncNow();
+    setHost(a);
+    await syncNow();
+    expect(await read(a, "personalWords")).toEqual(["w", "x", "y"]);
+    expect(await read(b, "personalWords")).toEqual(["w", "x", "y"]);
+  });
+
+  it("lets a later change win over one made earlier offline (S2)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(1000);
+      const a = device("extension", { ...pro, theme: "light" });
+      const b = device("extension", { ...pro, theme: "light" });
+      for (const d of [a, b]) {
+        setHost(d);
+        await syncNow();
+      }
+      // A is running (its listener notes changes) but offline.
+      setHost(a);
+      const stop = startSync();
+      await syncNow();
+      vi.setSystemTime(7000);
+      await a.storage.set({ theme: "system" });
+      stop();
+      for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
+
+      vi.setSystemTime(8000);
+      await b.storage.set({ theme: "dark" });
+      setHost(b);
+      await syncNow();
+
+      vi.setSystemTime(10_000);
+      setHost(a);
+      await syncNow();
+      expect(await read(a, "theme")).toBe("dark");
+      setHost(b);
+      await syncNow();
+      expect(await read(b, "theme")).toBe("dark");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

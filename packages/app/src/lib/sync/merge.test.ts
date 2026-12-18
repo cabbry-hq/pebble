@@ -108,10 +108,14 @@ describe("sync merge", () => {
     expect(result.contents.keys.futureSetting.v).toBe(42);
   });
 
-  it("ignores a value from the vault that isn't a valid setting", () => {
+  it("ignores a value from the vault that isn't a valid setting, and leaves it for the Pebble that wrote it", () => {
     const vault: Contents = { v: 1, keys: { theme: { v: "neon", at: 99 } } };
     const result = merge({ theme: "dark" }, { theme: { h: hash("dark"), at: 1 } }, vault, "extension", NOW);
     expect(result.apply).toEqual({});
-    expect(result.contents.keys.theme).toEqual({ v: "dark", at: 1 });
+    expect(result.contents.keys.theme).toEqual({ v: "neon", at: 99 });
+    expect(result.changed).toBe(false);
+    // Changed here, this device's replaces it, stamped past it.
+    const changed = merge({ theme: "light" }, { theme: { h: hash("dark"), at: 1 } }, vault, "extension", 50);
+    expect(changed.contents.keys.theme).toEqual({ v: "light", at: 100 });
   });
 });

@@ -1,9 +1,9 @@
 import { PORTABLE_KEYS } from "@/lib/backup";
-import { host } from "@/lib/host";
+import { host, type HostStorage, type StorageChange } from "@/lib/host";
 import * as settings from "@/lib/storage";
 import { syncState, type SyncState } from "@/lib/sync-state";
 import { deriveKeys, open, seal, type SyncKeys } from "./keys";
-import { merge, type Base, type Contents } from "./merge";
+import { hash, merge, type Base, type Contents, type Edit } from "./merge";
 import { Conflict, SyncError, vault } from "./server";
 
 /**
@@ -19,6 +19,9 @@ import { Conflict, SyncError, vault } from "./server";
 
 /** This device's record, per vault: starts over for another Pro key. */
 const record = settings.storageItem<{ id: string; keys: Record<string, Base> }>("local:syncBase", { id: "", keys: {} });
+/** When each synced setting last changed here, whether sync was on or not (merge.ts `Edit`). */
+const EDITS = "syncEdits";
+const edits = settings.storageItem<Partial<Record<string, Edit>>>(`local:${EDITS}`, {});
 
 /** Encrypted settings stay well under the server's cap (apps/sync MAX_DATA). */
 const MAX_JSON = 200_000;
@@ -41,7 +44,25 @@ function serial<T>(job: () => Promise<T>): Promise<T> {
   return run;
 }
 
-/** The Pro key, when sync is on and Pro is live; otherwise null. */
+/**
+ * Notes when synced settings change, so a change made offline keeps its own
+ * time rather than the time it finally syncs. One write at a time; an
+ * exchange waits for them before it reads.
+ */
+let noting: Promise<unknown> = Promise.resolve();
+function noteEdits(storage: HostStorage, changes: Record<string, StorageChange>) {
+  const at = Date.now();
+  const changed = Object.entries(changes).filter(([name]) => portable.has(name));
+  if (!changed.length) return;
+  const fresh = Object.fromEntries(changed.map(([name, c]) => [name, { h: hash(c.newValue), at }]));
+  noting = noting
+    .then(async () => {
+      const got = (await storage.get([EDITS]))[EDITS] as Record<string, Edit> | undefined;
+      await storage.set({ [EDITS]: { ...got, ...fresh } });
+    })
+    .catch(() => {});
+}
+
 async function activeKey(): Promise<string | null> {
   const [on, license] = await Promise.all([settings.syncEnabled.getValue(), settings.license.getValue()]);
   return on && license.paid && license.key ? license.key : null;
@@ -65,16 +86,25 @@ async function exchange(keys: SyncKeys): Promise<void> {
         throw new SyncError("The synced copy can't be read with this Pro key.");
       }
     }
-    const [local, mine] = await Promise.all([host().storage.get(PORTABLE_KEYS), record.getValue()]);
+    await noting;
+    const [local, mine, changes] = await Promise.all([
+      host().storage.get(PORTABLE_KEYS),
+      record.getValue(),
+      edits.getValue(),
+    ]);
     const base = mine.id === keys.id ? mine.keys : {};
-    const result = merge(local, base, contents, host().kind, Date.now());
+    const result = merge(local, base, contents, host().kind, Date.now(), changes);
     if (Object.keys(result.apply).length) await host().storage.set(result.apply);
-    await record.setValue({ id: keys.id, keys: result.base });
+    // Until the write lands, the record holds the vault as read, not what this device sends.
+    await record.setValue({ id: keys.id, keys: result.changed ? result.read : result.base });
     if (!result.changed) return;
     const text = JSON.stringify(result.contents);
     if (text.length > MAX_JSON) throw new SyncError("Too much to sync. Remove some words or Snippets.");
     const written = await remote.write(stored?.version ?? 0, await seal(keys, text));
-    if (!(written instanceof Conflict)) return;
+    if (!(written instanceof Conflict)) {
+      await record.setValue({ id: keys.id, keys: result.base });
+      return;
+    }
     // Another device wrote first: read what it wrote and merge again.
   }
   throw new SyncError("Other devices kept syncing at the same moment. It tries again soon.");
@@ -126,7 +156,9 @@ export function startSync(every?: (tick: () => void) => () => void): () => void 
     clearTimeout(timer);
     timer = setTimeout(() => void run(), PUSH_AFTER_MS);
   };
-  const unwatch = host().storage.onChanged((changes) => {
+  const storage = host().storage;
+  const unwatch = storage.onChanged((changes) => {
+    noteEdits(storage, changes);
     const names = Object.keys(changes);
     if (names.includes("syncEnabled") || names.includes("license")) void run();
     else if (names.some((n) => portable.has(n))) soon();

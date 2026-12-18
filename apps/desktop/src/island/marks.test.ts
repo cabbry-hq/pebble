@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { CHECK_AFTER_MS } from "@/lib/marks/timing";
 import type { Mark } from "@/lib/marks/types";
 import { boxText, markBoxes, type MarkBoxes, type NativeField } from "~/native";
 import { checkBox } from "./box-lang";
@@ -79,5 +80,23 @@ describe("createMarks", () => {
     onField(field("two"));
     await vi.advanceTimersByTimeAsync(5000);
     expect(vi.mocked(boxText).mock.calls.length - inOne).toBe(inOne);
+  });
+
+  it("checks a box come back to soon after its Marks are placed, while the caret keeps moving", async () => {
+    vi.mocked(boxText).mockResolvedValue({ app: "app", text: "teh cat", offset: 0 });
+    onField(field("one"));
+    await vi.advanceTimersByTimeAsync(CHECK_AFTER_MS + 50);
+    expect(boxText).toHaveBeenCalledTimes(1);
+    // Away and back, the box unchanged: its Marks show at once, and it's read again once they're placed.
+    onField(field("two"));
+    onField(field("one"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(markBoxes).toHaveBeenCalledTimes(2);
+    // An arrow key every 100 ms: each places the Marks again.
+    for (let t = 0; t < 10; t++) {
+      onField(field("one", t % 2 ? 5 : 4));
+      await vi.advanceTimersByTimeAsync(100);
+    }
+    expect(boxText).toHaveBeenCalledTimes(2);
   });
 });

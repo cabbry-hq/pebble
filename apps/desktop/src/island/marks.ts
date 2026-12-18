@@ -190,7 +190,11 @@ export function createMarks(store: IslandStore, changed: () => void, drawn: () =
     if (!got) return lost();
     lostTries = 0;
     draw(list, got);
-    if (checkPlaced) scheduleCheck(CHECK_AFTER_MS);
+    // Only the first placing to draw times the check: a caret moving on places them again and again.
+    if (checkPlaced) {
+      checkPlaced = false;
+      scheduleCheck(CHECK_AFTER_MS);
+    }
     await measureRest(
       spans,
       got,

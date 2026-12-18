@@ -18,6 +18,7 @@ describe("createShifted", () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
+    vi.setSystemTime(0);
     expired = vi.fn<() => void>();
     shifted = createShifted(expired);
     shifted.hold(shown, new Set([b, c]), 7, 0);
@@ -78,6 +79,27 @@ describe("createShifted", () => {
   it("counts the time from the first edit that moved a Mark, so a burst of keys doesn't keep it forever", () => {
     shifted.hold(shown, new Set([b, c]), 7, HOLD_MS - 10);
     expect(tops(shifted.expire(shown, HOLD_MS))).toEqual([[10, 0, 0]]);
+  });
+
+  it("says so HOLD_MS after the first edit that moved them, however many keys follow", () => {
+    for (const t of [100, 200]) {
+      vi.advanceTimersByTime(100);
+      shifted.hold(shown, new Set([b, c]), 7, t);
+    }
+    vi.advanceTimersByTime(HOLD_MS - 200);
+    expect(expired).toHaveBeenCalledTimes(1);
+  });
+
+  it("says so again for a Mark held later, once its own time is up", () => {
+    expired.mockImplementation(() => void shifted.expire(shown));
+    vi.advanceTimersByTime(200);
+    shifted.hold(shown, new Set([a]), 7, 200);
+    vi.advanceTimersByTime(100);
+    expect(expired).toHaveBeenCalledTimes(1);
+    expect(shifted.holds(a)).toBe(true);
+    vi.advanceTimersByTime(200);
+    expect(expired).toHaveBeenCalledTimes(2);
+    expect(shifted.holds(a)).toBe(false);
   });
 
   it("forgets everything on clear", () => {

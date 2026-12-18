@@ -19,6 +19,8 @@ export const HOLD_MS = 300;
 export function createShifted(expired: () => void) {
   let held = new Map<Mark, { place: PlacedMark; since: number }>();
   let timer: ReturnType<typeof setTimeout> | undefined;
+  /** When the timer is due, Infinity with none. */
+  let dueAt = Infinity;
   /** Where the text sat when the held Marks were measured, as Rust numbers it: once it moves, no held place holds. */
   let heldView = -1;
 
@@ -27,8 +29,27 @@ export function createShifted(expired: () => void) {
     if (heldView !== view) held = new Map();
     heldView = view;
     for (const p of placed) if (moved.has(p.mark) && !held.has(p.mark)) held.set(p.mark, { place: p, since: now });
+    arm(-Infinity, now);
+  }
+
+  /**
+   * Time the hide of the held Mark due first past `after`. A later key never puts it off; once it's
+   * said, the next one due is timed.
+   */
+  function arm(after: number, now: number) {
+    const due = Math.min(...[...held.values()].map(({ since }) => since + HOLD_MS).filter((at) => at > after));
+    if (due >= dueAt) return;
     clearTimeout(timer);
-    timer = setTimeout(expired, HOLD_MS);
+    dueAt = due;
+    if (due === Infinity) return;
+    timer = setTimeout(
+      () => {
+        dueAt = Infinity;
+        expired();
+        arm(due, Date.now());
+      },
+      Math.max(0, due - now),
+    );
   }
 
   /** Whether `mark` is on show where it was before an edit, not yet measured again. */
@@ -67,6 +88,7 @@ export function createShifted(expired: () => void) {
 
   function clear() {
     clearTimeout(timer);
+    dueAt = Infinity;
     held = new Map();
     heldView = -1;
   }

@@ -107,7 +107,10 @@ async function exchange(keys: SyncKeys, live: () => Promise<boolean>): Promise<b
       edits.getValue(),
     ]);
     const base = mine.id === keys.id ? mine.keys : {};
-    let result = merge(local, base, contents, kind, Date.now(), changes, mine.id === keys.id && !mine.asRead);
+    const legacy = mine.id === keys.id && !mine.asRead;
+    let result = merge(local, base, contents, kind, Date.now(), changes, legacy);
+    /** Whether the record this exchange keeps is wholly this Pebble's: one an older Pebble left stays so while any of it does. */
+    let asRead: true | undefined = true;
     if (!(await live())) return false;
     // A setting changed here since the read (in Settings, say) isn't stored over: the next exchange has
     // it. The store follows this look with nothing else waited on, to leave a change the least room.
@@ -115,11 +118,15 @@ async function exchange(keys: SyncKeys, live: () => Promise<boolean>): Promise<b
     if (names.length) {
       const now = await host().storage.get(names);
       const moved = names.filter((k) => k in now !== k in local || hash(now[k]) !== hash(local[k]));
-      if (moved.length) result = leaveOut(result, moved, base, contents, kind);
+      if (moved.length) {
+        result = leaveOut(result, moved, base, contents, kind);
+        // Those settings keep the older Pebble's record, which may be ahead of the vault.
+        if (legacy) asRead = undefined;
+      }
       if (Object.keys(result.apply).length) await host().storage.set(result.apply);
     }
     // Until the write lands, the record holds the vault as read, not what this device sends.
-    await record.setValue({ id: keys.id, keys: result.changed ? result.read : result.base, asRead: true });
+    await record.setValue({ id: keys.id, keys: result.changed ? result.read : result.base, asRead });
     if (!result.changed) return true;
     const text = JSON.stringify(result.contents);
     if (text.length > MAX_JSON) throw new SyncError("Too much to sync. Remove some words or Snippets.");
@@ -129,7 +136,7 @@ async function exchange(keys: SyncKeys, live: () => Promise<boolean>): Promise<b
     if (!(written instanceof Conflict)) {
       // Forgotten while the write was out: the record stays cleared.
       if (!(await live())) return false;
-      await record.setValue({ id: keys.id, keys: result.base, asRead: true });
+      await record.setValue({ id: keys.id, keys: result.base, asRead });
       return true;
     }
     // Another device wrote first: read what it wrote and merge again.

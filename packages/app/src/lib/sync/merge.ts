@@ -118,6 +118,8 @@ export function merge(
     const known = base[vk];
     const record = (v: unknown, at: number): Base => (LISTS.has(key) ? { h: hash(v), at, v } : { h: hash(v), at });
     if (ok) read[vk] = record(ok.v, ok.at);
+    // An older Pebble's record of a setting the vault hasn't got may be a write that never landed: not known.
+    else if (legacy) delete read[vk];
 
     /** Stores the vault's here. */
     const take = (there: Entry) => {

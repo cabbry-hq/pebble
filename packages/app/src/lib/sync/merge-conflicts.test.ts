@@ -174,6 +174,18 @@ describe("sync merge: a record an older Pebble kept", () => {
     expect(r.contents.keys.personalWords).toEqual({ v: ["a"], at: 9 });
   });
 
+  it("doesn't count as known a setting the vault hasn't got, should this write not land either", () => {
+    const vault = vaultOf({ theme: { v: "dark", at: 5 } });
+    const base = { theme: old("dark", 5), personalWords: old(["a"], 9) };
+    const r = merge({ theme: "dark", personalWords: ["a"] }, base, vault, "extension", 20, {}, true);
+    expect(r.contents.keys.personalWords.v).toEqual(["a"]);
+    expect(r.read.personalWords).toBeUndefined();
+    // So if another device writes it first, the two join rather than this one's being taken back.
+    const there = vaultOf({ ...vault.keys, personalWords: { v: ["b"], at: 6 } });
+    const next = merge({ theme: "dark", personalWords: ["a"] }, r.read, there, "extension", 21);
+    expect(next.contents.keys.personalWords.v).toEqual(["b", "a"]);
+  });
+
   it("still takes what another device wrote after it", () => {
     const vault = vaultOf({ theme: { v: "dark", at: 12 } });
     const r = merge({ theme: "light" }, { theme: old("light", 9) }, vault, "extension", 20, {}, true);

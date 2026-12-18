@@ -14,7 +14,7 @@ export const IN_ISLAND: ReadonlySet<RequestType> = new Set(["sync:now", "sync:fo
 
 const ASK = "pebble:island-ask";
 const ANSWER = "pebble:island-answer";
-/** Past the longest exchange (four tries): an Island that never answers lets Settings say so. */
+/** Long past any exchange that's going well: an Island that never answers (reloading, say) doesn't leave Settings waiting forever. */
 const WAIT_MS = 120_000;
 
 interface Ask {
@@ -36,7 +36,7 @@ export async function inIsland(type: RequestType, args: unknown): Promise<unknow
     if (payload.ok) settle.resolve(payload.value);
     else settle.reject(new Error(payload.error));
   });
-  const timer = setTimeout(() => settle.reject(new Error("Sync didn't finish. It tries again soon.")), WAIT_MS);
+  const timer = setTimeout(() => settle.reject(new Error("Pebble didn't answer. Try again.")), WAIT_MS);
   try {
     await emitTo("island", ASK, { id, from: getCurrentWindow().label, type, args } satisfies Ask);
     return await answered;
@@ -49,6 +49,7 @@ export async function inIsland(type: RequestType, args: unknown): Promise<unknow
 /** In the Island's window: answers the other windows' requests with `run`. */
 export function answerForIsland(run: (type: RequestType, args: unknown) => Promise<unknown>) {
   void listen<Ask>(ASK, async ({ payload: { id, from, type, args } }) => {
+    if (!IN_ISLAND.has(type)) return;
     let answer: Answer;
     try {
       answer = { id, ok: true, value: await run(type, args) };

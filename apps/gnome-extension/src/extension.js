@@ -137,8 +137,8 @@ export default class PebbleExtension extends Extension {
     const key = readKey(event, this._charge.mask);
     // No box to work in: keys are the app's, but the repeats and release of a press kept before the box went are kept too.
     if (!this._link.app || this._box === null) return this._keys.finishKept(key);
-    // While a keyboard for another language is mid-word, its keys are its own.
-    if (this._im.hasPreedit() && key.down) return false;
+    // While a keyboard for another language is mid-word, its keys are its own (but a kept press's repeats).
+    if (this._im.hasPreedit() && key.down) return this._keys.finishKept(key);
     // As pressed, for `_kept` to keep should the Island give it back.
     this._pressed = { keyval: event.get_key_symbol(), code: key.code, state: event.get_state() };
     const kept = this._keys.decide(key);

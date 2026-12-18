@@ -149,3 +149,40 @@ describe("sync merge: equal times (S4)", () => {
     expect(r.contents.keys.theme).toEqual({ v: "light", at: 501 });
   });
 });
+
+describe("sync merge: a record an older Pebble kept", () => {
+  // It stored what it was about to write before the write, which never landed.
+  const old = (v: unknown, at: number): Base => ({ h: hash(v), at });
+
+  it("keeps a change whose write never landed, rather than taking the vault's back", () => {
+    const vault = vaultOf({ theme: { v: "dark", at: 5 }, personalWords: { v: ["a"], at: 5 } });
+    const base = { theme: old("light", 9), personalWords: old(["a", "b"], 9) };
+    const local = { theme: "light", personalWords: ["a", "b"] };
+    const r = merge(local, base, vault, "extension", 20, {}, true);
+    expect(r.apply).toEqual({});
+    expect(r.contents.keys.theme.v).toBe("light");
+    expect(r.contents.keys.personalWords.v).toEqual(["a", "b"]);
+    // This Pebble's own record never runs ahead of the vault: there the vault's is taken.
+    const mine = merge(local, base, vault, "extension", 20, {}, false);
+    expect(mine.apply).toEqual({ theme: "dark", personalWords: ["a"] });
+  });
+
+  it("still takes what another device wrote after it", () => {
+    const vault = vaultOf({ theme: { v: "dark", at: 12 } });
+    const r = merge({ theme: "light" }, { theme: old("light", 9) }, vault, "extension", 20, {}, true);
+    expect(r.apply).toEqual({ theme: "dark" });
+    expect(r.changed).toBe(false);
+  });
+});
+
+describe("sync merge: Snippets edited on two devices", () => {
+  const snip = (id: string, trigger: string) => ({ id, trigger, text: "t" });
+
+  it("keeps triggers unique when each gives a different Snippet the same one", () => {
+    const base = [snip("1", "a"), snip("2", "b")];
+    // There, Snippet 2 took /c; here, Snippet 1 did.
+    const vault = vaultOf({ snippets: { v: [snip("1", "a"), snip("2", "c")], at: 8 } });
+    const r = merge({ snippets: [snip("1", "c"), snip("2", "b")] }, { snippets: knew(base, 5) }, vault, "extension", 9);
+    expect(r.contents.keys.snippets.v).toEqual([snip("1", "a"), snip("2", "c")]);
+  });
+});

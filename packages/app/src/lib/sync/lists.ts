@@ -44,33 +44,39 @@ const build = (key: PortableKey, list: Item[]): unknown =>
  * added, removed or edited. `base` is the value both last agreed on; without
  * one (undefined), nothing is removed and the two are joined. Where both
  * sides edited one item, theirs stands; an edit beats a removal. A Snippet
- * this device added whose trigger is taken stays out.
+ * this device added whose trigger is taken stays out, and one it edited to a
+ * trigger another has there stays as it is there.
  */
 export function mergeList(key: PortableKey, base: unknown, mine: unknown, theirs: unknown): unknown {
   const before = new Map(items(key, base));
   const here = new Map(items(key, mine));
   const same = (a: unknown, b: unknown) => hash(a) === hash(b);
+  const trigger = (s: unknown) => (s as { trigger?: unknown } | null)?.trigger;
+  const listed = items(key, theirs);
+  /** Which of theirs has each trigger: a Snippet edited here to one of them stays as it is there. */
+  const owner = new Map(key === "snippets" ? listed.map(([id, s]) => [trigger(s), id]) : []);
+  const free = (id: string, s: unknown) => !owner.has(trigger(s)) || owner.get(trigger(s)) === id;
   const out: Item[] = [];
-  for (const [id, there] of items(key, theirs)) {
+  for (const [id, there] of listed) {
     const was = before.get(id);
     if (!here.has(id)) {
       // Removed here, unless it changed there since.
       if (!before.has(id) || !same(there, was)) out.push([id, there]);
     } else {
       const mineNow = here.get(id);
-      out.push([id, before.has(id) && same(there, was) && !same(mineNow, was) ? mineNow : there]);
+      const edited = before.has(id) && same(there, was) && !same(mineNow, was) && free(id, mineNow);
+      out.push([id, edited ? mineNow : there]);
     }
   }
   const taken = new Set(out.map(([id]) => id));
-  const triggers = new Set(key === "snippets" ? out.map(([, s]) => (s as { trigger?: unknown }).trigger) : []);
+  const triggers = new Set(key === "snippets" ? out.map(([, s]) => trigger(s)) : []);
   for (const [id, value] of here) {
     if (taken.has(id)) continue;
     // Removed there, unless it changed here since.
     if (before.has(id) && same(value, before.get(id))) continue;
     if (key === "snippets") {
-      const trigger = (value as { trigger?: unknown }).trigger;
-      if (triggers.has(trigger)) continue;
-      triggers.add(trigger);
+      if (triggers.has(trigger(value))) continue;
+      triggers.add(trigger(value));
     }
     out.push([id, value]);
   }

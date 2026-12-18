@@ -25,6 +25,9 @@ function random(seed: number) {
 
 interface Device {
   old: boolean;
+  /** When an older Pebble is updated to this one, its record still the old one's until it writes its own. */
+  upgradeAt?: number;
+  legacy: boolean;
   skew: number;
   local: Record<string, unknown>;
   record: Record<string, Base>;
@@ -33,7 +36,9 @@ interface Device {
   pending: { version: number; contents: Contents; base: Record<string, Base> } | null;
 }
 
-function simulate(seed: number, kinds: ("old" | "new")[], removals: boolean) {
+type Kind = "old" | "new" | "upgrade";
+
+function simulate(seed: number, kinds: Kind[], removals: boolean) {
   const r = random(seed);
   const pick = <T>(list: readonly T[]) => list[Math.floor(r() * list.length)];
   let clock = 1000;
@@ -45,7 +50,9 @@ function simulate(seed: number, kinds: ("old" | "new")[], removals: boolean) {
     const mine = WORDS.filter(() => r() < 0.3);
     for (const w of mine) everWords.add(w);
     return {
-      old: kind === "old",
+      old: kind !== "new",
+      upgradeAt: kind === "upgrade" ? 10 + Math.floor(r() * 20) : undefined,
+      legacy: false,
       skew: Math.floor(r() * 7) - 3,
       local: { theme: pick(THEMES), personalWords: mine },
       record: {},
@@ -79,7 +86,8 @@ function simulate(seed: number, kinds: ("old" | "new")[], removals: boolean) {
     // The old engine keeps its record whole before writing; this one keeps the vault as read.
     const result = d.old
       ? { ...legacyMerge(d.local, d.record, vault.contents, "extension", time(d)), read: undefined }
-      : merge(d.local, d.record, vault.contents, "extension", time(d), d.edits);
+      : merge(d.local, d.record, vault.contents, "extension", time(d), d.edits, d.legacy);
+    if (!d.old) d.legacy = false;
     d.local = { ...d.local, ...result.apply };
     note(d, result.apply);
     d.record = result.changed ? (result.read ?? result.base) : result.base;
@@ -97,6 +105,12 @@ function simulate(seed: number, kinds: ("old" | "new")[], removals: boolean) {
 
   for (let op = 0; op < 40; op++) {
     clock += Math.floor(r() * 3);
+    for (const u of devices)
+      if (u.old && u.upgradeAt === op) {
+        // Updated mid-exchange or not: its write, if any, is the old one's.
+        u.old = false;
+        u.legacy = true;
+      }
     const d = pick(devices);
     const roll = r();
     if (roll < 0.3) change(d);
@@ -116,16 +130,18 @@ function simulate(seed: number, kinds: ("old" | "new")[], removals: boolean) {
   return { quiet, vault: vault.contents, devices, everWords };
 }
 
-const CASES: { kinds: ("old" | "new")[]; removals: boolean }[] = [
+const CASES: { kinds: Kind[]; removals: boolean }[] = [
   { kinds: ["new", "new"], removals: false },
   { kinds: ["new", "new", "new"], removals: false },
   { kinds: ["new", "new", "new"], removals: true },
   { kinds: ["old", "new"], removals: true },
   { kinds: ["new", "old", "new"], removals: true },
+  { kinds: ["upgrade", "new"], removals: true },
+  { kinds: ["upgrade", "upgrade", "new"], removals: true },
 ];
 
 /** What's wrong after one run, if anything. */
-function problems(seed: number, kinds: ("old" | "new")[], removals: boolean): string[] {
+function problems(seed: number, kinds: Kind[], removals: boolean): string[] {
   const { quiet, vault, devices, everWords } = simulate(seed, kinds, removals);
   const out: string[] = [];
   if (!quiet) out.push("never settled");
@@ -135,7 +151,7 @@ function problems(seed: number, kinds: ("old" | "new")[], removals: boolean): st
     for (const k of ["theme", "personalWords"])
       if (hash(d.local[k]) !== hash(vault?.keys[k]?.v)) out.push(`device ${i} differs on ${k}`);
   const kept = new Set(vault?.keys.personalWords?.v as string[]);
-  if (!removals && !kinds.includes("old")) for (const w of everWords) if (!kept.has(w)) out.push(`lost ${w}`);
+  if (!removals && kinds.every((k) => k === "new")) for (const w of everWords) if (!kept.has(w)) out.push(`lost ${w}`);
   return out.map((p) => `seed ${seed}: ${p}`);
 }
 

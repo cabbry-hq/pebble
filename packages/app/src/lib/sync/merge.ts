@@ -89,7 +89,9 @@ const differs = (keys: Record<string, Entry>, vault: Contents | null) =>
 /**
  * `local` is this device's stored settings, `base` its record from the last
  * exchange, `vault` what the server holds (null: nothing yet), `edits` when
- * each setting last changed here.
+ * each setting last changed here. `legacy`: the record was kept by an older
+ * Pebble, which stored what it was about to write before the write, so it
+ * may hold a change the vault never got.
  */
 export function merge(
   local: Partial<Record<PortableKey, unknown>>,
@@ -98,6 +100,7 @@ export function merge(
   kind: "extension" | "desktop",
   now: number,
   edits: Partial<Record<string, Edit>> = {},
+  legacy = false,
 ): Merged {
   const next: Record<string, Base> = { ...base };
   const read: Record<string, Base> = { ...base };
@@ -150,7 +153,10 @@ export function merge(
       }
       continue;
     }
-    if (h === known.h) {
+    // An older Pebble's record matching this device but not a vault no newer than it: that
+    // write never landed (cut off, or over the size cap). Changed here, not taken back.
+    const unsent = legacy && ok !== undefined && ok.at <= known.at;
+    if (h === known.h && !unsent) {
       // Unchanged here: whatever the vault holds now came later. A value this
       // Pebble can't read (from a newer one) stays as it is.
       if (ok) take(ok);

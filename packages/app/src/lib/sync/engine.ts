@@ -17,8 +17,15 @@ import { Conflict, SyncError, vault } from "./server";
  * that lands on top of another device's reads and merges again.
  */
 
-/** This device's record, per vault: starts over for another Pro key. */
-const record = settings.storageItem<{ id: string; keys: Record<string, Base> }>("local:syncBase", { id: "", keys: {} });
+/**
+ * This device's record, per vault: starts over for another Pro key. `asRead`
+ * marks one this Pebble kept, which never runs ahead of the vault; an older
+ * Pebble's (without it) may (merge.ts `legacy`).
+ */
+const record = settings.storageItem<{ id: string; keys: Record<string, Base>; asRead?: true }>("local:syncBase", {
+  id: "",
+  keys: {},
+});
 /** When each synced setting last changed here, whether sync was on or not (merge.ts `Edit`). */
 const EDITS = "syncEdits";
 const edits = settings.storageItem<Partial<Record<string, Edit>>>(`local:${EDITS}`, {});
@@ -100,17 +107,19 @@ async function exchange(keys: SyncKeys, live: () => Promise<boolean>): Promise<b
       edits.getValue(),
     ]);
     const base = mine.id === keys.id ? mine.keys : {};
-    let result = merge(local, base, contents, kind, Date.now(), changes);
+    let result = merge(local, base, contents, kind, Date.now(), changes, mine.id === keys.id && !mine.asRead);
     if (!(await live())) return false;
-    // A setting changed here since the read (in Settings, say) isn't stored over: the next exchange has it.
+    // A setting changed here since the read (in Settings, say) isn't stored over: the next exchange has
+    // it. The store follows this look with nothing else waited on, to leave a change the least room.
     const names = Object.keys(result.apply) as PortableKey[];
-    const now = await host().storage.get(names);
-    const moved = names.filter((k) => k in now !== k in local || hash(now[k]) !== hash(local[k]));
-    if (moved.length) result = leaveOut(result, moved, base, contents, kind);
-    if (!(await live())) return false;
-    if (Object.keys(result.apply).length) await host().storage.set(result.apply);
+    if (names.length) {
+      const now = await host().storage.get(names);
+      const moved = names.filter((k) => k in now !== k in local || hash(now[k]) !== hash(local[k]));
+      if (moved.length) result = leaveOut(result, moved, base, contents, kind);
+      if (Object.keys(result.apply).length) await host().storage.set(result.apply);
+    }
     // Until the write lands, the record holds the vault as read, not what this device sends.
-    await record.setValue({ id: keys.id, keys: result.changed ? result.read : result.base });
+    await record.setValue({ id: keys.id, keys: result.changed ? result.read : result.base, asRead: true });
     if (!result.changed) return true;
     const text = JSON.stringify(result.contents);
     if (text.length > MAX_JSON) throw new SyncError("Too much to sync. Remove some words or Snippets.");
@@ -118,7 +127,9 @@ async function exchange(keys: SyncKeys, live: () => Promise<boolean>): Promise<b
     if (!(await live())) return false;
     const written = await remote.write(stored?.version ?? 0, sealed);
     if (!(written instanceof Conflict)) {
-      await record.setValue({ id: keys.id, keys: result.base });
+      // Forgotten while the write was out: the record stays cleared.
+      if (!(await live())) return false;
+      await record.setValue({ id: keys.id, keys: result.base, asRead: true });
       return true;
     }
     // Another device wrote first: read what it wrote and merge again.

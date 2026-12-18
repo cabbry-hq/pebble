@@ -1,11 +1,10 @@
 import { dismissedKey as keyOf } from "@/lib/marks/dismissed";
-import { MarksLayer, type PlacedMark } from "@/lib/marks/layer";
+import type { PlacedMark } from "@/lib/marks/layer";
 import { CHECK_AFTER_MS } from "@/lib/marks/timing";
 import type { Mark } from "@/lib/marks/types";
-import { boxText, markBoxes, markCovers } from "~/native";
-import type { FieldEvent, MarkSpan, NativeField, NativeRect } from "~/native";
+import { boxText, markBoxes } from "~/native";
+import type { FieldEvent, MarkSpan, NativeField } from "~/native";
 import { checkBox } from "./box-lang";
-import { watchCovers } from "./covers";
 import { holdTyping } from "./hold";
 import {
   type Box,
@@ -21,7 +20,8 @@ import {
   shiftMarks,
   wholeWords,
 } from "./mark-keys";
-import { type MarkBoxes, measureFirst, measureRest, placedFrom, regionOf, standAt } from "./placing";
+import { createMarksView } from "./marks-view";
+import { type MarkBoxes, measureFirst, measureRest, placedFrom } from "./placing";
 import { watchMarkRules } from "./prefs";
 import { createShifted } from "./shifted";
 import type { IslandStore } from "./store";
@@ -34,9 +34,6 @@ const PLACE_AFTER_MS = 40;
 const SETTLE_MS = 250;
 /** Text past this is checked only around the caret. */
 const MAX_CHECK = 20_000;
-/** How far past the box a Mark may draw (an underline below the last line). */
-const SPILL = 8;
-const NO_COVERS: NativeRect[] = [];
 /** Retries: a box that can't be measured (its window mid-animation, a Space switching), a read that timed out. */
 const LOST_RETRY_MS = 250;
 const LOST_TRIES = 20;
@@ -49,26 +46,14 @@ export type { MarkAtCaret };
 /**
  * Marks in the box being written in, in another app: its text is checked
  * after a pause in typing, and Rust says where each Mark's words are on
- * screen. The shared `MarksLayer` draws them in the Island's window, over a
- * stand-in for the box that clips them to the part on screen. A Mark's
- * offsets here count from the start of the box, not of the text checked.
+ * screen; `createMarksView` draws them. A Mark's offsets here count from the
+ * start of the box, not of the text checked.
  */
 export function createMarks(store: IslandStore, changed: () => void, drawn: () => void) {
-  const host = document.createElement("div");
-  const layer = new MarksLayer(host.attachShadow({ mode: "open" }));
-  /** Where the box is in this window: the layer clips the Marks to it. */
-  const stand = document.createElement("div");
-  Object.assign(stand.style, { position: "fixed", visibility: "hidden", pointerEvents: "none", margin: "0" });
-  document.body.prepend(host, stand);
-
   let box: Box | null = null;
   let last: NativeField | null = null;
   let marks: Mark[] = [];
   let placed: PlacedMark[] = [];
-  let frame: NativeRect | null = null;
-  /** The parts of the box other windows cover, or null when its window left the screen. */
-  let covers: NativeRect[] | null = [];
-  let visible = false;
   let active: Mark | null = null;
   let typedAt = 0;
   /** Where the text sat when the Marks on show were measured, as Rust numbers it. */
@@ -107,39 +92,13 @@ export function createMarks(store: IslandStore, changed: () => void, drawn: () =
     return !!f && prefs.marks && !prefs.offIn.includes(f.app);
   };
 
-  function show() {
-    layer.setStyle(store.get().prefs.markStyle);
-    if (frame) standAt(stand, frame);
-    layer.show(stand, placed);
-    layer.setActive(active);
-    layer.setHidden(false);
-    cut();
-    const now = placed.length > 0;
-    if (now) coversWatch.start();
-    else coversWatch.stop();
-    if (now !== visible) {
-      visible = now;
-      changed();
-    }
-  }
-
-  /** Draw only where no other window is in front of the box; the Island hears what is. */
-  function cut() {
-    // A tint stays inside its line, so it stops at the box: a line cut off at the bottom doesn't spill onto a status bar.
-    layer.setRegion(regionOf(frame, covers, store.get().prefs.markStyle === "tint" ? 0 : SPILL));
-    if ((covers ?? NO_COVERS) !== store.get().covers) store.set({ covers: covers ?? NO_COVERS });
-  }
-
-  const coversWatch = watchCovers(
-    () => markCovers().catch(() => covers),
-    (got, asked) => {
-      // A placing since brought its own.
-      if (asked !== placings || !placed.length || JSON.stringify(got) === JSON.stringify(covers)) return;
-      covers = got;
-      cut();
-    },
+  const marksView = createMarksView(
+    store,
+    changed,
     () => placings,
+    (asked) => asked === placings && placed.length > 0,
   );
+  const show = () => marksView.show(placed, active);
 
   function clear() {
     clearTimeout(checkTimer);
@@ -152,12 +111,7 @@ export function createMarks(store: IslandStore, changed: () => void, drawn: () =
     marks = [];
     placed = [];
     active = null;
-    coversWatch.stop();
-    layer.clear();
-    if (visible) {
-      visible = false;
-      changed();
-    }
+    marksView.clear();
   }
 
   function scheduleCheck(ms: number) {
@@ -247,8 +201,7 @@ export function createMarks(store: IslandStore, changed: () => void, drawn: () =
     // Measuring cut short (a key, a read waiting): the Marks it didn't reach stay where they were, unless the text moved.
     const keep = got.more && got.view === view ? placed : [];
     view = got.view;
-    frame = got.frame;
-    covers = got.covers;
+    marksView.measured(got);
     const measured = new Set(list.filter((_, i) => got.boxes[i]?.length));
     placed = shifted.restore(measured, placedFrom(list, got, keep), got.view, Date.now());
     show();
@@ -341,7 +294,7 @@ export function createMarks(store: IslandStore, changed: () => void, drawn: () =
     // A measuring on its way may have been taken before the text moved: its answer is dropped.
     placings++;
     view = -1;
-    if (placed.length) layer.setHidden(true);
+    if (placed.length) marksView.setHidden(true);
     // Where it stops, a long box's part in sight may be past what was checked: read it again once placed.
     if (windowed) {
       checkPlaced = true;
@@ -352,6 +305,7 @@ export function createMarks(store: IslandStore, changed: () => void, drawn: () =
 
   /** The Mark the caret is in, if it still reads as it did when checked and is measured where it is now. */
   function at(f: NativeField): MarkAtCaret | null {
+    const frame = marksView.frame();
     if (!frame || !sameBox(box, f)) return null;
     return markAt(
       placed.filter((p) => !shifted.holds(p.mark)),
@@ -363,7 +317,7 @@ export function createMarks(store: IslandStore, changed: () => void, drawn: () =
   /** Light up the Mark the Island is open for, or none. */
   function setActive(mark: Mark | null) {
     active = mark;
-    layer.setActive(mark);
+    marksView.setActive(mark);
   }
 
   /** Esc on a Mark's help: it stays away while the box is the same. */
@@ -387,14 +341,14 @@ export function createMarks(store: IslandStore, changed: () => void, drawn: () =
       box = null;
       clear();
     } else if (placed.length) {
-      layer.setStyle(store.get().prefs.markStyle);
+      marksView.setStyle();
     }
   });
 
   /** Check again when the rules change. Returns a stop. */
   const watch = () => watchMarkRules(recheck);
 
-  return { onField, moving, at, setActive, ignore, watch, visible: () => visible };
+  return { onField, moving, at, setActive, ignore, watch, visible: marksView.visible };
 }
 
 export type DesktopMarks = ReturnType<typeof createMarks>;

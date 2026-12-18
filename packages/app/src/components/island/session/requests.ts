@@ -23,14 +23,16 @@ export async function startRequest(s: IslandSession, req: RewriteRequest): Promi
   s.lastRequest = req;
   anchorAtCaret(s);
   setState(s, { kind: "generating", rewrites: [], original: req.targetText });
+  // The writer may have hidden the Island or Charged again meanwhile: then nothing of this one shows.
+  const live = () => s.lastRequest === req && islandState(s).kind === "generating";
   let status;
   try {
     status = await request("ai:status", null);
   } catch (error) {
-    showMessage(s, error instanceof Error ? error.message : String(error), "error");
+    if (live()) showMessage(s, error instanceof Error ? error.message : String(error), "error");
     return;
   }
-  if (s.lastRequest !== req || islandState(s).kind !== "generating") return;
+  if (!live()) return;
   if (!status.ready) {
     setState(s, { kind: "connect", reason: status.reason });
     return;

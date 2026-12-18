@@ -225,4 +225,30 @@ describe("createRewrites", () => {
       expect(mocks.capture).toEqual([]);
     });
   });
+
+  describe("an ai:status error after the Island moved on (R4)", () => {
+    it("doesn't show once the Island hid", async () => {
+      const status = deferred<{ ready: boolean }>();
+      mocks.captureTarget.mockResolvedValueOnce(target("hello"));
+      mocks.request.mockReturnValueOnce(status.promise);
+      rewrites.onCharge("down");
+      await vi.advanceTimersByTimeAsync(DEFAULT_PREFS.chargeMs);
+      expect(state().kind).toBe("generating");
+      rewrites.reset();
+      store.set({ state: { kind: "hidden" } });
+      status.reject(new Error("offline"));
+      await flush();
+      expect(message).not.toHaveBeenCalled();
+      expect(state().kind).toBe("hidden");
+    });
+
+    it("shows while the Rewrites are still on their way", async () => {
+      mocks.captureTarget.mockResolvedValueOnce(target("hello"));
+      mocks.request.mockRejectedValueOnce(new Error("offline"));
+      rewrites.onCharge("down");
+      await vi.advanceTimersByTimeAsync(DEFAULT_PREFS.chargeMs);
+      await flush();
+      expect(message).toHaveBeenCalledWith("offline", "error");
+    });
+  });
 });

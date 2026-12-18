@@ -32,13 +32,15 @@ export function createStream(h: RewritesHost, kept: Kept) {
     lastRequest = req;
     h.anchorAtCaret();
     h.store.set({ state: { kind: "generating", rewrites: [], original: req.targetText } });
+    // The writer may have hidden the Island or Charged again meanwhile: then nothing of this one shows.
+    const live = () => lastRequest === req && kept.state().kind === "generating";
     let status;
     try {
       status = await request("ai:status", null);
     } catch (error) {
-      return fail(say(error));
+      return live() ? fail(say(error)) : undefined;
     }
-    if (lastRequest !== req || kept.state().kind !== "generating") return;
+    if (!live()) return;
     if (!status.ready) return kept.show({ kind: "connect", reason: status.reason });
     let ended = false;
     const mine = () => !ended && lastRequest === req;

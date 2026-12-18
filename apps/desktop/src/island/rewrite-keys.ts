@@ -1,5 +1,5 @@
 import type { IslandState } from "@/components/island/state";
-import type { IslandKey } from "~/native";
+import { composeCancel, passKey, type IslandKey } from "~/native";
 
 /** What a key kept over Rewrites can do. */
 export interface RewriteKeyActions {
@@ -7,8 +7,20 @@ export interface RewriteKeyActions {
   openSettings(): void;
   move(delta: number): void;
   apply(index: number): void;
-  /** Open the Composer to refine them, its Instruction starting with `draft`. */
-  refine(draft: string): void;
+  /** Open the Composer to refine them, its Instruction starting with `draft`; false when it can't. */
+  refine(draft: string): boolean;
+}
+
+/**
+ * Give the app a key the Island kept but can't use now (it hid meanwhile, or
+ * the Connect note shows). A letter kept at the Rewrites level also started
+ * keeping keys for a Composer (`keep` in keys.rs, `_press` in policy.js); with
+ * none opening, that ends here, and what was kept since follows the letter.
+ * A Composer that is opening keeps its keys.
+ */
+export async function giveBack(key: IslandKey, composerOpening: boolean) {
+  await passKey(key).catch(() => {});
+  if (key.key === "text" && !composerOpening) await composeCancel().catch(() => {});
 }
 
 /**
@@ -51,8 +63,7 @@ export function rewriteKey(st: IslandState, key: IslandKey, act: RewriteKeyActio
       act.hide();
       return true;
     case "text":
-      act.refine(key.text);
-      return true;
+      return act.refine(key.text);
     default:
       return false;
   }

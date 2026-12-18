@@ -293,7 +293,9 @@ export function createRewrites(h: RewritesHost) {
 
   function refine(draft = "") {
     const st = state();
-    if (st.kind === "rewrites" && target) openComposer(st, target, draft);
+    if (st.kind !== "rewrites" || !target) return false;
+    openComposer(st, target, draft);
+    return true;
   }
 
   function submitInstruction(instruction: string) {

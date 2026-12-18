@@ -5,7 +5,6 @@ import { matchSnippets, SNIPPET_MARK } from "@/lib/snippets";
 import type { Candidate } from "@/lib/words/engine";
 import { keyboardRows } from "@/lib/words/layout";
 import {
-  passKey,
   replaceBeforeCaret,
   setIsland,
   type FieldEvent,
@@ -17,6 +16,7 @@ import { boxLang } from "./box-lang";
 import { boxOf, edited, near, sameApp, sameText, wordAt } from "./fields";
 import { createMarks, type MarkAtCaret } from "./marks";
 import { coveredBelow } from "./placing";
+import { giveBack } from "./rewrite-keys";
 import { createRewrites } from "./rewrites";
 import { createStore, DEFAULT_PREFS, type IslandStore } from "./store";
 
@@ -390,7 +390,7 @@ export function createDesktopSession() {
 
   /** A key the Island can't use any more (it hid meanwhile) goes back to the app. */
   function onKey(key: IslandKey) {
-    if (!use(key)) void passKey(key).catch(() => {});
+    if (!use(key)) void giveBack(key, store.get().state.kind === "composer");
   }
 
   return { store, rewrites, marks, onField, onKey, pick, step, leavePick, dismiss, hide };

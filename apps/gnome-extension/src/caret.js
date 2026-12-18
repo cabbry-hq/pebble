@@ -234,7 +234,9 @@ function caretIn(source) {
   if (!text) return null;
   let offset = text.get_caret_offset();
   for (let depth = 0; depth < DEPTH && offset >= 0; depth++) {
-    if (text.get_text(offset, offset + 1) !== OBJECT) break;
+    // Through Text's own method: the box is its own Text, and `text.get_text`
+    // finds Accessible's, which takes nothing and answers the Text itself.
+    if (Atspi.Text.prototype.get_text.call(text, offset, offset + 1) !== OBJECT) break;
     const hyper = source.get_hypertext_iface();
     const link = hyper?.get_link(hyper.get_link_index(offset));
     const block = link?.get_object(0);

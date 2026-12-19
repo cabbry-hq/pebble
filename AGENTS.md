@@ -12,6 +12,10 @@ A pnpm workspace run by Turborepo. `pnpm check`, `pnpm build`, `pnpm test` and `
 - `apps/`, `packages/`: a new app or a shared package gets its own folder and `package.json`.
 - At the root: what holds for the whole product (`PRODUCT.md`, `GLOSSARY.md`, `design/`).
 
+## Describing Pebble
+
+Anything written about Pebble for people (posts, Reddit comments, store listings, the landing page, release notes, `PRODUCT.md`) describes spelling by what the writer sees: misspelled words underlined, fixes from a word list on their own computer, picked from the keyboard, nothing sent anywhere. Pitching it as fixing words "by how they sound" (phonetic, sound-alike, "nolij" → "knowledge") is banned: that's the user's call (2026-12-19), because it isn't how Pebble works as a product. The engine does use Double Metaphone as one signal beside edit distance (`packages/app/src/lib/words/engine.ts`). That is a detail for code and its tests, never a selling point.
+
 ## Two Islands
 
 The Island is written twice: the extension's in `packages/app/src/components/island/session/` (page events) and the desktop app's in `apps/desktop/src/island/` (field events from Rust, keys in `src-tauri/src/keys.rs`). Both decide the same things: when suggestions show, what a key does, what closes what, how long each wait is. They drifted when a change went to one side only (Marks timing, `keepEdges`, a shared rule only one side used) and when each kept its own copy of a number. Keep them in parity:

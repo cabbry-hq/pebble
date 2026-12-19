@@ -14,7 +14,7 @@ People writing in text fields on the web: emails, chats, comments, docs and form
 
 Help someone write well in whatever Field they are already typing in.
 
-- **Candidates:** local and instant, with no AI. Corrections cover words spelled the way they sound ("nolij" → "knowledge"); Completions finish the word being typed.
+- **Candidates:** local and instant, with no AI. Corrections fix a misspelled word; Completions finish the word being typed.
 - **Marks:** local underlines under misspelled words and, in English, grammar slips ("their is", "he go"). Pointing at one, or moving the caret into it, opens its fixes in the Island.
 - **Rewrites:** AI-generated, requested on demand by holding a key.
 
@@ -23,7 +23,7 @@ Success means the writer fixes a word or a sentence without leaving the keyboard
 ## Positioning
 
 - **One floating Island follows the caret** and changes shape for each job: Candidates, the Charge meter, the Composer, or Rewrites. It never adds sidebars or panels. Marks are the one thing drawn in the text, and they are drawn over the page, never written into the Field.
-- **Spelling is local and phonetic** (Double Metaphone over a frequency list), so it is instant and private.
+- **Spelling is local** (a frequency-ranked word list on the computer), so it is instant and private. Never pitch it as matching words by sound (see `AGENTS.md`, Describing Pebble).
 - **Grammar is local too**: Harper (Apache-2.0, WebAssembly) checks English in the background worker, so nothing is sent anywhere. English spelling and grammar are free; other languages need a Language Pack (Pro).
   - Grammar is English only. Other languages get spelling, no grammar. Pebble's own grammar models were tried and set aside for v1.
 - **AI comes only on a deliberate hold of the Charge key** (Alt): a full Charge returns Rewrites, and a tap opens the Composer. The writer brings their own model (ChatGPT sign-in or an OpenRouter key).

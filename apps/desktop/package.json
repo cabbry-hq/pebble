@@ -1,6 +1,6 @@
 {
   "name": "@pebble/desktop",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "private": true,
   "description": "Pebble for Windows, macOS and Linux: the Island at the caret in any app.",
   "license": "GPL-3.0-or-later",

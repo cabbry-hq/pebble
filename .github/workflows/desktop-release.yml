@@ -204,6 +204,14 @@ jobs:
           APPIMAGE_EXTRACT_AND_RUN: "1"
         run: pnpm tauri build ${{ matrix.args }}
 
+      - name: The .deb is named cabbry-pebble
+        if: runner.os == 'Linux'
+        working-directory: apps/desktop
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: release/deb-name.sh "$(ls src-tauri/target/release/bundle/deb/*.deb)"
+
       # The Rust side's unit tests, on each system (after the build, which makes the webview's
       # files the app embeds).
       - name: Rust tests

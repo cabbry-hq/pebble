@@ -235,7 +235,8 @@ impl Text {
     /// (GTK 4 doesn't answer `GetOffsetAtPoint`), so where it is says how far
     /// the text scrolled, and its size says when it was zoomed. In a rich
     /// editor it's the first block's object character (`doc.rs`), which widens
-    /// as it's typed in: there only where it starts counts.
+    /// as it's typed in: there only where it starts counts. 53 bits, so the
+    /// Island's JavaScript holds it exactly and can hand it back (`mark_moved`).
     pub fn view(&self, frame: (i32, i32, i32, i32)) -> u64 {
         let mut first = self.char_box(0);
         if self.text(0, 1).is_some_and(|c| c.starts_with(super::doc::OBJECT)) {
@@ -243,6 +244,6 @@ impl Text {
         }
         let mut hash = DefaultHasher::new();
         (frame, first).hash(&mut hash);
-        hash.finish()
+        hash.finish() >> 11
     }
 }

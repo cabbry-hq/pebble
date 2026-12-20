@@ -161,11 +161,14 @@ export const markBoxes = (spans: MarkSpan[]): Promise<MarkBoxes | null> => invok
  * Linux: how far each span moved since it was placed, `[dx, dy]`, while its text scrolls (null:
  * can't be told for that one); null when nothing placed was kept. Elsewhere always null.
  */
-export const markMoved = (spans: MarkSpan[]): Promise<([number, number] | null)[] | null> =>
-  invoke("mark_moved", { spans });
+export const markMoved = (spans: MarkSpan[], view: number): Promise<([number, number] | null)[] | null> =>
+  invoke("mark_moved", { spans, view });
 
 /** What covers the box the Marks were last placed in; null when its window left the screen. */
 export const markCovers = (): Promise<NativeRect[] | null> => invoke("mark_covers");
+
+/** The Island has Marks on show, or no longer has: Linux looks often whether their text moved (`mark_watch`). */
+export const markWatch = (on: boolean): Promise<void> => invoke("mark_watch", { on });
 
 /** Open a web link in the writer's browser (on Linux, without an AppImage's libraries). */
 export const openLink = (url: string): Promise<void> => invoke("open_link", { url });

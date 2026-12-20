@@ -14,6 +14,7 @@
 
 mod anchors;
 mod atspi;
+mod clip;
 mod doc;
 pub mod electron;
 pub mod gnome;
@@ -35,7 +36,7 @@ use serde::Deserialize;
 use tauri::{AppHandle, Emitter, LogicalSize, WebviewWindow};
 
 pub use anchors::mark_moved;
-pub use marks::{box_text, mark_boxes, mark_covers};
+pub use marks::{box_text, mark_boxes, mark_covers, mark_watch};
 
 use crate::native::{Anchor, ChargeKey, Field, FieldEvent, IslandKey, KeyLevel, TargetInfo};
 
@@ -146,7 +147,7 @@ impl Island {
             self.cover(monitor);
         }
         let (before, after) = split(&told.text, told.cursor);
-        let whole = told.access.as_ref().and_then(|a| marks::caret_in_box(a.pid, &a.path));
+        let whole = told.access.as_ref().and_then(|a| marks::caret_in_box(a.pid, &a.path, (&told.text, told.cursor)));
         let at = |c: Caret| Anchor { left: c.left, top: c.top, height: c.height };
         Field {
             app: told.app,

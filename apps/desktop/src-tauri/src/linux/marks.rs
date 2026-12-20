@@ -7,7 +7,7 @@
 //! The app answers in its window's pixels; the window's place on the Island's
 //! monitor makes them the Island's.
 
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -16,6 +16,7 @@ use tauri::{AppHandle, Emitter};
 
 use super::anchors::{self, Anchor};
 use super::atspi::Text;
+use super::clip;
 use super::doc::{self, OBJECT};
 use super::link;
 use crate::marks::{BoxText, Placed, Rect, Span, nearest_first};
@@ -68,13 +69,35 @@ static LAST: Mutex<Option<Last>> = Mutex::new(None);
 /// The page the box was last found in, by its app's name and its path: the
 /// page stays while the box does, though its corner moves (an infobar).
 static PAGE: Mutex<Option<(String, String, Option<Text>)>> = Mutex::new(None);
-/// The boxes around the box last placed in, by its app's name and its path (`clipped`).
-static AROUND: Mutex<Option<(String, String, Vec<Text>)>> = Mutex::new(None);
 /// Each placing's number: one asked for since stops this one where it is (`Placed::more`).
 static PLACING: AtomicU64 = AtomicU64::new(0);
+/// Whether the Island has Marks on show, for `look_often` to look whether their text moved.
+static WATCHING: AtomicBool = AtomicBool::new(false);
+/// While Marks show, how often their text is looked at (`moved_since`): three calls to its app.
+const LOOK_EVERY: Duration = Duration::from_millis(50);
 
 pub fn init(app: AppHandle) {
     let _ = APP.set(app);
+    let _ = std::thread::Builder::new().name("pebble-view".into()).spawn(look_often);
+}
+
+/// The Island has Marks on show, or no longer has.
+pub fn mark_watch(on: bool) {
+    WATCHING.store(on, Ordering::SeqCst);
+}
+
+/// Nothing on Linux hears a scroll (the desktop's shell doesn't see a
+/// window's wheel), so while Marks show, whether their text moved is looked
+/// at every few frames, and they start following it at once rather than at
+/// the next look at what covers them (`mark_covers`). Here rather than asked
+/// by the Island: crossing to its webview that often costs more than looking.
+fn look_often() {
+    loop {
+        std::thread::sleep(LOOK_EVERY);
+        if WATCHING.load(Ordering::SeqCst) {
+            moved_since();
+        }
+    }
 }
 
 impl Text {
@@ -95,7 +118,7 @@ pub fn place(found: &Found, (x, y, w, h): (i32, i32, i32, i32)) -> Area {
     Area { left: origin.left + s * x as f64, top: origin.top + s * y as f64, width: s * w as f64, height: s * h as f64 }
 }
 
-fn meet(a: Area, b: Area) -> Area {
+pub fn meet(a: Area, b: Area) -> Area {
     let left = a.left.max(b.left);
     let top = a.top.max(b.top);
     let right = (a.left + a.width).min(b.left + b.width);
@@ -115,13 +138,18 @@ fn rect(a: Area) -> Rect {
     Rect { left: a.left, top: a.top, width: a.width, height: a.height }
 }
 
+/// The view of a placing the text moved during: `Text::view` is 53 bits, so it's never one,
+/// and the Island's JavaScript holds it exactly.
+const MOVED_MEANWHILE: u64 = 1 << 53;
+
 /// Longer than this, the box's text isn't read on each key to say where the caret is in it.
 const WHOLE_AT_MOST: i32 = 20_000;
 
 /// Where the caret is in the box at `path` of process `pid`, and how long its
 /// text is, in UTF-16 units (`Field.offset` and `Field.length`), which tell
-/// the Island when the caret is in a Mark.
-pub fn caret_in_box(pid: u32, path: &str) -> Option<(usize, usize)> {
+/// the Island when the caret is in a Mark. `told` is the text around the
+/// caret and the caret in it, as the desktop told them (`doc::caret_whole`).
+pub fn caret_in_box(pid: u32, path: &str, told: (&str, usize)) -> Option<(usize, usize)> {
     let text = Text::at(pid, path)?;
     let count = text.number("CharacterCount")?;
     if count > WHOLE_AT_MOST {
@@ -130,9 +158,7 @@ pub fn caret_in_box(pid: u32, path: &str) -> Option<(usize, usize)> {
     let caret = usize::try_from(text.number("CaretOffset")?).ok()?;
     let all = text.text(0, count)?;
     if all.contains(OBJECT) {
-        let doc = doc::read_kept(text, WHOLE_AT_MOST as usize)?;
-        let offset = doc.chars.iter().take(doc.caret?).map(|c| c.len_utf16()).sum();
-        return Some((offset, doc.chars.iter().map(|c| c.len_utf16()).sum()));
+        return doc::caret_whole(text, told, WHOLE_AT_MOST as usize);
     }
     let offset = all.chars().take(caret).map(char::len_utf16).sum();
     Some((offset, all.encode_utf16().count()))
@@ -165,41 +191,6 @@ fn joined_text(root: Text, app: String, limit: usize) -> Option<BoxText> {
     Some(BoxText { app, text: doc.slice(start, start + limit), offset })
 }
 
-/// `frame` cut to each box around the box, up to its page (`Text::ancestors`):
-/// what overflows a scrolling panel isn't on screen, so a line scrolled under
-/// an editor's toolbar gets no Mark. One that would leave nothing is passed
-/// over, as some report no size, as Windows does (`win/marks.rs`).
-fn clipped(text: &Text, found: &Found, mut frame: Area) -> Area {
-    let known = AROUND.lock().unwrap_or_else(|e| e.into_inner()).clone();
-    let around = match known {
-        Some((name, path, around)) if name == text.name && path == text.path => around,
-        // Asked with the lock let go, as `page_corner` does.
-        _ => match text.ancestors() {
-            Some(around) => {
-                *AROUND.lock().unwrap_or_else(|e| e.into_inner()) =
-                    Some((text.name.clone(), text.path.clone(), around.clone()));
-                around
-            }
-            None => return frame,
-        },
-    };
-    for node in &around {
-        let Some(seen) = node.frame() else {
-            // Gone (the page rebuilt around the box): found again next time.
-            *AROUND.lock().unwrap_or_else(|e| e.into_inner()) = None;
-            continue;
-        };
-        if seen.2 <= 0 || seen.3 <= 0 {
-            continue;
-        }
-        let cut = meet(frame, place(found, seen));
-        if cut.width > 0.0 && cut.height > 0.0 {
-            frame = cut;
-        }
-    }
-    frame
-}
-
 /// The corner of the page `text` is in, in its window, where Chromium counts
 /// a character's place from; none when it isn't in one or didn't answer.
 fn page_corner(text: &Text) -> (i32, i32) {
@@ -227,7 +218,7 @@ pub fn mark_boxes(spans: Vec<Span>) -> Result<Option<Placed>, String> {
     let Some(seen) = text.frame() else { return Ok(None) };
     let frame =
         meet(place(&found, seen), Area { width: found.window.width, height: found.window.height, ..found.window });
-    let frame = clipped(&text, &found, frame);
+    let frame = clip::clipped(&text, &found, frame);
     if frame.width <= 0.0 || frame.height <= 0.0 {
         return Ok(None);
     }
@@ -289,7 +280,15 @@ pub fn mark_boxes(spans: Vec<Span>) -> Result<Option<Placed>, String> {
         }
         boxes[i] = Some(found_lines.into_iter().map(rect).collect());
     }
-    anchors::keep(&found, (dx, dy), anchored);
+    // The text moved while it was measured (a scroll began): what was measured is neither where
+    // it sat nor where it sits, so nothing follows from it (`anchors`), and its view matches none:
+    // the next look says it moved, and the Marks are placed again.
+    let view = if text.frame().map(|seen| text.view(seen)) == Some(view) {
+        anchors::keep(&found, (dx, dy), view, anchored);
+        view
+    } else {
+        MOVED_MEANWHILE
+    };
 
     let covers = covers(frame);
     if let Ok(mut last) = LAST.lock() {
@@ -358,11 +357,37 @@ pub fn mark_covers() -> Result<Option<Vec<Rect>>, String> {
         let view = text.view(seen);
         if view != was.view {
             was.view = view;
-            doc::forget_kept();
-            if let Some(app) = APP.get() {
-                let _ = app.emit_to("island", "moving", ());
-            }
+            moved();
         }
     }
     Ok(covers(was.frame))
+}
+
+/// Whether the text of the box the Marks were last placed in moved, as
+/// `mark_covers` looks, but asking the box alone: no round trip to the
+/// desktop for the box or what covers it.
+fn moved_since() {
+    let was = LAST.lock().ok().and_then(|last| last.as_ref().map(|l| (l.found.clone(), l.view)));
+    let Some((found, view)) = was else { return };
+    let Some(now) = Text::open(&found).and_then(|text| text.frame().map(|seen| text.view(seen))) else {
+        return;
+    };
+    // Asked with the lock let go: a placing meanwhile brought its own.
+    if now != view
+        && let Ok(mut last) = LAST.lock()
+        && let Some(last) = last.as_mut()
+        && last.view == view
+        && last.found.path == found.path
+    {
+        last.view = now;
+        moved();
+    }
+}
+
+/// The text moved under the Marks: the Island follows it.
+fn moved() {
+    doc::moved_kept();
+    if let Some(app) = APP.get() {
+        let _ = app.emit_to("island", "moving", ());
+    }
 }

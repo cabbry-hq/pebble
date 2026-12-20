@@ -1,6 +1,7 @@
+import { isLinux } from "@/lib/keys";
 import { MarksLayer, type PlacedMark } from "@/lib/marks/layer";
 import type { Mark } from "@/lib/marks/types";
-import { markCovers } from "~/native";
+import { markCovers, markWatch } from "~/native";
 import type { MarkBoxes, NativeRect } from "~/native";
 import { watchCovers } from "./covers";
 import { regionOf, standAt } from "./placing";
@@ -46,6 +47,7 @@ export function createMarksView(
     const now = placed.length > 0;
     if (now) coversWatch.start();
     else coversWatch.stop();
+    watch(now);
     if (now !== visible) {
       visible = now;
       changed();
@@ -69,6 +71,19 @@ export function createMarksView(
     },
     placings,
   );
+  /** Whether Rust was told Marks are on show. */
+  let watching = false;
+
+  /**
+   * Differs from the extension: its Marks move with the page. On Linux nothing hears a wheel turned
+   * over another app's window, so while Marks show, Rust looks often whether their text moved and
+   * tells "moving". Windows' hook and macOS's tap hear the wheel themselves.
+   */
+  function watch(on: boolean) {
+    if (!isLinux || on === watching) return;
+    watching = on;
+    void markWatch(on).catch(() => {});
+  }
 
   /** A measuring said where the box is and what covers it. */
   function measured(got: MarkBoxes) {
@@ -78,6 +93,7 @@ export function createMarksView(
 
   function clear() {
     coversWatch.stop();
+    watch(false);
     layer.clear();
     if (visible) {
       visible = false;

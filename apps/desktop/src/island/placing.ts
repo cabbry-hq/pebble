@@ -127,18 +127,24 @@ function movesOf(probes: PlacedMark[], got: MarkBoxes): Shift[] {
 
 /**
  * While the text scrolls (`follow.ts`), how far the Marks on show (`placed`, as drawn when last
- * measured) moved since: null when that can't be told. Linux asks where their first characters
- * went, a call each; elsewhere two are measured again.
+ * measured, the text then at `view`) moved since: null when that can't be told. Linux asks where
+ * their first characters went, a call each, from where that placing found them: one measured
+ * later but dropped, as the text moved meanwhile, isn't what's drawn. Elsewhere two are measured
+ * again.
  */
 export async function probeShift(
   placed: PlacedMark[],
+  view: number,
   measure: (spans: MarkSpan[]) => Promise<MarkBoxes | null>,
 ): Promise<Shift | null> {
   const shown = placed.filter((p) => p.boxes.length);
   if (!shown.length) return null;
   if (isLinux) {
     const probes = spread(shown, LINUX_PROBES);
-    const moved = await markMoved(probes.map((p) => spanOf(p.mark))).catch(() => null);
+    const moved = await markMoved(
+      probes.map((p) => spanOf(p.mark)),
+      view,
+    ).catch(() => null);
     if (moved) return agreed(moved.flatMap((m) => (m ? [{ dx: m[0], dy: m[1] }] : [])));
   }
   const probes = spread(shown, PROBES);

@@ -106,6 +106,7 @@ export function createMarks(store: IslandStore, changed: () => void, drawn: () =
     () =>
       probeShift(
         placed.filter((p) => !shifted.holds(p.mark)),
+        view,
         measure,
       ),
     ({ dx, dy }) => marksView.nudge(dx, dy),

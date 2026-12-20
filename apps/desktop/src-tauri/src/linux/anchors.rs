@@ -24,14 +24,21 @@ struct Anchors {
     found: Found,
     /// What Chromium counts a page's characters from (`page_corner`).
     corner: (i32, i32),
-    /// By the span's start and end, with the text it held.
-    by_span: HashMap<(usize, usize), (String, Anchor)>,
+    /// By the span's start and end.
+    by_span: HashMap<(usize, usize), PerView>,
 }
+
+/// A span's anchors: per placing's `view`, the text it held and where it was.
+type PerView = Vec<(u64, String, Anchor)>;
+
+/// How many placings' anchors each span keeps: the Island may have drawn one a
+/// few placings back, as it drops a placing the text moved during.
+const VIEWS_KEPT: usize = 4;
 
 static ANCHORS: Mutex<Option<Anchors>> = Mutex::new(None);
 
-/// What a placing measured. Another box's anchors are let go.
-pub fn keep(found: &Found, corner: (i32, i32), measured: Vec<(Span, Anchor)>) {
+/// What a placing measured, as the text sat at `view`. Another box's anchors are let go.
+pub fn keep(found: &Found, corner: (i32, i32), view: u64, measured: Vec<(Span, Anchor)>) {
     let Ok(mut all) = ANCHORS.lock() else { return };
     let same = all.as_ref().is_some_and(|a| a.found.pid == found.pid && a.found.path == found.path);
     if !same {
@@ -41,18 +48,25 @@ pub fn keep(found: &Found, corner: (i32, i32), measured: Vec<(Span, Anchor)>) {
         all.found = found.clone();
         all.corner = corner;
         for (span, anchor) in measured {
-            all.by_span.insert((span.start, span.end), (span.text, anchor));
+            let kept = all.by_span.entry((span.start, span.end)).or_default();
+            kept.retain(|(at, ..)| *at != view);
+            if kept.len() >= VIEWS_KEPT {
+                kept.remove(0);
+            }
+            kept.push((view, span.text, anchor));
         }
     }
 }
 
-/// How far each of `spans` moved, in the Island's pixels, since it was last
-/// placed: none for one never placed, gone from the text (a virtualized
-/// editor dropped its line), or measured at another size (a zoom). None at
-/// all when no placing was kept.
-pub fn mark_moved(spans: Vec<Span>) -> Result<Moved, String> {
-    // The text is moving: a box read before it no longer holds where things are.
-    super::doc::forget_kept();
+/// How far each of `spans` moved, in the Island's pixels, since it was placed
+/// as the text sat at `view`, the placing the Island drew: a later placing it
+/// dropped (the text moved meanwhile) measured them elsewhere. None for one
+/// not placed then, gone from the text (a virtualized editor dropped its
+/// line), or measured at another size (a zoom). None at all when no placing
+/// was kept.
+pub fn mark_moved(spans: Vec<Span>, view: u64) -> Result<Moved, String> {
+    // The text is moving: a box read before it is checked before it's used again.
+    super::doc::moved_kept();
     // Copied out, so the app's answers are waited for with the lock let go.
     let (found, corner, anchors) = {
         let Ok(all) = ANCHORS.lock() else { return Ok(None) };
@@ -60,8 +74,9 @@ pub fn mark_moved(spans: Vec<Span>) -> Result<Moved, String> {
         let anchors: Vec<Option<Anchor>> = spans
             .iter()
             .map(|s| {
-                let (text, anchor) = all.by_span.get(&(s.start, s.end))?;
-                (*text == s.text).then(|| anchor.clone())
+                let kept = all.by_span.get(&(s.start, s.end))?;
+                let (_, _, anchor) = kept.iter().find(|(at, text, _)| *at == view && *text == s.text)?;
+                Some(anchor.clone())
             })
             .collect();
         (all.found.clone(), all.corner, anchors)

@@ -48,12 +48,14 @@ pub struct Doc {
     pub chars: Vec<char>,
     /// Where the caret is in it, in characters.
     pub caret: Option<usize>,
+    /// The box's first and last child as read: which node, and its text (`same_ends`).
+    ends: Option<((usize, String), (usize, String))>,
 }
 
 impl Doc {
     /// The box `root`, its blocks joined, up to `most` characters; none when it can't be read.
     pub fn read(root: Text, most: usize) -> Option<Doc> {
-        let mut doc = Doc { nodes: Vec::new(), runs: Vec::new(), chars: Vec::new(), caret: None };
+        let mut doc = Doc { nodes: Vec::new(), runs: Vec::new(), chars: Vec::new(), caret: None, ends: None };
         doc.walk(root, DEPTH, true, most)?;
         Some(doc)
     }
@@ -65,6 +67,13 @@ impl Doc {
         let caret = if on_caret { node.number("CaretOffset").filter(|c| *c >= 0) } else { None };
         let index = self.nodes.len();
         self.nodes.push(node);
+        if depth == DEPTH - 1 {
+            let end = (index, text.iter().collect::<String>());
+            self.ends = Some(match self.ends.take() {
+                Some((first, _)) => (first, end),
+                None => (end.clone(), end),
+            });
+        }
         let mut run_from = 0;
         for (i, c) in text.iter().enumerate() {
             if *c != OBJECT || depth == 0 {
@@ -154,6 +163,8 @@ struct Kept {
     own: String,
     doc: Doc,
     at: Instant,
+    /// Its text moved since (a scroll): its ends are checked before it's used (`same_ends`).
+    moved: bool,
 }
 
 static KEPT: Mutex<Option<Kept>> = Mutex::new(None);
@@ -161,35 +172,94 @@ static KEPT: Mutex<Option<Kept>> = Mutex::new(None);
 /// `Doc::read`, kept a moment. A box in a rich editor is hundreds of calls to
 /// read whole, and a pause in typing reads it for the caret, the check and
 /// each placing. Kept, it's read again only when its blocks changed (a line
-/// added or taken: its own text changed) or it's older than `KEPT_FOR`; else
-/// only the block the caret is in is read again, which is where typing goes.
-/// Marks still check each one's words before placing it (`mark_boxes`).
+/// added or taken: its own text changed; after a scroll, its first or last
+/// block is another) or it's older than `KEPT_FOR`; else only the block the
+/// caret is in is read again, which is where typing goes. Marks still check
+/// each one's words before placing it (`mark_boxes`).
 pub fn read_kept(root: Text, most: usize) -> Option<Doc> {
     let own = root.text(0, root.number("CharacterCount")?)?;
     let kept = KEPT.lock().ok()?.take();
     if let Some(mut kept) =
         kept.filter(|k| k.name == root.name && k.path == root.path && k.own == own && k.at.elapsed() < KEPT_FOR)
         && kept.doc.chars.len() < most
+        && (!kept.moved || kept.doc.same_ends(&root, &own))
         && kept.doc.caret_block_again(root.clone()).is_some()
     {
+        kept.moved = false;
         let doc = kept.doc.clone();
         *KEPT.lock().ok()? = Some(kept);
         return Some(doc);
     }
     let doc = Doc::read(root.clone(), most)?;
-    *KEPT.lock().ok()? = Some(Kept { name: root.name, path: root.path, own, doc: doc.clone(), at: Instant::now() });
+    *KEPT.lock().ok()? =
+        Some(Kept { name: root.name, path: root.path, own, doc: doc.clone(), at: Instant::now(), moved: false });
     Some(doc)
 }
 
-/// Let the kept box go: its text moved under it (a scroll, which in a
-/// virtualized editor swaps its blocks for others).
-pub fn forget_kept() {
-    if let Ok(mut kept) = KEPT.lock() {
-        *kept = None;
+/// The kept box's text moved under it (a scroll, which in a virtualized
+/// editor swaps its blocks for others): before it's used again, its first
+/// and last block are checked, a few calls rather than its whole read.
+pub fn moved_kept() {
+    if let Ok(mut kept) = KEPT.lock()
+        && let Some(kept) = kept.as_mut()
+    {
+        kept.moved = true;
     }
 }
 
+/// The last box the caret was asked about (`caret_in_box`): what the desktop
+/// told of it, the node the caret was in and its place there, and the answer.
+struct CaretWas {
+    root: (String, String),
+    told: (String, usize),
+    at: (String, i32),
+    whole: (usize, usize),
+}
+
+static CARET_WAS: Mutex<Option<CaretWas>> = Mutex::new(None);
+
+/// Where the caret is in the joined box `root` and how long it is, in UTF-16
+/// units. A scroll has the desktop tell the box again, as its caret moved on
+/// screen, with nothing in it changed: when what it told (`told`, the text
+/// around the caret and the caret in it) and the node the caret is in and its
+/// place there are as last asked, the last answer stands, rather than the box
+/// read whole while its Marks wait to follow the text.
+pub fn caret_whole(root: Text, told: (&str, usize), most: usize) -> Option<(usize, usize)> {
+    let (node, offset) = caret_node(root.clone())?;
+    let ask = ((root.name.clone(), root.path.clone()), (told.0.to_owned(), told.1), (node.path.clone(), offset));
+    if let Ok(was) = CARET_WAS.lock()
+        && let Some(was) = was.as_ref()
+        && (&was.root, &was.told, &was.at) == (&ask.0, &ask.1, &ask.2)
+    {
+        return Some(was.whole);
+    }
+    let doc = read_kept(root, most)?;
+    let offset = doc.chars.iter().take(doc.caret?).map(|c| c.len_utf16()).sum();
+    let whole = (offset, doc.chars.iter().map(|c| c.len_utf16()).sum());
+    if let Ok(mut was) = CARET_WAS.lock() {
+        *was = Some(CaretWas { root: ask.0, told: ask.1, at: ask.2, whole });
+    }
+    Some(whole)
+}
+
 impl Doc {
+    /// Whether the box's first and last child are still the nodes read, holding
+    /// the text read: a virtualized editor scrolled swaps its blocks for others.
+    /// `own` is the box's own text, an object character per child.
+    fn same_ends(&self, root: &Text, own: &str) -> bool {
+        let Some(((first, first_text), (last, last_text))) = &self.ends else { return false };
+        let objects: Vec<i32> = own.chars().zip(0..).filter(|(c, _)| *c == OBJECT).map(|(_, i)| i).collect();
+        let (Some(&first_at), Some(&last_at)) = (objects.first(), objects.last()) else { return false };
+        [(first_at, *first, first_text), (last_at, *last, last_text)].into_iter().all(|(at, index, text)| {
+            embedded(root, at).is_some_and(|kid| {
+                let was = &self.nodes[index];
+                kid.path == was.path
+                    && kid.name == was.name
+                    && kid.number("CharacterCount").and_then(|n| kid.text(0, n)).is_some_and(|t| t == *text)
+            })
+        })
+    }
+
     /// Read the block the caret is in again, and the caret: none when that
     /// can't be done in place (the caret isn't in a plain block of this read),
     /// for the whole box to be read again.

@@ -108,20 +108,32 @@ pub async fn mark_boxes(spans: Vec<Span>) -> Result<Option<Placed>, String> {
     }
 }
 
-/// How far each of `spans` moved since it was placed, while its text scrolls:
+/// How far each of `spans` moved since it was placed as the text sat at
+/// `view` (the placing the Island drew), while its text scrolls:
 /// one call per span, not a placing's whole read. Linux only so far: elsewhere
 /// none, and the Island measures them again instead (`follow.ts`).
 #[tauri::command]
-pub async fn mark_moved(spans: Vec<Span>) -> Result<Moved, String> {
+pub async fn mark_moved(spans: Vec<Span>, view: u64) -> Result<Moved, String> {
     #[cfg(target_os = "linux")]
     {
-        crate::native::blocking(move || os::mark_moved(spans)).await
+        crate::native::blocking(move || os::mark_moved(spans, view)).await
     }
     #[cfg(not(target_os = "linux"))]
     {
-        let _ = spans;
+        let _ = (spans, view);
         Ok(None)
     }
+}
+
+/// The Island has Marks on show, or no longer has: on Linux, while it has,
+/// whether their text moved is looked at often (`linux/marks.rs`), as
+/// nothing there hears a scroll. Windows' hook and macOS's tap hear the wheel.
+#[tauri::command]
+pub fn mark_watch(on: bool) {
+    #[cfg(target_os = "linux")]
+    os::mark_watch(on);
+    #[cfg(not(target_os = "linux"))]
+    let _ = on;
 }
 
 /// What covers the box the Marks were last placed in, as `Placed.covers`;

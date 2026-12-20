@@ -98,6 +98,7 @@ pub fn run() {
             marks::mark_boxes,
             marks::mark_covers,
             marks::mark_moved,
+            marks::mark_watch,
             native::set_charge_key,
             native::capture_target,
             native::apply_rewrite,

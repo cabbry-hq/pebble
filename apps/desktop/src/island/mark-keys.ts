@@ -160,6 +160,38 @@ export function changesLines(before: NativeField | null, f: NativeField): boolea
 }
 
 /**
+ * Enter (or a paste of lines) between two reads: the caret went down a line or more, and every
+ * line below the one it was on moved down as far. How far, and which Marks on show (`placed`,
+ * in `frame`) were wholly below that line. Null when the edit took text, or the caret didn't go
+ * down (the box scrolled to keep it in sight): those Marks hide until placed again.
+ */
+export function linesDown(
+  before: NativeField | null,
+  f: NativeField,
+  frame: NativeRect | null,
+): { dy: number; below: (p: PlacedMark) => boolean } | null {
+  const [was, now] = [before?.caret, f.caret];
+  if (!before || !was || !now || !frame || f.length === null || before.length === null) return null;
+  if (f.length <= before.length) return null;
+  const dy = now.top - was.top;
+  if (dy < was.height / 2) return null;
+  const line = was.top + was.height - frame.top;
+  return { dy, below: (p) => p.boxes.length > 0 && p.boxes[0].top >= line - 1 };
+}
+
+/** The Marks an Enter moved (`moved`) that were below its line, moved `down` as far; null when it can't be told. */
+export function movedDown(
+  placed: PlacedMark[],
+  moved: Set<Mark>,
+  down: ReturnType<typeof linesDown>,
+): { placed: PlacedMark[]; held: Set<Mark> } | null {
+  if (!down) return null;
+  const held = new Set(placed.filter((p) => moved.has(p.mark) && down.below(p)).map((p) => p.mark));
+  const shift = (p: PlacedMark) => ({ mark: p.mark, boxes: p.boxes.map((b) => ({ ...b, top: b.top + down.dy })) });
+  return { placed: placed.map((p) => (held.has(p.mark) ? shift(p) : p)), held };
+}
+
+/**
  * Linux: the text scrolled under a caret that stayed where it was in it (the app tells of the
  * caret moving on screen before Pebble's own look notices the scroll), so the Marks hide until
  * it settles rather than be placed mid-scroll. Windows and macOS have their own watch for that.

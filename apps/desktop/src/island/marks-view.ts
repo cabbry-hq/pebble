@@ -93,6 +93,8 @@ export function createMarksView(
     visible: () => visible,
     setActive: (mark: Mark | null) => layer.setActive(mark),
     setHidden: (hidden: boolean) => layer.setHidden(hidden),
+    /** Draw the Marks moved by a scroll being followed (`follow.ts`). */
+    nudge: (x: number, y: number) => layer.nudge(x, y),
     setStyle: () => layer.setStyle(store.get().prefs.markStyle),
   };
 }

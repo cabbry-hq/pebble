@@ -5,11 +5,14 @@ import type { Mark } from "@/lib/marks/types";
 import { boxText, markBoxes } from "~/native";
 import type { FieldEvent, MarkSpan, NativeField } from "~/native";
 import { checkBox } from "./box-lang";
+import { createFollow } from "./follow";
 import { holdTyping } from "./hold";
 import {
   type Box,
   changesLines,
   dismissedPerBox,
+  linesDown,
+  movedDown,
   type MarkAtCaret,
   markAt,
   type Part,
@@ -21,7 +24,7 @@ import {
   wholeWords,
 } from "./mark-keys";
 import { createMarksView } from "./marks-view";
-import { type MarkBoxes, measureFirst, measureRest, placedFrom } from "./placing";
+import { type MarkBoxes, measureFirst, measureRest, placedFrom, probeShift } from "./placing";
 import { watchMarkRules } from "./prefs";
 import { createShifted } from "./shifted";
 import type { IslandStore } from "./store";
@@ -30,7 +33,7 @@ import type { IslandStore } from "./store";
 const BACK_CHECK_MS = 3000;
 /** After the caret or the box moved, this long before the Marks are placed again. */
 const PLACE_AFTER_MS = 40;
-/** After a scroll or a drag, the Marks come back this long after the last of it, if no read brought them sooner. */
+/** After a scroll or a drag the Marks couldn't follow (`follow.ts`), they come back this long after the last of it. */
 const SETTLE_MS = 250;
 /** Text past this is checked only around the caret. */
 const MAX_CHECK = 20_000;
@@ -99,8 +102,19 @@ export function createMarks(store: IslandStore, changed: () => void, drawn: () =
     (asked) => asked === placings && placed.length > 0,
   );
   const show = () => marksView.show(placed, active);
+  const follow = createFollow(
+    () =>
+      probeShift(
+        placed.filter((p) => !shifted.holds(p.mark)),
+        measure,
+      ),
+    ({ dx, dy }) => marksView.nudge(dx, dy),
+    () => hideUntilPlaced(),
+    () => void place(),
+  );
 
   function clear() {
+    follow.stop();
     clearTimeout(checkTimer);
     clearTimeout(placeTimer);
     shifted.clear();
@@ -211,6 +225,8 @@ export function createMarks(store: IslandStore, changed: () => void, drawn: () =
     marksView.measured(got);
     const measured = new Set(list.filter((_, i) => got.boxes[i]?.length));
     placed = shifted.restore(measured, placedFrom(list, got, keep), got.view, Date.now());
+    // Measured where they are now: drawn where measured, not moved by a scroll followed meanwhile.
+    marksView.nudge(0, 0);
     show();
     drawn();
   }
@@ -222,6 +238,7 @@ export function createMarks(store: IslandStore, changed: () => void, drawn: () =
    */
   function lost() {
     placed = [];
+    marksView.nudge(0, 0);
     show();
     if (lostTries >= LOST_TRIES) return;
     lostTries++;
@@ -286,26 +303,44 @@ export function createMarks(store: IslandStore, changed: () => void, drawn: () =
     if (kept.length === marks.length && !moved.size) return;
     marks = kept;
     const lines = changesLines(before, f);
-    if (!lines) shifted.hold(placed, moved, view);
-    placed = placed.filter((p) => kept.includes(p.mark) && !(lines && moved.has(p.mark)));
+    // Enter: the Marks on the lines below go down as far as the caret did, held until measured.
+    const down = lines ? movedDown(placed, moved, linesDown(before, f, marksView.frame())) : null;
+    if (down) {
+      placed = down.placed;
+      shifted.hold(placed, down.held, view);
+    } else if (!lines) shifted.hold(placed, moved, view);
+    placed = placed.filter((p) => kept.includes(p.mark) && (!(lines && moved.has(p.mark)) || !!down?.held.has(p.mark)));
     // A scroll is settling: the Marks stay hidden until it's placed them.
     if (view !== -1) show();
     if (moved.size) schedulePlace(PLACE_AFTER_MS);
   }
 
-  /** A scroll or a drag began, or the box moved or resized unheard: hide the Marks until a read places them again. */
+  /**
+   * A scroll or a drag began, or the box moved or resized unheard: the Marks on show follow the
+   * text (`follow.ts`) and are placed again once it holds still. With none on show, or if they
+   * can't be followed, they hide until a read places them again.
+   */
   function moving() {
     if (!marks.length && !windowed) return;
     lostTries = 0;
     // A measuring on its way may have been taken before the text moved: its answer is dropped.
     placings++;
-    view = -1;
-    if (placed.length) marksView.setHidden(true);
+    clearTimeout(placeTimer);
     // Where it stops, a long box's part in sight may be past what was checked: read it again once placed.
     if (windowed) {
       checkPlaced = true;
       scheduleCheck(SETTLE_MS + BACK_CHECK_MS);
     }
+    if (view !== -1 && placed.length) return follow.wake();
+    hideUntilPlaced();
+  }
+
+  function hideUntilPlaced() {
+    follow.stop();
+    placings++;
+    view = -1;
+    marksView.nudge(0, 0);
+    if (placed.length) marksView.setHidden(true);
     schedulePlace(SETTLE_MS);
   }
 

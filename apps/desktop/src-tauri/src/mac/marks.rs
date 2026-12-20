@@ -9,6 +9,8 @@ use crate::marks::Span;
 
 /// How far up from the box an enclosing scroll area is looked for.
 const SCROLL_AREA_DEPTH: usize = 4;
+/// How far up a web page is looked for, which nests far more boxes.
+const WEB_DEPTH: usize = 48;
 
 /// The box's text for a check: all of it, or `limit` UTF-16 units around the caret.
 pub struct Text {
@@ -104,17 +106,39 @@ impl View {
 }
 
 /// The part of the box on screen: its frame, cut down by the scroll area it sits in
-/// (a long text view is as tall as its text, most of it scrolled away).
+/// (a long text view is as tall as its text, most of it scrolled away). In a web
+/// page, by every box around it up to the page: a page scrolls its panels (a code
+/// editor's) in plain groups, so a line scrolled under the editor's toolbar would
+/// keep its Mark. One that would leave nothing doesn't cut, as on Windows.
 fn visible_frame(el: &Element) -> Option<CGRect> {
     let mut frame = el.frame()?;
+    let mut around = Vec::new();
     let mut up = el.element("AXParent");
-    for _ in 0..SCROLL_AREA_DEPTH {
+    for _ in 0..WEB_DEPTH {
         let Some(parent) = up else { break };
-        if parent.string("AXRole").as_deref() == Some("AXScrollArea") {
-            frame = past_bars(meet(frame, parent.frame()?), &parent);
+        let role = parent.string("AXRole");
+        if role.as_deref() == Some("AXWebArea") {
+            around.push(parent);
+            for node in &around {
+                let Some(r) = node.frame().filter(|r| r.size.width > 0.0 && r.size.height > 0.0) else { continue };
+                let cut = meet(frame, r);
+                if cut.size.width > 0.0 && cut.size.height > 0.0 {
+                    frame = cut;
+                }
+            }
+            return (frame.size.width > 0.0 && frame.size.height > 0.0).then_some(frame);
+        }
+        if matches!(role.as_deref(), Some("AXWindow" | "AXApplication")) {
             break;
         }
         up = parent.element("AXParent");
+        around.push(parent);
+    }
+    // Not in a web page: the first scroll area close above cuts it.
+    if let Some(area) =
+        around.iter().take(SCROLL_AREA_DEPTH).find(|p| p.string("AXRole").as_deref() == Some("AXScrollArea"))
+    {
+        frame = past_bars(meet(frame, area.frame()?), area);
     }
     (frame.size.width > 0.0 && frame.size.height > 0.0).then_some(frame)
 }

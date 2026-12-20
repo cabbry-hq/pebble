@@ -52,6 +52,11 @@ pub struct Placed {
     pub view: u64,
 }
 
+/// How far each span moved since it was placed, `(dx, dy)` in the Island's
+/// pixels, or none when that can't be told (`MarkMoved` in `src/native.ts`);
+/// none at all when nothing placed was kept.
+pub type Moved = Option<Vec<Option<(f64, f64)>>>;
+
 /// The order to measure `spans` in when there may not be time for all of them:
 /// nearest the caret (`caret`, in UTF-16 units) first, as that's where the writer is.
 #[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
@@ -97,6 +102,22 @@ pub async fn mark_boxes(spans: Vec<Span>) -> Result<Option<Placed>, String> {
         crate::native::blocking(move || os::mark_boxes(spans)).await
     }
     #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
+    {
+        let _ = spans;
+        Ok(None)
+    }
+}
+
+/// How far each of `spans` moved since it was placed, while its text scrolls:
+/// one call per span, not a placing's whole read. Linux only so far: elsewhere
+/// none, and the Island measures them again instead (`follow.ts`).
+#[tauri::command]
+pub async fn mark_moved(spans: Vec<Span>) -> Result<Moved, String> {
+    #[cfg(target_os = "linux")]
+    {
+        crate::native::blocking(move || os::mark_moved(spans)).await
+    }
+    #[cfg(not(target_os = "linux"))]
     {
         let _ = spans;
         Ok(None)

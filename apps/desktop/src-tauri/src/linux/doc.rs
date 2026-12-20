@@ -8,6 +8,9 @@
 //!
 //! A box with no blocks is read as it is, in one piece.
 
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
 use zbus::zvariant::OwnedObjectPath;
 
 use super::atspi::Text;
@@ -24,8 +27,12 @@ const HYPERLINK: &str = "org.a11y.atspi.Hyperlink";
 /// Children read inline, in their line: the rest are blocks of their own.
 const INLINE: [&str; 4] = ["link", "image", "static", "label"];
 
+/// How long a box read is kept (`read_kept`): a pause in typing reads it four or five times.
+const KEPT_FOR: Duration = Duration::from_secs(1);
+
 /// Where one run of the joined text comes from: `len` characters of `node`
 /// from `from`, or a line break between blocks (no node).
+#[derive(Clone)]
 struct Run {
     node: Option<usize>,
     from: i32,
@@ -33,6 +40,7 @@ struct Run {
     len: usize,
 }
 
+#[derive(Clone)]
 pub struct Doc {
     nodes: Vec<Text>,
     runs: Vec<Run>,
@@ -121,6 +129,11 @@ impl Doc {
         Some((&self.nodes[run.node?], run.from + (i - run.at) as i32))
     }
 
+    /// The node that holds joined character `i`, and its place there.
+    pub fn node_at(&self, i: usize) -> Option<(Text, i32)> {
+        self.source(i).map(|(node, offset)| (node.clone(), offset))
+    }
+
     /// Where joined character `i` is in its window: x, y, width, height.
     pub fn char_box(&self, i: usize) -> Option<(i32, i32, i32, i32)> {
         let (node, offset) = self.source(i)?;
@@ -130,6 +143,73 @@ impl Doc {
     /// The joined text from `start` to `end` characters.
     pub fn slice(&self, start: usize, end: usize) -> String {
         self.chars[start.min(self.chars.len())..end.min(self.chars.len())].iter().collect()
+    }
+}
+
+/// The box last read whole: its app's name, its path, its own text (an
+/// object character per block), and when it was read.
+struct Kept {
+    name: String,
+    path: String,
+    own: String,
+    doc: Doc,
+    at: Instant,
+}
+
+static KEPT: Mutex<Option<Kept>> = Mutex::new(None);
+
+/// `Doc::read`, kept a moment. A box in a rich editor is hundreds of calls to
+/// read whole, and a pause in typing reads it for the caret, the check and
+/// each placing. Kept, it's read again only when its blocks changed (a line
+/// added or taken: its own text changed) or it's older than `KEPT_FOR`; else
+/// only the block the caret is in is read again, which is where typing goes.
+/// Marks still check each one's words before placing it (`mark_boxes`).
+pub fn read_kept(root: Text, most: usize) -> Option<Doc> {
+    let own = root.text(0, root.number("CharacterCount")?)?;
+    let kept = KEPT.lock().ok()?.take();
+    if let Some(mut kept) =
+        kept.filter(|k| k.name == root.name && k.path == root.path && k.own == own && k.at.elapsed() < KEPT_FOR)
+        && kept.doc.chars.len() < most
+        && kept.doc.caret_block_again(root.clone()).is_some()
+    {
+        let doc = kept.doc.clone();
+        *KEPT.lock().ok()? = Some(kept);
+        return Some(doc);
+    }
+    let doc = Doc::read(root.clone(), most)?;
+    *KEPT.lock().ok()? = Some(Kept { name: root.name, path: root.path, own, doc: doc.clone(), at: Instant::now() });
+    Some(doc)
+}
+
+/// Let the kept box go: its text moved under it (a scroll, which in a
+/// virtualized editor swaps its blocks for others).
+pub fn forget_kept() {
+    if let Ok(mut kept) = KEPT.lock() {
+        *kept = None;
+    }
+}
+
+impl Doc {
+    /// Read the block the caret is in again, and the caret: none when that
+    /// can't be done in place (the caret isn't in a plain block of this read),
+    /// for the whole box to be read again.
+    fn caret_block_again(&mut self, root: Text) -> Option<()> {
+        let (node, offset) = caret_node(root)?;
+        let index = self.nodes.iter().position(|n| n.path == node.path && n.name == node.name)?;
+        let mine: Vec<usize> = (0..self.runs.len()).filter(|&r| self.runs[r].node == Some(index)).collect();
+        let [run] = mine[..] else { return None };
+        let text: Vec<char> = node.text(0, node.number("CharacterCount")?)?.chars().collect();
+        if self.runs[run].from != 0 || text.contains(&OBJECT) {
+            return None;
+        }
+        let (at, len) = (self.runs[run].at, self.runs[run].len);
+        self.chars.splice(at..at + len, text.iter().copied());
+        self.runs[run].len = text.len();
+        for later in &mut self.runs[run + 1..] {
+            later.at = later.at + text.len() - len;
+        }
+        self.caret = Some(at + usize::try_from(offset).ok()?.min(text.len()));
+        Some(())
     }
 }
 

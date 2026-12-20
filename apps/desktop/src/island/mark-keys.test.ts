@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Mark } from "@/lib/marks/types";
 import type { NativeField } from "~/native";
-import { changesLines, scrolledUnder, shiftMarks } from "./mark-keys";
+import { changesLines, linesDown, movedDown, scrolledUnder, shiftMarks } from "./mark-keys";
 
 vi.mock("@/lib/keys", () => ({ isLinux: true }));
 
@@ -101,5 +101,34 @@ describe("shiftMarks", () => {
     expect([...moved]).toEqual([b]);
     expect([a.start, b.start]).toEqual([0, 8]);
     expect([...ignored]).toEqual(["8:ab"]);
+  });
+});
+
+describe("linesDown", () => {
+  const frame = { left: 100, top: 200, width: 400, height: 300 };
+  const at = (top: number, before: string, length: number): NativeField => ({
+    ...field(before, "", length),
+    caret: { left: 120, top, height: 18 },
+  });
+  const mark = (start: number) => ({ start, end: start + 3, text: "teh" }) as unknown as Mark;
+  const [same, below] = [mark(8), mark(20)];
+  const placed = [
+    { mark: same, boxes: [{ left: 60, top: 20, width: 30, height: 18 }] },
+    { mark: below, boxes: [{ left: 10, top: 44, width: 30, height: 18 }] },
+  ];
+
+  it("moves the Marks on the lines below an Enter down as far as the caret went", () => {
+    // The caret's line is 220 to 238 on screen: 20 to 38 in the box.
+    const down = linesDown(at(220, "one", 30), at(244, "one\n", 31), frame);
+    expect(down?.dy).toBe(24);
+    const got = movedDown(placed, new Set([same, below]), down);
+    expect([...got!.held]).toEqual([below]);
+    expect(got!.placed[1].boxes[0].top).toBe(68);
+    expect(got!.placed[0]).toBe(placed[0]);
+  });
+
+  it("can't tell when the edit took text, or the caret didn't go down (the box scrolled)", () => {
+    expect(linesDown(at(220, "one\n", 31), at(244, "one", 30), frame)).toBeNull();
+    expect(linesDown(at(220, "one", 30), at(220, "one\n", 31), frame)).toBeNull();
   });
 });

@@ -12,6 +12,7 @@
 //! Marks need the box's whole text and where each word sits on screen, which
 //! the input method doesn't say: `marks` asks the box through accessibility.
 
+mod anchors;
 mod atspi;
 mod doc;
 pub mod electron;
@@ -33,6 +34,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use serde::Deserialize;
 use tauri::{AppHandle, Emitter, LogicalSize, WebviewWindow};
 
+pub use anchors::mark_moved;
 pub use marks::{box_text, mark_boxes, mark_covers};
 
 use crate::native::{Anchor, ChargeKey, Field, FieldEvent, IslandKey, KeyLevel, TargetInfo};

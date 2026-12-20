@@ -1,7 +1,9 @@
 import type { CaretRect } from "@/lib/field/caret";
+import { isLinux } from "@/lib/keys";
 import type { PlacedMark } from "@/lib/marks/layer";
 import { type Box, subtract } from "@/lib/marks/region";
 import type { Mark } from "@/lib/marks/types";
+import { markMoved } from "~/native";
 import type { MarkBoxes, MarkSpan, NativeRect } from "~/native";
 
 export type { MarkBoxes };
@@ -81,38 +83,94 @@ export async function measureFirst(
 
 /** How many of the Marks on show before a scroll are measured to learn how far it moved the text. */
 const PROBES = 2;
+/** On Linux, how many are asked where their first character went (`markMoved`, a call each). */
+const LINUX_PROBES = 12;
+
+/** How far the text moved, in the Island's pixels. */
+export interface Shift {
+  dx: number;
+  dy: number;
+}
+
+const spanOf = ({ start, end, text }: Mark): MarkSpan => ({ start, end, text });
+
+/** `count` of `shown`, spread through them. */
+function spread<T>(shown: T[], count: number): T[] {
+  if (shown.length <= count) return shown;
+  return [
+    ...new Set(Array.from({ length: count }, (_, k) => shown[Math.floor(((k + 1) * shown.length) / (count + 1))])),
+  ];
+}
+
+/**
+ * The shift most of `moves` agree on, to a pixel, or null when they don't: they moved apart (a
+ * zoom, lines wrapping anew), or a virtualized editor gave one's line to other text.
+ */
+export function agreed(moves: Shift[]): Shift | null {
+  let best: Shift[] = [];
+  for (const m of moves) {
+    const like = moves.filter((o) => Math.abs(o.dx - m.dx) <= 1 && Math.abs(o.dy - m.dy) <= 1);
+    if (like.length > best.length) best = like;
+  }
+  return best.length * 2 > moves.length ? best[0] : null;
+}
+
+/** How far each of `probes` moved, measured again (`got`, in their order), from where it's drawn; none for one that changed width. */
+function movesOf(probes: PlacedMark[], got: MarkBoxes): Shift[] {
+  const { left, top } = got.frame;
+  return probes.flatMap((p, k) => {
+    const [now, then] = [got.boxes[k]?.[0], p.boxes[0]];
+    if (!now || !then || Math.abs(now.width - then.width) > 1) return [];
+    return [{ dx: now.left - left - then.left, dy: now.top - top - then.top }];
+  });
+}
+
+/**
+ * While the text scrolls (`follow.ts`), how far the Marks on show (`placed`, as drawn when last
+ * measured) moved since: null when that can't be told. Linux asks where their first characters
+ * went, a call each; elsewhere two are measured again.
+ */
+export async function probeShift(
+  placed: PlacedMark[],
+  measure: (spans: MarkSpan[]) => Promise<MarkBoxes | null>,
+): Promise<Shift | null> {
+  const shown = placed.filter((p) => p.boxes.length);
+  if (!shown.length) return null;
+  if (isLinux) {
+    const probes = spread(shown, LINUX_PROBES);
+    const moved = await markMoved(probes.map((p) => spanOf(p.mark))).catch(() => null);
+    if (moved) return agreed(moved.flatMap((m) => (m ? [{ dx: m[0], dy: m[1] }] : [])));
+  }
+  const probes = spread(shown, PROBES);
+  const got = await measure(probes.map((p) => spanOf(p.mark)));
+  return got ? agreed(movesOf(probes, got)) : null;
+}
 
 /**
  * After a scroll (or a drag of the window) the Marks on show moved together. A few are measured:
- * if each moved by the same amount straight up or down and kept its width, every Mark on show is
- * placed moved by that much at once, while the rest are measured. Null when none was found in
- * sight, or they moved apart (a zoom, lines wrapping anew).
+ * if each moved by the same amount and kept its width, every Mark on show is placed moved by that
+ * much at once, while the rest are measured. Null when none was found in sight, or they moved apart.
  */
 async function measureScrolled(
   list: Mark[],
   placed: PlacedMark[],
   measure: (spans: MarkSpan[]) => Promise<MarkBoxes | null>,
 ): Promise<MarkBoxes | null> {
-  const was = new Map(placed.filter((p) => p.boxes.length).map((p) => [p.mark, p.boxes]));
-  const shown = list.filter((m) => was.has(m));
+  const shown = placed.filter((p) => p.boxes.length && list.includes(p.mark));
   if (!shown.length) return null;
-  const probes = [
-    ...new Set(Array.from({ length: PROBES }, (_, k) => shown[Math.floor(((k + 1) * shown.length) / (PROBES + 1))])),
-  ];
-  const got = await measure(probes.map(({ start, end, text }) => ({ start, end, text })));
+  const probes = spread(shown, PROBES);
+  const got = await measure(probes.map((p) => spanOf(p.mark)));
   if (!got) return null;
+  const moves = movesOf(probes, got);
+  const shift = moves[0];
+  if (!shift || moves.some((m) => Math.abs(m.dx) > 1 || Math.abs(m.dy - shift.dy) > 1)) return null;
   const { left, top } = got.frame;
-  const moves = probes.flatMap((m, k) => {
-    const [now, then] = [got.boxes[k]?.[0], was.get(m)![0]];
-    return now ? [{ dx: now.left - left - then.left, dy: now.top - top - then.top, dw: now.width - then.width }] : [];
-  });
-  const dy = moves[0]?.dy;
-  if (dy === undefined || moves.some((m) => Math.abs(m.dx) > 1 || Math.abs(m.dw) > 1 || Math.abs(m.dy - dy) > 1))
-    return null;
+  const was = new Map(shown.map((p) => [p.mark, p.boxes]));
   const boxes = list.map(
     (m) =>
-      was.get(m)?.map((r) => ({ left: r.left + left, top: r.top + top + dy, width: r.width, height: r.height })) ??
-      null,
+      was
+        .get(m)
+        ?.map((r) => ({ left: r.left + left, top: r.top + top + shift.dy, width: r.width, height: r.height })) ?? null,
   );
   return { ...got, boxes, more: true };
 }

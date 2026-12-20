@@ -198,6 +198,38 @@ impl Text {
         Some(None)
     }
 
+    /// The boxes around this one, nearest first, up to its page (which is
+    /// one) or its window (which isn't): in a page each may hide what
+    /// overflows it, as a scrolling panel does. None when the app didn't
+    /// answer in time.
+    pub fn ancestors(&self) -> Option<Vec<Text>> {
+        let started = Instant::now();
+        let mut around = Vec::new();
+        let mut at = self.clone();
+        for _ in 0..MOST_PARENTS {
+            if started.elapsed() > LOOK_UP {
+                return None;
+            }
+            let parent: OwnedValue = at.call(PROPERTIES, "Get", &(ACCESSIBLE, "Parent"))?;
+            let (name, path) =
+                Structure::try_from(parent).ok().and_then(|p| <(String, OwnedObjectPath)>::try_from(p).ok())?;
+            if path.as_str() == NULL {
+                break;
+            }
+            at = Text { name: if name.is_empty() { at.name.clone() } else { name }, path: path.to_string(), ..at };
+            let role: String = at.call(ACCESSIBLE, "GetRoleName", &())?;
+            match role.as_str() {
+                "frame" | "window" | "application" => break,
+                "document web" => {
+                    around.push(at);
+                    break;
+                }
+                _ => around.push(at.clone()),
+            }
+        }
+        Some(around)
+    }
+
     /// Where the text sits: a number that changes when it scrolls or moves.
     /// The box's first character is measured even when scrolled out of sight
     /// (GTK 4 doesn't answer `GetOffsetAtPoint`), so where it is says how far

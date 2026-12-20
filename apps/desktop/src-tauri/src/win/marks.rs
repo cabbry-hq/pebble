@@ -23,6 +23,8 @@ use crate::marks::{Span, nearest_first};
 
 /// How far up the box's parents are looked through for the part of it in sight.
 const PARENT_DEPTH: usize = 16;
+/// In a web page, which nests far more boxes (every scrolling panel among them).
+const WEB_PARENT_DEPTH: usize = 48;
 /// How many characters in sight say where the text sits.
 const FIRST: i32 = 16;
 /// How many lines from the top of the part in sight are measured for a line's height.
@@ -112,12 +114,16 @@ impl PixelRect {
 /// scroll view (Word, Outlook, a web editor) is cut to the view, and the window
 /// cuts everything. A parent with no size, or one that would leave nothing (some
 /// frameworks place parents off screen), and tab items, which sit beside their
-/// pages, don't cut.
+/// pages, don't cut. In a web page every parent counts: the control view leaves
+/// out the plain boxes a page scrolls its panels in (a code editor's), so a line
+/// scrolled under the editor's toolbar would keep its Mark.
 unsafe fn visible_frame(automation: &IUIAutomation, el: &IUIAutomationElement, mut frame: PixelRect) -> PixelRect {
     unsafe {
-        let Ok(walker) = automation.ControlViewWalker() else { return frame };
+        let web = el.CurrentFrameworkId().is_ok_and(|id| id == "Chrome");
+        let walker = if web { automation.RawViewWalker() } else { automation.ControlViewWalker() };
+        let Ok(walker) = walker else { return frame };
         let mut up = walker.GetParentElement(el);
-        for _ in 0..PARENT_DEPTH {
+        for _ in 0..if web { WEB_PARENT_DEPTH } else { PARENT_DEPTH } {
             let Ok(parent) = up else { break };
             let kind = parent.CurrentControlType().unwrap_or_default();
             if kind != UIA_TabItemControlTypeId

@@ -157,6 +157,13 @@ export const boxText = (limit: number): Promise<BoxText | null> => invoke("box_t
 /** Where `spans` sit in the focused box; null when there's no box. */
 export const markBoxes = (spans: MarkSpan[]): Promise<MarkBoxes | null> => invoke("mark_boxes", { spans });
 
+/**
+ * Linux: how far each span moved since it was placed, `[dx, dy]`, while its text scrolls (null:
+ * can't be told for that one); null when nothing placed was kept. Elsewhere always null.
+ */
+export const markMoved = (spans: MarkSpan[]): Promise<([number, number] | null)[] | null> =>
+  invoke("mark_moved", { spans });
+
 /** What covers the box the Marks were last placed in; null when its window left the screen. */
 export const markCovers = (): Promise<NativeRect[] | null> => invoke("mark_covers");
 

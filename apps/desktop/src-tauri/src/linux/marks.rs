@@ -7,14 +7,16 @@
 //! The app answers in its window's pixels; the window's place on the Island's
 //! monitor makes them the Island's.
 
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter};
 
+use super::anchors::{self, Anchor};
 use super::atspi::Text;
-use super::doc::{Doc, OBJECT};
+use super::doc::{self, OBJECT};
 use super::link;
 use crate::marks::{BoxText, Placed, Rect, Span, nearest_first};
 
@@ -23,10 +25,10 @@ const BUDGET: Duration = Duration::from_millis(250);
 
 /// The box as the extension tells it (`boxOf` in `marks.js`).
 #[derive(Deserialize, Clone, PartialEq)]
-struct Found {
+pub struct Found {
     app: String,
-    pid: u32,
-    path: String,
+    pub pid: u32,
+    pub path: String,
     scale: f64,
     window: Area,
     /// Where the app's places count from, when not the window's corner: a
@@ -47,11 +49,11 @@ struct Corner {
 }
 
 #[derive(Deserialize, Serialize, Clone, Copy, PartialEq)]
-struct Area {
-    left: f64,
-    top: f64,
-    width: f64,
-    height: f64,
+pub struct Area {
+    pub left: f64,
+    pub top: f64,
+    pub width: f64,
+    pub height: f64,
 }
 
 /// The box Marks were last placed in, and how its text sat then.
@@ -66,6 +68,10 @@ static LAST: Mutex<Option<Last>> = Mutex::new(None);
 /// The page the box was last found in, by its app's name and its path: the
 /// page stays while the box does, though its corner moves (an infobar).
 static PAGE: Mutex<Option<(String, String, Option<Text>)>> = Mutex::new(None);
+/// The boxes around the box last placed in, by its app's name and its path (`clipped`).
+static AROUND: Mutex<Option<(String, String, Vec<Text>)>> = Mutex::new(None);
+/// Each placing's number: one asked for since stops this one where it is (`Placed::more`).
+static PLACING: AtomicU64 = AtomicU64::new(0);
 
 pub fn init(app: AppHandle) {
     let _ = APP.set(app);
@@ -83,7 +89,7 @@ fn found() -> Option<Found> {
 }
 
 /// The app's window pixels, on the Island's monitor, cut to the window.
-fn place(found: &Found, (x, y, w, h): (i32, i32, i32, i32)) -> Area {
+pub fn place(found: &Found, (x, y, w, h): (i32, i32, i32, i32)) -> Area {
     let s = found.scale;
     let origin = found.origin.unwrap_or(Corner { left: found.window.left, top: found.window.top });
     Area { left: origin.left + s * x as f64, top: origin.top + s * y as f64, width: s * w as f64, height: s * h as f64 }
@@ -124,7 +130,7 @@ pub fn caret_in_box(pid: u32, path: &str) -> Option<(usize, usize)> {
     let caret = usize::try_from(text.number("CaretOffset")?).ok()?;
     let all = text.text(0, count)?;
     if all.contains(OBJECT) {
-        let doc = Doc::read(text, WHOLE_AT_MOST as usize)?;
+        let doc = doc::read_kept(text, WHOLE_AT_MOST as usize)?;
         let offset = doc.chars.iter().take(doc.caret?).map(|c| c.len_utf16()).sum();
         return Some((offset, doc.chars.iter().map(|c| c.len_utf16()).sum()));
     }
@@ -151,12 +157,47 @@ pub fn box_text(limit: usize) -> Result<Option<BoxText>, String> {
 
 /// A rich editor's text, its blocks joined (`doc.rs`), up to `limit` characters around the caret.
 fn joined_text(root: Text, app: String, limit: usize) -> Option<BoxText> {
-    let doc = Doc::read(root, WHOLE_AT_MOST as usize)?;
+    let doc = doc::read_kept(root, WHOLE_AT_MOST as usize)?;
     let count = doc.chars.len();
     let caret = doc.caret.unwrap_or(0);
     let start = if count <= limit { 0 } else { caret.saturating_sub(limit / 2).min(count - limit) };
     let offset = doc.chars[..start].iter().map(|c| c.len_utf16()).sum();
     Some(BoxText { app, text: doc.slice(start, start + limit), offset })
+}
+
+/// `frame` cut to each box around the box, up to its page (`Text::ancestors`):
+/// what overflows a scrolling panel isn't on screen, so a line scrolled under
+/// an editor's toolbar gets no Mark. One that would leave nothing is passed
+/// over, as some report no size, as Windows does (`win/marks.rs`).
+fn clipped(text: &Text, found: &Found, mut frame: Area) -> Area {
+    let known = AROUND.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let around = match known {
+        Some((name, path, around)) if name == text.name && path == text.path => around,
+        // Asked with the lock let go, as `page_corner` does.
+        _ => match text.ancestors() {
+            Some(around) => {
+                *AROUND.lock().unwrap_or_else(|e| e.into_inner()) =
+                    Some((text.name.clone(), text.path.clone(), around.clone()));
+                around
+            }
+            None => return frame,
+        },
+    };
+    for node in &around {
+        let Some(seen) = node.frame() else {
+            // Gone (the page rebuilt around the box): found again next time.
+            *AROUND.lock().unwrap_or_else(|e| e.into_inner()) = None;
+            continue;
+        };
+        if seen.2 <= 0 || seen.3 <= 0 {
+            continue;
+        }
+        let cut = meet(frame, place(found, seen));
+        if cut.width > 0.0 && cut.height > 0.0 {
+            frame = cut;
+        }
+    }
+    frame
 }
 
 /// The corner of the page `text` is in, in its window, where Chromium counts
@@ -180,11 +221,13 @@ fn page_corner(text: &Text) -> (i32, i32) {
 
 /// Where `spans` (UTF-16 units from the box's start) sit, a box per line.
 pub fn mark_boxes(spans: Vec<Span>) -> Result<Option<Placed>, String> {
+    let mine = PLACING.fetch_add(1, Ordering::SeqCst) + 1;
     let Some(found) = found() else { return Ok(None) };
     let Some(text) = Text::open(&found) else { return Ok(None) };
     let Some(seen) = text.frame() else { return Ok(None) };
     let frame =
         meet(place(&found, seen), Area { width: found.window.width, height: found.window.height, ..found.window });
+    let frame = clipped(&text, &found, frame);
     if frame.width <= 0.0 || frame.height <= 0.0 {
         return Ok(None);
     }
@@ -194,11 +237,16 @@ pub fn mark_boxes(spans: Vec<Span>) -> Result<Option<Placed>, String> {
     let mut chars: Vec<char> =
         text.text(0, count.min(i32::try_from(reach).unwrap_or(i32::MAX))).unwrap_or_default().chars().collect();
     // A rich editor's words are in its blocks: each character is measured in the one it's in.
-    let doc = if chars.contains(&OBJECT) { Doc::read(text.clone(), WHOLE_AT_MOST as usize) } else { None };
+    let doc = if chars.contains(&OBJECT) { doc::read_kept(text.clone(), WHOLE_AT_MOST as usize) } else { None };
     if let Some(doc) = &doc {
         chars.clone_from(&doc.chars);
     }
     let (dx, dy) = if found.page { page_corner(&text) } else { (0, 0) };
+    // Which node holds joined character `i`, and its place there: a Mark's anchor (`anchors.rs`).
+    let node_of = |i: usize| match &doc {
+        Some(doc) => doc.node_at(i),
+        None => Some((text.clone(), i32::try_from(i).ok()?)),
+    };
     let measure = |i: usize| {
         let (x, y, w, h) = match &doc {
             Some(doc) => doc.char_box(i),
@@ -224,8 +272,9 @@ pub fn mark_boxes(spans: Vec<Span>) -> Result<Option<Placed>, String> {
     let started = Instant::now();
     let mut boxes: Vec<Option<Vec<Rect>>> = vec![None; spans.len()];
     let mut more = false;
+    let mut anchored = Vec::new();
     for i in nearest_first(&spans, caret) {
-        if started.elapsed() > BUDGET {
+        if started.elapsed() > BUDGET || PLACING.load(Ordering::SeqCst) != mine {
             more = true;
             break;
         }
@@ -234,8 +283,13 @@ pub fn mark_boxes(spans: Vec<Span>) -> Result<Option<Placed>, String> {
         if from >= to || chars[from..to].iter().collect::<String>() != span.text {
             continue;
         }
-        boxes[i] = lines(&measure, &found, &chars, from, to).map(|l| l.into_iter().map(rect).collect());
+        let Some(found_lines) = lines(&measure, &found, &chars, from, to) else { continue };
+        if let (Some((node, offset)), Some(first)) = (node_of(from), measure(from)) {
+            anchored.push((span.clone(), Anchor { node, offset, then: place(&found, first) }));
+        }
+        boxes[i] = Some(found_lines.into_iter().map(rect).collect());
     }
+    anchors::keep(&found, (dx, dy), anchored);
 
     let covers = covers(frame);
     if let Ok(mut last) = LAST.lock() {
@@ -304,6 +358,7 @@ pub fn mark_covers() -> Result<Option<Vec<Rect>>, String> {
         let view = text.view(seen);
         if view != was.view {
             was.view = view;
+            doc::forget_kept();
             if let Some(app) = APP.get() {
                 let _ = app.emit_to("island", "moving", ());
             }

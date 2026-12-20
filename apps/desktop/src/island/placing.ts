@@ -181,15 +181,22 @@ async function measureScrolled(
   return { ...got, boxes, more: true };
 }
 
-/** The Marks `got` found boxes for, each box taken into the frame's own coordinates; the rest as `keep` had them. */
+/**
+ * The Marks `got` found boxes for, each box taken into the frame's own coordinates; the rest as
+ * `keep` had them. A line wholly above or below the part on screen is left out: its text is
+ * scrolled away, but its underline, drawn just below it, would show inside the box (a line
+ * scrolled under an editor's toolbar left a line with no word over it).
+ */
 export function placedFrom(list: Mark[], got: MarkBoxes, keep: PlacedMark[] = []): PlacedMark[] {
-  const { left, top } = got.frame;
+  const { left, top, height } = got.frame;
   const kept = new Map(keep.map((p) => [p.mark, p]));
   return list.flatMap((mark, i) => {
     const rects = got.boxes[i];
     if (!rects?.length) return kept.has(mark) ? [kept.get(mark)!] : [];
-    const boxes = rects.map((r) => ({ left: r.left - left, top: r.top - top, width: r.width, height: r.height }));
-    return [{ mark, boxes }];
+    const boxes = rects
+      .map((r) => ({ left: r.left - left, top: r.top - top, width: r.width, height: r.height }))
+      .filter((b) => b.top + b.height > 0 && b.top < height);
+    return boxes.length ? [{ mark, boxes }] : [];
   });
 }
 

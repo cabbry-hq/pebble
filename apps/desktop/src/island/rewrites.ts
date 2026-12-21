@@ -1,6 +1,7 @@
 import { ALT_SETTLE_MS } from "@/components/island/session/charge";
 import { TOO_LONG } from "@/components/island/session/text";
 import type { IslandState } from "@/components/island/state";
+import { blank } from "@/lib/field/edit";
 import { MAX_TARGET_CHARS, request, type RewriteRequest } from "@/lib/messages";
 import * as settings from "@/lib/storage";
 import {
@@ -91,7 +92,7 @@ export function createRewrites(h: RewritesHost) {
       kind: "composer",
       refining: refineFrom?.rewrites ?? null,
       draft,
-      writing: !refineFrom && !t.text.trim(),
+      writing: !refineFrom && blank(t.text),
     });
     composing = true;
     const run = ++composerRun;
@@ -141,7 +142,7 @@ export function createRewrites(h: RewritesHost) {
           // A tap since the settle: its own wait on the read opens the Composer, or lets the keys go.
           if (charge !== c || c.fired || c.tapped) return;
           if (!t) return void (charge = null);
-          if (!t.text.trim()) {
+          if (blank(t.text)) {
             // Nothing to rewrite: straight to the Composer, to ask for new text.
             clearTimeout(c.timer);
             charge = null;
@@ -262,7 +263,7 @@ export function createRewrites(h: RewritesHost) {
     const st = state();
     if (st.kind !== "composer" || !target) return;
     const trimmed = instruction.trim();
-    if (!trimmed && !target.text.trim() && !st.refining) return;
+    if (!trimmed && blank(target.text) && !st.refining) return;
     if (trimmed) {
       const { history } = store.get();
       const next = [trimmed, ...history.filter((x) => x !== trimmed)].slice(0, settings.MAX_INSTRUCTION_HISTORY);

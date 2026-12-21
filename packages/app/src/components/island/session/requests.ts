@@ -1,3 +1,4 @@
+import { blank } from "@/lib/field/edit";
 import { host } from "@/lib/host";
 import { MAX_TARGET_CHARS, request, type RewriteEvent, type RewriteRequest } from "@/lib/messages";
 import type { IslandState } from "../state";
@@ -96,6 +97,6 @@ export function openComposer(s: IslandSession, from: IslandState | null, draft =
     kind: "composer",
     refining: s.refineFrom?.rewrites ?? null,
     draft,
-    writing: !s.refineFrom && !s.target?.text.trim(),
+    writing: !s.refineFrom && blank(s.target?.text ?? ""),
   });
 }

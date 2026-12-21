@@ -1,3 +1,4 @@
+import { blank } from "@/lib/field/edit";
 import type { RewriteRequest } from "@/lib/messages";
 import { pageHost } from "@/lib/sites";
 import { openComposer, startRequest } from "./requests";
@@ -33,7 +34,7 @@ export function startCharge(s: IslandSession): boolean {
   }
   // The total hold time is unchanged: the fill covers what's left after the settle.
   const ms = prefs.chargeMs;
-  if (before.kind !== "rewrites" && !s.target?.text.trim()) {
+  if (before.kind !== "rewrites" && blank(s.target?.text ?? "")) {
     // Nothing to rewrite: after the settle, go straight to the Composer so the
     // writer can ask for new text. A tap gets there through keyup instead.
     const show = window.setTimeout(() => {

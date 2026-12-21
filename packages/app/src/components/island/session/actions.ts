@@ -1,3 +1,4 @@
+import { blank } from "@/lib/field/edit";
 import { request } from "@/lib/messages";
 import { pageHost } from "@/lib/sites";
 import * as settings from "@/lib/storage";
@@ -153,7 +154,7 @@ export function islandActions(s: IslandSession) {
       if (st.kind !== "composer" || !target) return;
       const trimmed = instruction.trim();
       // An empty box with no Instruction: nothing to ask for yet.
-      if (!trimmed && !target.text.trim() && !st.refining) return;
+      if (!trimmed && blank(target.text) && !st.refining) return;
       if (trimmed) {
         const { history } = s.store.getState();
         const next = [trimmed, ...history.filter((h) => h !== trimmed)].slice(0, settings.MAX_INSTRUCTION_HISTORY);

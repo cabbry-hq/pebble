@@ -39,7 +39,8 @@ export default class PebbleExtension extends Extension {
       onKept: (key) => this._kept(key),
       onCharge: (event) => this._link.tell("Charge", event),
     });
-    this._selection = new Selection();
+    // The caret's tracker comes after: by the time a Rewrite asks, it's there.
+    this._selection = new Selection(() => this._caret?.selects(global.display.focus_window) ?? null);
     this._rewrites = new Rewrites(this._selection);
     /** The app's report count when a key last reached it; null once it has said what changed. */
     this._unsaid = null;

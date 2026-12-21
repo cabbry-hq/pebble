@@ -1,3 +1,4 @@
+import { blank } from "@/lib/field/edit";
 import { MAX_TARGET_CHARS, type RewriteRequest } from "@/lib/messages";
 import { MAX_REWRITES } from "./stream";
 
@@ -29,7 +30,7 @@ export function systemPrompt(style: string, instruction?: string): string {
 export function userPrompt(req: RewriteRequest): string {
   // The Island never sends more; this guards the quota against anything else.
   const text = req.targetText.slice(0, MAX_TARGET_CHARS);
-  const parts = text.trim()
+  const parts = !blank(text)
     ? [`Text to rewrite:\n<text>\n${text}\n</text>`]
     : ["The text box is empty. Write new text for it, as they asked, in their voice."];
   if (req.previous?.length) {

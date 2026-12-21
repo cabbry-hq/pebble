@@ -36,5 +36,6 @@ describe("userPrompt", () => {
 
   it("asks for new text when the box is empty", () => {
     expect(userPrompt({ targetText: "  " })).toMatch(/The text box is empty/);
+    expect(userPrompt({ targetText: "\uFFFC\n" })).toMatch(/The text box is empty/);
   });
 });

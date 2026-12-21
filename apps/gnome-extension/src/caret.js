@@ -106,6 +106,25 @@ export class Caret {
   }
 
   /**
+   * Whether the box with the keyboard in `window` has text selected, as its
+   * accessibility tree says: the block the caret is in, or the box around it
+   * (a selection that ends where a block starts). Null when the app doesn't say.
+   */
+  selects(window) {
+    try {
+      const source = this._focused(window);
+      const found = source && caretIn(source);
+      if (!found) return null;
+      const box = source.get_text_iface();
+      // Through Text's own method, as `caretIn` reads it.
+      const count = (text) => (text ? Atspi.Text.prototype.get_n_selections.call(text) : 0);
+      return count(found.text) > 0 || count(box) > 0;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
    * The box with the keyboard in `window`, for the app to ask itself (Marks):
    * its accessibility path and the process that answers for it, and how its
    * window sits on the stage. Null when the app doesn't say.

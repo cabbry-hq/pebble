@@ -11,6 +11,13 @@ export function insertText(text: string): boolean {
   }
 }
 
+/**
+ * Whether `text` holds nothing to rewrite: only whitespace, and the characters
+ * editors leave for what isn't text (U+FFFC for a chip or an image, zero-width
+ * spaces). Read from such a box, it's an empty one.
+ */
+export const blank = (text: string) => !text.replace(/[\uFFFC\u200B-\u200D\u2060\uFEFF]/g, "").trim();
+
 /** Text compared without the whitespace editors add or drop around paragraphs. */
 export const squash = (t: string) => t.replace(/\s+/g, " ").trim();
 

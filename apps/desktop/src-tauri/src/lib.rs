@@ -17,6 +17,7 @@ mod mac;
 mod marks;
 mod native;
 mod pages;
+mod region;
 mod save;
 mod settings_file;
 mod tray;
@@ -105,6 +106,7 @@ pub fn run() {
             native::copy_text,
             native::focus_island,
             native::release_island,
+            region::island_region,
             native::compose_start,
             native::composer_ready,
             native::compose_cancel,

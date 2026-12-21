@@ -155,6 +155,32 @@
   html {
     @apply font-sans;
   }
+  /*
+   * Whatever acts on a click shows the hand: Tailwind 4 leaves buttons on the
+   * arrow. `:where` keeps it below any `cursor-*` a component sets.
+   */
+  :where(
+    button,
+    a[href],
+    summary,
+    select,
+    label[for],
+    input[type="checkbox"],
+    input[type="radio"],
+    input[type="range"],
+    [role="button"],
+    [role="tab"],
+    [role="option"],
+    [role="menuitem"],
+    [role="menuitemradio"],
+    [role="menuitemcheckbox"],
+    [role="checkbox"],
+    [role="radio"],
+    [role="switch"],
+    [role="slider"]
+  ):not(:disabled, [aria-disabled="true"], [data-disabled]) {
+    cursor: pointer;
+  }
 }
 
 /*

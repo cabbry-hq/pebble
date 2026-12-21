@@ -37,6 +37,7 @@ use tauri::{AppHandle, Emitter, LogicalSize, WebviewWindow};
 
 pub use anchors::mark_moved;
 pub use marks::{box_text, mark_boxes, mark_covers, mark_watch};
+pub use pointer::region as island_region;
 
 use crate::native::{Anchor, ChargeKey, Field, FieldEvent, IslandKey, KeyLevel, TargetInfo};
 

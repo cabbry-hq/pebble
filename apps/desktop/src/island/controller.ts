@@ -40,7 +40,8 @@ export function desktopController(session: DesktopSession, now: DesktopIslandSta
     backToRewrites: () => rewrites.cancelComposer(),
     refine: () => rewrites.refine(),
     moveRewrite: (delta) => rewrites.move(delta),
-    // Differs from the extension: no "Close the rewrites after" (`linger`); the Island takes clicks only in the Composer.
+    // Differs from the extension: no "Close the rewrites after" (`linger`); on Windows and macOS
+    // the Island takes clicks only in the Composer (`region.ts`).
     applyRewrite: (index, mode) => rewrites.apply(index, mode),
     styles: now.styles,
     styleId: now.styleId,

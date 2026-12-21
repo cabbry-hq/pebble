@@ -202,5 +202,16 @@ export const composerReady = (): Promise<string> => invoke("composer_ready");
 /** The Composer isn't opening after all: what was typed meanwhile goes to the app. */
 export const composeCancel = (): Promise<void> => invoke("compose_cancel");
 
+/** A rectangle of the Island's window, in its CSS pixels. */
+export interface Area {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+/** Where the Island's window takes the pointer outside the Composer: the Island and its menus (Linux). */
+export const islandRegion = (areas: Area[]): Promise<void> => invoke("island_region", { areas });
+
 /** Give the keyboard back: to the app the Composer came from (`back`), or leave it where it is now. */
 export const releaseIsland = (back: boolean): Promise<void> => invoke("release_island", { back });

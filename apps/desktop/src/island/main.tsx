@@ -9,13 +9,14 @@ import { useResolvedTheme } from "@/lib/theme";
 import { onCharge, onField, onIslandKey, onMoving } from "~/native";
 import { desktopController } from "./controller";
 import { watchPrefs } from "./prefs";
+import { watchRegion } from "./region";
 import { createDesktopSession } from "./session";
 import { startTray } from "./tray";
 
 /**
  * The Island on desktop: one transparent window over the monitor with the
- * caret, which lets the pointer through and takes the keyboard only for the
- * Composer. The Rust side moves it there and reports the field; the shared
+ * caret, which lets the pointer through (on Linux, everywhere but over the
+ * Island, `region.ts`) and takes the keyboard only for the Composer. The Rust side moves it there and reports the field; the shared
  * Island draws itself at the word, as it does on a web page.
  */
 function DesktopIsland() {
@@ -33,6 +34,7 @@ function DesktopIsland() {
     const stopMarks = session.marks.watch();
     const stopPrefs = watchPrefs(session.store, session.hide);
     const stopTray = startTray(session.store);
+    const stopRegion = watchRegion();
     // While the Composer has the keyboard, the overlay takes the pointer too:
     // a click beside the Island closes it, and going to another window does.
     const away = (e: PointerEvent) => {
@@ -53,6 +55,7 @@ function DesktopIsland() {
       for (const stop of stops) void stop.then((unlisten) => unlisten());
       stopPrefs();
       stopTray();
+      stopRegion();
       stopMarks();
       window.removeEventListener("pointerdown", away);
       window.removeEventListener("blur", blurred);

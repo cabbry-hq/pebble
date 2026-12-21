@@ -72,13 +72,8 @@ export default class PebbleExtension extends Extension {
     this._im.connectObject("pebble-changed", () => this._readIn(SETTLE_MS), this);
     global.display.connectObject("notify::focus-window", () => this._focusMoved(), this);
     // A screen plugged in, taken away or moved: the Island's monitor and every place on it are told again.
-    Main.layoutManager.connectObject(
-      "monitors-changed",
-      () => this._screensMoved(),
-      "workareas-changed",
-      () => this._screensMoved(),
-      this,
-    );
+    Main.layoutManager.connectObject("monitors-changed", () => this._screensMoved(), this);
+    global.display.connectObject("workareas-changed", () => this._screensMoved(), this);
     this._giveBack = lend(Main.inputMethod, this._im);
     this._backend.set_input_method(this._im);
   }

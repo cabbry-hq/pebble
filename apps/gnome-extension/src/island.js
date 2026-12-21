@@ -81,6 +81,8 @@ export class Island {
   /** The Pebble app now linked (0: none): its windows are its own, and one of them is the Island. */
   setApp(pid) {
     this._pid = pid;
+    // Pebble gone (or the extension turning off): nothing would hide the Island it left up.
+    if (!pid) this.show(false);
     this._forget();
     if (pid) for (const actor of global.get_window_actors()) this._adopt(actor.meta_window);
   }

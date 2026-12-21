@@ -385,7 +385,7 @@ fn moved_since() {
     }
 }
 
-/// The text moved under the Marks: the Island follows it.
+/// The text moved under the Marks: the Island hides them until it stops.
 fn moved() {
     doc::moved_kept();
     if let Some(app) = APP.get() {

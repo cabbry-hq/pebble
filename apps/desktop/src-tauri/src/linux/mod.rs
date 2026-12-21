@@ -75,7 +75,7 @@ pub fn start(app: AppHandle, island: WebviewWindow) -> tauri::Result<()> {
     layer::init(&island);
     pointer::init(&island);
     let held = island.clone();
-    link::on_hold(move || show(&held, false));
+    link::on_hold(move || show(&held, WANTED.load(Ordering::Relaxed)));
     let heard = Island { app, window: island, monitor: Mutex::new(None) };
     if let Err(e) = link::start(heard) {
         eprintln!("Pebble: no session bus, so nothing to work with: {e}");
@@ -234,11 +234,15 @@ fn level_name(level: KeyLevel) -> &'static str {
 
 /// Show the Island's window or hide it. The pointer goes through it (see `pointer`).
 pub fn show(window: &WebviewWindow, visible: bool) {
+    WANTED.store(visible, Ordering::Relaxed);
     if link::holds_island() {
-        // Mapped once and kept: the extension hands the keyboard back that once, and from then on
-        // shows and hides the window itself, as mapping it again would take the keyboard again.
+        // Mapped once and kept: the extension shows and hides the window itself, as mapping it again
+        // would make a new window, in the screen's corner, which before GNOME 49 takes the keyboard.
         if !SHOWN.swap(true, Ordering::Relaxed) {
             let _ = window.show();
+            // An older extension dropped the move asked for before the window was there: a Hello
+            // once it's mapped makes it read the box anew, and move it.
+            std::thread::spawn(|| (std::thread::sleep(std::time::Duration::from_millis(500)), link::hello_again()));
         }
         link::tell(move |shell| shell.show_island(visible));
         return;
@@ -246,9 +250,8 @@ pub fn show(window: &WebviewWindow, visible: bool) {
     let was = SHOWN.swap(visible, Ordering::Relaxed);
     if visible {
         let _ = window.show();
-        // Marks placed while the window was hidden were measured against a
-        // window of no size and left out: the webview places them again, as
-        // after a scroll.
+        // KDE's layer: Marks placed while it was hidden were measured against a window of no
+        // size and left out, so the webview places them again, as after a scroll.
         if !was {
             let _ = window.emit_to(window.label(), "moving", ());
         }
@@ -259,6 +262,8 @@ pub fn show(window: &WebviewWindow, visible: bool) {
 
 /// Whether the Island's window is mapped.
 static SHOWN: AtomicBool = AtomicBool::new(false);
+/// Whether the Island asked to be shown last: said again to an extension that comes back.
+static WANTED: AtomicBool = AtomicBool::new(false);
 
 /// What the Island shows for box `seq`; the extension holds it to that box.
 pub fn set_island(level: KeyLevel, count: u8, seq: u64) {

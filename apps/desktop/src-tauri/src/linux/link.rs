@@ -195,6 +195,11 @@ fn watch(bus: Connection, jobs: Sender<Msg>, heard: Arc<dyn Heard>) {
     }
 }
 
+/// Say Hello again: the extension forgets the box it last told and reads it anew.
+pub fn hello_again() {
+    let _ = send(Msg::Hello);
+}
+
 fn send(msg: Msg) -> Result<(), String> {
     let jobs = JOBS.get().ok_or(off())?.lock().map_err(|_| off())?;
     jobs.send(msg).map_err(|_| off().to_string())

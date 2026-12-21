@@ -15,7 +15,7 @@ describe("createFollow", () => {
     const probe = vi.fn<() => Promise<Shift>>(async () => ({ dx: 0, dy: (dy = Math.min(dy + 10, 50)) }));
     const hide = vi.fn<() => void>();
     const still = vi.fn<() => void>();
-    const follow = createFollow(probe, hide, () => {}, still);
+    const follow = createFollow(probe, hide, still);
     follow.wake();
     expect(hide).toHaveBeenCalledTimes(1);
     // Five probes 50 ms apart move it (the last at 200 ms); it holds still 200 ms more before it counts as stopped.
@@ -30,7 +30,6 @@ describe("createFollow", () => {
     const follow = createFollow(
       async () => ({ dx: 0, dy: -20 }),
       () => {},
-      () => {},
       still,
     );
     follow.wake();
@@ -43,12 +42,7 @@ describe("createFollow", () => {
   it("keeps the Marks hidden while the text is still said to move, though the answers agree", async () => {
     const still = vi.fn<() => void>();
     const hide = vi.fn<() => void>();
-    const follow = createFollow(
-      async () => ({ dx: 0, dy: 0 }),
-      hide,
-      () => {},
-      still,
-    );
+    const follow = createFollow(async () => ({ dx: 0, dy: 0 }), hide, still);
     follow.wake();
     for (let t = 0; t < 5; t++) {
       await vi.advanceTimersByTimeAsync(100);
@@ -64,12 +58,7 @@ describe("createFollow", () => {
     // Each answer takes 300 ms, and the text is said to move while the first is on its way.
     const probe = vi.fn<() => Promise<Shift>>(() => new Promise((r) => setTimeout(() => r({ dx: 0, dy: 0 }), 300)));
     const still = vi.fn<() => void>();
-    const follow = createFollow(
-      probe,
-      () => {},
-      () => {},
-      still,
-    );
+    const follow = createFollow(probe, () => {}, still);
     follow.wake();
     await vi.advanceTimersByTimeAsync(100);
     follow.wake();
@@ -81,30 +70,36 @@ describe("createFollow", () => {
     expect(still).toHaveBeenCalledTimes(1);
   });
 
-  it("hides the Marks when where they went can't be told, and stops", async () => {
+  it("counts answers that can't tell as agreeing, and places the Marks once they have a while", async () => {
     const probe = vi.fn<() => Promise<Shift | null>>(async () => null);
-    const lost = vi.fn<() => void>();
-    const follow = createFollow(
-      probe,
-      () => {},
-      lost,
-      () => {},
-    );
+    const still = vi.fn<() => void>();
+    const follow = createFollow(probe, () => {}, still);
     follow.wake();
-    await vi.advanceTimersByTimeAsync(100);
-    expect(lost).toHaveBeenCalledTimes(1);
-    expect(probe).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(150);
+    expect(still).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(150);
+    expect(still).toHaveBeenCalledTimes(1);
+  });
+
+  it("starts agreeing anew after each time the text is said to move, even between answers", async () => {
+    const still = vi.fn<() => void>();
+    // Each answer takes 10 ms; the text is said to move while the loop waits between them.
+    const probe = vi.fn<() => Promise<Shift>>(() => new Promise((r) => setTimeout(() => r({ dx: 0, dy: 0 }), 10)));
+    const follow = createFollow(probe, () => {}, still);
+    follow.wake();
+    await vi.advanceTimersByTimeAsync(190);
+    // 190 ms of agreeing answers, then a move: what agreed before counts for nothing.
+    follow.wake();
+    await vi.advanceTimersByTimeAsync(200);
+    expect(still).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(150);
+    expect(still).toHaveBeenCalledTimes(1);
   });
 
   it("stops at once when let go", async () => {
     const probe = vi.fn<() => Promise<Shift>>(async () => ({ dx: 0, dy: 5 }));
     const still = vi.fn<() => void>();
-    const follow = createFollow(
-      probe,
-      () => {},
-      () => {},
-      still,
-    );
+    const follow = createFollow(probe, () => {}, still);
     follow.wake();
     await vi.advanceTimersByTimeAsync(20);
     follow.stop();

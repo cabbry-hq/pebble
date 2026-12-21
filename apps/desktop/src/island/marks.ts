@@ -33,7 +33,7 @@ import type { IslandStore } from "./store";
 const BACK_CHECK_MS = 3000;
 /** After the caret or the box moved, this long before the Marks are placed again. */
 const PLACE_AFTER_MS = 40;
-/** After a scroll or a drag the Marks couldn't follow (`follow.ts`), they come back this long after the last of it. */
+/** After a scroll or a drag with no Marks on show to ask (`follow.ts`), they come back this long after the last of it. */
 const SETTLE_MS = 250;
 /** Text past this is checked only around the caret. */
 const MAX_CHECK = 20_000;
@@ -77,7 +77,7 @@ export function createMarks(store: IslandStore, changed: () => void, drawn: () =
     const next = shifted.expire(placed);
     if (next === placed) return;
     placed = next;
-    if (view !== -1) show();
+    if (view !== -1 && !follow.active()) show();
   });
   // Each check and each placing has a number: an answer for an older one is dropped.
   let checks = 0;
@@ -110,7 +110,6 @@ export function createMarks(store: IslandStore, changed: () => void, drawn: () =
         measure,
       ),
     () => marksView.setHidden(true),
-    () => hideUntilPlaced(),
     () => void place(),
   );
 
@@ -187,6 +186,8 @@ export function createMarks(store: IslandStore, changed: () => void, drawn: () =
   }
 
   async function place() {
+    // The text is moving: the Marks stay hidden until it stops, and `follow` places them then.
+    if (follow.active()) return;
     const mine = ++placings;
     const list = marks;
     // A long box is still measured with no Marks in its checked part, so Rust tells when it scrolls.
@@ -288,7 +289,7 @@ export function createMarks(store: IslandStore, changed: () => void, drawn: () =
     if (windowed && f.offset !== null && (f.offset < windowed.from || f.offset > windowed.to)) {
       return scheduleCheck(PLACE_AFTER_MS);
     }
-    // The caret moved, or the box did: the Marks follow the text on screen, once a scroll settles.
+    // The caret moved, or the box did: the Marks hide while the text moves and are placed where it stops.
     if (scrolledUnder(before, f)) return moving();
     if (marks.length) schedulePlace(PLACE_AFTER_MS);
   }
@@ -311,13 +312,13 @@ export function createMarks(store: IslandStore, changed: () => void, drawn: () =
     } else if (!lines) shifted.hold(placed, moved, view);
     placed = placed.filter((p) => kept.includes(p.mark) && (!(lines && moved.has(p.mark)) || !!down?.held.has(p.mark)));
     // A scroll is settling: the Marks stay hidden until it's placed them.
-    if (view !== -1) show();
+    if (view !== -1 && !follow.active()) show();
     if (moved.size) schedulePlace(PLACE_AFTER_MS);
   }
 
   /**
-   * A scroll or a drag began, or the box moved or resized unheard: the Marks on show follow the
-   * text (`follow.ts`) and are placed again once it holds still. With none on show, or if they
+   * A scroll or a drag began, or the box moved or resized unheard: the Marks on show hide while the
+   * text moves (`follow.ts`) and are placed again once it holds still. With none on show, or if they
    * can't be followed, they hide until a read places them again.
    */
   function moving() {

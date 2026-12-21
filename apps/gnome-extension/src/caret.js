@@ -198,26 +198,27 @@ export class Caret {
   _focused(window) {
     const source = this._source;
     if (!source) return null;
-    try {
-      const pid = source.get_process_id();
-      // The app threw the box away (a disposed object answers nothing): it's forgotten until the next
-      // event, or it would stand between every read and the input method's caret.
-      if (typeof pid !== "number") throw new Error("gone");
-      if (pid !== window.get_pid()) return null;
-      if (!source.get_state_set().contains(Atspi.StateType.FOCUSED)) return null;
-      if (!this._toplevel) ({ window: this._toplevel, web: this._web, page: this._page } = toplevel(source));
-      const states = this._toplevel?.get_state_set();
-      if (this._toplevel && !states) throw new Error("gone");
-      // A box can say it has the keyboard while its window doesn't.
-      if (!states?.contains(Atspi.StateType.ACTIVE)) return null;
-      return source;
-    } catch (e) {
-      this._source = null;
-      this._toplevel = null;
-      this._web = false;
-      this._page = null;
-      throw e;
-    }
+    const pid = source.get_process_id();
+    // The app threw the box away (a disposed object answers nothing): it's forgotten until the next
+    // event, or it would stand between every read and the input method's caret.
+    if (typeof pid !== "number") return this._forget();
+    if (pid !== window.get_pid()) return null;
+    if (!source.get_state_set().contains(Atspi.StateType.FOCUSED)) return null;
+    if (!this._toplevel) ({ window: this._toplevel, web: this._web, page: this._page } = toplevel(source));
+    const states = this._toplevel?.get_state_set();
+    if (this._toplevel && !states) return this._forget();
+    // A box can say it has the keyboard while its window doesn't.
+    if (!states?.contains(Atspi.StateType.ACTIVE)) return null;
+    return source;
+  }
+
+  /** Forget the text that last moved its caret; null, for `_focused` to answer. */
+  _forget() {
+    this._source = null;
+    this._toplevel = null;
+    this._web = false;
+    this._page = null;
+    return null;
   }
 
   /**

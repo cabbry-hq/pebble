@@ -77,8 +77,6 @@ export class MarksLayer {
   private coversTimer: number | undefined;
   private stopMoves = () => {};
   private placeFrame = 0;
-  /** How far the Marks are drawn from where they were measured (`nudge`). */
-  private shift = { x: 0, y: 0 };
 
   constructor(shadow: ShadowRoot) {
     const style = document.createElement("style");
@@ -191,8 +189,7 @@ export class MarksLayer {
     this.clip.style.transform = `translate(${left}px, ${top}px)`;
     this.clip.style.width = `${right - left}px`;
     this.clip.style.height = `${bottom - top}px`;
-    const { x, y } = this.shift;
-    this.content.style.transform = `translate(${r.left - left - field.scrollLeft + x}px, ${r.top - top - field.scrollTop + y}px)`;
+    this.content.style.transform = `translate(${r.left - left - field.scrollLeft}px, ${r.top - top - field.scrollTop}px)`;
     this.room = { left, top, width: right - left, height: bottom - top };
     this.cut(this.room);
   }
@@ -236,16 +233,6 @@ export class MarksLayer {
     if (this.field) this.place();
   }
 
-  /**
-   * Draw the Marks `x`, `y` pixels from where they were measured: on desktop, the text scrolled
-   * in another app, and a few Marks re-measured said by how much (0, 0 when measured again).
-   */
-  nudge(x: number, y: number): void {
-    if (x === this.shift.x && y === this.shift.y) return;
-    this.shift = { x, y };
-    if (this.field) this.place();
-  }
-
   /** Keep the Marks but hide them, while what they're on moves (on desktop: a scroll or a drag). */
   setHidden(hidden: boolean): void {
     this.root.style.visibility = hidden ? "hidden" : "";
@@ -270,7 +257,6 @@ export class MarksLayer {
   clear(): void {
     for (const el of this.shown.values()) el.remove();
     this.shown.clear();
-    this.shift = { x: 0, y: 0 };
     this.stopMoves();
     this.stopMoves = () => {};
     cancelAnimationFrame(this.placeFrame);

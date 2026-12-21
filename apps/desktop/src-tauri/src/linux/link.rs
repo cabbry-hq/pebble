@@ -103,8 +103,9 @@ pub fn on_hold(then: impl Fn() + Send + Sync + 'static) {
 /// Said again after each Hello: the Charge key and the apps it's off in.
 static CHARGE: Mutex<Option<(String, Vec<String>)>> = Mutex::new(None);
 
-/// Whether the Island's window stays mapped, and the extension shows and hides it:
-/// before GNOME 49 a window can't be kept from taking the keyboard as it maps.
+/// Whether the Island's window stays mapped, and the extension shows and hides it. Mapped
+/// again it would be a new window, which GNOME puts in the screen's corner, and which takes
+/// the keyboard before GNOME 49.
 pub fn holds_island() -> bool {
     HOLDS.load(Ordering::SeqCst)
 }
@@ -158,8 +159,11 @@ fn hello(shell: &ShellProxyBlocking<'static>) {
                 eprintln!("Pebble: the GNOME extension speaks version {theirs}, Pebble {PROTOCOL}");
             }
             LINKED.store(true, Ordering::SeqCst);
-            // An extension from before this question holds nothing.
-            let holds = shell.holds_island().unwrap_or(false);
+            // On GNOME, any extension that answers can show and hide the Island, whatever it
+            // says: one from before this version, still running until the writer signs in
+            // again, says no on GNOME 49 and later. One from before the question holds nothing.
+            // On KDE the Island is a layer, shown and hidden by Pebble itself.
+            let holds = if super::layer::kde() { false } else { shell.holds_island().is_ok() };
             HOLDS.store(holds, Ordering::SeqCst);
             if holds && let Some(then) = ON_HOLD.get() {
                 then();

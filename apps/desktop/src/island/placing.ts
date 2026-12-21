@@ -8,6 +8,9 @@ import type { MarkBoxes, MarkSpan, NativeRect } from "~/native";
 
 export type { MarkBoxes };
 
+/** The view of a measuring the text moved during (`MOVED_MEANWHILE` in `linux/marks.rs`). */
+export const MOVED_MEANWHILE = 2 ** 53;
+
 /** How many times the spans left are asked for again: enough for a long body's screenful. */
 const MORE_ROUNDS = 5;
 

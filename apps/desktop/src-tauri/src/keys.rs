@@ -65,7 +65,7 @@ pub enum Heard {
 /// When the Island last heard `Moving`, in ms since the epoch: a scroll or a
 /// drag sends many events, and the Island needs to hear only that it goes on.
 static MOVED_AT: AtomicU64 = AtomicU64::new(0);
-const MOVING_EVERY_MS: u64 = 150;
+const MOVING_EVERY_MS: u64 = 40;
 
 static HEARD: OnceLock<Sender<Heard>> = OnceLock::new();
 

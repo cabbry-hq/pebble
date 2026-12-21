@@ -35,7 +35,7 @@ export function readField(im, island, caret) {
     text,
     cursor: utf16(text, cursor),
     anchor: utf16(text, anchor),
-    ...placed(where(im, win, caret, text, cursor), island),
+    ...placed(where(im, win, caret, text, cursor), island, win),
   };
 }
 
@@ -83,25 +83,23 @@ function where(im, win, caret, text, cursor) {
 /**
  * The caret and word relative to the Island's window on their monitor, and
  * that window's place there (`monitor`), in logical pixels (its CSS pixels).
+ * With no caret, the monitor is the window's (`win`), for its Marks.
  */
-function placed(at, island) {
-  if (!at) return { caret: null, word: null, access: null, monitor: null };
-  const { caret, word, access = null } = at;
-  const rect = new Mtk.Rectangle({
-    x: Math.round(caret.x),
-    y: Math.round(caret.y),
-    width: 1,
-    height: Math.max(1, Math.round(caret.height)),
-  });
-  const index = global.display.get_monitor_index_for_rect(rect);
+function placed(at, island, win) {
+  const rect = at
+    ? new Mtk.Rectangle({
+        x: Math.round(at.caret.x),
+        y: Math.round(at.caret.y),
+        width: 1,
+        height: Math.max(1, Math.round(at.caret.height)),
+      })
+    : null;
+  const index = rect ? global.display.get_monitor_index_for_rect(rect) : win.get_monitor();
   if (index < 0) return { caret: null, word: null, access: null, monitor: null };
   const area = global.display.get_monitor_geometry(index);
   const { x, y } = island.origin(index, area);
+  const monitor = { index, x, y, width: area.width - (x - area.x), height: area.height - (y - area.y) };
+  if (!at) return { caret: null, word: null, access: null, monitor };
   const local = (r) => ({ left: r.x - x, top: r.y - y, height: r.height });
-  return {
-    caret: local(caret),
-    word: local(word),
-    access,
-    monitor: { index, x, y, width: area.width - (x - area.x), height: area.height - (y - area.y) },
-  };
+  return { caret: local(at.caret), word: local(at.word), access: at.access ?? null, monitor };
 }

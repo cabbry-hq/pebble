@@ -4,10 +4,12 @@
 // it onto the monitor with the caret, and hands it the keyboard for the
 // Composer and back again.
 //
-// GNOME 49 and later let it be a dock, which never takes the keyboard as it
-// maps and may cover the top bar. Before that (`holds`) a window takes the
-// keyboard each time it maps: the app maps the Island once, the extension
-// gives the keyboard straight back, and from then on shows and hides it here.
+// The app maps the Island once and the extension shows and hides it from
+// then on (`holds`): a window mapped again is a new one, which GNOME puts at
+// the screen's corner, not on the caret's monitor. GNOME 49 and later let it
+// be a dock, which never takes the keyboard as it maps and may cover the top
+// bar. Before that a window takes the keyboard as it maps, and the extension
+// gives it straight back.
 
 import Meta from "gi://Meta";
 
@@ -24,9 +26,11 @@ export class Island {
     this._window = null;
     /** The window the Composer took the keyboard from. */
     this._before = null;
-    /** Where the extension holds the Island: whether it's shown, and the last other window with the keyboard. */
-    this.holds = !DOCKS;
+    /** Whether the extension shows and hides the Island; an app from before asks (`HoldsIsland`). */
+    this.holds = true;
     this._shown = false;
+    /** The monitor the Island covers (its origin), kept for a window adopted after it was asked. */
+    this._area = null;
     /** Started (as the screen unlocks) with a window focused: the one to give the keyboard back to. */
     this._lastFocus = global.display.focus_window;
     this._composing = false;
@@ -68,8 +72,8 @@ export class Island {
       this._lastFocus = now;
       return;
     }
-    // A held Island that took the keyboard as it mapped gives it back; the Composer asks for it (`focus`).
-    if (this.holds && !this._composing && this._lastFocus?.get_compositor_private()) {
+    // An Island that took the keyboard as it mapped gives it back; the Composer asks for it (`focus`).
+    if (!DOCKS && !this._composing && this._lastFocus?.get_compositor_private()) {
       this._lastFocus.activate(global.get_current_time());
     }
   }
@@ -104,12 +108,13 @@ export class Island {
     window.hide_from_window_list?.();
     window.make_above();
     window.stick();
-    if (this.holds) {
-      // GNOME shows a window's actor as it maps, and again after its map animation.
-      const actor = window.get_compositor_private();
-      actor?.connectObject("notify::visible", () => this._applyShown(), this);
-      this._applyShown();
-    }
+    // GNOME puts a dock where the app asked, the screen's corner: it goes where the caret is.
+    window.connectObject("shown", () => this._place(), this);
+    this._place();
+    // GNOME shows a window's actor as it maps, and again after its map animation.
+    const actor = window.get_compositor_private();
+    actor?.connectObject("notify::visible", () => this._applyShown(), this);
+    this._applyShown();
   }
 
   _forget() {
@@ -119,9 +124,17 @@ export class Island {
     this._before = null;
   }
 
-  /** Cover the monitor with `area`'s origin; the app sizes the window itself. */
+  /** Cover the monitor with `area`'s origin, now or once the window is there; the app sizes the window itself. */
   cover(area) {
+    if (!area) return;
+    this._area = { x: area.x, y: area.y };
+    this._place();
+  }
+
+  /** Put the window where it was asked to be (`cover`). */
+  _place() {
     const window = this._window;
+    const area = this._area;
     if (!window || !area) return;
     const frame = window.get_frame_rect();
     if (frame.x !== area.x || frame.y !== area.y) window.move_frame(false, area.x, area.y);
@@ -151,7 +164,7 @@ export class Island {
 
   destroy() {
     // Turned off (as the screen locks) with the Island up: nothing would ever hide it.
-    if (this.holds) this.show(false);
+    this.show(false);
     this._window?.get_compositor_private()?.disconnectObject(this);
     global.display.disconnectObject(this);
     for (const actor of global.get_window_actors()) actor.meta_window.disconnectObject(this);

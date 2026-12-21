@@ -24,7 +24,7 @@ import {
   wholeWords,
 } from "./mark-keys";
 import { createMarksView } from "./marks-view";
-import { type MarkBoxes, measureFirst, measureRest, placedFrom, probeShift } from "./placing";
+import { type MarkBoxes, measureFirst, measureRest, MOVED_MEANWHILE, placedFrom, probeShift } from "./placing";
 import { watchMarkRules } from "./prefs";
 import { createShifted } from "./shifted";
 import type { IslandStore } from "./store";
@@ -109,7 +109,7 @@ export function createMarks(store: IslandStore, changed: () => void, drawn: () =
         view,
         measure,
       ),
-    marksView,
+    () => marksView.setHidden(true),
     () => hideUntilPlaced(),
     () => void place(),
   );
@@ -199,10 +199,12 @@ export function createMarks(store: IslandStore, changed: () => void, drawn: () =
     const scrolled = view === -1 ? placed.filter((p) => !shifted.holds(p.mark)) : [];
     const near = await measureFirst(list, scrolled, last?.offset ?? null, typedAt, measure);
     if (mine !== placings || list !== marks) return;
-    if (near) draw(list, near);
+    if (near && near.view !== MOVED_MEANWHILE) draw(list, near);
     const got = await measure(spans);
     if (mine !== placings || list !== marks) return;
     if (!got) return lost();
+    // The text moved while it was measured: drawn, the Marks would sit where it was.
+    if (got.view === MOVED_MEANWHILE) return hideUntilPlaced();
     lostTries = 0;
     draw(list, got);
     // Only the first placing to draw times the check: a caret moving on places them again and again.
@@ -215,7 +217,7 @@ export function createMarks(store: IslandStore, changed: () => void, drawn: () =
       got,
       measure,
       () => mine === placings && list === marks,
-      (more) => draw(list, more),
+      (more) => (more.view === MOVED_MEANWHILE ? hideUntilPlaced() : draw(list, more)),
     );
   }
 
@@ -226,8 +228,6 @@ export function createMarks(store: IslandStore, changed: () => void, drawn: () =
     marksView.measured(got);
     const measured = new Set(list.filter((_, i) => got.boxes[i]?.length));
     placed = shifted.restore(measured, placedFrom(list, got, keep), got.view, Date.now());
-    // Measured where they are now: drawn where measured, not moved by a scroll followed meanwhile.
-    marksView.nudge(0, 0);
     show();
     drawn();
   }
@@ -239,7 +239,6 @@ export function createMarks(store: IslandStore, changed: () => void, drawn: () =
    */
   function lost() {
     placed = [];
-    marksView.nudge(0, 0);
     show();
     if (lostTries >= LOST_TRIES) return;
     lostTries++;
@@ -340,7 +339,6 @@ export function createMarks(store: IslandStore, changed: () => void, drawn: () =
     follow.stop();
     placings++;
     view = -1;
-    marksView.nudge(0, 0);
     if (placed.length) marksView.setHidden(true);
     schedulePlace(SETTLE_MS);
   }

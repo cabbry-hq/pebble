@@ -1,76 +1,51 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createFollow, type Drawn } from "./follow";
+import { createFollow } from "./follow";
 import { agreed, type Shift } from "./placing";
 
 vi.mock("@/lib/keys", () => ({ isLinux: false }));
 vi.mock("~/native", () => ({ markMoved: vi.fn<() => Promise<null>>() }));
 
-/** A stand-in for the Marks view: where they're drawn, and every move it was told. */
-function drawnAt(start: Shift = { dx: 0, dy: 0 }) {
-  let shift = start;
-  const calls: { dy: number; shown: boolean }[] = [];
-  const drawn: Drawn = {
-    shift: () => shift,
-    follow(to, shown) {
-      shift = to;
-      calls.push({ dy: to.dy, shown });
-    },
-  };
-  return { drawn, calls };
-}
-
 describe("createFollow", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
-  it("hides the Marks while the text scrolls and shows them where it stopped, then places them", async () => {
+  it("hides the Marks at once and keeps them hidden while the text scrolls, then places them where it stopped", async () => {
     // The text scrolls 10 px a probe for five probes, then stops.
     let dy = 0;
     const probe = vi.fn<() => Promise<Shift>>(async () => ({ dx: 0, dy: (dy = Math.min(dy + 10, 50)) }));
-    const { drawn, calls } = drawnAt();
-    const lost = vi.fn<() => void>();
+    const hide = vi.fn<() => void>();
     const still = vi.fn<() => void>();
-    const follow = createFollow(probe, drawn, lost, still);
+    const follow = createFollow(probe, hide, () => {}, still);
     follow.wake();
-    await vi.advanceTimersByTimeAsync(120);
-    // Hidden at once, kept hidden at each place on the way, shown only where it stopped.
-    expect(calls.slice(0, 6)).toEqual([
-      { dy: 0, shown: false },
-      { dy: 10, shown: false },
-      { dy: 20, shown: false },
-      { dy: 30, shown: false },
-      { dy: 40, shown: false },
-      { dy: 50, shown: false },
-    ]);
-    expect(calls.slice(6).every((c) => c.dy === 50 && c.shown)).toBe(true);
-    expect(calls.length).toBeGreaterThan(6);
+    expect(hide).toHaveBeenCalledTimes(1);
+    // Five probes 50 ms apart move it (the last at 200 ms); it holds still 200 ms more before it counts as stopped.
+    await vi.advanceTimersByTimeAsync(350);
     expect(still).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(200);
+    await vi.advanceTimersByTimeAsync(100);
     expect(still).toHaveBeenCalledTimes(1);
-    expect(lost).not.toHaveBeenCalled();
   });
 
-  it("shows the Marks again at the first answer when the text didn't move", async () => {
-    const { drawn, calls } = drawnAt({ dx: 0, dy: -20 });
+  it("waits a while after a turn of the wheel that moved nothing", async () => {
+    const still = vi.fn<() => void>();
     const follow = createFollow(
       async () => ({ dx: 0, dy: -20 }),
-      drawn,
       () => {},
       () => {},
+      still,
     );
     follow.wake();
-    await vi.advanceTimersByTimeAsync(5);
-    expect(calls).toEqual([
-      { dy: -20, shown: false },
-      { dy: -20, shown: true },
-    ]);
+    await vi.advanceTimersByTimeAsync(150);
+    expect(still).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(still).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps following while the text is still said to move, though it hasn't yet", async () => {
+  it("keeps the Marks hidden while the text is still said to move, though the answers agree", async () => {
     const still = vi.fn<() => void>();
+    const hide = vi.fn<() => void>();
     const follow = createFollow(
       async () => ({ dx: 0, dy: 0 }),
-      drawnAt().drawn,
+      hide,
       () => {},
       still,
     );
@@ -80,14 +55,41 @@ describe("createFollow", () => {
       follow.wake();
     }
     expect(still).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(200);
+    expect(hide).toHaveBeenCalledTimes(6);
+    await vi.advanceTimersByTimeAsync(300);
+    expect(still).toHaveBeenCalledTimes(1);
+  });
+
+  it("doesn't count an answer to a question asked before the text was last said to move", async () => {
+    // Each answer takes 300 ms, and the text is said to move while the first is on its way.
+    const probe = vi.fn<() => Promise<Shift>>(() => new Promise((r) => setTimeout(() => r({ dx: 0, dy: 0 }), 300)));
+    const still = vi.fn<() => void>();
+    const follow = createFollow(
+      probe,
+      () => {},
+      () => {},
+      still,
+    );
+    follow.wake();
+    await vi.advanceTimersByTimeAsync(100);
+    follow.wake();
+    // The first answer (asked before) and the second (the first asked since) say nothing has settled.
+    await vi.advanceTimersByTimeAsync(600);
+    expect(still).not.toHaveBeenCalled();
+    // The third agrees with the second, 350 ms on.
+    await vi.advanceTimersByTimeAsync(400);
     expect(still).toHaveBeenCalledTimes(1);
   });
 
   it("hides the Marks when where they went can't be told, and stops", async () => {
     const probe = vi.fn<() => Promise<Shift | null>>(async () => null);
     const lost = vi.fn<() => void>();
-    const follow = createFollow(probe, drawnAt().drawn, lost, () => {});
+    const follow = createFollow(
+      probe,
+      () => {},
+      lost,
+      () => {},
+    );
     follow.wake();
     await vi.advanceTimersByTimeAsync(100);
     expect(lost).toHaveBeenCalledTimes(1);
@@ -97,7 +99,12 @@ describe("createFollow", () => {
   it("stops at once when let go", async () => {
     const probe = vi.fn<() => Promise<Shift>>(async () => ({ dx: 0, dy: 5 }));
     const still = vi.fn<() => void>();
-    const follow = createFollow(probe, drawnAt().drawn, () => {}, still);
+    const follow = createFollow(
+      probe,
+      () => {},
+      () => {},
+      still,
+    );
     follow.wake();
     await vi.advanceTimersByTimeAsync(20);
     follow.stop();

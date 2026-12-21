@@ -14,7 +14,6 @@ vi.mock("@/lib/marks/layer", () => ({
     setActive() {}
     setHidden() {}
     setRegion() {}
-    nudge() {}
     clear() {}
   },
 }));

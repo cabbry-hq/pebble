@@ -71,6 +71,14 @@ export default class PebbleExtension extends Extension {
     this._im.decide = (event) => this._decide(event);
     this._im.connectObject("pebble-changed", () => this._readIn(SETTLE_MS), this);
     global.display.connectObject("notify::focus-window", () => this._focusMoved(), this);
+    // A screen plugged in, taken away or moved: the Island's monitor and every place on it are told again.
+    Main.layoutManager.connectObject(
+      "monitors-changed",
+      () => this._screensMoved(),
+      "workareas-changed",
+      () => this._screensMoved(),
+      this,
+    );
     this._giveBack = lend(Main.inputMethod, this._im);
     this._backend.set_input_method(this._im);
   }
@@ -80,6 +88,7 @@ export default class PebbleExtension extends Extension {
     this._giveBack();
     this._im.disconnectObject(this);
     global.display.disconnectObject(this);
+    Main.layoutManager.disconnectObject(this);
     this._im.release();
     for (const id of this._timers) GLib.source_remove(id);
     this._link.destroy();
@@ -106,6 +115,7 @@ export default class PebbleExtension extends Extension {
         this._keys.finishCompose();
         this._box = null;
         this._last = "null";
+        this._monitor = null;
         if (pid) this._readIn(0);
       },
       SetLevel: (level, count, field) => {
@@ -254,6 +264,12 @@ export default class PebbleExtension extends Extension {
     this._timers.add(id);
   }
 
+  _screensMoved() {
+    // Sent again even if it reads the same: where it is on the screen may not be.
+    this._last = "";
+    this._readIn(0);
+  }
+
   /** Read the box `ms` from now, unless a read is already due by then. */
   _readIn(ms) {
     const at = GLib.get_monotonic_time() / 1000 + ms;
@@ -292,7 +308,7 @@ export default class PebbleExtension extends Extension {
     this._keys.setChargeable(this._chargeable(box));
     if (box?.monitor) this._island.cover(box.monitor);
     // The monitor the Island covers, which Marks are placed relative to; none where Pebble stays out.
-    this._monitor = box ? (box.monitor ?? this._monitor) : null;
+    this._monitor = box?.monitor ?? null;
     this._link.tell("Field", { seq: this._field, field: stale ? null : box, stale: stale ? box : null });
   }
 

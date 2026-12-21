@@ -4,6 +4,8 @@
 //! character boxes. A box here is the paragraphs the document holds as children
 //! (Writer gives only the ones on screen), joined by line breaks, so offsets
 //! count from the first of them and shift when a scroll brings in others.
+//!
+//! Chromium (Electron apps) gives its rich editors no text pattern either: `ia2_web.rs`.
 
 use std::cell::RefCell;
 use std::time::Instant;
@@ -76,7 +78,7 @@ pub(super) struct Para {
 
 /// The paragraphs in sight, which one holds the caret and where in it.
 pub(super) struct Doc {
-    container: IAccessible,
+    pub(super) container: IAccessible,
     pub(super) paras: Vec<Para>,
     /// The caret's paragraph, and its offset there; none while a scroll has
     /// taken the caret's paragraph out of sight.
@@ -84,7 +86,7 @@ pub(super) struct Doc {
 }
 
 impl Para {
-    fn of(text: IAccessibleText) -> Option<Self> {
+    pub(super) fn of(text: IAccessibleText) -> Option<Self> {
         unsafe {
             let mut n = 0;
             text.n_characters(&mut n).ok().ok()?;
@@ -94,6 +96,26 @@ impl Para {
             }
             Some(Self { text, units: got.to_vec() })
         }
+    }
+
+    /// The first `most` units of `text` at most, for where it sits.
+    pub(super) fn head(text: IAccessibleText, most: i32) -> Option<Self> {
+        unsafe {
+            let mut n = 0;
+            text.n_characters(&mut n).ok().ok()?;
+            let mut got = BSTR::new();
+            if n.min(most) > 0 {
+                text.text(0, n.min(most), &mut got).ok().ok()?;
+            }
+            Some(Self { text, units: got.to_vec() })
+        }
+    }
+
+    /// The caret, if this paragraph holds it: Chromium answers S_FALSE where it doesn't.
+    pub(super) fn caret_held(&self) -> Option<usize> {
+        let mut at = -1;
+        (unsafe { self.text.caret_offset(&mut at) } == HRESULT(0)).then_some(())?;
+        usize::try_from(at).ok()
     }
 
     /// Where the character at `offset` is on screen, in physical pixels.
@@ -133,7 +155,7 @@ impl Para {
 }
 
 /// An object's IAccessibleText: on the object itself, or through its service provider.
-fn text_of(acc: &IAccessible) -> Option<IAccessibleText> {
+pub(super) fn text_of(acc: &IAccessible) -> Option<IAccessibleText> {
     acc.cast::<IAccessibleText>()
         .ok()
         .or_else(|| unsafe { acc.cast::<IServiceProvider>().ok()?.QueryService(&IAccessible::IID).ok() })
@@ -161,7 +183,7 @@ fn caret_in(text: &IAccessibleText) -> Option<usize> {
 }
 
 /// A child id (0 is the object itself) as the VARIANT IAccessible takes.
-fn child_id(id: i32) -> VARIANT {
+pub(super) fn child_id(id: i32) -> VARIANT {
     let mut v = VARIANT::default();
     unsafe {
         (*v.Anonymous.Anonymous).vt = VT_I4;
@@ -173,7 +195,7 @@ fn child_id(id: i32) -> VARIANT {
 /// An object's children that are objects of their own (not simple child ids),
 /// asked for one by one: the objects LibreOffice's child enumerator hands
 /// `AccessibleChildren` are disconnected.
-fn children(acc: &IAccessible) -> Vec<IAccessible> {
+pub(super) fn children(acc: &IAccessible) -> Vec<IAccessible> {
     let n = unsafe { acc.accChildCount() }.unwrap_or(0);
     if n <= 0 || n > MAX_CHILDREN {
         return Vec::new();
@@ -190,6 +212,9 @@ impl Doc {
                 .GetIAccessible()
                 .ok()?
         };
+        if super::ia2_web::in_page(el) {
+            return Self::editor(acc);
+        }
         let paragraph = text_of(&acc).is_some();
         // Something else in the window has focus: a button, a list, a box of its own.
         if !paragraph && !ROUTE.contains(&role(&acc)) {

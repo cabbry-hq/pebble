@@ -16,6 +16,7 @@ use windows::Win32::UI::Accessibility::{
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
 
+use super::ia2::Doc;
 use super::ranges::{lines, offset_of, span_range, units};
 use super::safearray::doubles;
 use super::uia::{Source, Uia, text_pattern};
@@ -117,7 +118,11 @@ impl PixelRect {
 /// pages, don't cut. In a web page every parent counts: the control view leaves
 /// out the plain boxes a page scrolls its panels in (a code editor's), so a line
 /// scrolled under the editor's toolbar would keep its Mark.
-unsafe fn visible_frame(automation: &IUIAutomation, el: &IUIAutomationElement, mut frame: PixelRect) -> PixelRect {
+pub(super) unsafe fn visible_frame(
+    automation: &IUIAutomation,
+    el: &IUIAutomationElement,
+    mut frame: PixelRect,
+) -> PixelRect {
     unsafe {
         let web = el.CurrentFrameworkId().is_ok_and(|id| id == "Chrome");
         let walker = if web { automation.RawViewWalker() } else { automation.ControlViewWalker() };
@@ -265,6 +270,9 @@ impl Uia {
     pub fn box_view(&self) -> Option<View> {
         unsafe {
             let el = self.focused_element().ok()?;
+            if let Some(doc) = Doc::web_start(&el) {
+                return doc.view();
+            }
             if text_pattern(&el).is_none()
                 && let Ok((Source::Doc(doc), _)) = self.source()
             {
@@ -281,8 +289,11 @@ impl Uia {
     pub fn mark_rects(&self, spans: &[Span]) -> Option<Boxes> {
         let pattern = match self.source().ok()?.0 {
             Source::Pattern(pattern) => pattern,
-            Source::Doc(doc) => return doc.mark_rects(spans),
+            Source::Doc(doc) => return self.doc_rects(doc, spans),
         };
+        if let Some(doc) = self.focused_element().ok().as_ref().and_then(Doc::web) {
+            return self.doc_rects(doc, spans);
+        }
         let (heard, began) = (super::hook::keys_heard(), Instant::now());
         // Only the latest measure is drawn: one asked for since is all that counts.
         if newer() {

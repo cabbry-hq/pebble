@@ -3,8 +3,9 @@
 //! pattern, in UTF-16 units of the paragraphs joined.
 
 use super::ia2::{Doc, Para};
-use super::marks::{Boxes, PixelRect, Text, View};
-use super::uia::{AFTER, App, BEFORE, ScreenRect, Snapshot, gui_caret};
+use super::ia2_web::in_page;
+use super::marks::{Boxes, PixelRect, Text, View, visible_frame};
+use super::uia::{AFTER, App, BEFORE, ScreenRect, Snapshot, Uia, gui_caret};
 use crate::marks::Span;
 use crate::words::is_word_char;
 
@@ -145,5 +146,20 @@ impl Doc {
             })
             .collect();
         Some(Boxes { frame, boxes, view: self.view(), more: false, el: None })
+    }
+}
+
+impl Uia {
+    /// Where each span is in a document read through IAccessible2. A web page's
+    /// is cut, as a text pattern's is, by the panels it scrolls in.
+    pub(super) fn doc_rects(&self, doc: Doc, spans: &[Span]) -> Option<Boxes> {
+        let found = doc.mark_rects(spans)?;
+        match self.focused_element() {
+            Ok(el) if in_page(&el) => {
+                let frame = unsafe { visible_frame(&self.automation, &el, found.frame) };
+                Some(Boxes { frame, el: Some(el), ..found })
+            }
+            _ => Some(found),
+        }
     }
 }

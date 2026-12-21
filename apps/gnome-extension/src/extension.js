@@ -9,7 +9,7 @@ import { Extension } from "resource:///org/gnome/shell/extensions/extension.js";
 import * as Main from "resource:///org/gnome/shell/ui/main.js";
 import { Caret } from "./caret.js";
 import { Rewrites, replace, type } from "./edit.js";
-import { readField } from "./field.js";
+import { appId, readField, workIn } from "./field.js";
 import { lend, PebbleInput, readKey } from "./input.js";
 import { Island } from "./island.js";
 import { Link } from "./link.js";
@@ -30,6 +30,11 @@ const SETTLE_MS = 15;
 const AFTER_KEY_MS = 35;
 /** ...and once more a little later, for an app slow to say. */
 const CONFIRM_MS = 120;
+/** How long a window that takes the keyboard back has to say what's around its caret before it's asked (`_ask`). */
+const ASK_MS = 150;
+/** How long each step of asking waits for the app's answer, and how often it looks. */
+const ANSWER_MS = 300;
+const LOOK_MS = 10;
 
 export default class PebbleExtension extends Extension {
   enable() {
@@ -199,6 +204,54 @@ export default class PebbleExtension extends Extension {
     this._keys.spoilCharge();
     this._unsaid = null;
     this._readIn(SETTLE_MS);
+    const win = global.display.focus_window;
+    this._later(ASK_MS, () => this._ask(win));
+  }
+
+  /**
+   * A page in Chromium (Chrome, every Electron app) that takes the keyboard
+   * back says nothing of its box until its caret or text changes, so until
+   * the writer types or clicks there's no box: no Marks, no Charge. Its caret
+   * is moved one character and back through its accessibility tree, each
+   * step once the app has told of the one before; until it tells of the last,
+   * the box is out of date, and nothing is written into it by position.
+   */
+  _ask(win) {
+    // Only a box Pebble works in, that hasn't said (a browser's caret is never moved).
+    if (!this._link.app || !win || workIn(this._im, this._island) !== win) return;
+    // And only while a Charge could start there: Pebble on, with Rewrites, and not off in this app.
+    if (!this._charge.codes.length || this._off.includes(appId(win))) return;
+    if (this._im.getSurroundingText()[0] != null) return;
+    const back = this._caret.nudge(win);
+    if (!back) return;
+    this._whenTold(win, () => {
+      back();
+      // Gone elsewhere meanwhile, the box back there is put right all the same.
+      if (win === global.display.focus_window) this._unsaid = this._im.reports;
+    });
+  }
+
+  /** Call `then` once the app has said what's around its caret again, or the keyboard went elsewhere, or after a while. */
+  _whenTold(win, then) {
+    const reports = this._im.reports;
+    const until = GLib.get_monotonic_time() / 1000 + ANSWER_MS;
+    const look = () => {
+      const waiting = this._im.reports === reports && win === global.display.focus_window;
+      if (waiting && GLib.get_monotonic_time() / 1000 < until) return GLib.SOURCE_CONTINUE;
+      then();
+      return GLib.SOURCE_REMOVE;
+    };
+    this._later(LOOK_MS, look);
+  }
+
+  /** Run `fn` in `ms`, and again each `ms` while it returns `GLib.SOURCE_CONTINUE`; gone when the extension is. */
+  _later(ms, fn) {
+    const id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
+      const again = fn() === GLib.SOURCE_CONTINUE;
+      if (!again) this._timers?.delete(id);
+      return again;
+    });
+    this._timers.add(id);
   }
 
   /** Read the box `ms` from now, unless a read is already due by then. */

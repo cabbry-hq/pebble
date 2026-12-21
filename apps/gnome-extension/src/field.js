@@ -23,17 +23,9 @@ const SECRET = H.SENSITIVE_DATA | H.HIDDEN_TEXT;
  * @param {import("./caret.js").Caret} caret
  */
 export function readField(im, island, caret) {
-  const focus = im.currentFocus;
-  // Only an app's box: GNOME's own entries (search, dialogs) are another kind of focus.
-  if (!focus || focus.constructor.$gtype.name !== "MetaWaylandTextInputFocus") return null;
-  const win = global.display.focus_window;
-  if (!win || island.own(win)) return null;
-  if (KEPT_OUT.has(im.clutterPurpose) || (im.clutterHints & SECRET) !== 0) return null;
+  const win = workIn(im, island);
+  if (!win) return null;
   const app = Shell.WindowTracker.get_default().get_window_app(win);
-  // Browsers have Pebble's browser extension; the rest hold no prose (`stay-out.js`).
-  if (stayOut([app?.get_id(), win.get_sandboxed_app_id?.(), win.get_wm_class(), win.get_wm_class_instance()])) {
-    return null;
-  }
   const [text, cursor, anchor] = im.getSurroundingText();
   if (text === null || text === undefined || im.hasPreedit()) return null;
   return {
@@ -45,6 +37,26 @@ export function readField(im, island, caret) {
     anchor: utf16(text, anchor),
     ...placed(where(im, win, caret, text, cursor), island),
   };
+}
+
+/**
+ * The window with the keyboard, if its box is one Pebble works in, whatever
+ * its text: an app's (not GNOME Shell's own search), not Pebble's, not a
+ * secret or a terminal, and not in an app Pebble stays out of.
+ */
+export function workIn(im, island) {
+  const focus = im.currentFocus;
+  // Only an app's box: GNOME's own entries (search, dialogs) are another kind of focus.
+  if (!focus || focus.constructor.$gtype.name !== "MetaWaylandTextInputFocus") return null;
+  const win = global.display.focus_window;
+  if (!win || island.own(win)) return null;
+  if (KEPT_OUT.has(im.clutterPurpose) || (im.clutterHints & SECRET) !== 0) return null;
+  const app = Shell.WindowTracker.get_default().get_window_app(win);
+  // Browsers have Pebble's browser extension; the rest hold no prose (`stay-out.js`).
+  if (stayOut([app?.get_id(), win.get_sandboxed_app_id?.(), win.get_wm_class(), win.get_wm_class_instance()])) {
+    return null;
+  }
+  return win;
 }
 
 /** The app a window is, as per-app settings name it: its desktop file id, or else its window class. */

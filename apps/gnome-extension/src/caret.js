@@ -125,6 +125,36 @@ export class Caret {
   }
 
   /**
+   * Move the caret (or a selection's end) of the page's box with the keyboard
+   * in `window` one character, and return what puts it back; null where
+   * there's no such box, or nothing to move in it. Chromium tells the input
+   * method what's around its caret only when the caret or text changes, so a
+   * window it takes the keyboard back in says nothing until then (`_ask`).
+   * A selection put back runs forward, whichever way it was made.
+   */
+  nudge(window) {
+    try {
+      const source = this._focused(window);
+      const found = source && this._web && caretIn(source);
+      if (!found) return null;
+      const { text } = found;
+      const T = Atspi.Text.prototype;
+      if (T.get_n_selections.call(text) > 0) {
+        const { start_offset: start, end_offset: end } = T.get_selection.call(text, 0);
+        T.set_selection.call(text, 0, start, end - 1);
+        return () => T.set_selection.call(text, 0, start, end);
+      }
+      const offset = T.get_caret_offset.call(text);
+      const other = offset > 0 ? offset - 1 : offset + 1;
+      if (other > T.get_character_count.call(text)) return null;
+      T.set_caret_offset.call(text, other);
+      return () => T.set_caret_offset.call(text, offset);
+    } catch {
+      return null;
+    }
+  }
+
+  /**
    * The box with the keyboard in `window`, for the app to ask itself (Marks):
    * its accessibility path and the process that answers for it, and how its
    * window sits on the stage. Null when the app doesn't say.

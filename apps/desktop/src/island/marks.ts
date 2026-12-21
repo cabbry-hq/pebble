@@ -109,7 +109,7 @@ export function createMarks(store: IslandStore, changed: () => void, drawn: () =
         view,
         measure,
       ),
-    ({ dx, dy }) => marksView.nudge(dx, dy),
+    marksView,
     () => hideUntilPlaced(),
     () => void place(),
   );

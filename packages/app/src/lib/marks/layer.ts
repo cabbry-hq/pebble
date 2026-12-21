@@ -99,8 +99,11 @@ export class MarksLayer {
     raise(this.root);
   }
 
-  /** Show `placed` over `field`, keeping the elements of Marks already shown (no new entrance). */
-  show(field: HTMLElement, placed: PlacedMark[]): void {
+  /**
+   * Show `placed` over `field`, keeping the elements of Marks already shown (no new entrance).
+   * With `enter` false, Marks new to the layer show at once too (on desktop: scrolled into sight).
+   */
+  show(field: HTMLElement, placed: PlacedMark[], enter = true): void {
     if (field !== this.field) {
       this.clear();
       this.field = field;
@@ -136,7 +139,7 @@ export class MarksLayer {
         // beside the Field and back) or showing it again would replay it.
         // A hidden page plays none: WebKit holds an animation begun there at
         // its first frame (the desktop overlay, the moment before it shows).
-        el.className = document.hidden ? mark.kind : `${mark.kind} enter`;
+        el.className = document.hidden || !enter ? mark.kind : `${mark.kind} enter`;
         const entered = () => el!.classList.remove("enter");
         el.addEventListener("animationend", entered, { once: true });
         el.addEventListener("animationcancel", entered, { once: true });

@@ -4,12 +4,17 @@ import type { Mark } from "@/lib/marks/types";
 import { markCovers, markWatch } from "~/native";
 import type { MarkBoxes, NativeRect } from "~/native";
 import { watchCovers } from "./covers";
-import { regionOf, standAt } from "./placing";
+import { regionOf, type Shift, standAt } from "./placing";
 import type { IslandStore } from "./store";
 
 /** How far past the box a Mark may draw (an underline below the last line). */
 const SPILL = 8;
 const NO_COVERS: NativeRect[] = [];
+/**
+ * How long after the text last moved a Mark new on show plays its entrance. Sooner, it was
+ * scrolled into sight, not found: it shows at once, as the extension's (placed out of sight) do.
+ */
+const ENTER_AFTER_MOVE_MS = 1000;
 
 /**
  * Where the desktop Marks are drawn: the shared `MarksLayer` in the Island's
@@ -36,11 +41,15 @@ export function createMarksView(
   /** The parts of the box other windows cover, or null when its window left the screen. */
   let covers: NativeRect[] | null = [];
   let visible = false;
+  /** How far the Marks are drawn from where they were measured (`nudge`). */
+  let shift: Shift = { dx: 0, dy: 0 };
+  /** When the text last moved under the Marks (a scroll followed, or Marks hidden until placed). */
+  let movedAt = -Infinity;
 
   function show(placed: PlacedMark[], active: Mark | null) {
     layer.setStyle(store.get().prefs.markStyle);
     if (frame) standAt(stand, frame);
-    layer.show(stand, placed);
+    layer.show(stand, placed, performance.now() - movedAt > ENTER_AFTER_MOVE_MS);
     layer.setActive(active);
     layer.setHidden(false);
     cut();
@@ -85,6 +94,11 @@ export function createMarksView(
     void markWatch(on).catch(() => {});
   }
 
+  function nudge(to: Shift) {
+    shift = to;
+    layer.nudge(to.dx, to.dy);
+  }
+
   /** A measuring said where the box is and what covers it. */
   function measured(got: MarkBoxes) {
     frame = got.frame;
@@ -108,9 +122,20 @@ export function createMarksView(
     frame: () => frame,
     visible: () => visible,
     setActive: (mark: Mark | null) => layer.setActive(mark),
-    setHidden: (hidden: boolean) => layer.setHidden(hidden),
-    /** Draw the Marks moved by a scroll being followed (`follow.ts`). */
-    nudge: (x: number, y: number) => layer.nudge(x, y),
+    setHidden(hidden: boolean) {
+      if (hidden) movedAt = performance.now();
+      layer.setHidden(hidden);
+    },
+    /** Draw the Marks moved by a scroll being followed (`follow.ts`); 0, 0 once measured again. */
+    nudge: (x: number, y: number) => nudge({ dx: x, dy: y }),
+    /** How far the Marks are drawn from where they were measured. */
+    shift: () => shift,
+    /** Draw the Marks moved by `to`, shown or kept hidden while the text moves (`follow.ts`). */
+    follow(to: Shift, shown: boolean) {
+      movedAt = performance.now();
+      nudge(to);
+      layer.setHidden(!shown);
+    },
     setStyle: () => layer.setStyle(store.get().prefs.markStyle),
   };
 }

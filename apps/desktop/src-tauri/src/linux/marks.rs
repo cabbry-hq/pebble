@@ -74,7 +74,8 @@ static PLACING: AtomicU64 = AtomicU64::new(0);
 /// Whether the Island has Marks on show, for `look_often` to look whether their text moved.
 static WATCHING: AtomicBool = AtomicBool::new(false);
 /// While Marks show, how often their text is looked at (`moved_since`): three calls to its app.
-const LOOK_EVERY: Duration = Duration::from_millis(50);
+/// Until a look finds it moved, the Marks stay where the text was (`follow.ts` then hides them).
+const LOOK_EVERY: Duration = Duration::from_millis(25);
 
 pub fn init(app: AppHandle) {
     let _ = APP.set(app);
